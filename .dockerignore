@@ -30,3 +30,6 @@ pnpm-debug.log*
 docker-compose.yml
 Dockerfile
 .dockerignore
+
+# The Godot port is built separately (tools/export-web.sh)
+godot

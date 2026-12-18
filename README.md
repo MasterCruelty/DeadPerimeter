@@ -277,6 +277,14 @@ See [`CODE.md`](./CODE.md) for the module-by-module reference, invariants
 and recipes (adding a weapon, a zombie, a destination…), and
 [`PROJECT_STATE.md`](./PROJECT_STATE.md) for design notes.
 
+### Godot port
+
+The game is being rebuilt in Godot 4.7.1 in [`godot/`](./godot/), stage
+by stage; its web build is published next to this one at
+[`/godot/`](https://mastercruelty.github.io/DeadPerimeter/godot/). How to
+open, test and export it: [`godot/README.md`](./godot/README.md); code
+reference: [`godot/CODE.md`](./godot/CODE.md).
+
 ## Support
 
 If you enjoy the game, you can [buy me a beer](https://paypal.me/mastercruelty) 🍺.
