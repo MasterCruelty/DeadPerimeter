@@ -6,6 +6,8 @@
 // CONTINUE, then fails on any console error.
 //
 //   node tools/web-smoke.mjs [--dir dist/godot] [--out smoke-out]
+//   node tools/web-smoke.mjs --dir dist --base godot/   (as on Pages)
+//   options: --locale it-IT (browser language), --dpr 2 (device pixel ratio)
 //
 // Screenshots: <out>/title-en.png, title-it.png, stage.png,
 // title-continue.png, manual.png, confirm.png. Needs python3 (http.server) and
@@ -21,7 +23,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
 
-const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765' };
+const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length - 1; i++) if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[i + 1];
 const out = resolve(opt.out);
@@ -40,7 +42,7 @@ let failed = false;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed = true; };
 
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 754 }, deviceScaleFactor: 1, locale: 'en-US' });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 754 }, deviceScaleFactor: Number(opt.dpr), locale: opt.locale });
   const page = await ctx.newPage();
   page.on('console', m => { logs.push(`[${m.type()}] ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
@@ -52,7 +54,7 @@ try {
   console.log(`WebGL2 renderer before load: ${gl}`);
 
   const t0 = Date.now();
-  await page.goto(`http://127.0.0.1:${opt.port}/index.html`);
+  await page.goto(`http://127.0.0.1:${opt.port}/${opt.base}index.html`);
   const state = () => page.evaluate(() => window.dpState || null);
   const waitFor = async (pred, what, ms = 60000) => {
     const end = Date.now() + ms;
@@ -75,11 +77,13 @@ try {
 
   let s = await waitFor(x => x.screen === 'Title', 'the title screen', 120000);
   console.log(`title screen after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  check(s.lang === 'en', `language follows the browser (en-US -> ${s.lang})`);
+  const want = opt.locale.slice(0, 2) === 'it' ? 'it' : 'en';
+  check(s.lang === want, `language follows the browser (${opt.locale} -> ${s.lang})`);
   check(!s.buttons.Continue, 'no CONTINUE without a save');
   await sleep(1500);
   await page.screenshot({ path: join(out, 'title-en.png') });
 
+  if (want === 'it') { await click('Lang_en'); await waitFor(x => x.lang === 'en', 'English'); }
   await click('Lang_it');
   s = await waitFor(x => x.lang === 'it' && x.buttons.Lang_it, 'Italian');
   await sleep(800);
