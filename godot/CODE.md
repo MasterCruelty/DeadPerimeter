@@ -254,7 +254,7 @@ variation: the web player copies the whole decoded file each time a
 sound starts.
 
 `godot/audio/sounds.json`: `banks` (file, db, ch, at), `events` (name →
-bank and variation indices: `shot.rifle.out`, `shotx.rifle`,
+its variations as [bank, index]: `shot.rifle.out`, `shotx.rifle`,
 `reload.rifle.2`, `groan.walker`, `chatter.mid.4u`…), `shot` (voice
 gate length per gun), `reload` (layer moments), `loop`, `music`
 (per state and intensity step: `siege.0`…`siege.2b`, `siege.low.N`),

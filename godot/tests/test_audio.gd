@@ -49,12 +49,17 @@ func test_every_event_has_files() -> void:
 	var events: Dictionary = _idx["events"]
 	for name: String in events:
 		var e: Dictionary = events[name]
-		var bank: Dictionary = _idx["banks"].get(e["bank"], {})
-		if not check(not bank.is_empty(), "%s: bank %s" % [name, e["bank"]]):
-			continue
-		check(ResourceLoader.exists("res://audio/" + str(bank["file"])), "%s: %s" % [name, bank["file"]])
-		for v: Variant in e["v"]:
-			check(int(v) < (bank["at"] as Array).size(), "%s: part %s" % [name, v])
+		for bv: Array in e["v"]:
+			var bank: Dictionary = _idx["banks"].get(bv[0], {})
+			if not check(not bank.is_empty(), "%s: bank %s" % [name, bv[0]]):
+				continue
+			check(ResourceLoader.exists("res://audio/" + str(bank["file"])), "%s: %s" % [name, bank["file"]])
+			check(int(bv[1]) < (bank["at"] as Array).size(), "%s: part %s" % [name, bv[1]])
+		# Every variation is a different sound.
+		var seen := {}
+		for bv: Array in e["v"]:
+			seen[str(bv)] = true
+		eq(seen.size(), (e["v"] as Array).size(), name + " variations")
 	for group: String in ["loop", "music", "sting"]:
 		for name: String in _idx[group]:
 			check(ResourceLoader.exists("res://audio/" + str(_idx[group][name]["file"])), "%s %s" % [group, name])

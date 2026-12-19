@@ -470,9 +470,10 @@ func _later(delay: float, ev: String, v: int, pan: float) -> void:
 # Plays variation `v` of `ev` from its bank on a free voice (or the
 # oldest one).
 func _start(ev: String, v: int, pan: float, gain: float = 1.0) -> void:
-	var e: Dictionary = _idx["events"][ev]
-	var bank: Dictionary = _idx["banks"][e["bank"]]
-	var part: Array = bank["at"][int(e["v"][v])]
+	# A variation is [bank, index of the sound in the bank].
+	var bv: Array = _idx["events"][ev]["v"][v]
+	var bank: Dictionary = _idx["banks"][bv[0]]
+	var part: Array = bank["at"][int(bv[1])]
 	var stream := _stream(str(bank["file"]))
 	if stream == null:
 		return

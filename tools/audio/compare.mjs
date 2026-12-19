@@ -97,8 +97,7 @@ await page.addScriptTag({ content: code });
 let bad = 0;
 const f = v => v.toFixed(2);
 for (const [ev, fn, args] of CASES) {
-  const e = index.events[ev], bank = index.banks[e.bank];
-  const ref = e.v.map(i => stats(decode(bank.file, bank.at[i][0], bank.at[i][1]), index.sr));
+  const ref = index.events[ev].v.map(([b, i]) => { const bank = index.banks[b]; return stats(decode(bank.file, bank.at[i][0], bank.at[i][1]), index.sr); });
   const live = [];
   for (let k = 0; k < TAKES; k++) live.push(stats(Float32Array.from(await page.evaluate(([a, b, c]) => window.live(a, b, c), [fn, args, 2.6])), 32000));
   const range = key => [Math.min(...ref.map(r => r[key])), Math.max(...ref.map(r => r[key]))];

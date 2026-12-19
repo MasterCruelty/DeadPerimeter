@@ -3812,1144 +3812,2471 @@
  },
  "events": {
   "shot.pistol.out": {
-   "bank": "shot.pistol.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.pistol.out.0",
+     0
+    ],
+    [
+     "shot.pistol.out.1",
+     0
+    ],
+    [
+     "shot.pistol.out.2",
+     0
+    ],
+    [
+     "shot.pistol.out.3",
+     0
+    ],
+    [
+     "shot.pistol.out.4",
+     0
+    ],
+    [
+     "shot.pistol.out.5",
+     0
+    ],
+    [
+     "shot.pistol.out.6",
+     0
+    ],
+    [
+     "shot.pistol.out.7",
+     0
+    ]
    ]
   },
   "shotx.pistol": {
-   "bank": "shotx.pistol.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shotx.pistol.0",
+     0
+    ],
+    [
+     "shotx.pistol.1",
+     0
+    ],
+    [
+     "shotx.pistol.2",
+     0
+    ],
+    [
+     "shotx.pistol.3",
+     0
+    ],
+    [
+     "shotx.pistol.4",
+     0
+    ],
+    [
+     "shotx.pistol.5",
+     0
+    ],
+    [
+     "shotx.pistol.6",
+     0
+    ],
+    [
+     "shotx.pistol.7",
+     0
+    ]
    ]
   },
   "shot.pistol.in": {
-   "bank": "shot.pistol.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.pistol.in.0",
+     0
+    ],
+    [
+     "shot.pistol.in.1",
+     0
+    ],
+    [
+     "shot.pistol.in.2",
+     0
+    ],
+    [
+     "shot.pistol.in.3",
+     0
+    ],
+    [
+     "shot.pistol.in.4",
+     0
+    ],
+    [
+     "shot.pistol.in.5",
+     0
+    ],
+    [
+     "shot.pistol.in.6",
+     0
+    ],
+    [
+     "shot.pistol.in.7",
+     0
+    ]
    ]
   },
   "shot.revolver.out": {
-   "bank": "shot.revolver.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.revolver.out.0",
+     0
+    ],
+    [
+     "shot.revolver.out.1",
+     0
+    ],
+    [
+     "shot.revolver.out.2",
+     0
+    ],
+    [
+     "shot.revolver.out.3",
+     0
+    ],
+    [
+     "shot.revolver.out.4",
+     0
+    ],
+    [
+     "shot.revolver.out.5",
+     0
+    ]
    ]
   },
   "shot.revolver.in": {
-   "bank": "shot.revolver.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.revolver.in.0",
+     0
+    ],
+    [
+     "shot.revolver.in.1",
+     0
+    ],
+    [
+     "shot.revolver.in.2",
+     0
+    ],
+    [
+     "shot.revolver.in.3",
+     0
+    ],
+    [
+     "shot.revolver.in.4",
+     0
+    ],
+    [
+     "shot.revolver.in.5",
+     0
+    ]
    ]
   },
   "shot.smg.out": {
-   "bank": "shot.smg.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.smg.out.0",
+     0
+    ],
+    [
+     "shot.smg.out.1",
+     0
+    ],
+    [
+     "shot.smg.out.2",
+     0
+    ],
+    [
+     "shot.smg.out.3",
+     0
+    ],
+    [
+     "shot.smg.out.4",
+     0
+    ],
+    [
+     "shot.smg.out.5",
+     0
+    ],
+    [
+     "shot.smg.out.6",
+     0
+    ],
+    [
+     "shot.smg.out.7",
+     0
+    ]
    ]
   },
   "shotx.smg": {
-   "bank": "shotx.smg.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shotx.smg.0",
+     0
+    ],
+    [
+     "shotx.smg.1",
+     0
+    ],
+    [
+     "shotx.smg.2",
+     0
+    ],
+    [
+     "shotx.smg.3",
+     0
+    ],
+    [
+     "shotx.smg.4",
+     0
+    ],
+    [
+     "shotx.smg.5",
+     0
+    ],
+    [
+     "shotx.smg.6",
+     0
+    ],
+    [
+     "shotx.smg.7",
+     0
+    ]
    ]
   },
   "shot.smg.in": {
-   "bank": "shot.smg.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.smg.in.0",
+     0
+    ],
+    [
+     "shot.smg.in.1",
+     0
+    ],
+    [
+     "shot.smg.in.2",
+     0
+    ],
+    [
+     "shot.smg.in.3",
+     0
+    ],
+    [
+     "shot.smg.in.4",
+     0
+    ],
+    [
+     "shot.smg.in.5",
+     0
+    ],
+    [
+     "shot.smg.in.6",
+     0
+    ],
+    [
+     "shot.smg.in.7",
+     0
+    ]
    ]
   },
   "shot.rifle.out": {
-   "bank": "shot.rifle.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.rifle.out.0",
+     0
+    ],
+    [
+     "shot.rifle.out.1",
+     0
+    ],
+    [
+     "shot.rifle.out.2",
+     0
+    ],
+    [
+     "shot.rifle.out.3",
+     0
+    ],
+    [
+     "shot.rifle.out.4",
+     0
+    ],
+    [
+     "shot.rifle.out.5",
+     0
+    ],
+    [
+     "shot.rifle.out.6",
+     0
+    ],
+    [
+     "shot.rifle.out.7",
+     0
+    ]
    ]
   },
   "shot.rifle.in": {
-   "bank": "shot.rifle.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.rifle.in.0",
+     0
+    ],
+    [
+     "shot.rifle.in.1",
+     0
+    ],
+    [
+     "shot.rifle.in.2",
+     0
+    ],
+    [
+     "shot.rifle.in.3",
+     0
+    ],
+    [
+     "shot.rifle.in.4",
+     0
+    ],
+    [
+     "shot.rifle.in.5",
+     0
+    ],
+    [
+     "shot.rifle.in.6",
+     0
+    ],
+    [
+     "shot.rifle.in.7",
+     0
+    ]
    ]
   },
   "shot.ak.out": {
-   "bank": "shot.ak.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.ak.out.0",
+     0
+    ],
+    [
+     "shot.ak.out.1",
+     0
+    ],
+    [
+     "shot.ak.out.2",
+     0
+    ],
+    [
+     "shot.ak.out.3",
+     0
+    ],
+    [
+     "shot.ak.out.4",
+     0
+    ],
+    [
+     "shot.ak.out.5",
+     0
+    ],
+    [
+     "shot.ak.out.6",
+     0
+    ],
+    [
+     "shot.ak.out.7",
+     0
+    ]
    ]
   },
   "shot.ak.in": {
-   "bank": "shot.ak.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.ak.in.0",
+     0
+    ],
+    [
+     "shot.ak.in.1",
+     0
+    ],
+    [
+     "shot.ak.in.2",
+     0
+    ],
+    [
+     "shot.ak.in.3",
+     0
+    ],
+    [
+     "shot.ak.in.4",
+     0
+    ],
+    [
+     "shot.ak.in.5",
+     0
+    ],
+    [
+     "shot.ak.in.6",
+     0
+    ],
+    [
+     "shot.ak.in.7",
+     0
+    ]
    ]
   },
   "shot.mg.out": {
-   "bank": "shot.mg.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.mg.out.0",
+     0
+    ],
+    [
+     "shot.mg.out.1",
+     0
+    ],
+    [
+     "shot.mg.out.2",
+     0
+    ],
+    [
+     "shot.mg.out.3",
+     0
+    ],
+    [
+     "shot.mg.out.4",
+     0
+    ],
+    [
+     "shot.mg.out.5",
+     0
+    ],
+    [
+     "shot.mg.out.6",
+     0
+    ],
+    [
+     "shot.mg.out.7",
+     0
+    ]
    ]
   },
   "shotx.mg": {
-   "bank": "shotx.mg.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shotx.mg.0",
+     0
+    ],
+    [
+     "shotx.mg.1",
+     0
+    ],
+    [
+     "shotx.mg.2",
+     0
+    ],
+    [
+     "shotx.mg.3",
+     0
+    ],
+    [
+     "shotx.mg.4",
+     0
+    ],
+    [
+     "shotx.mg.5",
+     0
+    ],
+    [
+     "shotx.mg.6",
+     0
+    ],
+    [
+     "shotx.mg.7",
+     0
+    ]
    ]
   },
   "shot.shotgun.out": {
-   "bank": "shot.shotgun.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.shotgun.out.0",
+     0
+    ],
+    [
+     "shot.shotgun.out.1",
+     0
+    ],
+    [
+     "shot.shotgun.out.2",
+     0
+    ],
+    [
+     "shot.shotgun.out.3",
+     0
+    ],
+    [
+     "shot.shotgun.out.4",
+     0
+    ],
+    [
+     "shot.shotgun.out.5",
+     0
+    ]
    ]
   },
   "shotx.shotgun": {
-   "bank": "shotx.shotgun.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shotx.shotgun.0",
+     0
+    ],
+    [
+     "shotx.shotgun.1",
+     0
+    ],
+    [
+     "shotx.shotgun.2",
+     0
+    ],
+    [
+     "shotx.shotgun.3",
+     0
+    ],
+    [
+     "shotx.shotgun.4",
+     0
+    ],
+    [
+     "shotx.shotgun.5",
+     0
+    ]
    ]
   },
   "shot.shotgun.in": {
-   "bank": "shot.shotgun.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.shotgun.in.0",
+     0
+    ],
+    [
+     "shot.shotgun.in.1",
+     0
+    ],
+    [
+     "shot.shotgun.in.2",
+     0
+    ],
+    [
+     "shot.shotgun.in.3",
+     0
+    ],
+    [
+     "shot.shotgun.in.4",
+     0
+    ],
+    [
+     "shot.shotgun.in.5",
+     0
+    ]
    ]
   },
   "shot.dbarrel.out": {
-   "bank": "shot.dbarrel.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.dbarrel.out.0",
+     0
+    ],
+    [
+     "shot.dbarrel.out.1",
+     0
+    ],
+    [
+     "shot.dbarrel.out.2",
+     0
+    ],
+    [
+     "shot.dbarrel.out.3",
+     0
+    ],
+    [
+     "shot.dbarrel.out.4",
+     0
+    ],
+    [
+     "shot.dbarrel.out.5",
+     0
+    ]
    ]
   },
   "shot.dbarrel.in": {
-   "bank": "shot.dbarrel.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.dbarrel.in.0",
+     0
+    ],
+    [
+     "shot.dbarrel.in.1",
+     0
+    ],
+    [
+     "shot.dbarrel.in.2",
+     0
+    ],
+    [
+     "shot.dbarrel.in.3",
+     0
+    ],
+    [
+     "shot.dbarrel.in.4",
+     0
+    ],
+    [
+     "shot.dbarrel.in.5",
+     0
+    ]
    ]
   },
   "shot.hunting.out": {
-   "bank": "shot.hunting.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.hunting.out.0",
+     0
+    ],
+    [
+     "shot.hunting.out.1",
+     0
+    ],
+    [
+     "shot.hunting.out.2",
+     0
+    ],
+    [
+     "shot.hunting.out.3",
+     0
+    ],
+    [
+     "shot.hunting.out.4",
+     0
+    ],
+    [
+     "shot.hunting.out.5",
+     0
+    ]
    ]
   },
   "shotx.hunting": {
-   "bank": "shotx.hunting.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shotx.hunting.0",
+     0
+    ],
+    [
+     "shotx.hunting.1",
+     0
+    ],
+    [
+     "shotx.hunting.2",
+     0
+    ],
+    [
+     "shotx.hunting.3",
+     0
+    ],
+    [
+     "shotx.hunting.4",
+     0
+    ],
+    [
+     "shotx.hunting.5",
+     0
+    ]
    ]
   },
   "shot.hunting.in": {
-   "bank": "shot.hunting.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.hunting.in.0",
+     0
+    ],
+    [
+     "shot.hunting.in.1",
+     0
+    ],
+    [
+     "shot.hunting.in.2",
+     0
+    ],
+    [
+     "shot.hunting.in.3",
+     0
+    ],
+    [
+     "shot.hunting.in.4",
+     0
+    ],
+    [
+     "shot.hunting.in.5",
+     0
+    ]
    ]
   },
   "shot.sniper.out": {
-   "bank": "shot.sniper.out.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.sniper.out.0",
+     0
+    ],
+    [
+     "shot.sniper.out.1",
+     0
+    ],
+    [
+     "shot.sniper.out.2",
+     0
+    ],
+    [
+     "shot.sniper.out.3",
+     0
+    ],
+    [
+     "shot.sniper.out.4",
+     0
+    ],
+    [
+     "shot.sniper.out.5",
+     0
+    ]
    ]
   },
   "shotx.sniper": {
-   "bank": "shotx.sniper.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shotx.sniper.0",
+     0
+    ],
+    [
+     "shotx.sniper.1",
+     0
+    ],
+    [
+     "shotx.sniper.2",
+     0
+    ],
+    [
+     "shotx.sniper.3",
+     0
+    ],
+    [
+     "shotx.sniper.4",
+     0
+    ],
+    [
+     "shotx.sniper.5",
+     0
+    ]
    ]
   },
   "shot.sniper.in": {
-   "bank": "shot.sniper.in.0",
    "v": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    [
+     "shot.sniper.in.0",
+     0
+    ],
+    [
+     "shot.sniper.in.1",
+     0
+    ],
+    [
+     "shot.sniper.in.2",
+     0
+    ],
+    [
+     "shot.sniper.in.3",
+     0
+    ],
+    [
+     "shot.sniper.in.4",
+     0
+    ],
+    [
+     "shot.sniper.in.5",
+     0
+    ]
    ]
   },
   "reload.pistol.0": {
-   "bank": "reload.pistol",
    "v": [
-    0,
-    3,
-    6
+    [
+     "reload.pistol",
+     0
+    ],
+    [
+     "reload.pistol",
+     3
+    ],
+    [
+     "reload.pistol",
+     6
+    ]
    ]
   },
   "reload.pistol.1": {
-   "bank": "reload.pistol",
    "v": [
-    1,
-    4,
-    7
+    [
+     "reload.pistol",
+     1
+    ],
+    [
+     "reload.pistol",
+     4
+    ],
+    [
+     "reload.pistol",
+     7
+    ]
    ]
   },
   "reload.pistol.2": {
-   "bank": "reload.pistol",
    "v": [
-    2,
-    5,
-    8
+    [
+     "reload.pistol",
+     2
+    ],
+    [
+     "reload.pistol",
+     5
+    ],
+    [
+     "reload.pistol",
+     8
+    ]
    ]
   },
   "reload.revolver.0": {
-   "bank": "reload.revolver",
    "v": [
-    0,
-    8,
-    16
+    [
+     "reload.revolver",
+     0
+    ],
+    [
+     "reload.revolver",
+     8
+    ],
+    [
+     "reload.revolver",
+     16
+    ]
    ]
   },
   "reload.revolver.1": {
-   "bank": "reload.revolver",
    "v": [
-    1,
-    9,
-    17
+    [
+     "reload.revolver",
+     1
+    ],
+    [
+     "reload.revolver",
+     9
+    ],
+    [
+     "reload.revolver",
+     17
+    ]
    ]
   },
   "reload.revolver.2": {
-   "bank": "reload.revolver",
    "v": [
-    2,
-    10,
-    18
+    [
+     "reload.revolver",
+     2
+    ],
+    [
+     "reload.revolver",
+     10
+    ],
+    [
+     "reload.revolver",
+     18
+    ]
    ]
   },
   "reload.revolver.3": {
-   "bank": "reload.revolver",
    "v": [
-    3,
-    11,
-    19
+    [
+     "reload.revolver",
+     3
+    ],
+    [
+     "reload.revolver",
+     11
+    ],
+    [
+     "reload.revolver",
+     19
+    ]
    ]
   },
   "reload.revolver.4": {
-   "bank": "reload.revolver",
    "v": [
-    4,
-    12,
-    20
+    [
+     "reload.revolver",
+     4
+    ],
+    [
+     "reload.revolver",
+     12
+    ],
+    [
+     "reload.revolver",
+     20
+    ]
    ]
   },
   "reload.revolver.5": {
-   "bank": "reload.revolver",
    "v": [
-    5,
-    13,
-    21
+    [
+     "reload.revolver",
+     5
+    ],
+    [
+     "reload.revolver",
+     13
+    ],
+    [
+     "reload.revolver",
+     21
+    ]
    ]
   },
   "reload.revolver.6": {
-   "bank": "reload.revolver",
    "v": [
-    6,
-    14,
-    22
+    [
+     "reload.revolver",
+     6
+    ],
+    [
+     "reload.revolver",
+     14
+    ],
+    [
+     "reload.revolver",
+     22
+    ]
    ]
   },
   "reload.revolver.7": {
-   "bank": "reload.revolver",
    "v": [
-    7,
-    15,
-    23
+    [
+     "reload.revolver",
+     7
+    ],
+    [
+     "reload.revolver",
+     15
+    ],
+    [
+     "reload.revolver",
+     23
+    ]
    ]
   },
   "reload.shotgun.0": {
-   "bank": "reload.shotgun",
    "v": [
-    0,
-    5,
-    10
+    [
+     "reload.shotgun",
+     0
+    ],
+    [
+     "reload.shotgun",
+     5
+    ],
+    [
+     "reload.shotgun",
+     10
+    ]
    ]
   },
   "reload.shotgun.1": {
-   "bank": "reload.shotgun",
    "v": [
-    1,
-    6,
-    11
+    [
+     "reload.shotgun",
+     1
+    ],
+    [
+     "reload.shotgun",
+     6
+    ],
+    [
+     "reload.shotgun",
+     11
+    ]
    ]
   },
   "reload.shotgun.2": {
-   "bank": "reload.shotgun",
    "v": [
-    2,
-    7,
-    12
+    [
+     "reload.shotgun",
+     2
+    ],
+    [
+     "reload.shotgun",
+     7
+    ],
+    [
+     "reload.shotgun",
+     12
+    ]
    ]
   },
   "reload.shotgun.3": {
-   "bank": "reload.shotgun",
    "v": [
-    3,
-    8,
-    13
+    [
+     "reload.shotgun",
+     3
+    ],
+    [
+     "reload.shotgun",
+     8
+    ],
+    [
+     "reload.shotgun",
+     13
+    ]
    ]
   },
   "reload.shotgun.4": {
-   "bank": "reload.shotgun",
    "v": [
-    4,
-    9,
-    14
+    [
+     "reload.shotgun",
+     4
+    ],
+    [
+     "reload.shotgun",
+     9
+    ],
+    [
+     "reload.shotgun",
+     14
+    ]
    ]
   },
   "reload.break.0": {
-   "bank": "reload.break",
    "v": [
-    0,
-    4,
-    8
+    [
+     "reload.break",
+     0
+    ],
+    [
+     "reload.break",
+     4
+    ],
+    [
+     "reload.break",
+     8
+    ]
    ]
   },
   "reload.break.1": {
-   "bank": "reload.break",
    "v": [
-    1,
-    5,
-    9
+    [
+     "reload.break",
+     1
+    ],
+    [
+     "reload.break",
+     5
+    ],
+    [
+     "reload.break",
+     9
+    ]
    ]
   },
   "reload.break.2": {
-   "bank": "reload.break",
    "v": [
-    2,
-    6,
-    10
+    [
+     "reload.break",
+     2
+    ],
+    [
+     "reload.break",
+     6
+    ],
+    [
+     "reload.break",
+     10
+    ]
    ]
   },
   "reload.break.3": {
-   "bank": "reload.break",
    "v": [
-    3,
-    7,
-    11
+    [
+     "reload.break",
+     3
+    ],
+    [
+     "reload.break",
+     7
+    ],
+    [
+     "reload.break",
+     11
+    ]
    ]
   },
   "reload.bolt.0": {
-   "bank": "reload.bolt",
    "v": [
-    0,
-    3,
-    6
+    [
+     "reload.bolt",
+     0
+    ],
+    [
+     "reload.bolt",
+     3
+    ],
+    [
+     "reload.bolt",
+     6
+    ]
    ]
   },
   "reload.bolt.1": {
-   "bank": "reload.bolt",
    "v": [
-    1,
-    4,
-    7
+    [
+     "reload.bolt",
+     1
+    ],
+    [
+     "reload.bolt",
+     4
+    ],
+    [
+     "reload.bolt",
+     7
+    ]
    ]
   },
   "reload.bolt.2": {
-   "bank": "reload.bolt",
    "v": [
-    2,
-    5,
-    8
+    [
+     "reload.bolt",
+     2
+    ],
+    [
+     "reload.bolt",
+     5
+    ],
+    [
+     "reload.bolt",
+     8
+    ]
    ]
   },
   "reload.rifle.0": {
-   "bank": "reload.rifle",
    "v": [
-    0,
-    3,
-    6
+    [
+     "reload.rifle",
+     0
+    ],
+    [
+     "reload.rifle",
+     3
+    ],
+    [
+     "reload.rifle",
+     6
+    ]
    ]
   },
   "reload.rifle.1": {
-   "bank": "reload.rifle",
    "v": [
-    1,
-    4,
-    7
+    [
+     "reload.rifle",
+     1
+    ],
+    [
+     "reload.rifle",
+     4
+    ],
+    [
+     "reload.rifle",
+     7
+    ]
    ]
   },
   "reload.rifle.2": {
-   "bank": "reload.rifle",
    "v": [
-    2,
-    5,
-    8
+    [
+     "reload.rifle",
+     2
+    ],
+    [
+     "reload.rifle",
+     5
+    ],
+    [
+     "reload.rifle",
+     8
+    ]
    ]
   },
   "shell": {
-   "bank": "shell",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "shell",
+     0
+    ],
+    [
+     "shell",
+     1
+    ],
+    [
+     "shell",
+     2
+    ],
+    [
+     "shell",
+     3
+    ]
    ]
   },
   "hit": {
-   "bank": "hit",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5
+    [
+     "hit",
+     0
+    ],
+    [
+     "hit",
+     1
+    ],
+    [
+     "hit",
+     2
+    ],
+    [
+     "hit",
+     3
+    ],
+    [
+     "hit",
+     4
+    ],
+    [
+     "hit",
+     5
+    ]
    ]
   },
   "zdie.walker": {
-   "bank": "zdie.walker",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "zdie.walker",
+     0
+    ],
+    [
+     "zdie.walker",
+     1
+    ],
+    [
+     "zdie.walker",
+     2
+    ],
+    [
+     "zdie.walker",
+     3
+    ],
+    [
+     "zdie.walker",
+     4
+    ]
    ]
   },
   "zdie.runner": {
-   "bank": "zdie.runner",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "zdie.runner",
+     0
+    ],
+    [
+     "zdie.runner",
+     1
+    ],
+    [
+     "zdie.runner",
+     2
+    ],
+    [
+     "zdie.runner",
+     3
+    ],
+    [
+     "zdie.runner",
+     4
+    ]
    ]
   },
   "zdie.brute": {
-   "bank": "zdie.brute",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "zdie.brute",
+     0
+    ],
+    [
+     "zdie.brute",
+     1
+    ],
+    [
+     "zdie.brute",
+     2
+    ],
+    [
+     "zdie.brute",
+     3
+    ],
+    [
+     "zdie.brute",
+     4
+    ]
    ]
   },
   "zdie.tank": {
-   "bank": "zdie.tank",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "zdie.tank",
+     0
+    ],
+    [
+     "zdie.tank",
+     1
+    ],
+    [
+     "zdie.tank",
+     2
+    ],
+    [
+     "zdie.tank",
+     3
+    ],
+    [
+     "zdie.tank",
+     4
+    ]
    ]
   },
   "zdie.thud": {
-   "bank": "zdie.thud",
    "v": [
-    0,
-    1,
-    2
+    [
+     "zdie.thud",
+     0
+    ],
+    [
+     "zdie.thud",
+     1
+    ],
+    [
+     "zdie.thud",
+     2
+    ]
    ]
   },
   "groan.walker": {
-   "bank": "groan.walker",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9
+    [
+     "groan.walker",
+     0
+    ],
+    [
+     "groan.walker",
+     1
+    ],
+    [
+     "groan.walker",
+     2
+    ],
+    [
+     "groan.walker",
+     3
+    ],
+    [
+     "groan.walker",
+     4
+    ],
+    [
+     "groan.walker",
+     5
+    ],
+    [
+     "groan.walker",
+     6
+    ],
+    [
+     "groan.walker",
+     7
+    ],
+    [
+     "groan.walker",
+     8
+    ],
+    [
+     "groan.walker",
+     9
+    ]
    ]
   },
   "groan.runner": {
-   "bank": "groan.runner",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5
+    [
+     "groan.runner",
+     0
+    ],
+    [
+     "groan.runner",
+     1
+    ],
+    [
+     "groan.runner",
+     2
+    ],
+    [
+     "groan.runner",
+     3
+    ],
+    [
+     "groan.runner",
+     4
+    ],
+    [
+     "groan.runner",
+     5
+    ]
    ]
   },
   "groan.brute": {
-   "bank": "groan.brute",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5
+    [
+     "groan.brute",
+     0
+    ],
+    [
+     "groan.brute",
+     1
+    ],
+    [
+     "groan.brute",
+     2
+    ],
+    [
+     "groan.brute",
+     3
+    ],
+    [
+     "groan.brute",
+     4
+    ],
+    [
+     "groan.brute",
+     5
+    ]
    ]
   },
   "groan.spitter": {
-   "bank": "groan.spitter",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5
+    [
+     "groan.spitter",
+     0
+    ],
+    [
+     "groan.spitter",
+     1
+    ],
+    [
+     "groan.spitter",
+     2
+    ],
+    [
+     "groan.spitter",
+     3
+    ],
+    [
+     "groan.spitter",
+     4
+    ],
+    [
+     "groan.spitter",
+     5
+    ]
    ]
   },
   "zatk": {
-   "bank": "zatk",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5
+    [
+     "zatk",
+     0
+    ],
+    [
+     "zatk",
+     1
+    ],
+    [
+     "zatk",
+     2
+    ],
+    [
+     "zatk",
+     3
+    ],
+    [
+     "zatk",
+     4
+    ],
+    [
+     "zatk",
+     5
+    ]
    ]
   },
   "hdie.0": {
-   "bank": "hdie.0",
    "v": [
-    0,
-    1,
-    2
+    [
+     "hdie.0",
+     0
+    ],
+    [
+     "hdie.0",
+     1
+    ],
+    [
+     "hdie.0",
+     2
+    ]
    ]
   },
   "hshout.0": {
-   "bank": "hshout.0",
    "v": [
-    0,
-    1
+    [
+     "hshout.0",
+     0
+    ],
+    [
+     "hshout.0",
+     1
+    ]
    ]
   },
   "hdie.1": {
-   "bank": "hdie.1",
    "v": [
-    0,
-    1,
-    2
+    [
+     "hdie.1",
+     0
+    ],
+    [
+     "hdie.1",
+     1
+    ],
+    [
+     "hdie.1",
+     2
+    ]
    ]
   },
   "hshout.1": {
-   "bank": "hshout.1",
    "v": [
-    0,
-    1
+    [
+     "hshout.1",
+     0
+    ],
+    [
+     "hshout.1",
+     1
+    ]
    ]
   },
   "hdie.2": {
-   "bank": "hdie.2",
    "v": [
-    0,
-    1,
-    2
+    [
+     "hdie.2",
+     0
+    ],
+    [
+     "hdie.2",
+     1
+    ],
+    [
+     "hdie.2",
+     2
+    ]
    ]
   },
   "hshout.2": {
-   "bank": "hshout.2",
    "v": [
-    0,
-    1
+    [
+     "hshout.2",
+     0
+    ],
+    [
+     "hshout.2",
+     1
+    ]
    ]
   },
   "hdie.3": {
-   "bank": "hdie.3",
    "v": [
-    0,
-    1,
-    2
+    [
+     "hdie.3",
+     0
+    ],
+    [
+     "hdie.3",
+     1
+    ],
+    [
+     "hdie.3",
+     2
+    ]
    ]
   },
   "hshout.3": {
-   "bank": "hshout.3",
    "v": [
-    0,
-    1
+    [
+     "hshout.3",
+     0
+    ],
+    [
+     "hshout.3",
+     1
+    ]
    ]
   },
   "hhurt": {
-   "bank": "hhurt",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5
+    [
+     "hhurt",
+     0
+    ],
+    [
+     "hhurt",
+     1
+    ],
+    [
+     "hhurt",
+     2
+    ],
+    [
+     "hhurt",
+     3
+    ],
+    [
+     "hhurt",
+     4
+    ],
+    [
+     "hhurt",
+     5
+    ]
    ]
   },
   "melee.knife": {
-   "bank": "melee.knife",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7
+    [
+     "melee.knife",
+     0
+    ],
+    [
+     "melee.knife",
+     1
+    ],
+    [
+     "melee.knife",
+     2
+    ],
+    [
+     "melee.knife",
+     3
+    ],
+    [
+     "melee.knife",
+     4
+    ],
+    [
+     "melee.knife",
+     5
+    ],
+    [
+     "melee.knife",
+     6
+    ],
+    [
+     "melee.knife",
+     7
+    ]
    ]
   },
   "swish.knife": {
-   "bank": "swish.knife",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "swish.knife",
+     0
+    ],
+    [
+     "swish.knife",
+     1
+    ],
+    [
+     "swish.knife",
+     2
+    ],
+    [
+     "swish.knife",
+     3
+    ],
+    [
+     "swish.knife",
+     4
+    ]
    ]
   },
   "melee.bat": {
-   "bank": "melee.bat",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7
+    [
+     "melee.bat",
+     0
+    ],
+    [
+     "melee.bat",
+     1
+    ],
+    [
+     "melee.bat",
+     2
+    ],
+    [
+     "melee.bat",
+     3
+    ],
+    [
+     "melee.bat",
+     4
+    ],
+    [
+     "melee.bat",
+     5
+    ],
+    [
+     "melee.bat",
+     6
+    ],
+    [
+     "melee.bat",
+     7
+    ]
    ]
   },
   "swish.bat": {
-   "bank": "swish.bat",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "swish.bat",
+     0
+    ],
+    [
+     "swish.bat",
+     1
+    ],
+    [
+     "swish.bat",
+     2
+    ],
+    [
+     "swish.bat",
+     3
+    ],
+    [
+     "swish.bat",
+     4
+    ]
    ]
   },
   "melee.machete": {
-   "bank": "melee.machete",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7
+    [
+     "melee.machete",
+     0
+    ],
+    [
+     "melee.machete",
+     1
+    ],
+    [
+     "melee.machete",
+     2
+    ],
+    [
+     "melee.machete",
+     3
+    ],
+    [
+     "melee.machete",
+     4
+    ],
+    [
+     "melee.machete",
+     5
+    ],
+    [
+     "melee.machete",
+     6
+    ],
+    [
+     "melee.machete",
+     7
+    ]
    ]
   },
   "swish.machete": {
-   "bank": "swish.machete",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "swish.machete",
+     0
+    ],
+    [
+     "swish.machete",
+     1
+    ],
+    [
+     "swish.machete",
+     2
+    ],
+    [
+     "swish.machete",
+     3
+    ],
+    [
+     "swish.machete",
+     4
+    ]
    ]
   },
   "melee.axe": {
-   "bank": "melee.axe",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7
+    [
+     "melee.axe",
+     0
+    ],
+    [
+     "melee.axe",
+     1
+    ],
+    [
+     "melee.axe",
+     2
+    ],
+    [
+     "melee.axe",
+     3
+    ],
+    [
+     "melee.axe",
+     4
+    ],
+    [
+     "melee.axe",
+     5
+    ],
+    [
+     "melee.axe",
+     6
+    ],
+    [
+     "melee.axe",
+     7
+    ]
    ]
   },
   "swish.axe": {
-   "bank": "swish.axe",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "swish.axe",
+     0
+    ],
+    [
+     "swish.axe",
+     1
+    ],
+    [
+     "swish.axe",
+     2
+    ],
+    [
+     "swish.axe",
+     3
+    ],
+    [
+     "swish.axe",
+     4
+    ]
    ]
   },
   "mbreak.knife": {
-   "bank": "mbreak.knife",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "mbreak.knife",
+     0
+    ],
+    [
+     "mbreak.knife",
+     1
+    ],
+    [
+     "mbreak.knife",
+     2
+    ],
+    [
+     "mbreak.knife",
+     3
+    ]
    ]
   },
   "mbreak.bat": {
-   "bank": "mbreak.bat",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "mbreak.bat",
+     0
+    ],
+    [
+     "mbreak.bat",
+     1
+    ],
+    [
+     "mbreak.bat",
+     2
+    ],
+    [
+     "mbreak.bat",
+     3
+    ]
    ]
   },
   "mbreak.axe": {
-   "bank": "mbreak.axe",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "mbreak.axe",
+     0
+    ],
+    [
+     "mbreak.axe",
+     1
+    ],
+    [
+     "mbreak.axe",
+     2
+    ],
+    [
+     "mbreak.axe",
+     3
+    ]
    ]
   },
   "explosion": {
-   "bank": "explosion",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "explosion",
+     0
+    ],
+    [
+     "explosion",
+     1
+    ],
+    [
+     "explosion",
+     2
+    ],
+    [
+     "explosion",
+     3
+    ]
    ]
   },
   "grenade": {
-   "bank": "grenade",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "grenade",
+     0
+    ],
+    [
+     "grenade",
+     1
+    ],
+    [
+     "grenade",
+     2
+    ],
+    [
+     "grenade",
+     3
+    ]
    ]
   },
   "pin": {
-   "bank": "pin",
    "v": [
-    0,
-    1,
-    2
+    [
+     "pin",
+     0
+    ],
+    [
+     "pin",
+     1
+    ],
+    [
+     "pin",
+     2
+    ]
    ]
   },
   "clink": {
-   "bank": "clink",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "clink",
+     0
+    ],
+    [
+     "clink",
+     1
+    ],
+    [
+     "clink",
+     2
+    ],
+    [
+     "clink",
+     3
+    ]
    ]
   },
   "roll": {
-   "bank": "roll",
    "v": [
-    0,
-    1,
-    2
+    [
+     "roll",
+     0
+    ],
+    [
+     "roll",
+     1
+    ],
+    [
+     "roll",
+     2
+    ]
    ]
   },
   "swap": {
-   "bank": "swap",
    "v": [
-    0,
-    1,
-    2
+    [
+     "swap",
+     0
+    ],
+    [
+     "swap",
+     1
+    ],
+    [
+     "swap",
+     2
+    ]
    ]
   },
   "roar": {
-   "bank": "roar",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "roar",
+     0
+    ],
+    [
+     "roar",
+     1
+    ],
+    [
+     "roar",
+     2
+    ],
+    [
+     "roar",
+     3
+    ]
    ]
   },
   "spit": {
-   "bank": "spit",
    "v": [
-    0
+    [
+     "spit",
+     0
+    ]
    ]
   },
   "pickup": {
-   "bank": "pickup",
    "v": [
-    0
+    [
+     "pickup",
+     0
+    ]
    ]
   },
   "thud": {
-   "bank": "thud",
    "v": [
-    0,
-    1,
-    2
+    [
+     "thud",
+     0
+    ],
+    [
+     "thud",
+     1
+    ],
+    [
+     "thud",
+     2
+    ]
    ]
   },
   "bhit": {
-   "bank": "bhit",
    "v": [
-    0,
-    1,
-    2
+    [
+     "bhit",
+     0
+    ],
+    [
+     "bhit",
+     1
+    ],
+    [
+     "bhit",
+     2
+    ]
    ]
   },
   "wclr": {
-   "bank": "wclr",
    "v": [
-    0
+    [
+     "wclr",
+     0
+    ]
    ]
   },
   "squelch": {
-   "bank": "squelch",
    "v": [
-    0,
-    1,
-    2,
-    3
+    [
+     "squelch",
+     0
+    ],
+    [
+     "squelch",
+     1
+    ],
+    [
+     "squelch",
+     2
+    ],
+    [
+     "squelch",
+     3
+    ]
    ]
   },
   "siren": {
-   "bank": "siren",
    "v": [
-    0
+    [
+     "siren",
+     0
+    ]
    ]
   },
   "scream": {
-   "bank": "scream",
    "v": [
-    0
+    [
+     "scream",
+     0
+    ]
    ]
   },
   "crackle": {
-   "bank": "crackle",
    "v": [
-    0,
-    1,
-    2,
-    3,
-    4
+    [
+     "crackle",
+     0
+    ],
+    [
+     "crackle",
+     1
+    ],
+    [
+     "crackle",
+     2
+    ],
+    [
+     "crackle",
+     3
+    ],
+    [
+     "crackle",
+     4
+    ]
    ]
   },
   "titleSting": {
-   "bank": "titleSting",
    "v": [
-    0
+    [
+     "titleSting",
+     0
+    ]
    ]
   },
   "chatter.low.2": {
-   "bank": "chatter.low",
    "v": [
-    0
+    [
+     "chatter.low",
+     0
+    ]
    ]
   },
   "chatter.low.2u": {
-   "bank": "chatter.low",
    "v": [
-    1
+    [
+     "chatter.low",
+     1
+    ]
    ]
   },
   "chatter.low.3": {
-   "bank": "chatter.low",
    "v": [
-    2
+    [
+     "chatter.low",
+     2
+    ]
    ]
   },
   "chatter.low.3u": {
-   "bank": "chatter.low",
    "v": [
-    3
+    [
+     "chatter.low",
+     3
+    ]
    ]
   },
   "chatter.low.4": {
-   "bank": "chatter.low",
    "v": [
-    4
+    [
+     "chatter.low",
+     4
+    ]
    ]
   },
   "chatter.low.4u": {
-   "bank": "chatter.low",
    "v": [
-    5
+    [
+     "chatter.low",
+     5
+    ]
    ]
   },
   "chatter.low.5": {
-   "bank": "chatter.low",
    "v": [
-    6
+    [
+     "chatter.low",
+     6
+    ]
    ]
   },
   "chatter.low.5u": {
-   "bank": "chatter.low",
    "v": [
-    7
+    [
+     "chatter.low",
+     7
+    ]
    ]
   },
   "chatter.low.6": {
-   "bank": "chatter.low",
    "v": [
-    8
+    [
+     "chatter.low",
+     8
+    ]
    ]
   },
   "chatter.low.6u": {
-   "bank": "chatter.low",
    "v": [
-    9
+    [
+     "chatter.low",
+     9
+    ]
    ]
   },
   "chatter.mid.2": {
-   "bank": "chatter.mid",
    "v": [
-    0
+    [
+     "chatter.mid",
+     0
+    ]
    ]
   },
   "chatter.mid.2u": {
-   "bank": "chatter.mid",
    "v": [
-    1
+    [
+     "chatter.mid",
+     1
+    ]
    ]
   },
   "chatter.mid.3": {
-   "bank": "chatter.mid",
    "v": [
-    2
+    [
+     "chatter.mid",
+     2
+    ]
    ]
   },
   "chatter.mid.3u": {
-   "bank": "chatter.mid",
    "v": [
-    3
+    [
+     "chatter.mid",
+     3
+    ]
    ]
   },
   "chatter.mid.4": {
-   "bank": "chatter.mid",
    "v": [
-    4
+    [
+     "chatter.mid",
+     4
+    ]
    ]
   },
   "chatter.mid.4u": {
-   "bank": "chatter.mid",
    "v": [
-    5
+    [
+     "chatter.mid",
+     5
+    ]
    ]
   },
   "chatter.mid.5": {
-   "bank": "chatter.mid",
    "v": [
-    6
+    [
+     "chatter.mid",
+     6
+    ]
    ]
   },
   "chatter.mid.5u": {
-   "bank": "chatter.mid",
    "v": [
-    7
+    [
+     "chatter.mid",
+     7
+    ]
    ]
   },
   "chatter.mid.6": {
-   "bank": "chatter.mid",
    "v": [
-    8
+    [
+     "chatter.mid",
+     8
+    ]
    ]
   },
   "chatter.mid.6u": {
-   "bank": "chatter.mid",
    "v": [
-    9
+    [
+     "chatter.mid",
+     9
+    ]
    ]
   },
   "chatter.high.2": {
-   "bank": "chatter.high",
    "v": [
-    0
+    [
+     "chatter.high",
+     0
+    ]
    ]
   },
   "chatter.high.2u": {
-   "bank": "chatter.high",
    "v": [
-    1
+    [
+     "chatter.high",
+     1
+    ]
    ]
   },
   "chatter.high.3": {
-   "bank": "chatter.high",
    "v": [
-    2
+    [
+     "chatter.high",
+     2
+    ]
    ]
   },
   "chatter.high.3u": {
-   "bank": "chatter.high",
    "v": [
-    3
+    [
+     "chatter.high",
+     3
+    ]
    ]
   },
   "chatter.high.4": {
-   "bank": "chatter.high",
    "v": [
-    4
+    [
+     "chatter.high",
+     4
+    ]
    ]
   },
   "chatter.high.4u": {
-   "bank": "chatter.high",
    "v": [
-    5
+    [
+     "chatter.high",
+     5
+    ]
    ]
   },
   "chatter.high.5": {
-   "bank": "chatter.high",
    "v": [
-    6
+    [
+     "chatter.high",
+     6
+    ]
    ]
   },
   "chatter.high.5u": {
-   "bank": "chatter.high",
    "v": [
-    7
+    [
+     "chatter.high",
+     7
+    ]
    ]
   },
   "chatter.high.6": {
-   "bank": "chatter.high",
    "v": [
-    8
+    [
+     "chatter.high",
+     8
+    ]
    ]
   },
   "chatter.high.6u": {
-   "bank": "chatter.high",
    "v": [
-    9
+    [
+     "chatter.high",
+     9
+    ]
    ]
   },
   "bedKick": {
-   "bank": "bedKick",
    "v": [
-    0
+    [
+     "bedKick",
+     0
+    ]
    ]
   }
  },

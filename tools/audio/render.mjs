@@ -158,7 +158,7 @@ const banks = {};
 function put(bank, event, chs) {
   const b = banks[bank] || (banks[bank] = { parts: [] });
   b.parts.push(chs);
-  (index.events[event] || (index.events[event] = { bank, v: [] })).v.push(b.parts.length - 1);
+  (index.events[event] || (index.events[event] = { v: [] })).v.push([bank, b.parts.length - 1]);
 }
 function writeBank(name) {
   const { parts } = banks[name];
