@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint src --ext .js,.jsx --report-unused-disable-directives --max-warnings 0",
     "i18n:godot": "node tools/i18n-to-godot.mjs",
+    "data:godot": "node tools/data-to-godot.mjs",
     "test:tools": "node --test tools/i18n-to-godot.test.mjs"
   },
   "dependencies": {

@@ -17,7 +17,14 @@ var _path: String = PATH
 
 
 func _init() -> void:
+	var existed := FileAccess.file_exists(PATH)
 	load_from(PATH)
+	# First run after the React build: carry its language and music over.
+	var imported := ReactImport.import_settings(existed)
+	if not imported.is_empty():
+		lang = imported.get("lang", lang)
+		music = imported.get("music", music)
+		save()
 
 
 ## Reads the settings from `path` (missing file or keys keep the defaults).
