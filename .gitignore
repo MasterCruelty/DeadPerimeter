@@ -22,3 +22,8 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# Godot port: editor cache and local check output
+godot/.godot/
+compare-out/
+smoke-out/

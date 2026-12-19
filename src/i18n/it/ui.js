@@ -351,4 +351,9 @@ export default {
   'Stepped up: {names}': 'Si sono offerti: {names}',
   'Refused: {names}': 'Hanno rifiutato: {names}',
   'Nobody volunteered today.': 'Oggi nessuno si è offerto.',
+
+  // ── Godot build (godot/): screens that exist only there for now ──
+  'THE SIEGE IS BEING REBUILT': "L'ASSEDIO È IN RICOSTRUZIONE",
+  'This build reaches the wall in the next update. Your operation is saved: CONTINUE picks it up from here.': "Questa versione arriva al muro col prossimo aggiornamento. La tua operazione è salvata: CONTINUA la riprende da qui.",
+  '◂ TITLE SCREEN': '◂ SCHERMATA DEL TITOLO',
 };

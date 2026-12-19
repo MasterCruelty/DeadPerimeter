@@ -24,7 +24,7 @@ function initial() {
     const v = localStorage.getItem(KEY);
     if (v && LANGS.some(l => l.id === v)) return v;
   } catch { /* storage blocked */ }
-  const nav = (typeof navigator !== 'undefined' && (navigator.language || '')).toLowerCase();
+  const nav = ((typeof navigator !== 'undefined' && navigator.language) || '').toLowerCase();
   return nav.startsWith('it') ? 'it' : 'en';
 }
 
