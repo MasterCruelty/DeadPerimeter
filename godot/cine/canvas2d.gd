@@ -651,10 +651,12 @@ func _stroke_color() -> Color:
 func _stroke_poly(pts: PackedVector2Array, col: Color, w: float, closed: bool) -> void:
 	var rid := _item()
 	if shadow_blur > 0.0 and shadow_color.a > 0.0:
-		for k: float in [1.0, 0.55]:
+		# Canvas shadowBlur is a Gaussian of sigma blur / 2: two soft
+		# wide strokes read the same at play size.
+		for k: float in [1.2, 0.6]:
 			var sc := shadow_color
-			sc.a *= 0.28 * global_alpha
-			RenderingServer.canvas_item_add_polyline(rid, pts, PackedColorArray([sc]), w + shadow_blur * float(k) * _scale_of(_ctm), true)
+			sc.a *= 0.11 * global_alpha
+			RenderingServer.canvas_item_add_polyline(rid, pts, PackedColorArray([sc]), w + shadow_blur * k * _scale_of(_ctm), true)
 	if not _dash.is_empty():
 		_stroke_dashed(rid, pts, col, w)
 		return
@@ -818,7 +820,7 @@ func fill_text(text: String, x: float, y: float) -> void:
 			for i in steps:
 				var rad := shadow_blur * kk * (1.0 - float(i) / steps)
 				var sc := shadow_color
-				sc.a *= global_alpha * 0.55 / steps
+				sc.a *= global_alpha * 0.45 / steps
 				f.draw_string_outline(rid, pos, s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(rad * 2.0), sc)
 		f.draw_string(rid, pos, s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 		cx += f.get_string_size(s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * _font_px / 64.0

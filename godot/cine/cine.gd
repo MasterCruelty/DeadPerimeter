@@ -44,7 +44,7 @@ var _start_ms: float = 0.0
 var manual_clock: bool = false
 ## on_done runs after the frame (true) or at once (tests).
 var defer_callbacks: bool = true
-var _clock: float = 0.0
+var _clock: float = 100000.0
 ## True when the last frame was drawn to its end (tests).
 var last_frame_ok: bool = false
 
