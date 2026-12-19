@@ -115,6 +115,35 @@ func _ready() -> void:
 	Settings.changed.connect(_on_setting)
 	_apply_settings()
 	_tts_init()
+	_web_test_hook()
+
+
+# Browser check of the web build (tools/audio/web-check.mjs): with
+# ?audiotest in the address, window.dpAudio.play(json) sends sound
+# events and window.dpAudio.state() reports the player. Absent otherwise.
+var _js_cbs: Array[JavaScriptObject] = []
+
+
+func _web_test_hook() -> void:
+	if not OS.has_feature("web") or str(JavaScriptBridge.eval("location.search")).find("audiotest") < 0:
+		return
+	var play_cb := JavaScriptBridge.create_callback(func(args: Array) -> void:
+		var d: Variant = JSON.parse_string(str(args[0]))
+		if d is Array:
+			play_all(d)
+		elif d is Dictionary:
+			play(d))
+	var state_cb := JavaScriptBridge.create_callback(func(_args: Array) -> void:
+		var st := music_debug()
+		st["unlocked"] = unlocked
+		st["live_shots"] = live_shots()
+		st["started"] = started
+		JavaScriptBridge.eval("window.dpAudioState = %s" % JSON.stringify(st)))
+	_js_cbs = [play_cb, state_cb]
+	var o: JavaScriptObject = JavaScriptBridge.create_object("Object")
+	o.set("play", play_cb)
+	o.set("state", state_cb)
+	JavaScriptBridge.get_interface("window").set("dpAudio", o)
 
 
 ## Stops every sound and the music at once.
@@ -453,6 +482,10 @@ func _start(ev: String, v: int, pan: float, gain: float = 1.0) -> void:
 		if _voice_at[i] < _voice_at[best]:
 			best = i
 	var p := _voices[best]
+	# Web sample playback keeps a stolen voice's Web Audio source running
+	# to the end of the bank unless it is stopped first.
+	if p.playing:
+		p.stop()
 	if p.stream != stream:
 		p.stream = stream
 	# The engine's stereo panner (equal power, ±0.8) as the 2D player's
