@@ -25,6 +25,8 @@ func _process(delta: float) -> void:
 	if _hook_t <= 0.0:
 		_hook_t = 0.25
 		WebHooks.publish(get_tree(), screen)
+		# Music follows the screen (music.js stateFor; fed 4 times a second).
+		Audio.set_music("title" if screen is TitleScreen else "none")
 
 
 func _swap(next: Control) -> void:

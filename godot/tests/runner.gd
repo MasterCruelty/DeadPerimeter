@@ -8,13 +8,18 @@ extends SceneTree
 ## CI fails on any. Tests write only under user://tests/.
 
 var _frames := 0
+var _failed := 0
 
 
 func _process(_delta: float) -> bool:
 	_frames += 1
 	if _frames == 2:
 		# Autoloads are in the tree from the first frame, not in _init.
-		quit(_run())
+		_failed = _run()
+		# Sounds the tests started are released over the next frames.
+		(root.get_node("Audio") as Node).call("stop_all")
+	elif _frames == 5:
+		quit(_failed)
 	return false
 
 
