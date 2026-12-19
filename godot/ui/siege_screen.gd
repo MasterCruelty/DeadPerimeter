@@ -433,7 +433,7 @@ class SquadChip:
 		var ammo_s := "%d/%d" % [int(s["ammo"]), int(s["maxAmmo"])]
 		var ammo_w := r.get_string_size(ammo_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
 		var lane_s := "▲" if s.get("onRoof", false) else I18n.t("FMB").substr(int(s["lane"]), 1)
-		var name_w := size.x - x - 3 - (ammo_w + 10 if wide else 0)
+		var name_w: float = size.x - x - 3 - (ammo_w + 10 if wide else 0)
 		draw_string(f, Vector2(x, 10), str(s["name"]), HORIZONTAL_ALIGNMENT_LEFT, name_w, 8, C.dng if dry else Color.WHITE if sel else C.acc)
 		if wide:
 			draw_string(r, Vector2(size.x - 3 - ammo_w - 9, 10), lane_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#7a7a6a"))
@@ -442,7 +442,7 @@ class SquadChip:
 		var st: String = "ROOF" if s.get("onRoof", false) else "MELEE" if s["state"] == "knife" else str(s["state"]).to_upper()
 		var st_s := I18n.t(st)
 		var st_w := r.get_string_size(st_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x if wide else 0.0
-		var bar_w := size.x - 6 - (st_w + 4 if wide else 0)
+		var bar_w: float = size.x - 6 - (st_w + 4 if wide else 0)
 		draw_rect(Rect2(3, 15, bar_w, 3), Color("#1a1a1a"))
 		draw_rect(Rect2(3, 15, bar_w * hp, 3), C.acc if hp > 0.6 else C.wrn if hp > 0.3 else C.dng)
 		if wide:
