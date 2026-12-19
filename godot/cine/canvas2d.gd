@@ -848,6 +848,16 @@ func draw_texture(tex: Texture2D, r: Rect2, modulate: Color = Color.WHITE) -> vo
 	RenderingServer.canvas_item_add_set_transform(rid, Transform2D.IDENTITY)
 
 
+func draw_texture_region(tex: Texture2D, r: Rect2, src: Rect2, modulate: Color = Color.WHITE) -> void:
+	var rid := _item()
+	calls += 1
+	_keep.append(tex)
+	modulate.a *= global_alpha
+	RenderingServer.canvas_item_add_set_transform(rid, _ctm)
+	RenderingServer.canvas_item_add_texture_rect_region(rid, r, tex.get_rid(), src, modulate)
+	RenderingServer.canvas_item_add_set_transform(rid, Transform2D.IDENTITY)
+
+
 ## Draws `painter` (a Callable taking a Canvas2D) once into a retained
 ## item and shows it at the current transform. `key` must name exactly
 ## what the painter draws. Global alpha applies through the item's
