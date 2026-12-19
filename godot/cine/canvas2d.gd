@@ -55,7 +55,10 @@ var font: String = "10px monospace":
 		font = v
 		_parse_font(v)
 
-## Feathered fill edges (see _submit).
+## Feathered fill edges (see _submit): on everything drawn into a
+## retained group, and on curved shapes drawn every frame when the
+## screen has under 1.75 pixels per logical pixel (above that the
+## stair-steps don't show and the feather costs more than it gives).
 var antialias: bool = true
 ## Draw calls issued since begin_frame (stats, tests).
 var calls: int = 0
@@ -64,7 +67,7 @@ var _font_px: float = 10.0
 var _font_bold: bool = false
 var _dash: PackedFloat32Array = PackedFloat32Array()
 var _ctm: Transform2D = Transform2D.IDENTITY
-var _stack: Array[Dictionary] = []
+var _stack: Array[Array] = []
 var _clip: Rect2 = Rect2()
 var _has_clip: bool = false
 
@@ -88,12 +91,16 @@ var _draw_index: int = 0
 var _keep: Array = []   # textures referenced by this frame's draws
 var _owner_groups: bool = true
 var _shown: Array[RID] = []
+# The path is one full ellipse: fill() can show a cached disk instead.
+var _disk_xf: Transform2D
+var _disk_at: int = -1
 var _hair: float = 0.25
 
 static var _materials: Dictionary[String, ShaderMaterial] = {}
-static var _strips: Dictionary[String, ImageTexture] = {}
+static var _strips: Dictionary[int, ImageTexture] = {}
 static var _fonts: Array[Font] = []
 static var _groups: Dictionary[String, Dictionary] = {}
+static var _frame_id: int = 0
 static var _scale_seen: float = 0.0
 
 
@@ -108,6 +115,8 @@ func _init(parent: RID = RID()) -> void:
 
 ## Starts a new frame: everything drawn in the previous one goes.
 func begin_frame() -> void:
+	if _owner_groups:
+		_frame_id += 1
 	if SpriteCache.screen_scale() != _scale_seen:
 		# Text and groups are rasterised for a screen scale.
 		_scale_seen = SpriteCache.screen_scale()
@@ -156,42 +165,39 @@ static func clear_groups() -> void:
 
 
 static func _free_group(g: Dictionary) -> void:
-	var c: Canvas2D = g["ctx"]
-	c.free_items()
-	RenderingServer.free_rid(g["rid"])
+	for c: Canvas2D in g["ctxs"]:
+		c.free_items()
+	for r: RID in g["rids"]:
+		RenderingServer.free_rid(r)
 
 
 # ── State ──────────────────────────────────────────────────────────
 
 func save() -> void:
-	_stack.append({
-		ctm = _ctm, fill = fill_style, stroke = stroke_style, lw = line_width, cap = line_cap,
-		alpha = global_alpha, font = font, align = text_align, base = text_baseline,
-		blur = shadow_blur, scol = shadow_color, comp = global_composite_operation,
-		dash = _dash, doff = line_dash_offset, clip = _clip, has_clip = _has_clip,
-	})
+	_stack.append([_ctm, fill_style, stroke_style, line_width, line_cap, global_alpha, font, text_align, text_baseline,
+		shadow_blur, shadow_color, global_composite_operation, _dash, line_dash_offset, _clip, _has_clip])
 
 
 func restore() -> void:
 	if _stack.is_empty():
 		return
-	var s: Dictionary = _stack.pop_back()
-	_ctm = s["ctm"]
-	fill_style = s["fill"]
-	stroke_style = s["stroke"]
-	line_width = s["lw"]
-	line_cap = s["cap"]
-	global_alpha = s["alpha"]
-	font = s["font"]
-	text_align = s["align"]
-	text_baseline = s["base"]
-	shadow_blur = s["blur"]
-	shadow_color = s["scol"]
-	global_composite_operation = s["comp"]
-	_dash = s["dash"]
-	line_dash_offset = s["doff"]
-	_clip = s["clip"]
-	_has_clip = s["has_clip"]
+	var s: Array = _stack.pop_back()
+	_ctm = s[0]
+	fill_style = s[1]
+	stroke_style = s[2]
+	line_width = s[3]
+	line_cap = s[4]
+	global_alpha = s[5]
+	font = s[6]
+	text_align = s[7]
+	text_baseline = s[8]
+	shadow_blur = s[9]
+	shadow_color = s[10]
+	global_composite_operation = s[11]
+	_dash = s[12]
+	line_dash_offset = s[13]
+	_clip = s[14]
+	_has_clip = s[15]
 
 
 func translate(x: float, y: float) -> void:
@@ -254,6 +260,7 @@ func radial_gradient(x0: float, y0: float, r0: float, x1: float, y1: float, r1: 
 # ── Paths ──────────────────────────────────────────────────────────
 
 func begin_path() -> void:
+	_disk_at = -1
 	_subs.clear()
 	_closed.clear()
 	_convex.clear()
@@ -301,17 +308,35 @@ func _steps(len_dev: float) -> int:
 func quad_to(cx: float, cy: float, x: float, y: float) -> void:
 	if _cur.is_empty():
 		move_to(cx, cy)
-	var p0 := _last()
-	var c := _ctm * Vector2(cx, cy)
-	var p := _ctm * Vector2(x, y)
+	_quad_dev(_last(), _ctm * Vector2(cx, cy), _ctm * Vector2(x, y))
+
+
+## Flattens a quadratic in device space with one native transform:
+## P(t) = p0 + 2(c - p0) t + (p0 - 2c + p) t^2 applied to cached (t, t^2).
+func _quad_dev(p0: Vector2, c: Vector2, p: Vector2) -> void:
 	var n := _steps(p0.distance_to(c) + c.distance_to(p))
-	for i in range(1, n + 1):
-		var t := float(i) / n
-		var u := 1.0 - t
-		_cur.append(p0 * (u * u) + c * (2.0 * u * t) + p * (t * t))
+	_cur.append_array(Transform2D(2.0 * (c - p0), p0 - 2.0 * c + p, p0) * _quad_basis(n))
 	_cur_convex = false
 
 
+static var _qb: Dictionary[int, PackedVector2Array] = {}
+
+
+static func _quad_basis(n: int) -> PackedVector2Array:
+	if _qb.has(n):
+		return _qb[n]
+	var b := PackedVector2Array()
+	b.resize(n)
+	for i in n:
+		var t := float(i + 1) / n
+		b[i] = Vector2(t, t * t)
+	_qb[n] = b
+	return b
+
+
+## Cubic: split in two at t = 0.5, each half drawn as the quadratic
+## that best matches it (an error well under a pixel for the curves
+## the cinematics draw).
 func bezier_to(c1x: float, c1y: float, c2x: float, c2y: float, x: float, y: float) -> void:
 	if _cur.is_empty():
 		move_to(c1x, c1y)
@@ -319,12 +344,14 @@ func bezier_to(c1x: float, c1y: float, c2x: float, c2y: float, x: float, y: floa
 	var c1 := _ctm * Vector2(c1x, c1y)
 	var c2 := _ctm * Vector2(c2x, c2y)
 	var p := _ctm * Vector2(x, y)
-	var n := _steps(p0.distance_to(c1) + c1.distance_to(c2) + c2.distance_to(p))
-	for i in range(1, n + 1):
-		var t := float(i) / n
-		var u := 1.0 - t
-		_cur.append(p0 * (u * u * u) + c1 * (3.0 * u * u * t) + c2 * (3.0 * u * t * t) + p * (t * t * t))
-	_cur_convex = false
+	var m01 := (p0 + c1) * 0.5
+	var m12 := (c1 + c2) * 0.5
+	var m23 := (c2 + p) * 0.5
+	var a := (m01 + m12) * 0.5
+	var b := (m12 + m23) * 0.5
+	var mid := (a + b) * 0.5
+	_quad_dev(p0, (3.0 * (m01 + a) - p0 - mid) * 0.25, mid)
+	_quad_dev(mid, (3.0 * (b + m23) - mid - p) * 0.25, p)
 
 
 func close_path() -> void:
@@ -364,22 +391,48 @@ func ellipse(cx: float, cy: float, rx: float, ry: float, rot: float, a0: float, 
 	var full := absf(sweep) >= TAU - 0.0001
 	var dev_r := maxf(rx, ry) * _scale_of(_ctm)
 	var n := clampi(int(absf(sweep) * sqrt(dev_r * SpriteCache.screen_scale()) * 1.6), 6, 72)
-	var cr := cos(rot)
-	var sr := sin(rot)
 	var fresh := _cur.is_empty()
-	if full and fresh:
-		_flush_sub()
+	# Points come from a cached unit circle (or arc), placed by one
+	# native transform: no per-point script work.
+	var xf := _ctm * Transform2D(rot, Vector2(rx, ry), 0.0, Vector2(cx, cy))
+	if full:
+		n = (n + 3) & ~3   # a few shared circle sizes
+		var unit := _unit_circle(n, a0)
+		if fresh:
+			_flush_sub()
+			_cur = xf * unit
+			_cur_closed = true
+			_cur_convex = true
+			_flush_sub()
+			_disk_xf = xf
+			_disk_at = _subs.size()
+		else:
+			_cur.append_array(xf * unit)
+			_cur.append(xf * Vector2(cos(a0), sin(a0)))
+			_cur_convex = false
+		return
+	var arc_pts := PackedVector2Array()
+	arc_pts.resize(n + 1)
 	for i in range(n + 1):
-		if full and i == n:
-			break
 		var a := a0 + sweep * float(i) / n
-		var lx := cos(a) * rx
-		var ly := sin(a) * ry
-		_cur.append(_ctm * Vector2(cx + lx * cr - ly * sr, cy + lx * sr + ly * cr))
-	_cur_convex = (fresh and (full or absf(sweep) <= PI + 0.001))
-	if full and fresh:
-		_cur_closed = true
-		_flush_sub()
+		arc_pts[i] = Vector2(cos(a), sin(a))
+	_cur.append_array(xf * arc_pts)
+	_cur_convex = fresh and absf(sweep) <= PI + 0.001
+
+
+static var _circles: Dictionary[String, PackedVector2Array] = {}
+
+
+static func _unit_circle(n: int, a0: float) -> PackedVector2Array:
+	var key := "%d|%.4f" % [n, a0]
+	var c: PackedVector2Array = _circles.get(key, PackedVector2Array())
+	if c.is_empty():
+		c.resize(n)
+		for i in n:
+			var a := a0 + TAU * float(i) / n
+			c[i] = Vector2(cos(a), sin(a))
+		_circles[key] = c
+	return c
 
 
 static func _scale_of(m: Transform2D) -> float:
@@ -440,6 +493,15 @@ func clip() -> void:
 
 func fill() -> void:
 	_flush_sub()
+	if _disk_at == 1 and _subs.size() == 1 and fill_style is Color and _owner_groups and not _has_clip \
+			and global_composite_operation == "source-over":
+		# A solid circle or ellipse: one retained, anti-aliased disk,
+		# placed and tinted (no geometry built per frame).
+		var m := _ctm
+		_ctm = _disk_xf * Transform2D(0.0, Vector2(1.0 / DISK_R, 1.0 / DISK_R), 0.0, Vector2.ZERO)
+		group("disk", _paint_disk, fill_style)
+		_ctm = m
+		return
 	for i in _subs.size():
 		var pts := _subs[i]
 		if pts.size() < 3:
@@ -465,7 +527,12 @@ func clear_rect(x: float, y: float, w: float, h: float) -> void:
 	restore()
 
 
+static var _fans: Dictionary[int, PackedInt32Array] = {}
+
+
 static func _fan(n: int) -> PackedInt32Array:
+	if _fans.has(n):
+		return _fans[n]
 	var idx := PackedInt32Array()
 	idx.resize((n - 2) * 3)
 	for i in range(1, n - 1):
@@ -473,6 +540,7 @@ static func _fan(n: int) -> PackedInt32Array:
 		idx[j] = 0
 		idx[j + 1] = i
 		idx[j + 2] = i + 1
+	_fans[n] = idx
 	return idx
 
 
@@ -498,15 +566,16 @@ func _fill_poly(pts: PackedVector2Array, convex: bool) -> void:
 	col.a *= global_alpha
 	if col.a <= 0.0 and grad == null:
 		return
-	if not convex:
-		pts = _dedupe(pts)
-		if pts.size() < 3:
-			return
 	var idx: PackedInt32Array
 	if convex:
 		idx = _fan(pts.size())
 	else:
 		idx = Geometry2D.triangulate_polygon(pts)
+		if idx.is_empty():
+			pts = _dedupe(pts)
+			if pts.size() < 3:
+				return
+			idx = Geometry2D.triangulate_polygon(pts)
 		if idx.is_empty():
 			# Self-intersecting outline: let the clipper untangle it.
 			var parts := Geometry2D.merge_polygons(pts, PackedVector2Array())
@@ -525,7 +594,7 @@ func _submit(pts: PackedVector2Array, idx: PackedInt32Array, col: Color, grad: V
 	calls += 1
 	if grad == null:
 		RenderingServer.canvas_item_add_triangle_array(rid, idx, pts, PackedColorArray([col]))
-		if col.a >= 0.45 and antialias:
+		if col.a >= 0.45 and antialias and (not _owner_groups or (pts.size() > 4 and _hair > 1.0 / 1.75)):
 			# The compatibility renderer has no 2D MSAA: feather the edge
 			# with a hair-thin anti-aliased outline (what Polygon2D does).
 			var ring := pts.duplicate()
@@ -546,20 +615,17 @@ func _submit(pts: PackedVector2Array, idx: PackedInt32Array, col: Color, grad: V
 ## centre in radii — the shader takes its length.
 func _grad_uvs(g: VecCanvas.Grad, pts: PackedVector2Array) -> PackedVector2Array:
 	var inv := _ctm.affine_inverse()
-	var uvs := PackedVector2Array()
-	uvs.resize(pts.size())
 	if not g.radial:
 		var p0 := Vector2(g.p[0], g.p[1])
 		var d := Vector2(g.p[2], g.p[3]) - p0
 		var l2 := maxf(d.length_squared(), 1e-9)
-		for i in pts.size():
-			uvs[i] = Vector2((inv * pts[i] - p0).dot(d) / l2, 1000.0)
-	else:
-		var c := Vector2(g.p[3], g.p[4])
-		var r := maxf(g.p[5], 1e-6)
-		for i in pts.size():
-			uvs[i] = (inv * pts[i] - c) / r
-	return uvs
+		# u = (p - p0) . d / |d|^2, v = 1000 (the shader's marker)
+		var m := Transform2D(Vector2(d.x / l2, 0.0), Vector2(d.y / l2, 0.0), Vector2(-p0.dot(d) / l2, 1000.0))
+		return (m * inv) * pts
+	var c := Vector2(g.p[3], g.p[4])
+	var r := maxf(g.p[5], 1e-6)
+	var mr := Transform2D(0.0, Vector2(1.0 / r, 1.0 / r), 0.0, -c / r)
+	return (mr * inv) * pts
 
 
 ## The colour strip of a gradient (cached by its stops). Radial
@@ -569,9 +635,7 @@ func _strip(g: VecCanvas.Grad) -> ImageTexture:
 	var q := 0.0
 	if g.radial and g.p[5] > 0.0:
 		q = clampf(g.p[2] / g.p[5], 0.0, 0.999)
-	var key := "%.3f" % q
-	for st in g.stops:
-		key += "|%.3f:%s" % [float(st[0]), (st[1] as Color).to_html()]
+	var key := hash([q, g.stops])
 	var tex: ImageTexture = _strips.get(key)
 	if tex != null:
 		return tex
@@ -862,32 +926,54 @@ func draw_texture_region(tex: Texture2D, r: Rect2, src: Rect2, modulate: Color =
 
 ## Draws `painter` (a Callable taking a Canvas2D) once into a retained
 ## item and shows it at the current transform. `key` must name exactly
-## what the painter draws. Global alpha applies through the item's
-## modulate; composite and clip of the group's own drawing are kept.
-func group(key: String, painter: Callable) -> void:
+## what the painter draws. A group shown several times in a frame gets
+## one retained copy per use. Global alpha (times `tint`) applies
+## through the item's modulate; composite and clip inside the group's
+## own drawing are kept.
+func group(key: String, painter: Callable, tint: Color = Color.WHITE) -> void:
 	var g: Dictionary = _groups.get(key, {})
 	if g.is_empty():
-		var rid := RenderingServer.canvas_item_create()
-		var c := Canvas2D.new(rid)
-		c._owner_groups = false
-		c.begin_frame()
-		painter.call(c)
-		c.end_frame()
-		g = {rid = rid, ctx = c}
+		g = {rids = [] as Array[RID], ctxs = [] as Array[Canvas2D], frame = -1, used = 0}
 		if _groups.size() >= MAX_GROUPS:
 			var old: String = _groups.keys()[0]
 			_free_group(_groups[old])
 			_groups.erase(old)
-	else:
-		_groups.erase(key)   # LRU touch
-	_groups[key] = g
-	var r: RID = g["rid"]
+		_groups[key] = g
+	elif g["frame"] != _frame_id:
+		_groups.erase(key)   # LRU touch, once a frame
+		_groups[key] = g
+	if g["frame"] != _frame_id:
+		g["frame"] = _frame_id
+		g["used"] = 0
+	var rids: Array[RID] = g["rids"]
+	var used: int = g["used"]
+	if used >= rids.size():
+		var nr := RenderingServer.canvas_item_create()
+		var c := Canvas2D.new(nr)
+		c._owner_groups = false
+		c.begin_frame()
+		painter.call(c)
+		c.end_frame()
+		rids.append(nr)
+		(g["ctxs"] as Array[Canvas2D]).append(c)
+	var r: RID = rids[used]
+	g["used"] = used + 1
 	_seg = RID()   # what follows goes on top of the group
 	RenderingServer.canvas_item_set_parent(r, _parent)
 	RenderingServer.canvas_item_set_draw_index(r, _draw_index)
 	_draw_index += 1
 	RenderingServer.canvas_item_set_transform(r, _ctm)
-	RenderingServer.canvas_item_set_modulate(r, Color(1, 1, 1, global_alpha))
+	RenderingServer.canvas_item_set_modulate(r, Color(tint, tint.a * global_alpha))
 	RenderingServer.canvas_item_set_visible(r, true)
 	calls += 1
 	_shown.append(r)
+
+
+const DISK_R := 64.0
+
+
+static func _paint_disk(g: Canvas2D) -> void:
+	g.fill_style = Color.WHITE
+	g.begin_path()
+	g.arc(0.0, 0.0, DISK_R, 0.0, TAU)
+	g.fill()

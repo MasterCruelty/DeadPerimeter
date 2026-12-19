@@ -471,39 +471,42 @@ static func d_plumes(ctx: Canvas2D, now: float) -> void:
 	var _t4: Array = CITY_FIRES
 	for k_i: int in len(_t4):
 		var k: float = k_i
-		var f: Variant = _t4[k_i]
+		var f: Dictionary = _t4[k_i]
+		var f_x: float = f["x"]
+		var f_y: float = f["y"]
+		var f_s: float = f["s"]
 		# Fire glow on the rooftop
 		var fl: float = 0.8 + ((0.2 * sin((now / 90.0) + (k * 2.0))) * sin((now / 53.0) + k))
-		var gl: VecCanvas.Grad = ctx.radial_gradient(Js.g(f, "x"), Js.g(f, "y"), 2.0, Js.g(f, "x"), Js.g(f, "y"), 46.0 * Js.g(f, "s"))
+		var gl: VecCanvas.Grad = ctx.radial_gradient(f_x, f_y, 2.0, f_x, f_y, 46.0 * f_s)
 		gl.add_stop(0.0, Canvas2D.rgba(255, 170, 60, 0.75 * fl))
 		gl.add_stop(0.4, Canvas2D.rgba(255, 90, 20, 0.35 * fl))
 		gl.add_stop(1.0, Canvas2D.rgba(255, 60, 0, 0))
 		ctx.fill_style = gl
-		ctx.fill_rect(Js.g(f, "x") - (50.0 * Js.g(f, "s")), Js.g(f, "y") - (50.0 * Js.g(f, "s")), 100.0 * Js.g(f, "s"), 100.0 * Js.g(f, "s"))
+		ctx.fill_rect(f_x - (50.0 * f_s), f_y - (50.0 * f_s), 100.0 * f_s, 100.0 * f_s)
 		# Flame tongues
 		var j: float = 0.0
 		while j < 7.0:
-			var fx: float = Js.g(f, "x") + (((j - 3.0) * 5.0) * Js.g(f, "s"))
-			var h: float = ((12.0 + (10.0 * sin(((now / 70.0) + (j * 1.7)) + k))) + ((3.0 - absf(j - 3.0)) * 5.0)) * Js.g(f, "s")
-			var lean: float = ((sin((now / 160.0) + j) * 3.0) * Js.g(f, "s")) + (h * 0.15)
-			var fg: VecCanvas.Grad = ctx.linear_gradient(0.0, Js.g(f, "y"), 0.0, Js.g(f, "y") - h)
+			var fx: float = f_x + (((j - 3.0) * 5.0) * f_s)
+			var h: float = ((12.0 + (10.0 * sin(((now / 70.0) + (j * 1.7)) + k))) + ((3.0 - absf(j - 3.0)) * 5.0)) * f_s
+			var lean: float = ((sin((now / 160.0) + j) * 3.0) * f_s) + (h * 0.15)
+			var fg: VecCanvas.Grad = ctx.linear_gradient(0.0, f_y, 0.0, f_y - h)
 			fg.add_stop(0.0, Canvas2D.rgba(255, 230, 140, 0.95))
 			fg.add_stop(0.5, Canvas2D.rgba(255, 130, 30, 0.85))
 			fg.add_stop(1.0, Canvas2D.rgba(200, 40, 10, 0))
 			ctx.fill_style = fg
 			ctx.begin_path()
-			ctx.move_to(fx - (4.5 * Js.g(f, "s")), Js.g(f, "y"))
-			ctx.quad_to((fx - (2.0 * Js.g(f, "s"))) + (lean * 0.4), Js.g(f, "y") - (h * 0.6), fx + lean, Js.g(f, "y") - h)
-			ctx.quad_to((fx + (2.0 * Js.g(f, "s"))) + (lean * 0.4), Js.g(f, "y") - (h * 0.5), fx + (4.5 * Js.g(f, "s")), Js.g(f, "y"))
+			ctx.move_to(fx - (4.5 * f_s), f_y)
+			ctx.quad_to((fx - (2.0 * f_s)) + (lean * 0.4), f_y - (h * 0.6), fx + lean, f_y - h)
+			ctx.quad_to((fx + (2.0 * f_s)) + (lean * 0.4), f_y - (h * 0.5), fx + (4.5 * f_s), f_y)
 			ctx.fill()
 			j += 1.0
 		# Smoke column: puffs rising, widening, drifting with the wind
 		var i: float = 0.0
 		while i < 14.0:
 			var t: float = fmod(((now / 5200.0) + (i / 14.0)) + (k * 0.31), 1.0)
-			var y: float = (Js.g(f, "y") - 8.0) - ((t * 230.0) * Js.g(f, "s"))
-			var x: float = (Js.g(f, "x") + ((t * t) * 90.0)) + (sin(((t * 6.0) + k) + i) * 6.0)
-			var rr: float = (8.0 + (t * 34.0)) * Js.g(f, "s")
+			var y: float = (f_y - 8.0) - ((t * 230.0) * f_s)
+			var x: float = (f_x + ((t * t) * 90.0)) + (sin(((t * 6.0) + k) + i) * 6.0)
+			var rr: float = (8.0 + (t * 34.0)) * f_s
 			var a: float = (1.0 - t) * 0.32
 			ctx.fill_style = Canvas2D.rgba(28.0 + ((1.0 - t) * 40.0), 24.0 + ((1.0 - t) * 14.0), 26.0, a)
 			ctx.begin_path()

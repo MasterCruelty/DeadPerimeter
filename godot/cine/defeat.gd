@@ -9,14 +9,26 @@ const GY := float(World.GY)
 const WX := float(World.WX)
 const WORLD_W := float(World.WORLD_W)
 
-static func mk_sold(opts: Dictionary = {}) -> Variant:
-	return {"id": Js.nz(Js.g(opts, "id"), "d"), "name": Js.or_(Js.g(opts, "name"), "X"), "weapon": Js.or_(Js.g(opts, "weapon"), "rifle"), "hp": Js.nz(Js.g(opts, "hp"), 100.0), "maxHp": 100.0, "ammo": Js.nz(Js.g(opts, "ammo"), 30.0), "maxAmmo": 30.0, "state": Js.or_(Js.g(opts, "state"), "idle"), "facing": Js.nz(Js.g(opts, "facing"), 1.0), "civilian": false, "bandit": false, "police": false, "swat": false, "onRoof": false, "onExpedition": false, "walkPhase": Js.nz(Js.g(opts, "walkPhase"), 0.0), "lastShot": Js.nz(Js.g(opts, "lastShot"), 0.0), "reloadStart": 0.0, "shootAt": Js.nz(Js.g(opts, "lastShot"), 0.0), "knifeTimer": 0.0, "hurtTimer": 0.0, "recoil": 0.0, "deadAt": Js.g(opts, "deadAt")}
+static func mk_sold(opts: Dictionary = {}) -> Dictionary:
+	# Only what the actor painters read; opts override the defaults.
+	var s := {id = "d", name = "X", weapon = "rifle", hp = 100.0, maxHp = 100.0, ammo = 30.0, state = "idle", facing = 1.0,
+		walkPhase = 0.0, lastShot = 0.0, reloadStart = 0.0, hurtTimer = 0.0}
+	s.merge(opts, true)
+	s["shootAt"] = s["lastShot"]
+	return s
 
 # stable: the look comes from name + id
-static func mk_zom(opts: Dictionary = {}) -> Variant:
-	var type_: Variant = Js.or_(Js.g(opts, "type"), "walker")
-	var ztp: Variant = Js.or_(Js.at(CineActors.ZTP, type_), CineActors.ZTP["walker"])
-	return {"id": Js.nz(Js.g(opts, "id"), "dz"), "type": type_, "z": ztp, "hp": Js.nz(Js.g(opts, "hp"), Js.g(ztp, "hp")), "maxHp": Js.g(ztp, "hp"), "state": Js.or_(Js.g(opts, "state"), "walk"), "facing": Js.nz(Js.g(opts, "facing"), -1.0), "walkPhase": Js.nz(Js.g(opts, "walkPhase"), (randf() * PI) * 2.0), "atkTimer": 0.0, "hurtTimer": 0.0, "deadAt": Js.nz(Js.g(opts, "deadAt"), 0.0), "activated": true}
+static func mk_zom(opts: Dictionary = {}) -> Dictionary:
+	# Only what the actor painters read; opts override the defaults.
+	var z := {id = "dz", type = "walker", state = "walk", facing = -1.0, deadAt = 0.0}
+	z.merge(opts, true)
+	if not opts.has("walkPhase"):
+		z["walkPhase"] = randf() * TAU
+	var hp: float = (CineActors.ZTP.get(z["type"], CineActors.ZTP["walker"]) as Dictionary)["hp"]
+	z["maxHp"] = hp
+	if not opts.has("hp"):
+		z["hp"] = hp
+	return z
 
 # stable: the outfit is picked from the id
 # Game-over cinematic. Five chained beats that show Fort Omega being

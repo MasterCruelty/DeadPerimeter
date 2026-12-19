@@ -193,9 +193,15 @@ static func actor_kind(a: Dictionary) -> String:
 	return People.actor_kind(a)
 
 
+static var _seeds: Dictionary[String, int] = {}
+
+
 static func look_seed(s: Dictionary) -> int:
 	var id: Variant = Js.nz(Js.nz(s.get("lookId"), s.get("origId")), Js.nz(s.get("id"), 0))
-	return Humanoid.hash_of("%s|%s" % [s.get("name", ""), Canvas2D.s(id)])
+	var k := "%s|%s" % [s.get("name", ""), Canvas2D.s(id)]
+	if not _seeds.has(k):
+		_seeds[k] = Humanoid.hash_of(k)
+	return _seeds[k]
 
 
 # ── Rig helpers ────────────────────────────────────────────────────
@@ -447,14 +453,15 @@ static func _arm_only(look: Dictionary, anim: String, frame: int, fk: Vector2, b
 
 ## Soft contact shadow under a character's feet.
 static func d_contact_shadow(ctx: Canvas2D, x: float, y: float, sc: float = 1.0, w: float = 16.0) -> void:
-	ctx.fill_style = ctx.radial_gradient(x, y, 0.0, x, y, w * sc) \
-		.add_stop(0.0, Canvas2D.rgba(0, 0, 0, 0.55)).add_stop(1.0, Canvas2D.rgba(0, 0, 0, 0))
-	ctx.save()
+	# A retained group per width, placed and scaled.
+	var m := ctx.get_transform()
 	ctx.translate(x, y)
-	ctx.scale(1.0, 0.28)
-	ctx.translate(-x, -y)
-	ctx.fill_rect(x - w * sc, y - w * sc, w * 2.0 * sc, w * 2.0 * sc)
-	ctx.restore()
+	ctx.scale(sc, sc * 0.28)
+	ctx.group("shadow|%d" % int(w), func(g: Canvas2D) -> void:
+		g.fill_style = g.radial_gradient(0.0, 0.0, 0.0, 0.0, 0.0, w) \
+			.add_stop(0.0, Canvas2D.rgba(0, 0, 0, 0.55)).add_stop(1.0, Canvas2D.rgba(0, 0, 0, 0))
+		g.fill_rect(-w, -w, w * 2.0, w * 2.0))
+	ctx.set_transform_matrix(m)
 
 
 ## dSoldier: a soldier on its lane. Returns the muzzle in world space
@@ -525,7 +532,20 @@ static func d_soldier(ctx: Canvas2D, s: Dictionary, now: float, selected: bool =
 
 
 ## Zombie look per type and variant (zombieLook).
+static var _zlook_ids: Dictionary[String, Dictionary] = {}
+
+
 static func zombie_look(type: String, z: Dictionary) -> Dictionary:
+	var idk := "%s|%s|%d" % [type, z.get("id", 0), walker_pool_offset]
+	var hit: Dictionary = _zlook_ids.get(idk, {})
+	if not hit.is_empty():
+		return hit
+	hit = _zombie_look(type, z)
+	_zlook_ids[idk] = hit
+	return hit
+
+
+static func _zombie_look(type: String, z: Dictionary) -> Dictionary:
 	var base: Color = (ZTP.get(type, ZTP["walker"]) as Dictionary)["sc"]
 	var id := str(z.get("id", 0))
 	var v := 0
@@ -870,11 +890,11 @@ static func d_zombie(ctx: Canvas2D, z: Dictionary, now: float) -> void:
 	var x: float = z.get("x", 0.0)
 	var state: String = z.get("state", "walk")
 	d_contact_shadow(ctx, x, ly + 1.0, sc * bulk, 26.0 if state == "dead" else 15.0)
-	ctx.save()
+	var m := ctx.get_transform()
 	ctx.translate(x, ly)
 	ctx.scale(sc * bulk * float(z.get("facing", -1.0)), sc * bulk)
 	draw_zombie_body(ctx, z, now)
-	ctx.restore()
+	ctx.set_transform_matrix(m)
 	if state == "dead":
 		return
 	var hp: float = z.get("hp", 1.0)
@@ -893,14 +913,16 @@ static func d_zombie(ctx: Canvas2D, z: Dictionary, now: float) -> void:
 ## in intro.js / defeat.js). fn: d_soldier or d_zombie. Returns the
 ## soldier's muzzle on screen (Vector2) or null.
 static func sprite_at(fn: Callable, ctx: Canvas2D, entity: Dictionary, screen_x: float, foot_y: float, sc: float, now: float) -> Variant:
-	ctx.save()
+	var m0 := ctx.get_transform()
 	ctx.translate(screen_x, foot_y - World.GY * sc)
 	ctx.scale(sc, sc)
-	var e := entity.duplicate()
+	# The cinematics build their actors every frame: reuse the record
+	# unless it is a constant.
+	var e := entity.duplicate() if entity.is_read_only() else entity
 	e["x"] = 0.0
 	e["lane"] = 0
 	var m: Variant = fn.call(ctx, e, now)
-	ctx.restore()
+	ctx.set_transform_matrix(m0)
 	if m is Vector2:
 		var mv: Vector2 = m
 		return Vector2(screen_x + mv.x * sc, foot_y - World.GY * sc + mv.y * sc)

@@ -58,6 +58,32 @@ func _ready() -> void:
 	_view = CineView.new()
 	_view.cine = self
 	_layer.add_child(_view)
+	_dev_url_hook.call_deferred()
+
+
+## Web build, for checks: ?cine=<name>[&at=<ms>][&wave=..] plays a
+## cinematic on load (from <at> ms in) and publishes the frame rate in
+## window.dpCine. Without the parameter it does nothing.
+func _dev_url_hook() -> void:
+	if not OS.has_feature("web"):
+		return
+	var q := str(JavaScriptBridge.eval("location.search", true))
+	var m := RegEx.create_from_string("[?&]cine=([a-z]+)").search(q)
+	if m == null:
+		return
+	var at := RegEx.create_from_string("[?&]at=([0-9]+)").search(q)
+	var params := {wave = 10, civCount = 4, baseHp = 150, baseMaxHp = 200, reward = {food = 12, medicine = 4, sniperAmmo = 4, materials = 8}}
+	if m.get_string(1) == "extraction":
+		params = CineExtraction.mk({day = 31}, {tier = "gold", survivors = 4, vaccineDelivered = true}, [{name = "Alpha", id = 1}, {name = "Bravo", id = 2}])
+	play(m.get_string(1), params)
+	if at != null:
+		_start_ms -= float(at.get_string(1))
+		_state["startedAt"] = _start_ms
+	_dev_fps = true
+
+
+var _dev_fps: bool = false
+var _dev_t: float = 0.0
 
 
 ## Starts a cinematic (ending any that is playing, which calls its
@@ -123,9 +149,14 @@ func _now_ms() -> float:
 	return _clock if manual_clock else Time.get_ticks_usec() / 1000.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if is_playing() and not manual_clock:
 		_tick()
+	if _dev_fps:
+		_dev_t += delta
+		if _dev_t >= 0.5:
+			_dev_t = 0.0
+			JavaScriptBridge.eval("window.dpCine = {fps: %d, t: %d, name: '%s', calls: %d, cpu: %.1f}" % [Engine.get_frames_per_second(), int(elapsed()), _name, _view.ctx.calls if _view.ctx != null else 0, _dev_render_ms])
 
 
 func _tick() -> void:
@@ -142,7 +173,11 @@ func elapsed() -> float:
 	return _now_ms() - _start_ms if is_playing() else 0.0
 
 
+var _dev_render_ms: float = 0.0
+
+
 func _render() -> void:
+	var u0 := Time.get_ticks_usec()
 	var now := _now_ms()
 	last_frame_ok = false
 	var ctx := _view.ctx
@@ -168,6 +203,7 @@ func _render() -> void:
 		if e is Dictionary:
 			Audio.play(e)
 	q.clear()
+	_dev_render_ms = lerpf(_dev_render_ms, (Time.get_ticks_usec() - u0) / 1000.0, 0.2)
 
 
 ## Fires each scripted line the first time its offset is reached
