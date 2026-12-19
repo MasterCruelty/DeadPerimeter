@@ -217,3 +217,335 @@ static func paint_layers(T: VecCanvas, layers: Array) -> void:
 		T.save()
 		l.paint.call(T)
 		T.restore()
+
+
+# ── Live drawing for the siege (drawSoldierBody, drawHostileBody) ──
+# Body, corpse, gun and melee weapon are cached frames; the arms are
+# drawn live (LivePaint) so they stay locked to a gun that recoils,
+# tilts for a reload or swings a blade, as in the React build. `xf` maps
+# actor space (feet at the origin, facing +x) to the canvas item.
+
+const BOX_DEAD := Rect2(-78, -26, 100, 36)
+const BOX_WPN := Rect2(-17, -11, 60, 22)
+const BOX_MELEE := Rect2(-7, -8, 34, 16)
+const BOX_BAGS := Rect2(-26, -12, 50, 21)
+
+
+static func _extra_of(s: Dictionary) -> Dictionary:
+	var extra := {}
+	if s.get("jacket"):
+		extra["jacket"] = s["jacket"]
+	if s.get("colonel", false):
+		extra["officer"] = true
+	return extra
+
+
+## The look of a soldier-like actor (field, sortie, radio portrait).
+static func soldier_look(s: Dictionary) -> Dictionary:
+	return look_of(actor_kind(s), look_seed(s), _extra_of(s))
+
+
+## A rig rotated by th around the feet and moved by (dx, dy) (corpses).
+static func rotate_geom(G: Humanoid.Rig, th: float, dx: float, dy: float) -> Humanoid.Rig:
+	var xf := Transform2D(th, Vector2(dx, dy))
+	var R := Humanoid.Rig.new()
+	R.d = G.d
+	R.hip = xf * G.hip
+	R.neck = xf * G.neck
+	R.shoulder = xf * G.shoulder
+	R.head_c = xf * G.head_c
+	R.up = G.up.rotated(th)
+	R.head_ang = G.head_ang + th
+	R.lean = G.lean
+	for pair: Array in [[G.leg_f, "f"], [G.leg_b, "b"]]:
+		var L: Humanoid.Leg = pair[0]
+		var n := Humanoid.Leg.new()
+		n.knee = xf * L.knee
+		n.ankle = xf * L.ankle
+		n.shin = L.shin - th
+		if pair[1] == "f":
+			R.leg_f = n
+		else:
+			R.leg_b = n
+	return R
+
+
+static func _rot_arm(a: Humanoid.Arm, th: float, dx: float, dy: float) -> Humanoid.Arm:
+	var xf := Transform2D(th, Vector2(dx, dy))
+	return Humanoid.Arm.of(xf * a.elbow, xf * a.hand)
+
+
+static func corpse_frame(look: Dictionary) -> SpriteCache.Frame:
+	return SpriteCache.frame("hd|" + str(look["key"]), BOX_DEAD, func(T: VecCanvas) -> void:
+		var G0 := Humanoid.rig(Humanoid.corpse_pose())
+		var aF := Humanoid.fk_arm(G0, 2.75, 0.25)
+		var aB := Humanoid.fk_arm(G0, -0.12, 0.15)
+		var G := rotate_geom(G0, -PI / 2.0, 0.0, -8.0)
+		Paint.detail(T, func(g: VecCanvas) -> void:
+			var c := Vector2(-30, -8)
+			g.fill_style = g.radial_gradient(c.x, c.y + 4.0, 1.0, c.x, c.y + 4.0, 22.0) \
+				.add_stop(0.0, Paint.rgba(90, 6, 6, 0.75)).add_stop(1.0, Paint.rgba(60, 4, 4, 0.0))
+			g.begin_path()
+			g.ellipse(c.x, c.y + 5.0, 24.0, 5.0, 0.0, 0.0, TAU)
+			g.fill())
+		Humanoid.paint_arm(T, G, _rot_arm(aB, -PI / 2.0, 0.0, -8.0), look, true)
+		paint_body(T, G, look)
+		Humanoid.paint_arm(T, G, _rot_arm(aF, -PI / 2.0, 0.0, -8.0), look, false))
+
+
+static func body_frame(look: Dictionary, anim: String, frame: int) -> SpriteCache.Frame:
+	var l := body_layer(look, anim, frame)
+	return SpriteCache.frame(l.key, l.box, l.paint)
+
+
+## Gun `w` as a cached frame, drawn at the weapon's origin.
+static func weapon_frame(w: String) -> SpriteCache.Frame:
+	return SpriteCache.frame("w|" + w, BOX_WPN, func(T: VecCanvas) -> void: Weapons.draw(T, w, 0.0), 2.0)
+
+
+## Melee weapon in hand space (pointing +x), cached.
+static func melee_frame(type: String) -> SpriteCache.Frame:
+	return SpriteCache.frame("m|" + type, BOX_MELEE, func(T: VecCanvas) -> void: paint_melee(T, type), 2.0)
+
+
+## paintMelee / paintKnife of people.js at the origin, pointing +x.
+static func paint_melee(T: VecCanvas, type: String) -> void:
+	Paint.detail(T, _melee_paths.bind(type))
+
+
+static func _melee_paths(g: VecCanvas, type: String) -> void:
+		match type:
+			"bat":
+				g.fill_style = Color("#1a1208")
+				g.fill_rect(-4, -1.6, 5, 3.2)
+				g.fill_style = g.linear_gradient(0, -2.5, 0, 2.5).add_stop(0, Color("#c8a070")).add_stop(1, Color("#7a5530"))
+				g.begin_path()
+				g.move_to(0, -1.4)
+				g.line_to(22, -2.8)
+				g.quad_to(25, 0, 22, 2.8)
+				g.line_to(0, 1.4)
+				g.fill()
+			"machete":
+				g.fill_style = Color("#2a1a0c")
+				g.fill_rect(-5, -1.6, 6, 3.2)
+				g.fill_style = g.linear_gradient(0, -2.4, 0, 2).add_stop(0, Color("#e8eaf0")).add_stop(1, Color("#7a7c86"))
+				g.begin_path()
+				g.move_to(1, -1.6)
+				g.line_to(19, -2.6)
+				g.quad_to(23, -1, 21, 1.6)
+				g.line_to(1, 1.4)
+				g.fill()
+			"axe":
+				g.fill_style = Color("#6a4424")
+				g.fill_rect(-4, -1.3, 24, 2.6)
+				g.fill_style = Color("#b02a20")
+				g.begin_path()
+				g.move_to(15, -1.3)
+				g.line_to(22, -6.5)
+				g.quad_to(25, -1, 22, 4.5)
+				g.line_to(15, 1.3)
+				g.fill()
+				g.fill_style = Color("#d8dce4")
+				g.begin_path()
+				g.move_to(22, -6.5)
+				g.quad_to(25, -1, 22, 4.5)
+				g.line_to(21, 4)
+				g.quad_to(23.5, -1, 21, -6)
+				g.fill()
+			_:
+				g.fill_style = Color("#3a1a08")
+				g.fill_rect(-4, -1.4, 5, 2.8)
+				g.fill_style = Color("#7a7a82")
+				g.fill_rect(1, -2, 1.2, 4)
+				g.fill_style = g.linear_gradient(0, -1.5, 0, 1.5).add_stop(0, Color("#e8eaf0")).add_stop(1, Color("#8a8c96"))
+				g.begin_path()
+				g.move_to(2, -1.3)
+				g.line_to(14, -0.4)
+				g.line_to(16, 0.4)
+				g.line_to(2, 1.4)
+				g.fill()
+
+
+static func _death(ci: CanvasItem, look: Dictionary, dead_at: float, now: float, xf: Transform2D) -> void:
+	var dp := minf(1.0, (now - dead_at) / 480.0) if dead_at else 1.0
+	if dp < 1.0:
+		var ease := 1.0 - pow(1.0 - dp, 2.5)
+		LivePaint.blit(ci, body_frame(look, "idle", 0), xf * Transform2D(-ease * PI / 2.0, Vector2.ZERO))
+	else:
+		LivePaint.blit(ci, corpse_frame(look), xf)
+
+
+## drawSoldierBody: returns {anchor, tilt, rcl} for the muzzle flash, or
+## {} when no gun is shown.
+static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Transform2D) -> Dictionary:
+	var look := soldier_look(s)
+	if s.get("state") == "dead":
+		_death(ci, look, float(s.get("deadAt", 0.0)), now, xf)
+		return {}
+	var state: String = s.get("state", "idle")
+	var is_walk := state == "walk"
+	var is_shoot := state == "shoot"
+	var is_rl := state == "reload"
+	var is_knife: bool = state == "knife" or s.get("knifeReady", false)
+	var since_shot := now - float(s.get("shootAt", -1e9) if s.get("shootAt") else -1e9)
+	var aim_k := 1.0 if is_shoot else clampf(1.0 - (since_shot - 1300.0) / 250.0, 0.0, 1.0)
+	var a := {walkPhase = s.get("walkPhase", 0.0), kneel = s.get("kneel", false), _aim = not is_walk and not is_knife and not is_rl and aim_k > 0.5}
+	var am := anim_of(a, now, is_walk)
+	var anim: String = am["anim"]
+	var frame: int = am["frame"]
+	var pose := pose_of(anim, frame)
+	var G := Humanoid.rig(pose)
+	var hurt := minf(1.0, float(s["hurtTimer"]) / 200.0) if float(s.get("hurtTimer", 0.0)) > 0 else 0.0
+	if s.get("unarmed", false):
+		# Rescuable civilians: wave for help, swing arms while walking.
+		var wave := sin(now / 160.0 + float(s.get("walkPhase", 0.0)))
+		var sw: float = pose["swing"]
+		var near := Humanoid.fk_arm(G, sw * 0.55, -0.45) if is_walk else Humanoid.fk_arm(G, 2.75 + wave * 0.25, 0.35)
+		var far := Humanoid.fk_arm(G, -sw * 0.55, -0.45) if is_walk else Humanoid.fk_arm(G, 2.55 - wave * 0.2, 0.3)
+		ci.draw_set_transform_matrix(xf)
+		LivePaint.arm(ci, G, far, look, true)
+		LivePaint.blit(ci, body_frame(look, anim, frame), xf, hurt)
+		ci.draw_set_transform_matrix(xf)
+		LivePaint.arm(ci, G, near, look, false)
+		return {}
+	var w: String = s.get("weapon", "rifle")
+	var D := Humanoid.BODY
+	var is_pistol := Weapons.base_of(w) == "pistol"
+	var rcl := maxf(0.0, 1.0 - (now - float(s.get("shootAt", 0.0))) / 185.0) * 3.0 if is_shoot else 0.0
+	var wrl: float = float(DWeapons.WPN[w]["rl"]) if DWeapons.WPN.has(w) else 1900.0
+	var rlp := minf(1.0, (now - float(s.get("reloadStart", 0.0))) / wrl) if is_rl else 0.0
+	var rl_tilt := 0.0
+	if is_rl:
+		rl_tilt = rlp / 0.2 if rlp < 0.2 else (1.0 - rlp) / 0.15 if rlp > 0.85 else 1.0
+	var tilt := (1.0 - aim_k) * (0.62 if is_pistol else 0.36) + rl_tilt * (0.4 if is_pistol else 0.32)
+	if is_shoot:
+		tilt -= rcl * (0.09 if is_pistol else 0.02)
+	var butt := Weapons.wpt(w, "butt")
+	var pivot: Vector2
+	if is_pistol:
+		var reach := 13.0 - (1.0 - aim_k) * 3.0 - rl_tilt * 4.0
+		pivot = Vector2(G.shoulder.x + reach, G.shoulder.y - 2.0 + (1.0 - aim_k) * 5.0 + rl_tilt * 3.0)
+	else:
+		pivot = Vector2(G.shoulder.x + 1.5 - rl_tilt * 2.0, G.shoulder.y - 2.5 + rl_tilt * 2.0)
+	var c := cos(tilt)
+	var sn := sin(tilt)
+	var to_world := func(p: Vector2) -> Vector2:
+		var x := p.x - butt.x - rcl
+		var y := p.y - butt.y
+		return Vector2(pivot.x + x * c - y * sn, pivot.y + x * sn + y * c)
+	var origin: Vector2 = to_world.call(Vector2.ZERO)
+	var anchor := origin + Vector2(rcl * c, rcl * sn)
+	var far_t: Vector2
+	var near_t: Vector2
+	var knife_ang := 0.0
+	var ws: float = Weapons.WSCALE.get(w, 0.5)
+	if is_knife:
+		var kf := maxf(0.0, 1.0 - (now - float(s.get("shootAt", 0.0))) / 300.0) if state == "knife" else 0.0
+		near_t = Vector2(G.shoulder.x + 9 + kf * 9, G.shoulder.y + 9 - kf * 5)
+		far_t = Vector2(G.shoulder.x + 6, G.shoulder.y + 13)
+		var heavy := DWeapons.melee_of(s) != "knife"
+		knife_ang = -1.25 + kf * 1.6 if heavy else -0.5 + kf * 0.5
+	else:
+		far_t = to_world.call(Weapons.wpt(w, "grip"))
+		var fore := Weapons.wpt(w, "fore")
+		if w == "shotgun" and since_shot > 120 and since_shot < 520:
+			fore.x -= sin(((since_shot - 120.0) / 400.0) * PI) * 5.0
+		near_t = to_world.call(fore)
+		if is_rl and rlp > 0.22 and rlp < 0.82:
+			var k := (rlp - 0.22) / 0.6
+			var well: Vector2 = to_world.call(Weapons.wpt(w, "grip") if is_pistol else Vector2(16, 12) * ws)
+			var pouch := Vector2(G.hip.x + 7, G.hip.y - 5)
+			var t := k * 2.0 if k < 0.5 else (1.0 - k) * 2.0
+			near_t = well + (pouch - well) * t
+	var far_arm := Humanoid.ik(G.shoulder + Vector2(-1.5, 0.5), far_t, D["upper"], D["fore"], 1.0)
+	var near_arm := Humanoid.ik(G.shoulder + Vector2(1.0, 1.0), near_t, D["upper"], D["fore"], 1.0)
+	LivePaint.blit(ci, body_frame(look, anim, frame), xf, hurt)
+	ci.draw_set_transform_matrix(xf)
+	LivePaint.arm(ci, G, far_arm, look, true)
+	if not is_knife:
+		LivePaint.blit(ci, weapon_frame(w), xf * Transform2D(tilt, anchor) * Transform2D(0.0, Vector2(-rcl, 0.0)))
+		if is_rl and rlp > 0.25 and rlp < 0.55:
+			var drop := (rlp - 0.25) / 0.3 * 28.0
+			var spin := (rlp - 0.25) * 6.0
+			var m0: Vector2 = to_world.call(Vector2(16, 12) * ws)
+			ci.draw_set_transform_matrix(xf * Transform2D(spin, m0 + Vector2(0, drop)))
+			ci.draw_rect(Rect2(-1.6, -3.5, 3.2, 7), Color("#252018"))
+			ci.draw_rect(Rect2(-1.2, -3, 2.4, 1.4), Color("#3a3028"))
+	ci.draw_set_transform_matrix(xf)
+	LivePaint.arm(ci, G, near_arm, look, false)
+	if is_knife:
+		LivePaint.blit(ci, melee_frame(DWeapons.melee_of(s)), xf * Transform2D(knife_ang, near_arm.hand))
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	return {anchor = anchor, tilt = tilt, rcl = rcl}
+
+
+## drawHostileBody: knifemen, gunmen and Compact raiders.
+static func draw_hostile_body(ci: CanvasItem, h: Dictionary, now: float, xf: Transform2D) -> void:
+	var seed := Humanoid.hash_of("h%d" % int(h["id"]))
+	var kind := "gunman" if h["type"] == "gunman" else "knifeman"
+	var meta: Dictionary = DHumans.HTP[h["type"]]
+	var look: Dictionary
+	if h.get("compact", false):
+		look = look_of("guard", seed, {officer = true} if h.get("colonel", false) else {})
+	else:
+		look = look_of(kind, seed, {color = meta["color"], cap = meta["cap"]})
+	if h["state"] == "dead":
+		_death(ci, look, float(h.get("deadAt", 0.0)), now, xf)
+		return
+	var moving: bool = h["state"] == "walk"
+	var am := anim_of({walkPhase = h.get("walkPhase", 0.0)}, now * 1.06, moving)
+	var pose := pose_of(am["anim"], am["frame"])
+	var G := Humanoid.rig(pose)
+	var hurt := minf(1.0, float(h["hurtTimer"]) / 200.0) if float(h.get("hurtTimer", 0.0)) > 0 else 0.0
+	var swing: float = pose["swing"] if moving else 0.0
+	var D := Humanoid.BODY
+	var body := body_frame(look, am["anim"], am["frame"])
+	if kind == "gunman":
+		var aiming: bool = h["state"] == "attack"
+		var last := float(h.get("lastShot", 0.0))
+		var kick := maxf(0.0, 1.0 - (now - last) / 160.0) * 3.0 if aiming and last else 0.0
+		var near := Humanoid.ik(G.shoulder, G.shoulder + Vector2(17 - kick, 1 - kick), D["upper"], D["fore"], 1.0) if aiming \
+			else Humanoid.fk_arm(G, 0.35 + swing * 0.3, -0.5)
+		var far := Humanoid.fk_arm(G, -swing * 0.4, -0.3)
+		ci.draw_set_transform_matrix(xf)
+		LivePaint.arm(ci, G, far, look, true)
+		LivePaint.blit(ci, body, xf, hurt)
+		var grip := Weapons.wpt("pistol", "grip")
+		var gun_xf := xf * Transform2D(0.0, near.hand - grip) * Transform2D(-kick * 0.05 if aiming else 0.9, Vector2.ZERO)
+		LivePaint.blit(ci, weapon_frame("pistol"), gun_xf)
+		ci.draw_set_transform_matrix(xf)
+		LivePaint.arm(ci, G, near, look, false)
+		if last and now - last < 90:
+			var fa := 1.0 - (now - last) / 90.0
+			var mz := Weapons.wpt("pistol", "muzzle")
+			Fx.glow(ci, near.hand - grip + mz, 11.0, Fx.FLASH, Color(1, 1, 1, fa))
+	else:
+		var atk: bool = h["state"] == "attack"
+		var kf := maxf(0.0, sin(now / 140.0)) if atk else 0.0
+		var near2 := Humanoid.ik(G.shoulder, G.shoulder + Vector2(9 + kf * 10, 7 - kf * 6), D["upper"], D["fore"], 1.0) if atk \
+			else Humanoid.fk_arm(G, 0.5 + swing * 0.35, -0.9)
+		var far2 := Humanoid.fk_arm(G, -swing * 0.5 + 0.2, -0.6)
+		ci.draw_set_transform_matrix(xf)
+		LivePaint.arm(ci, G, far2, look, true)
+		LivePaint.blit(ci, body, xf, hurt)
+		ci.draw_set_transform_matrix(xf)
+		LivePaint.arm(ci, G, near2, look, false)
+		LivePaint.blit(ci, melee_frame("knife"), xf * Transform2D(-0.3 + kf * 0.4 if atk else 1.2, near2.hand))
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Sandbags in front of the kneeling rooftop sniper (cached).
+static func bags_frame() -> SpriteCache.Frame:
+	return SpriteCache.frame("bags", BOX_BAGS, func(T: VecCanvas) -> void:
+		for b: Array in [[-12, 2, 12, 5, 0.0, "#5a4830"], [9, 2, 13, 5, 0.1, "#54442c"], [-2, -5, 12, 5, -0.1, "#625034"]]:
+			var x: float = b[0]
+			var y: float = b[1]
+			T.fill_style = Paint.rgba(8, 8, 6, 0.9)
+			T.begin_path()
+			T.ellipse(x, y, float(b[2]) + 1, float(b[3]) + 1, b[4], 0, TAU)
+			T.fill()
+			T.fill_style = T.linear_gradient(0, y - float(b[3]), 0, y + float(b[3])) \
+				.add_stop(0, Color("#8a7448")).add_stop(0.5, Color(b[5])).add_stop(1, Color("#2e2414"))
+			T.begin_path()
+			T.ellipse(x, y, b[2], b[3], b[4], 0, TAU)
+			T.fill(), 2.0)
