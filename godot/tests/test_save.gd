@@ -26,13 +26,17 @@ func test_round_trip() -> void:
 	game.state["kills"] = 140
 	game.state["resources"]["ammo"] = 77
 	game.state["soldiers"][2]["state"] = "dead"
-	var want: Dictionary = game.state.duplicate(true)
+	var want: Dictionary = GameScript.snapshot(game.state)
 	check(game.save_game(), "saved")
 	check(game.has_save(), "save exists")
 	var other: Node = GameScript.new()
 	other.save_path = PATH
 	check(other.load_game(), "loaded")
-	eq(other.state, want, "state")
+	var got: Dictionary = GameScript.snapshot(other.state)
+	for k: String in ["savedAt", "playMs"]:
+		got.erase(k)
+		want.erase(k)
+	eq(JSON.parse_string(JSON.stringify(got)), JSON.parse_string(JSON.stringify(want)), "state")
 	eq(typeof(other.state["wave"]), TYPE_INT, "numbers come back as ints")
 	other.free()
 

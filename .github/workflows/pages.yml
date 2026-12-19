@@ -45,6 +45,8 @@ jobs:
         run: |
           node tools/i18n-to-godot.mjs --check
           node --test tools/i18n-to-godot.test.mjs
+      - name: Check the Godot data tables match src/data
+        run: node tools/data-to-godot.mjs --check
 
       # The engine and only the web templates are cached (the full
       # templates archive is ~1.3 GB and is downloaded on a cache miss only).
