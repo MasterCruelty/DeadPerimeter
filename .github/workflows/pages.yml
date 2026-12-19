@@ -46,6 +46,11 @@ jobs:
           node tools/i18n-to-godot.mjs --check
           node --test tools/i18n-to-godot.test.mjs
 
+      # The sound files are rendered locally (tools/audio/render.mjs needs
+      # Chromium) and committed: check they are indexed and tag-free.
+      - name: Check the Godot sound files
+        run: node --test tools/audio/ogg.test.mjs
+
       # The engine and only the web templates are cached (the full
       # templates archive is ~1.3 GB and is downloaded on a cache miss only).
       - name: Cache Godot

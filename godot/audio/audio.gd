@@ -530,7 +530,7 @@ func _loop_start(name: String, level: float, tc: float) -> void:
 	var l: Dictionary = _idx["loop"].get(name, {})
 	if l.is_empty():
 		return
-	var f := _fader(str(l["file"]), float(l["db"]), "SFX", true)
+	var f := _fader(str(l["file"]), float(l["db"]), "SFX", true, 0.0, float(l.get("loop_offset", 0.0)))
 	f.target = level
 	f.tc = tc
 	_loops[name] = f
@@ -550,7 +550,9 @@ func _loop_stop(name: String, tc: float) -> void:
 var _dying: Array[Fader] = []
 
 
-func _fader(file: String, db: float, bus: String, loop: bool, from: float = 0.0) -> Fader:
+# `loop_offset`: where the loop restarts (the files start with a short
+# lead of the loop's end, see tools/audio/render.mjs); 0 for one-shots.
+func _fader(file: String, db: float, bus: String, loop: bool, from: float = 0.0, loop_offset: float = 0.0) -> Fader:
 	var f := Fader.new()
 	f.p = AudioStreamPlayer.new()
 	f.p.bus = bus
@@ -561,11 +563,12 @@ func _fader(file: String, db: float, bus: String, loop: bool, from: float = 0.0)
 	var s := load("res://audio/" + file) as AudioStream
 	if s is AudioStreamOggVorbis:
 		(s as AudioStreamOggVorbis).loop = loop
+		(s as AudioStreamOggVorbis).loop_offset = loop_offset
 	f.p.stream = s
 	f.db = db
 	f.p.volume_db = -80.0
 	add_child(f.p)
-	f.p.play(from)
+	f.p.play(from + loop_offset)
 	return f
 
 
@@ -676,11 +679,13 @@ func _music_level(state: String) -> void:
 		var old: Fader = _music.back()
 		var old_m: Dictionary = _idx["music"].get(old.key, {})
 		if not old_m.is_empty():
-			from = fmod(old.p.get_playback_position() / float(old_m["len"]), 1.0) * float(m["len"])
+			var pos := old.p.get_playback_position() - float(old_m.get("loop_offset", 0.0))
+			var old_len := float(old_m["len"]) - float(old_m.get("loop_offset", 0.0))
+			from = fposmod(pos / old_len, 1.0) * (float(m["len"]) - float(m.get("loop_offset", 0.0)))
 		tc_in = 0.4
 		_music_fade_all(0.4)
 	_music_key = key
-	var f := _fader(str(m["file"]), float(m["db"]), "Music", true, from)
+	var f := _fader(str(m["file"]), float(m["db"]), "Music", true, from, float(m.get("loop_offset", 0.0)))
 	f.key = key
 	f.target = 1.0
 	f.tc = tc_in
@@ -697,7 +702,7 @@ func _set_low(on: bool, lvl: int = 0) -> void:
 		_low = null
 	if on and _low == null:
 		var m: Dictionary = _idx["music"][key]
-		_low = _fader(str(m["file"]), float(m["db"]), "Music", true)
+		_low = _fader(str(m["file"]), float(m["db"]), "Music", true, 0.0, float(m.get("loop_offset", 0.0)))
 		_low.key = key
 		_low.target = 1.0
 		_low.tc = 1.2
@@ -969,7 +974,7 @@ func _hiss_on(level: float) -> void:
 	var l: Dictionary = _idx["loop"].get("static", {})
 	if l.is_empty():
 		return
-	_hiss = _fader(str(l["file"]), float(l["db"]), "SFX", true)
+	_hiss = _fader(str(l["file"]), float(l["db"]), "SFX", true, 0.0, float(l.get("loop_offset", 0.0)))
 	_hiss.target = level / 0.045
 	_hiss.tc = 0.015
 

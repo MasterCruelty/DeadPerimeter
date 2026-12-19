@@ -117,6 +117,18 @@ function loopOf(ch, a, len, x, law) {
   return out;
 }
 
+// A loop as written to disk: the loop's last LEAD samples go first and
+// the player loops back to `loop_offset` (just past them). The encoder
+// is least exact at the edges of a stream; this way only the end edge
+// meets the seam, and the start of the loop is decoded mid-stream.
+const LEAD = 4096;
+function loopFile(loop, file, q) {
+  const out = new Float32Array(LEAD + loop.length);
+  out.set(loop.subarray(loop.length - LEAD), 0);
+  out.set(loop, LEAD);
+  return { ...encode([out], file, q), loop_offset: +(LEAD / SR).toFixed(6) };
+}
+
 // ── Main ─────────────────────────────────────────────────────────
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
 const launch = { args: ['--autoplay-policy=no-user-gesture-required'] };
@@ -218,7 +230,7 @@ for (const [name, l] of Object.entries(LOOPS)) {
   const chs = await sfx({ seed: hash(`loop.${name}`), sr: SR, len: T0 + l.settle + l.len + 0.1, t0: T0, off: l.off, calls: [{ fn: l.fn, args: l.args }] });
   const ch = chs[0].map((v, i) => (v + chs[1][i]) / 2);
   const f = `sfx/loop_${name}.ogg`;
-  const e = encode([loopOf(ch, T0 + l.settle, l.len, 0.3, l.xf)], f, Q_SFX);
+  const e = loopFile(loopOf(ch, T0 + l.settle, l.len, 0.3, l.xf), f, Q_SFX);
   index.loop[name] = strip({ file: f, ...e });
   log(`loop.${name}`, [e]);
 }
@@ -252,7 +264,7 @@ for (const [name, m] of Object.entries(MUSIC)) {
   if (!want(`music.${name}`)) continue;
   const { ch, a, len, bpm } = await musicLoop(name, m);
   const f = `music/${name.replace(/\./g, '_')}.ogg`;
-  const e = encode([loopOf(ch, a, len, Math.min(0.4, 7.5 / bpm), 'power')], f, Q_MUSIC);
+  const e = loopFile(loopOf(ch, a, len, Math.min(0.4, 7.5 / bpm), 'power'), f, Q_MUSIC);
   index.music[name] = { ...strip({ file: f, ...e }), I: m.I, boss: !!m.boss, bpm: +bpm.toFixed(2) };
   log(`music.${name}`, [e]);
 }
@@ -264,7 +276,7 @@ for (const [name, base] of Object.entries(LOW)) {
   // A sustained tone: loop on a whole number of its periods.
   const f0 = 440 * Math.pow(2, (38 + 13 - 69) / 12), len = Math.round(4 * f0) / f0;
   const f = `music/${name.replace(/\./g, '_')}.ogg`;
-  const e = encode([loopOf(diff, hi.a, len, 0.2, 'linear')], f, Q_MUSIC);
+  const e = loopFile(loopOf(diff, hi.a, len, 0.2, 'linear'), f, Q_MUSIC);
   index.music[name] = strip({ file: f, ...e });
   log(`music.${name}`, [e]);
 }

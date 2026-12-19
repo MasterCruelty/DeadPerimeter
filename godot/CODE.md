@@ -7,6 +7,7 @@ extends this file.
 
 1. Layout · 2. Screen and resolution · 3. Core services · 4. Drawing
 5. Screens · 6. Tests and tools · 7. Web build · 8. Porting rules · 9. Stages
+10. Audio
 
 ---
 
@@ -24,7 +25,8 @@ godot/
 ├── ui/                  style.gd, icons.gd, title_screen.gd, stage_screen.gd, …
 ├── scenes/              main.tscn / main.gd (screen switcher)
 ├── sim/                 simulation (siege, sorties…) — stage 2+
-├── audio/               synthesized sound and music files — stage 6
+├── audio/               audio.gd (autoload Audio), sounds.json, sfx/ and music/ (Ogg,
+│                        rendered by tools/audio/render.mjs — do not edit)
 ├── tests/               in-house runner + test_*.gd
 ├── tools/               dev scripts run with -s (not exported)
 ├── web/shell.html       HTML page around the web build
@@ -157,6 +159,9 @@ so pop-up blockers allow it), the system browser elsewhere.
 - `tools/web-smoke.mjs` — browser smoke test of the exported build. It
   reads `window.dpState` (`core/web_hooks.gd`: current screen, language,
   button centres), which is how it finds what to click on the canvas.
+- `tools/audio/` — the sound files and their checks (§10).
+- `godot/tools/pan_check.gd` — plays a sound centred, left and right for
+  a Movie Maker recording (`--write-movie out.avi`, under xvfb-run).
 
 ## 7. Web build
 
@@ -166,7 +171,8 @@ which GitHub Pages can't send), no GDExtension, Compatibility renderer
 (`web/shell.html`: CRT-style loading screen, errors shown in place).
 `tools/export-web.sh` exports headless, removes the engine's splash
 picture and strips text chunks from the exported icons. `.json` files
-are exported through the preset's include filter (`i18n/*.json`);
+are exported through the preset's include filter (`i18n/*.json`,
+`audio/*.json`);
 `tests/` and `tools/` are excluded.
 
 CI (`.github/workflows/pages.yml`): React lint + build as before, then
@@ -175,7 +181,7 @@ by version), the Godot tests, the export into `dist/godot/`, and one
 Pages artifact with both builds.
 
 Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
-≈1 MB, `index.js` 0.3 MB.
+≈6 MB (4.6 MB of it sound), `index.js` 0.3 MB.
 
 ## 8. Porting rules
 
@@ -186,7 +192,8 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
   and a row in `README.md`.
 - No per-frame vector drawing: cache frames (`SpriteCache`), quantise
   what animates continuously, and say so in the module header.
-- Strip metadata from generated PNG / WAV files before committing.
+- Strip metadata from generated PNG / WAV / Ogg files before committing
+  (`tools/audio/ogg.mjs` does it for the sound files).
 
 ## 9. Stages
 
@@ -197,6 +204,118 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
 3. Command center (management panels).
 4. City map and sorties (depth band, rooms, floors / stairs, moves).
 5. Survivors, the Compact, quests, radio, cinematics, finale, reports.
-6. Audio (synthesized at build time into files, with variations; radio
-   voices through `DisplayServer.tts_speak`) and parity; then the Godot
-   build replaces the React one at the site root.
+6. ✅ Audio (synthesized at build time into files, with variations;
+   radio voices through `DisplayServer.tts_speak`, §10). Then parity,
+   and the Godot build replaces the React one at the site root.
+
+## 10. Audio
+
+The React build synthesizes every sound live with Web Audio
+(`src/audio/AudioEngine.js`, `music.js`). Doing that in GDScript, on the
+web's single thread, is out of the question, so the **same code renders
+the sounds at build time** and the Godot build plays the files.
+
+**Rendering** (`tools/audio/render.mjs`, `npm run audio:render`, ~90 s):
+bundles `tools/audio/page.js` with the React audio modules (esbuild; a
+plugin exports music.js's private `Music` class), runs it in headless
+Chromium (Playwright) and drives the engine on an `OfflineAudioContext`
+at 32 kHz. Each sound is a call to the engine method the React
+`processSounds` makes (`shot`, `melee`, `groan`…), made at 0.256 s on a
+fresh engine with a seeded `Math.random`, rendered before the master
+limiter; `setTimeout` callbacks (the explosion's crackle) run on the
+offline clock. Variations differ by seed, as successive calls differ in
+the game. Tricks that keep the React code untouched:
+
+- gunshots: the report (gate forced to "no extras") and the extras
+  (receiver clatter, pump, bolt cycle) as *full shot − report* with the
+  same seed — the graph is linear, so the difference is exact; heavy
+  fire then drops the extras as `_shotGate` does;
+- reloads: one 20 s reload, cut at the moments its layers start
+  (`RELOADS` in `jobs.mjs`: seconds + fraction of the reload time); the
+  player starts layer *i* at `at + fraction × dur`, so any reload time
+  sounds as in React;
+- the siege's low-wall voice: track with − track without `low`;
+- loops (heli, wind, radio static, city hum, the music-off drum bed and
+  every music track): steady state, cut to whole periods of their LFOs
+  and tones (music: whole bars from a 4-bar chord boundary, seed chosen
+  so the chord before the end is the one before the start), the last
+  0.2–0.4 s cross-faded into what preceded the start. On disk a loop
+  starts with 4096 samples of its own end; `loop_offset` skips them, so
+  only one stream edge (where Vorbis is least exact) meets the seam.
+
+Encoding: peak-normalised to −1 dBFS (the gain is `db` in the index),
+ffmpeg libvorbis (effects q2, music q0, mono unless the sound is
+stereo: only gunshot tails are), then `tools/audio/ogg.mjs` rewrites the
+comment header with an empty vendor string and no tags and gives the
+stream a fixed serial. Short sounds share a file (*bank*: the
+variations of one sound back to back, 60 ms apart; `at` = [start, len]),
+since a Vorbis file spends ~3.5 KB on headers. Gunshots get one file per
+variation: the web player copies the whole decoded file each time a
+sound starts.
+
+`godot/audio/sounds.json`: `banks` (file, db, ch, at), `events` (name →
+bank and variation indices: `shot.rifle.out`, `shotx.rifle`,
+`reload.rifle.2`, `groan.walker`, `chatter.mid.4u`…), `shot` (voice
+gate length per gun), `reload` (layer moments), `loop`, `music`
+(per state and intensity step: `siege.0`…`siege.2b`, `siege.low.N`),
+`sting` (victory, defeat). Total 4.6 MB: 238 effect files, 19 music.
+
+Checks: `node tools/audio/render.mjs --check` renders again into a temp
+folder and compares the decoded sound with the committed files (two
+renders differ by float rounding — Chromium sums a node's inputs in no
+fixed order — so it compares signal to difference, ≥ 25 dB);
+`node tools/audio/compare.mjs` plays sounds live through the React
+engine on a running AudioContext and checks their length and spectral
+centroid against the files; `tools/audio/ogg.test.mjs` (CI) checks every
+file is indexed, tag-free and valid. Rendering is not in CI (needs
+Chromium); the files are committed.
+
+**Player** (`audio/audio.gd`, autoload `Audio`):
+
+- `play(e)` / `play_all(q)`: every React soundQ event kind (§ the list in
+  `tests/test_audio.gd`). Throttles and limits as AudioEngine: gunshot
+  gate (same gun within 16 ms once, extras only up to 8 live, nothing
+  past 16), hit 85 ms, groans 0.65–1.15 s apart, two deaths per 90 ms
+  (then a thud), melee three per 70 ms, clink 60 ms, roar 0.6 s,
+  zombie attack 140 ms, shout 0.9 s, hurt 0.22 s. A random variation,
+  never the same twice running. 32 voices (oldest stolen).
+- Pan: `(x − listener_x) × listener_zoom / 450`, ×0.8 as the engine's
+  panner. Web sample playback has no bus effects, so effects play on
+  `AudioStreamPlayer2D`s placed against the autoload's own
+  `AudioListener2D` (`panning_strength` cancels the project's 2D pan
+  strength) and levelled so the louder side matches the engine's
+  equal-power panner (checked with `tools/pan_check.gd`).
+- Loops: `heliStart/Stop`, `windStart/Stop`, `staticStart/Stop`,
+  `cityHum/cityHumStop` fade with the engine's time constants;
+  `bed(on)` is `startBg/stopBg` (only while MUSIC is off).
+- `set_music(state, intensity, flags)`: call ~4×/s like tickMusic; the
+  intensity is smoothed the same way (×0.3 up, ×0.06 down) and picks a
+  step with a little hysteresis (siege 0.3 / 0.7, sortie 0.22 / 0.65,
+  finale 0.53); `flags.boss` switches to the boss version, `flags.low`
+  fades in the low-wall voice. A new state fades in from the top (0.7 s)
+  while the old fades out (0.45 s); a new step cross-fades at the same
+  point of the phrase. Victory: the sting, then the title theme at
+  6.5 s. Music and loops use *stream* playback (mixed by the engine):
+  the web's sample playback loops by restarting a source, which leaves
+  a seam. `audio/driver/output_latency.web` is 100 ms to ride out slow
+  frames.
+- `duck(on)`: music to 0.32 under a radio voice (12 s at most);
+  `pause(on)`: everything to 0.18 (the pause menu).
+- `speak(line, params, who)`: `DisplayServer.tts_speak` (Web Speech on
+  the web; `audio/general/text_to_speech` is on) with radioVoice.js's
+  rules: the line in the game language when the device has a voice for
+  it, else the English line; natural voices first, novelty voices out,
+  female for Reyes and Voss, a steady voice per speaker; pitch from the
+  speaker; click + hiss around it, music ducked. No voice, or no start
+  within 3 s: the procedural chatter (after two failures, chatter only).
+- Settings: SOUND off mutes the master bus and stops speech; MUSIC off
+  stops the music (and lets the drum bed play in a siege).
+- Unlock: nothing plays before the first click, key or touch on the web
+  (`unlocked`); the click also primes speech.
+
+`tools/audio/web-check.mjs` checks the exported build in Chromium: no
+sound before a click, sound at the output after it, the music in the
+engine mixer, a four-second burst of automatic fire within the gunshot
+gate and the 32-voice pool, frame times quiet vs burst, every kind
+without console errors. It uses `window.dpAudio`, which exists only with
+`?audiotest` in the address.

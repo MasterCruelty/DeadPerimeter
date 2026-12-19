@@ -5120,31 +5120,36 @@
    "file": "sfx/loop_heli.ogg",
    "db": -15.7,
    "ch": 1,
-   "len": 3
+   "len": 3.128,
+   "loop_offset": 0.128
   },
   "wind": {
    "file": "sfx/loop_wind.ogg",
    "db": -26.97,
    "ch": 1,
-   "len": 5.556
+   "len": 5.684,
+   "loop_offset": 0.128
   },
   "static": {
    "file": "sfx/loop_static.ogg",
    "db": -29.86,
    "ch": 1,
-   "len": 5.714
+   "len": 5.842,
+   "loop_offset": 0.128
   },
   "cityHum": {
    "file": "sfx/loop_cityHum.ogg",
    "db": -26.14,
    "ch": 1,
-   "len": 2
+   "len": 2.128,
+   "loop_offset": 0.128
   },
   "bed": {
    "file": "sfx/loop_bed.ogg",
    "db": -19.47,
    "ch": 1,
-   "len": 5
+   "len": 5.128,
+   "loop_offset": 0.128
   }
  },
  "music": {
@@ -5152,7 +5157,8 @@
    "file": "music/title.ogg",
    "db": -21,
    "ch": 1,
-   "len": 60,
+   "len": 60.128,
+   "loop_offset": 0.128,
    "I": 0,
    "boss": false,
    "bpm": 64
@@ -5161,7 +5167,8 @@
    "file": "music/command.ogg",
    "db": -20.91,
    "ch": 1,
-   "len": 51.429,
+   "len": 51.557,
+   "loop_offset": 0.128,
    "I": 0,
    "boss": false,
    "bpm": 56
@@ -5170,7 +5177,8 @@
    "file": "music/siege_0.ogg",
    "db": -16.97,
    "ch": 1,
-   "len": 33.028,
+   "len": 33.156,
+   "loop_offset": 0.128,
    "I": 0.1,
    "boss": false,
    "bpm": 87.2
@@ -5179,7 +5187,8 @@
    "file": "music/siege_1.ogg",
    "db": -16.32,
    "ch": 1,
-   "len": 28.8,
+   "len": 28.928,
+   "loop_offset": 0.128,
    "I": 0.5,
    "boss": false,
    "bpm": 100
@@ -5188,7 +5197,8 @@
    "file": "music/siege_2.ogg",
    "db": -14.98,
    "ch": 1,
-   "len": 25.532,
+   "len": 25.66,
+   "loop_offset": 0.128,
    "I": 0.9,
    "boss": false,
    "bpm": 112.8
@@ -5197,7 +5207,8 @@
    "file": "music/siege_0b.ogg",
    "db": -16.33,
    "ch": 1,
-   "len": 33.028,
+   "len": 33.156,
+   "loop_offset": 0.128,
    "I": 0.1,
    "boss": true,
    "bpm": 87.2
@@ -5206,7 +5217,8 @@
    "file": "music/siege_1b.ogg",
    "db": -15.7,
    "ch": 1,
-   "len": 28.8,
+   "len": 28.928,
+   "loop_offset": 0.128,
    "I": 0.5,
    "boss": true,
    "bpm": 100
@@ -5215,7 +5227,8 @@
    "file": "music/siege_2b.ogg",
    "db": -14.9,
    "ch": 1,
-   "len": 25.532,
+   "len": 25.66,
+   "loop_offset": 0.128,
    "I": 0.9,
    "boss": true,
    "bpm": 112.8
@@ -5224,7 +5237,8 @@
    "file": "music/sortie_0.ogg",
    "db": -21.82,
    "ch": 1,
-   "len": 49.655,
+   "len": 49.783,
+   "loop_offset": 0.128,
    "I": 0,
    "boss": false,
    "bpm": 58
@@ -5233,7 +5247,8 @@
    "file": "music/sortie_1.ogg",
    "db": -17.56,
    "ch": 1,
-   "len": 39.291,
+   "len": 39.419,
+   "loop_offset": 0.128,
    "I": 0.45,
    "boss": false,
    "bpm": 73.3
@@ -5242,7 +5257,8 @@
    "file": "music/sortie_2.ogg",
    "db": -16.4,
    "ch": 1,
-   "len": 33.142,
+   "len": 33.27,
+   "loop_offset": 0.128,
    "I": 0.85,
    "boss": false,
    "bpm": 86.9
@@ -5251,7 +5267,8 @@
    "file": "music/finale_0.ogg",
    "db": -16.71,
    "ch": 1,
-   "len": 38.209,
+   "len": 38.337,
+   "loop_offset": 0.128,
    "I": 0.25,
    "boss": false,
    "bpm": 100.5
@@ -5260,7 +5277,8 @@
    "file": "music/finale_1.ogg",
    "db": -15.94,
    "ch": 1,
-   "len": 34.783,
+   "len": 34.911,
+   "loop_offset": 0.128,
    "I": 0.8,
    "boss": false,
    "bpm": 110.4
@@ -5269,19 +5287,22 @@
    "file": "music/siege_low_0.ogg",
    "db": -38.72,
    "ch": 1,
-   "len": 3.998
+   "len": 4.126,
+   "loop_offset": 0.128
   },
   "siege.low.1": {
    "file": "music/siege_low_1.ogg",
    "db": -37.96,
    "ch": 1,
-   "len": 3.998
+   "len": 4.126,
+   "loop_offset": 0.128
   },
   "siege.low.2": {
    "file": "music/siege_low_2.ogg",
    "db": -37.47,
    "ch": 1,
-   "len": 3.998
+   "len": 4.126,
+   "loop_offset": 0.128
   }
  },
  "sting": {
