@@ -1,0 +1,57 @@
+class_name Prewarm
+## Spreads the rasterising of the siege's cached frames over idle frame
+## time (zombiePrewarm of the React build, extended to everything the
+## siege draws): the backdrop layers, the fort, barricades, guns, the
+## squad's poses and the day's zombies. Screens call run() every frame
+## with a time budget; the command center queues the next wave's needs
+## so the first seconds of the wave don't stutter.
+
+static var _jobs: Array[Callable] = []
+
+
+static func pending() -> int:
+	return _jobs.size()
+
+
+static func clear() -> void:
+	_jobs.clear()
+
+
+## Runs queued jobs for up to `budget_ms` (at least one job when any).
+static func run(budget_ms: float) -> void:
+	if _jobs.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	while not _jobs.is_empty():
+		var j: Callable = _jobs.pop_front()
+		j.call()
+		if (Time.get_ticks_usec() - t0) / 1000.0 >= budget_ms:
+			break
+
+
+## Everything the next wave of `gs` will draw.
+static func queue_siege(gs: Dictionary) -> void:
+	for id: String in ["sky", "far", "mid", "ground"]:
+		_jobs.append(Background.layer.bind(id))
+	for st in 3:
+		_jobs.append(Base.frame.bind(st))
+		_jobs.append(SiegeFx.barricade_frame.bind(st))
+	for w: String in Weapons.WSCALE:
+		_jobs.append(People.weapon_frame.bind(w))
+	for m: String in ["knife", "bat", "machete", "axe"]:
+		_jobs.append(People.melee_frame.bind(m))
+	_jobs.append(People.bags_frame)
+	_jobs.append(SiegeFx.crate_frame)
+	_jobs.append(SiegeFx.chute_frame)
+	for s: Dictionary in gs["soldiers"]:
+		if s["state"] == "dead":
+			continue
+		var look := People.soldier_look(s)
+		var anims := [["kneel", People.IDLE_FRAMES]] if s.get("onRoof", false) else [["idle", People.IDLE_FRAMES], ["aim", People.IDLE_FRAMES], ["walk", People.WALK_FRAMES]]
+		for a: Array in anims:
+			for f in int(a[1]):
+				_jobs.append(People.body_frame.bind(look, a[0], f))
+		_jobs.append(People.corpse_frame.bind(look))
+	if DHumans.is_human_wave_number(int(gs["wave"])):
+		return
+	_jobs.append_array(Zombies.prewarm_jobs(int(gs.get("day", 1))))

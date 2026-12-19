@@ -1145,3 +1145,39 @@ static func screen_to_world(gs: Dictionary, p: Vector2) -> Vector2:
 static func view_xform(gs: Dictionary) -> Transform2D:
 	var z := zoom_of(gs)
 	return Transform2D(Vector2(z, 0), Vector2(0, z), Vector2(-float(gs.get("cameraX", 0.0)) * z, World.ZOOM_FY * (1.0 - z)))
+
+
+## Composition of the upcoming wave for the command-center intel line
+## (waveIntel): {human, boss (name or ""), parts: [[count, label], ...]}.
+static func wave_intel(n: int, mod: Variant = null) -> Dictionary:
+	if DHumans.is_human_wave_number(n):
+		var q := Ent.mk_human_wave(n)
+		var g := q.filter(func(x: Dictionary) -> bool: return x["type"] == "gunman").size()
+		return {human = true, boss = "", parts = [[q.size() - g, "knifemen"], [g, "gunmen"]]}
+	var q2 := Ent.mk_wave(n, mod).filter(func(x: Dictionary) -> bool: return not x.get("boss", false))
+	var c := func(t: String) -> int: return q2.filter(func(x: Dictionary) -> bool: return x["type"] == t).size()
+	return {human = false, boss = DWaveMods.boss_name(n) if DWaveMods.is_boss_wave(n, int(DDifficulty.BALANCE["maxWaves"])) else "",
+		parts = [[c.call("walker"), "walkers"], [c.call("runner"), "runners"], [c.call("spitter"), "spitters"], [c.call("tank"), "tanks"], [c.call("brute"), "brutes"]]}
+
+
+## After the transmission cinematic of `wave` (finishTransmission): mark
+## it done, deliver Command's supply drop, clear pendingTransmission.
+static func finish_transmission(gs: Dictionary, wave: int) -> void:
+	if not (gs.get("transmissionsDone") is Array):
+		gs["transmissionsDone"] = []
+	if not (gs["transmissionsDone"] as Array).has(wave):
+		gs["transmissionsDone"].append(wave)
+		var data: Dictionary = DTransmissions.TRANSMISSIONS.get(str(wave), {})
+		var drop: Dictionary = data.get("supplyDrop", {})
+		if not drop.is_empty():
+			var r := _res(gs)
+			var breakdown := {}
+			for k: String in ["ammo", "food", "medicine", "materials", "sniperAmmo", "turretAmmo"]:
+				if not drop.get(k):
+					continue
+				var before := int(r.get(k, 0))
+				var after := mini(99 if k == "sniperAmmo" else 999, before + int(drop[k]))
+				r[k] = after
+				breakdown[k] = after - before
+			gs["lastSupplyDrop"] = {wave = wave, breakdown = breakdown}
+	gs["pendingTransmission"] = null

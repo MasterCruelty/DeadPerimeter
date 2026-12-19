@@ -6,7 +6,7 @@ class_name IconsSiege
 
 const EMOJI := {
 	"🔫": "gun", "🎯": "target", "🟠": "belt", "🔧": "wrench", "💊": "pills", "📦": "crate",
-	"🧍": "person", "📻": "radio", "🔪": "knife", "🔍": "zoom", "⭐": "star", "⏸": "pause",
+	"🧍": "person", "📻": "radio", "🔪": "knife", "🔍": "zoom", "⭐": "star", "⏸": "pause", "🪵": "log", "🛠": "tools", "🌫": "fog", "🌑": "moon", "🏃": "runner", "🛡": "shield",
 }
 
 
@@ -24,6 +24,12 @@ static func painter(id: String) -> Callable:
 		"zoom": return _zoom
 		"star": return _star
 		"pause": return _pause
+		"log": return _log
+		"fog": return _fog
+		"moon": return _moon
+		"runner": return _runner
+		"shield": return _shield
+		"tools": return _tools
 	return Callable()
 
 
@@ -229,3 +235,84 @@ static func _pause(T: VecCanvas, w: float, h: float) -> void:
 	T.fill_style = C.acc
 	T.fill_rect(3.5, 2.5, 3.2, 11)
 	T.fill_rect(9.3, 2.5, 3.2, 11)
+
+
+static func _log(T: VecCanvas, w: float, h: float) -> void:
+	T.scale(w / 16.0, h / 16.0)
+	T.fill_style = T.linear_gradient(0, 5, 0, 12).add_stop(0, Color("#a07040")).add_stop(1, Color("#5a3a1c"))
+	T.fill_rect(2, 5, 11, 7)
+	T.fill_style = Color("#d8b080")
+	T.begin_path()
+	T.ellipse(13, 8.5, 2.2, 3.5, 0, 0, TAU)
+	T.fill()
+	T.stroke_style = Color("#8a6030")
+	T.line_width = 0.6
+	T.begin_path()
+	T.ellipse(13, 8.5, 1.1, 1.8, 0, 0, TAU)
+	T.stroke()
+
+
+static func _tools(T: VecCanvas, w: float, h: float) -> void:
+	_wrench(T, w, h)
+	T.save()
+	T.translate(8, 8)
+	T.rotate(PI / 4)
+	T.fill_style = Color("#6a4a2a")
+	T.fill_rect(-1.1, -1, 2.2, 7.5)
+	T.fill_style = Color("#a8b0b8")
+	T.fill_rect(-3.5, -6.5, 7, 3)
+	T.restore()
+
+
+static func _fog(T: VecCanvas, w: float, h: float) -> void:
+	T.scale(w / 16.0, h / 16.0)
+	T.stroke_style = Color("#c8d0d4")
+	T.line_width = 1.6
+	T.line_cap = "round"
+	for row: Array in [[3.5, 2.0, 13.0], [7.5, 4.0, 14.5], [11.5, 1.5, 12.0]]:
+		T.begin_path()
+		T.move_to(row[1], row[0])
+		T.line_to(row[2], row[0])
+		T.stroke()
+
+
+static func _moon(T: VecCanvas, w: float, h: float) -> void:
+	T.scale(w / 16.0, h / 16.0)
+	T.fill_style = T.radial_gradient(6.5, 6.0, 1.0, 8, 8, 7).add_stop(0, Color("#4a5068")).add_stop(1, Color("#1a1e2c"))
+	T.begin_path()
+	T.arc(8, 8, 6.8, 0, TAU)
+	T.fill()
+	T.stroke_style = Color("#8098d0")
+	T.line_width = 0.8
+	T.stroke()
+
+
+static func _runner(T: VecCanvas, w: float, h: float) -> void:
+	T.scale(w / 16.0, h / 16.0)
+	T.fill_style = Color("#e8a848")
+	T.begin_path()
+	T.arc(10, 2.8, 2, 0, TAU)
+	T.fill()
+	T.stroke_style = Color("#e8a848")
+	T.line_width = 2
+	T.line_cap = "round"
+	for seg: Array in [[9, 5, 7, 10], [7, 10, 10, 14.5], [7, 10, 3, 13], [8.6, 6, 12.5, 8], [8.6, 6, 4.5, 7]]:
+		T.begin_path()
+		T.move_to(seg[0], seg[1])
+		T.line_to(seg[2], seg[3])
+		T.stroke()
+
+
+static func _shield(T: VecCanvas, w: float, h: float) -> void:
+	T.scale(w / 16.0, h / 16.0)
+	T.fill_style = T.linear_gradient(0, 1, 0, 15).add_stop(0, Color("#9aa4b0")).add_stop(1, Color("#4a5260"))
+	T.begin_path()
+	T.move_to(8, 1)
+	T.line_to(14, 3)
+	T.quad_to(14, 11, 8, 15)
+	T.quad_to(2, 11, 2, 3)
+	T.close_path()
+	T.fill()
+	T.stroke_style = Color("#e06a48")
+	T.line_width = 1
+	T.stroke()

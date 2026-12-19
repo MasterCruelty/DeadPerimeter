@@ -40,15 +40,61 @@ func show_title() -> void:
 	t.begin_requested.connect(func() -> void:
 		Game.new_game()
 		Game.save_game()
-		show_stage())
+		Cine.play("intro", {}, show_command))
 	t.continue_requested.connect(func() -> void:
 		if Game.load_game():
-			show_stage())
+			show_command())
 	_swap(t)
 
 
-func show_stage() -> void:
-	var s := StageScreen.new()
-	s.name = "Stage"
-	s.back_requested.connect(show_title)
+## Between waves. The real command center (stage 3) replaces CommandStub
+## with the same three requests.
+func show_command() -> void:
+	var gs := Game.state
+	if gs.get("pendingTransmission") != null:
+		var wave := int(gs["pendingTransmission"])
+		Cine.play("transmission", {wave = wave, data = DTransmissions.TRANSMISSIONS.get(str(wave), {})}, func() -> void:
+			Siege.finish_transmission(Game.state, wave)
+			Game.save_game()
+			show_command())
+		return
+	var c := CommandStub.new()
+	c.deploy_requested.connect(start_wave)
+	c.build_requested.connect(show_placement)
+	c.title_requested.connect(show_title)
+	_swap(c)
+
+
+## DEPLOY: the wave starts on the current run.
+func start_wave() -> void:
+	Siege.start_wave(Game.state)
+	var s := SiegeScreen.new(Game.state)
+	s.ended.connect(_on_siege_ended)
 	_swap(s)
+
+
+func show_placement(kind: String) -> void:
+	if not SiegeScreen.can_build(Game.state, kind):
+		return
+	var s := SiegeScreen.new(Game.state, kind)
+	s.placement_done.connect(func(built: bool) -> void:
+		if built:
+			Game.save_game()
+		show_command())
+	_swap(s)
+
+
+## The wave is over: back to command (saved), the defeat, or the finale.
+func _on_siege_ended(phase: String) -> void:
+	match phase:
+		"management":
+			Game.save_game()
+			show_command()
+		"gameover":
+			Game.clear_save()
+			Cine.play("defeat", {}, show_title)
+		_:
+			# Wave 30 cleared: the vaccine campaign (a later stage) takes
+			# over from gs.phase == "vaccine-briefing"; until then, save.
+			Game.save_game()
+			show_command()

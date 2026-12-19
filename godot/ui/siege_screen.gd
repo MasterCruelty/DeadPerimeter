@@ -1,0 +1,449 @@
+class_name SiegeScreen
+extends Control
+## The siege (the scr === 'siege' and 'placement' views of
+## DeadPerimeter.jsx): the battlefield, the HD light pass, the HUD and
+## the control bar that sat under the React canvas, now inside the view.
+##
+## Simulation: Siege.step() in fixed 1000/60 ms steps on gs.simNow, two
+## per tick at 2x, none while paused; rendering reads the state at any
+## frame rate. When the wave is over (gs.phase leaves "siege") the
+## screen emits `ended(phase)` once; the caller saves and routes.
+##
+## Placement mode (mode = "barricade" / "turret"): the static fort with
+## a ghost of the new emplacement under the cursor; a click in the green
+## strip builds it (costs as the React buildBarricade / buildTurret),
+## Esc or right click cancels. Emits `placement_done(built)`.
+
+signal ended(phase: String)
+signal placement_done(built: bool)
+
+const BAR_H := 30.0
+
+var gs: Dictionary
+var mode: String = "siege"
+var paused: bool = false
+## Stops the clock without the pause overlay (screenshots, tests).
+var frozen: bool = false
+var _acc: float = 0.0
+var _ended: bool = false
+var _world: SiegeWorld
+var _post: ColorRect
+var _hud: HudLayer
+var _bar: HBoxContainer
+var _chips: HBoxContainer
+var _pause_btn: Button
+var _speed_btn: Button
+var _place: Dictionary = {}
+var _shake: Vector2 = Vector2.ZERO
+var _hold := {left = false, right = false}
+var _last_frame_ms: float = 0.0
+## Frame-time stats for the perf check (tools/web-smoke.mjs reads them).
+var frame_ms: PackedFloat32Array = PackedFloat32Array()
+
+
+func _init(state: Dictionary, place_kind: String = "") -> void:
+	gs = state
+	if place_kind != "":
+		mode = "placement"
+		_start_placement(place_kind)
+
+
+func _ready() -> void:
+	name = "Siege"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	focus_mode = FOCUS_ALL
+	_world = SiegeWorld.new()
+	_world.screen = self
+	add_child(_world)
+	_post = ColorRect.new()
+	_post.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_post.mouse_filter = MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://render/postfx.gdshader")
+	_post.material = mat
+	add_child(_post)
+	_hud = HudLayer.new()
+	_hud.screen = self
+	add_child(_hud)
+	if mode == "siege":
+		_build_bar()
+		Audio.set_music("siege", 0.5)
+	grab_focus()
+
+
+# ── Control bar (the buttons under the React canvas) ───────────────
+
+func _build_bar() -> void:
+	_bar = HBoxContainer.new()
+	_bar.name = "Bar"
+	_bar.position = Vector2(4, World.CH - BAR_H + 2)
+	_bar.size = Vector2(World.CW - 8, BAR_H - 4)
+	_bar.add_theme_constant_override("separation", 4)
+	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(_bar)
+	_bar.add_child(_btn("Retreat", I18n.t("◀ RETREAT"), func() -> void: Siege.move_squad(gs, "retreat")))
+	_chips = HBoxContainer.new()
+	_chips.add_theme_constant_override("separation", 3)
+	_bar.add_child(_chips)
+	_bar.add_child(_btn("Advance", I18n.t("ADVANCE ▶"), func() -> void: Siege.move_squad(gs, "advance")))
+	_pause_btn = _btn("Pause", I18n.t("⏸ PAUSE"), toggle_pause)
+	_bar.add_child(_pause_btn)
+	_speed_btn = _btn("Speed", "▶ 1×", func() -> void: Siege.toggle_speed(gs))
+	_bar.add_child(_speed_btn)
+	_bar.add_child(_btn("ZoomOut", "🔍−", func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) / 1.25)))
+	_bar.add_child(_btn("ZoomIn", "🔍+", func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)))
+	_rebuild_chips()
+
+
+func _btn(id: String, text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.name = id
+	var parts := Icons.split(text)
+	if parts[0] != "":
+		b.icon = Icons.texture(parts[0], Vector2i(12, 12))
+		b.text = parts[1]
+	else:
+		b.text = text
+	Style.mbtn(b)
+	b.add_theme_font_size_override("font_size", 9)
+	b.focus_mode = FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, BAR_H - 6)
+	b.pressed.connect(cb)
+	return b
+
+
+func _rebuild_chips() -> void:
+	for c in _chips.get_children():
+		c.queue_free()
+	var n := maxi(1, _alive_count())
+	var w := clampf((World.CW - 440.0) / n - 3.0, 44.0, 92.0)
+	for s: Dictionary in gs["soldiers"]:
+		if s["state"] == "dead" or s.get("onExpedition", false):
+			continue
+		var chip := SquadChip.new()
+		chip.custom_minimum_size = Vector2(w, BAR_H - 6)
+		chip.screen = self
+		chip.sid = s["id"]
+		_chips.add_child(chip)
+
+
+func toggle_pause() -> void:
+	paused = not paused
+	Audio.duck(paused)
+	if _pause_btn != null:
+		_pause_btn.text = I18n.t("▶ RESUME") if paused else I18n.t("PAUSE")
+		_pause_btn.icon = null if paused else Icons.texture("pause", Vector2i(12, 12))
+
+
+# ── Loop ───────────────────────────────────────────────────────────
+
+func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	if mode == "siege" and not _ended:
+		_tick(delta)
+	elif mode == "placement":
+		var target := clampf(float(_place["mouseWorldX"]) - World.CW / 2.0, 0.0, World.WORLD_W - World.CW)
+		_place["cameraX"] = float(_place.get("cameraX", target)) + (target - float(_place.get("cameraX", target))) * 0.18
+	_world.queue_redraw()
+	_hud.queue_redraw()
+	var now := view_now()
+	var scene := Lighting.siege_lights(_light_state(), now)
+	Lighting.apply(_post.material as ShaderMaterial, Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
+	if _speed_btn != null:
+		var fast := int(gs.get("speed", 1)) > 1
+		_speed_btn.text = "▶▶ 2×" if fast else "▶ 1×"
+		_speed_btn.add_theme_color_override("font_color", C.wrn if fast else C.txt)
+	var ms := Time.get_ticks_msec()
+	if _last_frame_ms > 0:
+		frame_ms.append(ms - _last_frame_ms)
+		if frame_ms.size() > 600:
+			frame_ms = frame_ms.slice(frame_ms.size() - 600)
+	_last_frame_ms = ms
+	Prewarm.run(maxi(2, 8 - (Time.get_ticks_usec() - t0) / 1000))
+
+
+func _light_state() -> Dictionary:
+	if mode == "siege":
+		return gs
+	var s := gs.duplicate()
+	s["cameraX"] = _place.get("cameraX", 0.0)
+	s["bullets"] = []
+	s["effects"] = []
+	s["humans"] = []
+	return s
+
+
+## The clock the view draws with: the siege clock, or wall time when
+## placing (the React placement view animated on frame time).
+func view_now() -> float:
+	return float(gs.get("simNow", Siege.CLOCK0)) if mode == "siege" else float(Time.get_ticks_msec())
+
+
+func _tick(delta: float) -> void:
+	var dt := minf(delta * 1000.0, 50.0)
+	if not paused and not frozen:
+		_acc += dt * float(gs.get("speed", 1))
+		var steps := 0
+		while _acc >= Siege.STEP and steps < 8:
+			_acc -= Siege.STEP
+			steps += 1
+			if not Siege.step(gs):
+				break
+		if steps == 8:
+			_acc = 0.0
+		Audio.listener_x = float(gs.get("cameraX", 0.0)) + World.CW / 2.0 / Siege.zoom_of(gs)
+		Audio.play_all(gs["soundQ"])
+		gs["soundQ"].clear()
+		Audio.set_music("siege", clampf(Hud.wave_remaining(gs) / 20.0, 0.2, 1.0), {boss = gs.get("boss") is Dictionary, low = float(gs["baseHp"]) / maxf(1.0, float(gs["baseMaxHp"])) < 0.3})
+	if _hold["left"] or _hold["right"]:
+		var cx := float(gs.get("cameraX", 0.0)) + (0.55 * dt) * ((1.0 if _hold["right"] else 0.0) - (1.0 if _hold["left"] else 0.0))
+		gs["cameraX"] = Siege.clamp_cam(gs, cx)
+	_shake = Vector2((randf() - 0.5) * 5, (randf() - 0.5) * 3) if float(gs["shakeTimer"]) > 0 else Vector2.ZERO
+	if gs["phase"] != "siege" and not _ended:
+		_ended = true
+		Audio.set_music("none")
+		ended.emit(gs["phase"])
+		return
+	if _chips != null and _chips.get_child_count() != _alive_count():
+		_rebuild_chips()
+
+
+func _alive_count() -> int:
+	var n := 0
+	for s: Dictionary in gs["soldiers"]:
+		if s["state"] != "dead" and not s.get("onExpedition", false):
+			n += 1
+	return n
+
+
+## World -> screen transform (camera, zoom, shake).
+func view() -> Transform2D:
+	if mode == "placement":
+		return Transform2D(0.0, Vector2(-float(_place.get("cameraX", 0.0)), 0))
+	return Transform2D(0.0, _shake) * Siege.view_xform(gs)
+
+
+# ── Input ──────────────────────────────────────────────────────────
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		var p := mb.position
+		if mode == "placement":
+			if mb.button_index == MOUSE_BUTTON_RIGHT:
+				_cancel_placement()
+			elif mb.button_index == MOUSE_BUTTON_LEFT and p.y >= 38:
+				_place["mouseWorldX"] = p.x + float(_place.get("cameraX", 0.0))
+				_confirm_placement()
+			accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			Siege.set_zoom(gs, Siege.zoom_of(gs) * (1.12 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.12), p.x)
+			accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			click(p)
+			accept_event()
+	elif event is InputEventMouseMotion and mode == "placement":
+		_place["mouseWorldX"] = (event as InputEventMouseMotion).position.x + float(_place.get("cameraX", 0.0))
+
+
+## A click on the view in canvas coordinates (onClick).
+func click(p: Vector2) -> void:
+	if Hud.HUD_MUTE.has_point(p):
+		Settings.set_sound(not Settings.sound)
+		return
+	if Hud.HUD_SPEED.has_point(p):
+		Siege.toggle_speed(gs)
+		return
+	if Hud.HUD_RADAR.has_point(p):
+		var wx := (p.x - Hud.HUD_RADAR.position.x) / Hud.HUD_RADAR.size.x * World.WORLD_W
+		gs["cameraX"] = Siege.clamp_cam(gs, wx - World.CW / Siege.zoom_of(gs) / 2.0)
+		return
+	if p.y <= 38 or p.y >= World.CH - BAR_H or paused:
+		return
+	var w := Siege.screen_to_world(gs, p - _shake)
+	Siege.click_world(gs, w.x, w.y)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null:
+		return
+	var code := k.keycode
+	var left := code == KEY_LEFT or code == KEY_A
+	var right := code == KEY_RIGHT or code == KEY_D
+	if not k.pressed:
+		if left:
+			_hold["left"] = false
+		if right:
+			_hold["right"] = false
+		return
+	if code == KEY_ESCAPE:
+		if mode == "placement":
+			_cancel_placement()
+		else:
+			toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if mode != "siege":
+		return
+	if code == KEY_F:
+		Siege.toggle_speed(gs)
+	elif code == KEY_PLUS or code == KEY_EQUAL or code == KEY_KP_ADD:
+		Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)
+	elif code == KEY_MINUS or code == KEY_KP_SUBTRACT:
+		Siege.set_zoom(gs, Siege.zoom_of(gs) / 1.25)
+	elif code >= KEY_1 and code <= KEY_9:
+		Siege.select_index(gs, code - KEY_1)
+	elif left:
+		_hold["left"] = true
+	elif right:
+		_hold["right"] = true
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+# ── Placement (buildBarricade / buildTurret / confirmPlacement) ────
+
+## Whether the stash and the caps allow building `kind` now.
+static func can_build(state: Dictionary, kind: String) -> bool:
+	var r: Dictionary = state["resources"]
+	if kind == "barricade":
+		return int(r["materials"]) >= 15 and (state["barricades"] as Array).size() < int(DDifficulty.BALANCE["maxBarricades"])
+	return int(r["materials"]) >= DQuests.turret_materials(state) and int(r.get("turretAmmo", 0)) >= int(DDifficulty.BALANCE["turretCostAmmo"]) \
+		and (state["turrets"] as Array).size() < int(DDifficulty.BALANCE["maxTurrets"])
+
+
+func _start_placement(kind: String) -> void:
+	var mx := float(World.WX + (240 if kind == "barricade" else 60))
+	_place = {
+		kind = kind, mouseWorldX = mx,
+		validRange = Vector2(World.WX + 50, World.WORLD_W - 100) if kind == "barricade" else Vector2(World.WX - 40, World.WX + 600),
+		cost = {materials = 15} if kind == "barricade" else {materials = DQuests.turret_materials(gs), turretAmmo = int(DDifficulty.BALANCE["turretCostAmmo"])},
+		cameraX = clampf(mx - World.CW / 2.0, 0.0, World.WORLD_W - World.CW),
+	}
+
+
+func placement() -> Dictionary:
+	return _place
+
+
+func _confirm_placement() -> void:
+	var vr: Vector2 = _place["validRange"]
+	var mx := float(_place["mouseWorldX"])
+	if mx < vr.x or mx > vr.y:
+		return
+	var x := clampf(mx, vr.x, vr.y)
+	var r: Dictionary = gs["resources"]
+	var cost: Dictionary = _place["cost"]
+	r["materials"] = int(r["materials"]) - int(cost["materials"])
+	if _place["kind"] == "barricade":
+		gs["barricades"].append(Ent.mk_barricade(x))
+	else:
+		r["turretAmmo"] = int(r.get("turretAmmo", 0)) - int(cost["turretAmmo"])
+		gs["turrets"].append(Ent.mk_turret((gs["turrets"] as Array).size(), x))
+	placement_done.emit(true)
+
+
+func _cancel_placement() -> void:
+	placement_done.emit(false)
+
+
+## The world layer: backdrop, fort, actors, effects, conditions.
+class SiegeWorld:
+	extends Control
+	var screen: SiegeScreen
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		mouse_filter = MOUSE_FILTER_IGNORE
+		material = LivePaint.shader_material()
+
+	func _draw() -> void:
+		SiegeView.draw_world(self, screen.gs, screen.view_now(), screen.view(), screen.mode, screen.placement())
+
+
+## The HUD layer, over the light pass.
+class HudLayer:
+	extends Control
+	var screen: SiegeScreen
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var gs := screen.gs
+		if screen.mode == "placement":
+			SiegeView.draw_placement_hud(self, screen.placement())
+			return
+		Hud.d_hud(self, gs, screen.view_now(), not Settings.sound)
+		draw_rect(Rect2(0, World.CH - SiegeScreen.BAR_H, World.CW, SiegeScreen.BAR_H), Color(4 / 255.0, 8 / 255.0, 4 / 255.0, 0.82))
+		draw_line(Vector2(0, World.CH - SiegeScreen.BAR_H - 0.5), Vector2(World.CW, World.CH - SiegeScreen.BAR_H - 0.5), C.uib, 1.0)
+		if screen.paused:
+			SiegeView.draw_pause(self)
+
+
+## A squad member's chip in the control bar (select / state / ammo / HP).
+class SquadChip:
+	extends Control
+	var screen: SiegeScreen
+	var sid: int
+
+	func _ready() -> void:
+		mouse_filter = MOUSE_FILTER_STOP
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _sol() -> Dictionary:
+		for s: Dictionary in screen.gs["soldiers"]:
+			if s["id"] == sid:
+				return s
+		return {}
+
+	func _gui_input(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			var s := _sol()
+			if not s.is_empty() and not s.get("onRoof", false):
+				Siege.select_id(screen.gs, sid)
+			accept_event()
+
+	func _draw() -> void:
+		var s := _sol()
+		if s.is_empty():
+			return
+		var gs := screen.gs
+		var sel: bool = gs.get("selectedSoldierId") == sid
+		var dry := int(s["ammo"]) == 0
+		draw_rect(Rect2(Vector2.ZERO, size), Color(40 / 255.0, 90 / 255.0, 30 / 255.0, 0.95) if sel else Color(18 / 255.0, 30 / 255.0, 12 / 255.0, 0.92))
+		draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), C.acc if sel else C.dng if dry else C.uib, false, 1.0)
+		var hk := Siege.ground_soldiers(gs).map(func(x: Dictionary) -> int: return x["id"]).find(sid) + 1
+		var f := Style.bold()
+		var r := Style.regular()
+		var x := 3.0
+		if hk > 0 and hk < 10:
+			draw_string(r, Vector2(x, 10), str(hk), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#7a8a6a"))
+			x += 6
+		var wide := size.x >= 80
+		var ammo_s := "%d/%d" % [int(s["ammo"]), int(s["maxAmmo"])]
+		var ammo_w := r.get_string_size(ammo_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		var lane_s := "▲" if s.get("onRoof", false) else I18n.t("FMB").substr(int(s["lane"]), 1)
+		var name_w := size.x - x - 3 - (ammo_w + 10 if wide else 0)
+		draw_string(f, Vector2(x, 10), str(s["name"]), HORIZONTAL_ALIGNMENT_LEFT, name_w, 8, C.dng if dry else Color.WHITE if sel else C.acc)
+		if wide:
+			draw_string(r, Vector2(size.x - 3 - ammo_w - 9, 10), lane_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#7a7a6a"))
+			draw_string(r, Vector2(size.x - 3 - ammo_w, 10), ammo_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C.dng if dry else C.txt)
+		var hp := maxf(0.0, float(s["hp"]) / float(s.get("maxHp", 100)))
+		var st: String = "ROOF" if s.get("onRoof", false) else "MELEE" if s["state"] == "knife" else str(s["state"]).to_upper()
+		var st_s := I18n.t(st)
+		var st_w := r.get_string_size(st_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x if wide else 0.0
+		var bar_w := size.x - 6 - (st_w + 4 if wide else 0)
+		draw_rect(Rect2(3, 15, bar_w, 3), Color("#1a1a1a"))
+		draw_rect(Rect2(3, 15, bar_w * hp, 3), C.acc if hp > 0.6 else C.wrn if hp > 0.3 else C.dng)
+		if wide:
+			draw_string(r, Vector2(size.x - 3 - st_w, 19), st_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#8a9a7a"))
