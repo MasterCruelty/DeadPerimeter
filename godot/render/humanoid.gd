@@ -4,10 +4,8 @@ class_name Humanoid
 ## painters shared by soldiers, survivors and zombies, the looks and the
 ## poses. Actor-local space: feet at the origin, facing +x, y down.
 ##
-## Ported so far: the rig, every part painter, the headgear builders and
-## the recruit look (soldiers). The other looks (veteran, civilian,
-## bandit, police, guard, swat, knifeman, gunman) come with the stages
-## that show them; until then they fall back to the recruit.
+## Every look of the React table: recruit, veteran, civilian, bandit,
+## police, guard (the Compact), swat, knifeman, gunman.
 
 ## Body dimensions (logical px at lane scale 1).
 const BODY := {
@@ -500,37 +498,183 @@ static func hair_cut(col: Color, style: String) -> Callable:
 				L.call(R * 0.75, -R * 0.65), L.call(R * 0.1, -R * 0.62), L.call(-R * 0.5, -1.0)], col)
 
 
-## The look table. `kind` comes from the actor; `seed` picks variants.
-## extra: {jacket, helmet} overrides for named soldiers.
+const DESERT := ["#9a8460", "#a08a62", "#8a7a58"]
+const CIV_TOPS := ["#6a4430", "#3c4e6a", "#5a5a3a", "#6a2e2e", "#2e4a3a", "#7a6a4a", "#4a3a5a", "#8a8070", "#2a2a30", "#9a5a2a", "#506a7a", "#7a3a4a"]
+const CIV_PANTS := ["#33415a", "#2a3448", "#4a4232", "#22222a", "#5a5048", "#3a2e24"]
+
+
+## Two corners of a torso-space rectangle, filled as the React code's
+## fillRect(min, min, |dx|, |dy|).
+static func _rect_pp(g: VecCanvas, a: Vector2, b: Vector2) -> void:
+	g.fill_rect(minf(a.x, b.x), minf(a.y, b.y), absf(b.x - a.x), absf(b.y - a.y))
+
+
+static func _seg(g: VecCanvas, a: Vector2, b: Vector2) -> void:
+	g.begin_path()
+	g.move_to(a.x, a.y)
+	g.line_to(b.x, b.y)
+	g.stroke()
+
+
+static func _civ_torso(top: Color, style: int) -> Callable:
+	return func(g: VecCanvas, P: Callable, _G: Rig) -> void:
+		g.stroke_style = Paint.rgba(0, 0, 0, 0.3)
+		g.line_width = 0.8
+		_seg(g, P.call(5.0, 2.0), P.call(4.0, 20.0))
+		if style == 1:
+			g.fill_style = Color("#d8d8c8")
+			var t: Vector2 = P.call(4.0, 20.0)
+			g.fill_rect(t.x - 1.0, t.y - 5.0, 2.0, 5.0)
+		if style == 2:
+			g.fill_style = Paint.rgba(230, 220, 200, 0.85)
+			_rect_pp(g, P.call(-6.0, 0.0), P.call(8.0, 14.0))
+		if style == 3:
+			g.stroke_style = Color("#e0d040")
+			g.line_width = 1.6
+			for u: float in [6.0, 14.0]:
+				_seg(g, P.call(-9.0, u), P.call(10.0, u))
+		if style == 4:
+			g.fill_style = Paint.shade(top, 0.25)
+			var s1: Vector2 = P.call(2.0, 19.0)
+			var s2: Vector2 = P.call(9.0, 15.0)
+			g.fill_rect(minf(s1.x, s2.x), minf(s1.y, s2.y), 4.0, 4.0)
+
+
+static func _bandit_face(g: VecCanvas, R: float, _expr: Dictionary) -> void:
+	g.fill_style = Color("#f0e8dc")
+	g.begin_path()
+	g.ellipse(R * 0.52, -1.6, 1.3, 1.0, 0.0, 0.0, TAU)
+	g.fill()
+	g.fill_style = Color("#100808")
+	g.begin_path()
+	g.arc(R * 0.62, -1.5, 0.7, 0.0, TAU)
+	g.fill()
+	g.fill_style = Color("#7a1818")
+	g.begin_path()
+	g.move_to(-R * 0.3, 0.6)
+	g.line_to(R + 1.6, 0.4)
+	g.line_to(R * 0.7, 6.5)
+	g.line_to(-R * 0.2, 6.0)
+	g.fill()
+
+
+## The look table (humanLook). `kind` comes from the actor; `seed` picks
+## variants. extra: {jacket, helmet, officer, color, cap}.
 static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dictionary:
 	var skin := Color(SKINS[seed % SKINS.size()])
 	var hair := Color(HAIRS[(seed >> 3) % HAIRS.size()])
 	var beard: Variant = hair if ((seed >> 6) & 3) == 1 else null
 	var look := {skin = skin, hair = hair, beard = beard, boots = Color("#1d1712"), belt = Color("#221a12")}
-	if kind != "recruit":
-		push_warning("look '%s' not ported yet: drawn as a recruit" % kind)
-	var shirt: Color = extra.get("jacket", Color(CAMO[(seed >> 2) % CAMO.size()]))
-	var hv := (seed >> 7) % 10
-	var lid: Color = extra.get("helmet", Color(["#3a4628", "#4a4a34", "#2e3626"][(seed >> 11) % 3]))
-	look.merge({
-		shirt = shirt, sleeve = shirt, sleeves = "short" if ((seed >> 9) & 3) == 0 else "long",
-		pants = Paint.shade(shirt, -0.15),
-		vest = Color(["#3e4632", "#4a4430", "#2a2c26"][(seed >> 13) % 3]), kneePad = Color("#2a3022"),
-		gloves = Color("#262a20") if (seed >> 10) & 1 else null,
-		torsoDetail = camo(shirt), patch = Color("#6a8a40"),
-		mask = Color("#2a2a26") if ((seed >> 14) & 7) == 0 else null,
-		eyewear = "shades" if ((seed >> 15) & 7) == 1 else null,
-	}, true)
-	if hv < 6:
-		look["headgear"] = helmet(lid, ((seed >> 5) & 3) == 0, ((seed >> 5) & 3) == 1)
-	elif hv == 6:
-		look["headgear"] = boonie(Color("#5a5e40"))
-	elif hv == 7:
-		look["headgear"] = cap(Paint.shade(shirt, -0.2), Color("#1a1a14"))
-	elif hv == 8:
-		look["headgear"] = beanie(Color("#2a2e24"))
-	else:
-		look["headgear"] = hair_cut(hair, "short")
+	match kind:
+		"veteran":
+			var shirt := Color(CAMO[(seed >> 2) % CAMO.size()])
+			var hv := (seed >> 7) % 4
+			look.merge({
+				beard = beard if beard != null else hair, shirt = shirt, sleeve = shirt, sleeves = "short" if (seed >> 9) & 1 else "long",
+				pants = Paint.shade(shirt, -0.12), vest = Color(["#7a6a48", "#5a5a44", "#3a3a32"][(seed >> 5) % 3]),
+				kneePad = Color("#2a2a24"), gloves = Color("#3a3226"), torsoDetail = camo(shirt), patch = Color("#c8b040"),
+				eyewear = "shades" if ((seed >> 11) & 3) == 0 else null,
+				headgear = boonie(Color("#6a6648")) if hv == 0 else cap(Color("#4a4a36"), Color("#2a2a20")) if hv == 1 else beanie(Color("#3a3a2e")) if hv == 2 else boonie(Color("#5a5a48")),
+			}, true)
+		"civilian":
+			var top := Color(CIV_TOPS[(seed >> 2) % CIV_TOPS.size()])
+			var hg := (seed >> 4) % 7
+			var style := (seed >> 8) % 5
+			var head: Callable
+			if hg == 0:
+				head = cap(Color(["#a04020", "#20406a", "#2a2a2a", "#6a6a2a"][(seed >> 13) % 4]), Color("#1a1a1a"))
+			elif hg == 1:
+				head = beanie(Color(["#5a2a2a", "#2a3a5a", "#3a3a3a"][(seed >> 13) % 3]))
+			elif hg == 2:
+				head = hood(Paint.shade(top, -0.15))
+			else:
+				head = hair_cut(hair, "long" if hg == 3 else "bald" if hg == 4 and (seed & 32) else "short")
+			look.merge({
+				shirt = Color("#d86a1a") if style == 3 else top, sleeves = "short" if (seed >> 6) & 1 else "long",
+				pants = Color(CIV_PANTS[(seed >> 9) % CIV_PANTS.size()]), boots = Color(["#2a2018", "#1a1a1a", "#4a3a2a"][(seed >> 12) % 3]),
+				vest = Paint.shade(top, -0.3) if style == 0 and (seed & 8) else null, torsoDetail = _civ_torso(top, style),
+				eyewear = "glasses" if ((seed >> 10) & 7) == 0 else null, headgear = head,
+			}, true)
+		"bandit":
+			look.merge({
+				shirt = Color(["#3a2424", "#2a2a2e", "#3a3226", "#24303a"][(seed >> 2) % 4]), sleeves = "long", pants = Color("#1f1f24"), gloves = Color("#141414"),
+				vest = Color("#2a2018") if (seed >> 5) & 1 else null,
+				headgear = [beanie(Color("#161616")), hood(Color("#262626")), beanie(Color("#3a1414")), cap(Color("#141414"), Color("#0a0a0a"))][(seed >> 6) % 4],
+				face = _bandit_face,
+				torsoDetail = func(g: VecCanvas, P: Callable, _G: Rig) -> void:
+					g.fill_style = Paint.rgba(0, 0, 0, 0.25)
+					var a: Vector2 = P.call(1.0, 3.0)
+					g.fill_rect(a.x - 1.0, a.y - 16.0, 1.4, 16.0),
+			}, true)
+		"police":
+			look.merge({
+				shirt = Color("#1d2a44"), sleeves = "long", pants = Color("#1a1c24"), belt = Color("#0e0e10"), boots = Color("#0e0e10"), patch = Color("#dfb84a"),
+				torsoDetail = func(g: VecCanvas, P: Callable, _G: Rig) -> void:
+					var b: Vector2 = P.call(4.0, 15.0)
+					g.fill_style = Color("#dfb84a")
+					g.begin_path()
+					g.arc(b.x, b.y, 1.3, 0.0, TAU)
+					g.fill(),
+				headgear = cap(Color("#121a2a"), Color("#050505"), true),
+			}, true)
+		"guard":
+			var shirt2 := Color(DESERT[(seed >> 2) % DESERT.size()])
+			var hgear: Callable
+			if extra.get("officer", false):
+				hgear = cap(Color("#4a4430"), Color("#1a1a14"), true)
+			elif (seed >> 9) & 1:
+				hgear = helmet(Color("#7a6a48"), false, ((seed >> 10) & 1) == 1)
+			else:
+				hgear = cap(Color("#7a6a48"), Color("#3a3226"))
+			look.merge({
+				shirt = shirt2, sleeve = shirt2, sleeves = "long", pants = Paint.shade(shirt2, -0.12),
+				vest = Color(["#6a5a3a", "#4a4232", "#5a5040"][(seed >> 5) % 3]), kneePad = Color("#3a3226"), gloves = Color("#3a3022"),
+				torsoDetail = camo(shirt2), armband = Color("#d8b060"), patch = Color("#d8b060"),
+				mask = Color("#8a7a5a") if ((seed >> 7) & 3) == 0 else null, headgear = hgear,
+			}, true)
+		"swat":
+			look.merge({
+				shirt = Color("#1a1c22"), sleeves = "long", pants = Color("#16181e"), vest = Color("#0f1014"), gloves = Color("#0c0c0c"),
+				kneePad = Color("#0c0c0e"), boots = Color("#0c0c0c"), headgear = helmet(Color("#121418"), false, true),
+			}, true)
+		"knifeman":
+			var kc: Color = Color(extra["color"]) if extra.get("color") else Color("#7a5a3a")
+			look.merge({
+				shirt = kc, sleeves = "long", pants = Color("#1a2238"), boots = Color("#0a0a0a"), headgear = hood(Paint.shade(kc, -0.15)),
+				torsoDetail = func(g: VecCanvas, P: Callable, _G: Rig) -> void:
+					g.fill_style = Paint.rgba(0, 0, 0, 0.22)
+					_rect_pp(g, P.call(-2.0, 6.0), P.call(6.0, 11.0)),
+			}, true)
+		"gunman":
+			var gc: Color = Color(extra["color"]) if extra.get("color") else Color("#3a4858")
+			look.merge({
+				shirt = gc, sleeves = "long", pants = Color("#22242a"), boots = Color("#0e0e0e"), gloves = Color("#1a1a1a"),
+				headgear = cap(Color(extra["cap"]) if extra.get("cap") else Color("#1f1f1f"), Color("#0e0e0e")),
+			}, true)
+		_:
+			var shirt3: Color = Color(extra["jacket"]) if extra.get("jacket") else Color(CAMO[(seed >> 2) % CAMO.size()])
+			var hv3 := (seed >> 7) % 10
+			var lid: Color = Color(extra["helmet"]) if extra.get("helmet") else Color(["#3a4628", "#4a4a34", "#2e3626"][(seed >> 11) % 3])
+			var hg3: Callable
+			if hv3 < 6:
+				hg3 = helmet(lid, ((seed >> 5) & 3) == 0, ((seed >> 5) & 3) == 1)
+			elif hv3 == 6:
+				hg3 = boonie(Color("#5a5e40"))
+			elif hv3 == 7:
+				hg3 = cap(Paint.shade(shirt3, -0.2), Color("#1a1a14"))
+			elif hv3 == 8:
+				hg3 = beanie(Color("#2a2e24"))
+			else:
+				hg3 = hair_cut(hair, "short")
+			look.merge({
+				shirt = shirt3, sleeve = shirt3, sleeves = "short" if ((seed >> 9) & 3) == 0 else "long",
+				pants = Paint.shade(shirt3, -0.15),
+				vest = Color(["#3e4632", "#4a4430", "#2a2c26"][(seed >> 13) % 3]), kneePad = Color("#2a3022"),
+				gloves = Color("#262a20") if (seed >> 10) & 1 else null,
+				torsoDetail = camo(shirt3), patch = Color("#6a8a40"),
+				mask = Color("#2a2a26") if ((seed >> 14) & 7) == 0 else null,
+				eyewear = "shades" if ((seed >> 15) & 7) == 1 else null, headgear = hg3,
+			}, true)
 	return look
 
 
