@@ -42,6 +42,8 @@ var _on_done: Callable = Callable()
 var _start_ms: float = 0.0
 ## Tests drive the clock with step(); the game uses the wall clock.
 var manual_clock: bool = false
+## on_done runs after the frame (true) or at once (tests).
+var defer_callbacks: bool = true
 var _clock: float = 0.0
 ## True when the last frame was drawn to its end (tests).
 var last_frame_ok: bool = false
@@ -245,6 +247,14 @@ func _finish(skipped: bool) -> void:
 
 
 func _done_later(cine_name: String, cb: Callable, result: Dictionary) -> void:
+	if not defer_callbacks:
+		if cb.is_valid():
+			if cb.get_argument_count() >= 1:
+				cb.call(result)
+			else:
+				cb.call()
+		finished.emit(cine_name)
+		return
 	if cb.is_valid():
 		if cb.get_argument_count() >= 1:
 			cb.call_deferred(result)

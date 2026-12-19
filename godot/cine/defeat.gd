@@ -232,7 +232,7 @@ static func schedule_defender_voices(defeat: Dictionary, elapsed: float, now: fl
 	for i_i: int in len(_t5):
 		var i: float = i_i
 		var d: Variant = _t5[i_i]
-		var k: float = "voice" + Canvas2D.s(i)
+		var k: String = "voice" + Canvas2D.s(i)
 		if Js.g(defeat, "_vfired").has(k):
 			continue
 		if elapsed < Js.g(d, "hurtAt"):
@@ -409,7 +409,7 @@ static func d_breach(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: flo
 
 static func d_overrun(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: float) -> void:
 	var elapsed: float = Js.g(ph, "local") + Js.g(Js.g(PHASES, "breach"), "end")
-	d_combat_backdrop(ctx, elapsed, now, {skyTop = Color("#180606"), skyBot = Color("#3a1410")})
+	d_combat_backdrop(ctx, elapsed, now)
 	d_combat_wall(ctx, elapsed)
 	d_inner_fires(ctx, elapsed, now)
 	d_action_layer(ctx, elapsed, now)
@@ -425,7 +425,7 @@ static func d_overrun(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: fl
 
 static func d_last_stand(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: float) -> void:
 	var elapsed: float = (Js.g(ph, "local") + Js.g(Js.g(PHASES, "breach"), "end")) + (Js.g(Js.g(PHASES, "overrun"), "end") - Js.g(Js.g(PHASES, "overrun"), "start"))
-	d_combat_backdrop(ctx, elapsed, now, {skyTop = Color("#0a0606"), skyBot = Color("#1a1410")})
+	d_combat_backdrop(ctx, elapsed, now)
 	d_combat_wall(ctx, elapsed)
 	d_inner_fires(ctx, elapsed, now)
 	d_action_layer(ctx, elapsed, now)

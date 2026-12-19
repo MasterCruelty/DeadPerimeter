@@ -369,7 +369,7 @@ static func d_highway(ctx: Canvas2D, e: Dictionary, off: float, now: float) -> v
 		CineActors.sprite_at(CineActors.d_zombie, ctx, Js.merge(mk_z(i, ("tank" if i == 4.0 else "walker")), {facing = -1.0}), x, (GY + 30.0) + ((fmod(i, 3.0)) * 8.0), 1.0, now)
 		i += 1.0
 
-static func wrap(ctx: Canvas2D, text: String, max_w: float) -> Array:
+static func wrap_lines(ctx: Canvas2D, text: String, max_w: float) -> Array:
 	var words: Variant = Array(text.split(" "))
 	var out: Array = []
 	var l: String = ""
@@ -418,7 +418,7 @@ static func d_extraction_scene(ctx: Canvas2D, e: Dictionary, now: float) -> void
 		var since: float = off - Js.g(cur, "at")
 		var col: Color = (Color("#ff9a70") if Js.g(cur, "speaker") == "Command" else (Color("#8aff8a") if Js.g(cur, "speaker") == "Omega" else Color("#9ad0ff")))
 		ctx.font = "13px monospace"
-		var lines: Variant = wrap(ctx, I18n.t(Js.g(cur, "text")), CW - 160.0)
+		var lines: Variant = wrap_lines(ctx, I18n.t(Js.g(cur, "text")), CW - 160.0)
 		var bh: float = 30.0 + (len(lines) * 18.0)
 		var by: float = (CH - 46.0) - bh
 		ctx.fill_style = Canvas2D.rgba(0, 0, 0, 0.72)

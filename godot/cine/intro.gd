@@ -3792,7 +3792,7 @@ static func d_banner_text(ctx: Canvas2D, shot: Dictionary, elapsed: float, _now:
 	ctx.restore()
 
 # ── Audio scheduling (re-aligned to the 45 s timeline) ─────────
-static func fire_once(intro: Dictionary, key: Variant, condition: float, evt: float) -> void:
+static func fire_once(intro: Dictionary, key: Variant, condition: bool, evt: Dictionary) -> void:
 	if not (condition):
 		return
 	if Js.g(intro, "_fired").has(key):
