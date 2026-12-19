@@ -98,8 +98,8 @@ func test_size_budget() -> void:
 			if f.ends_with(".ogg"):
 				bytes += FileAccess.get_file_as_bytes(dir + "/" + f).size()
 				files += 1
-	check(files > 30 and files < 80, "%d files" % files)
-	check(bytes < 4_500_000, "%d bytes" % bytes)
+	check(files > 30 and files < 400, "%d files" % files)
+	check(bytes < 5_500_000, "%d bytes" % bytes)
 
 
 # No tool or encoder tags in the files: the Vorbis comment header is

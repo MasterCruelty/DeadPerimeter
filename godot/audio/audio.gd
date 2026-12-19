@@ -11,9 +11,11 @@ extends Node
 ## picks a variation, applies the engine's throttles and voice limits,
 ## pans by the source's x and drives the music layers.
 ##
-## Web: the default "sample" playback hands each sound to Web Audio
-## (no bus effects there, so panning is done by AudioStreamPlayer2D
-## against our own listener and every level is a player or bus volume).
+## Web: effects use the default "sample" playback, which hands each
+## sound to Web Audio (no bus effects there, so panning is done by
+## AudioStreamPlayer2D against our own listener and every level is a
+## player or bus volume); music and the looping beds are mixed by the
+## engine ("stream" playback) for gapless loops.
 ## Nothing plays before the first click or key press (browsers block
 ## audio until then).
 
@@ -552,6 +554,10 @@ func _fader(file: String, db: float, bus: String, loop: bool, from: float = 0.0)
 	var f := Fader.new()
 	f.p = AudioStreamPlayer.new()
 	f.p.bus = bus
+	# Music and beds are mixed by the engine even on the web: Web Audio
+	# sample playback loops by restarting the source (an audible seam)
+	# and copies the whole decoded file at each start.
+	f.p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	var s := load("res://audio/" + file) as AudioStream
 	if s is AudioStreamOggVorbis:
 		(s as AudioStreamOggVorbis).loop = loop

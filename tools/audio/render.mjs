@@ -135,9 +135,12 @@ const t0 = Date.now();
 const log = (name, files) => { const b = files.reduce((a, f) => a + f.bytes, 0); total += b; console.log(`${name.padEnd(24)} ${String(files.length).padStart(3)} × ${(b / files.length / 1024).toFixed(1)} KB`); };
 const strip = f => { const { bytes, ...r } = f; void bytes; return r; };
 
-// Effects go into banks: one file holding many short sounds back to
-// back (a Vorbis file spends ~3.5 KB on its headers, more than most of
-// these sounds). The game plays a sound from its offset in the bank.
+// Effects go into banks: one file holding the variations of a sound
+// back to back (a Vorbis file spends ~3.5 KB on its headers, more than
+// most of these sounds). The game plays a variation from its offset.
+// Banks stay small: the web build's sample playback copies the whole
+// decoded file each time a sound starts, so each gunshot variation
+// (the most frequent and longest sound) has a file of its own.
 const GAP = 0.06;
 const banks = {};
 function put(bank, event, chs) {
@@ -172,16 +175,16 @@ for (const [w, g] of Object.entries(GUNS)) {
     const seed = hash(`shot.${w}.${k}`);
     for (const sp of g.outOnly ? ['out'] : ['out', 'in']) {
       const core = await sfx({ seed, sr: SR, len: T0 + 2.6, t0: T0, gate: 1, calls: [{ fn: 'shot', args: [w, 0, sp === 'in'] }] });
-      put(`shot.${w}`, `shot.${w}.${sp}`, shape(core));
+      put(`shot.${w}.${sp}.${k}`, `shot.${w}.${sp}`, shape(core));
       if (g.x && sp === 'out') {
         const full = await sfx({ seed, sr: SR, len: T0 + 2.6, t0: T0, gate: 2, calls: [{ fn: 'shot', args: [w, 0, false] }] });
         // Keeps the delay before the extras: they start with the shot.
-        put(`shot.${w}`, `shotx.${w}`, shape(full.map((c, i) => c.map((v, j) => v - core[i][j]))));
+        put(`shotx.${w}.${k}`, `shotx.${w}`, shape(full.map((c, i) => c.map((v, j) => v - core[i][j]))));
       }
     }
   }
   index.shot[w] = { gate: GUN_GATE[w] };
-  writeBank(`shot.${w}`);
+  for (const b of Object.keys(banks)) if (/^shotx?\./.test(b) && b.split('.')[1] === w) writeBank(b);
 }
 
 // Reloads: one long reload, cut where each layer starts.
@@ -198,9 +201,10 @@ for (const [cls, r] of Object.entries(RELOADS)) {
   writeBank(`reload.${cls}`);
 }
 
-// Every other effect, banked by the first part of its name.
+// Every other effect, one bank per sound; the radio chatter, one per
+// voice pitch.
 const jobs = Object.entries(sfxJobs()).filter(([name]) => want(name));
-const bankOf = name => (name.includes('.') ? name.split('.')[0] : 'misc');
+const bankOf = name => (name.startsWith('chatter.') ? name.split('.').slice(0, 2).join('.') : name);
 for (const [name, j] of jobs) {
   for (let k = 0; k < j.n; k++) {
     put(bankOf(name), name, shape(await sfx({ seed: hash(`${name}.${k}`), sr: SR, len: T0 + j.len + 0.6, t0: T0, calls: j.calls(k) })));
@@ -224,8 +228,8 @@ if (want('loop.bed')) {
   const job = { seed: hash('bedKick'), sr: SR, len: T0 + 9, t0: T0, off: ['_beat'] };
   const a = await sfx({ ...job, calls: [{ fn: 'startBg', args: [] }, { fn: '_kick', args: [1], at: 8 }] });
   const b = await sfx({ ...job, calls: [{ fn: 'startBg', args: [] }] });
-  put('bed', 'bedKick', shape([a[0].map((v, i) => v - b[0][i])], { lead: T0 + 8 }));
-  writeBank('bed');
+  put('bedKick', 'bedKick', shape([a[0].map((v, i) => v - b[0][i])], { lead: T0 + 8 }));
+  writeBank('bedKick');
 }
 
 // Music loops. The loop starts on a 4-bar chord boundary; seeds are

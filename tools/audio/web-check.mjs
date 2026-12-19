@@ -50,11 +50,28 @@ try {
     P.start = function (...a) {
       const s = window.__src;
       s.started++; s.live++; s.maxLive = Math.max(s.maxLive, s.live);
+      if (this.loop) s.loops = (s.loops || 0) + 1;
       this.__live = true;
       this.addEventListener('ended', () => done(this));
       return start.apply(this, a);
     };
     P.stop = function (...a) { done(this); return stop.apply(this, a); };
+    // Everything that reaches the speakers also feeds an analyser.
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (dest, ...r) {
+      if (dest instanceof AudioDestinationNode) {
+        const c = dest.context;
+        if (!c.__an) { c.__an = c.createAnalyser(); c.__an.fftSize = 8192; window.__an = c.__an; }
+        connect.call(this, c.__an);
+      }
+      return connect.call(this, dest, ...r);
+    };
+    window.__level = () => {
+      if (!window.__an) return 0;
+      const d = new Float32Array(window.__an.fftSize);
+      window.__an.getFloatTimeDomainData(d);
+      return Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length);
+    };
   });
   await page.goto(`http://127.0.0.1:${opt.port}/index.html?audiotest`);
   const state = () => page.evaluate(() => window.dpState || null);
@@ -62,20 +79,39 @@ try {
   check(((await state()) || {}).screen === 'Title', 'title screen');
   await sleep(1500);
   const audio = async () => { await page.evaluate(() => window.dpAudio.state()); return page.evaluate(() => window.dpAudioState); };
-  const before = await page.evaluate(() => ({ ctx: window.__ctxs.map(c => c.state), src: window.__src.started }));
-  check(!before.ctx.includes('running') || before.src === 0, `nothing plays before a click (contexts ${before.ctx.join(',') || 'none'}, sources ${before.src})`);
+  const before = await page.evaluate(() => ({ ctx: window.__ctxs.map(c => c.state), src: window.__src.started, level: window.__level() }));
+  check(before.src === 0 && before.level === 0, `nothing plays before a click (contexts ${before.ctx.join(',') || 'none'}, sources ${before.src}, level ${before.level})`);
   check((await audio()).unlocked === false, 'player locked before a click');
 
   const box = await page.locator('#canvas').boundingBox();
   await page.mouse.click(box.x + 20, box.y + box.height - 20);
   await sleep(2500);
   const after = await page.evaluate(() => ({ ctx: window.__ctxs.map(c => c.state), src: window.__src.started }));
+  let level = 0;
+  for (let i = 0; i < 10; i++) { level = Math.max(level, await page.evaluate(() => window.__level())); await sleep(200); }
+  check(level > 0.002, `sound reaches the output after the click (RMS ${level.toFixed(4)})`);
   const a = await audio();
   check(a.unlocked === true, 'player unlocked by the click');
   check(after.ctx.includes('running'), `AudioContext running after the click (${after.ctx.join(',')})`);
-  check(a.key === 'title' && after.src > before.src, `title music playing (key ${a.key}, sources started ${after.src})`);
+  check(a.key === 'title', `title music playing (key ${a.key})`);
+  // The music is mixed by the engine (its audio worklet), not as Web
+  // Audio buffer sources, which loop with a seam.
+  check((await page.evaluate(() => window.__src.started)) === 0, 'the music plays through the engine mixer, no sample sources');
 
-  // Automatic fire: six guns every frame for four seconds.
+  // Automatic fire: six guns every frame for four seconds, while the
+  // page records its frame intervals (against four quiet seconds).
+  const frames = async () => {
+    const fr = (await page.evaluate(() => window.__frames.splice(0))).slice(5).sort((x, y) => x - y);
+    return `median ${fr[fr.length >> 1].toFixed(1)} ms, 95th ${fr[Math.floor(fr.length * 0.95)].toFixed(1)} ms, max ${fr[fr.length - 1].toFixed(1)} ms`;
+  };
+  await page.evaluate(() => {
+    window.__frames = [];
+    let last = performance.now();
+    const f = t => { window.__frames.push(t - last); last = t; if (window.__frames.length < 100000) requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  });
+  for (let f = 0; f < 240; f++) { await page.evaluate(() => 0); await sleep(16); }
+  console.log(`     frames, quiet: ${await frames()}`);
   await page.evaluate(() => { window.__src.maxLive = window.__src.live; });
   const base = await page.evaluate(() => window.__src.live);
   let maxShots = 0;
@@ -85,6 +121,7 @@ try {
     await sleep(16);
   }
   const src = await page.evaluate(() => window.__src);
+  console.log(`     frames, burst: ${await frames()}`);
   check(maxShots > 0 && maxShots <= 16, `gunshot gate at most 16 voices (max ${maxShots})`);
   check(src.maxLive - base <= 32 + 4, `Web Audio sources from effects within the 32-voice pool (max ${src.maxLive - base} over the music)`);
 
