@@ -1,4 +1,5 @@
 # Builds the game and publishes it on GitHub Pages on every push to main.
+# Pull requests run the same build and tests without publishing.
 # One-time setup: Settings → Pages → Build and deployment → Source: GitHub Actions.
 #
 # The site holds the React game at the root and the Godot port (godot/)
@@ -8,6 +9,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -16,7 +18,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: true
 
 env:
@@ -86,6 +88,7 @@ jobs:
           path: dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:
