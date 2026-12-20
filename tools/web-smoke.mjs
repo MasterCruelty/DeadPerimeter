@@ -2,15 +2,17 @@
 // Browser smoke test of the Godot web build: serves dist/godot (or the
 // folder given with --dir) on localhost, opens it in headless Chromium
 // with a software WebGL2 (SwiftShader), waits for the title screen,
-// switches the language, begins an operation, comes back and checks
-// CONTINUE, then fails on any console error.
+// switches the language, begins an operation, deploys the first wave
+// and plays it out to the command center, checks CONTINUE, then fails on
+// any console error. --perf <wave> then measures the frame rate of a
+// crowded wave (window.dpTest = {wave}) and writes it to <out>/perf.json.
 //
 //   node tools/web-smoke.mjs [--dir dist/godot] [--out smoke-out]
 //   node tools/web-smoke.mjs --dir dist --base godot/   (as on Pages)
 //   options: --locale it-IT (browser language), --dpr 2 (device pixel ratio)
 //
-// Screenshots: <out>/title-en.png, title-it.png, stage.png,
-// title-continue.png, manual.png, confirm.png. Needs python3 (http.server) and
+// Screenshots: <out>/title-en.png, title-it.png, command.png, siege.png,
+// title-continue.png, manual.png, confirm.png, perf-wave<N>.png. Needs python3 (http.server) and
 // Playwright with Chromium (PLAYWRIGHT / CHROMIUM env vars override
 // where they are).
 import { spawn } from 'node:child_process';
@@ -23,7 +25,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
 
-const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1' };
+const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length - 1; i++) if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[i + 1];
 const out = resolve(opt.out);
@@ -75,67 +77,111 @@ try {
     await page.mouse.click(box.x + p[0] / dpr, box.y + p[1] / dpr);
   };
 
-  let s = await waitFor(x => x.screen === 'Title', 'the title screen', 120000);
-  console.log(`title screen after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  const want = opt.locale.slice(0, 2) === 'it' ? 'it' : 'en';
-  check(s.lang === want, `language follows the browser (${opt.locale} -> ${s.lang})`);
-  check(!s.buttons.Continue, 'no CONTINUE without a save');
-  await sleep(1500);
-  await page.screenshot({ path: join(out, 'title-en.png') });
+  let s;
+  if (opt.only !== 'perf') {
+    s = await waitFor(x => x.screen === 'Title', 'the title screen', 120000);
+    console.log(`title screen after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    const want = opt.locale.slice(0, 2) === 'it' ? 'it' : 'en';
+    check(s.lang === want, `language follows the browser (${opt.locale} -> ${s.lang})`);
+    check(!s.buttons.Continue, 'no CONTINUE without a save');
+    await sleep(1500);
+    await page.screenshot({ path: join(out, 'title-en.png') });
 
-  if (want === 'it') { await click('Lang_en'); await waitFor(x => x.lang === 'en', 'English'); }
-  await click('Lang_it');
-  s = await waitFor(x => x.lang === 'it' && x.buttons.Lang_it, 'Italian');
-  await sleep(800);
-  await page.screenshot({ path: join(out, 'title-it.png') });
-  check(true, 'language switched to Italian');
+    if (want === 'it') { await click('Lang_en'); await waitFor(x => x.lang === 'en', 'English'); }
+    await click('Lang_it');
+    s = await waitFor(x => x.lang === 'it' && x.buttons.Lang_it, 'Italian');
+    await sleep(800);
+    await page.screenshot({ path: join(out, 'title-it.png') });
+    check(true, 'language switched to Italian');
 
-  await click('Manual');
-  await sleep(800);
-  await page.screenshot({ path: join(out, 'manual.png') });
-  await click('Manual');
+    await click('Manual');
+    await sleep(800);
+    await page.screenshot({ path: join(out, 'manual.png') });
+    await click('Manual');
 
-  const before = (await state()).music;
-  await click('Music');
-  s = await waitFor(x => x.music !== before, 'music toggle');
-  check(s.music === !before, 'music toggles');
+    const before = (await state()).music;
+    await click('Music');
+    s = await waitFor(x => x.music !== before, 'music toggle');
+    check(s.music === !before, 'music toggles');
 
-  const popup = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
-  await click('Donate');
-  const p = await popup;
-  check(!!p, `donate opens a new tab${p ? ' (' + p.url() + ')' : ''}`);
-  if (p) await p.close();
+    const popup = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
+    await click('Donate');
+    const p = await popup;
+    check(!!p, `donate opens a new tab${p ? ' (' + p.url() + ')' : ''}`);
+    if (p) await p.close();
 
-  await click('Begin');
-  s = await waitFor(x => x.screen === 'Stage', 'the stage screen');
-  await sleep(2500);
-  await page.screenshot({ path: join(out, 'stage.png') });
-  check(true, 'BEGIN OPERATION leads to the placeholder');
+    await click('Begin');
+    s = await waitFor(x => x.screen === 'Command', 'the command center');
+    await sleep(1500);
+    await page.screenshot({ path: join(out, 'command.png') });
+    check(true, 'BEGIN OPERATION leads to the command center');
 
-  await click('Back');
-  s = await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'CONTINUE after saving');
-  await sleep(800);
-  await page.screenshot({ path: join(out, 'title-continue.png') });
-  check(true, 'CONTINUE shows after a save');
+    await click('Deploy');
+    s = await waitFor(x => x.screen === 'Siege', 'the siege');
+    await sleep(9000);
+    await page.screenshot({ path: join(out, 'siege.png') });
+    s = await state();
+    check(!!s.perf, `the siege runs (${JSON.stringify(s.perf)})`);
+    // Wave 1 plays out (six walkers) and returns to the command center.
+    s = await waitFor(x => x.screen === 'Command', 'wave 1 cleared', 240000);
+    check(true, 'wave 1 cleared, back at the command center');
 
-  // Persistence across a reload (IndexedDB): language and save survive.
-  await page.reload();
-  s = await waitFor(x => x.screen === 'Title', 'the title screen after reload', 120000);
-  check(s.lang === 'it', 'language remembered after reload');
-  check(!!s.buttons.Continue, 'save remembered after reload');
-  await click('Continue');
-  s = await waitFor(x => x.screen === 'Stage', 'CONTINUE -> stage');
-  check(true, 'CONTINUE loads the operation');
+    await click('Title');
+    s = await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'CONTINUE after saving');
+    await sleep(800);
+    await page.screenshot({ path: join(out, 'title-continue.png') });
+    check(true, 'CONTINUE shows after a save');
 
-  // Over a save, NEW OPERATION asks first; CANCEL keeps the save.
-  await click('Back');
-  await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'the title screen');
-  await click('Begin');
-  s = await waitFor(x => x.buttons.Yes && x.buttons.No, 'the confirmation');
-  await page.screenshot({ path: join(out, 'confirm.png') });
-  await click('No');
-  s = await waitFor(x => !x.buttons.Yes, 'the confirmation to close');
-  check(s.screen === 'Title' && !!s.buttons.Continue, 'CANCEL keeps the saved operation');
+    // Persistence across a reload (IndexedDB): language and save survive.
+    await page.reload();
+    s = await waitFor(x => x.screen === 'Title', 'the title screen after reload', 120000);
+    check(s.lang === 'it', 'language remembered after reload');
+    check(!!s.buttons.Continue, 'save remembered after reload');
+    await click('Continue');
+    s = await waitFor(x => x.screen === 'Command', 'CONTINUE -> command center');
+    check(true, 'CONTINUE loads the operation');
+
+    // Over a save, NEW OPERATION asks first; CANCEL keeps the save.
+    await click('Title');
+    await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'the title screen');
+    await click('Begin');
+    s = await waitFor(x => x.buttons.Yes && x.buttons.No, 'the confirmation');
+    await page.screenshot({ path: join(out, 'confirm.png') });
+    await click('No');
+    s = await waitFor(x => !x.buttons.Yes, 'the confirmation to close');
+    check(s.screen === 'Title' && !!s.buttons.Continue, 'CANCEL keeps the saved operation');
+  }
+
+  if (opt.perf) {
+    // A crowded wave in a fresh page: frame rate while it fills up.
+    const pp = await ctx.newPage();
+    await pp.addInitScript(([w, nofx]) => { window.dpTest = { wave: w, nofx }; }, [Number(opt.perf), !!opt.nofx]);
+    pp.on('pageerror', e => errors.push(String(e)));
+    await pp.goto(`http://127.0.0.1:${opt.port}/${opt.base}index.html`);
+    const st = () => pp.evaluate(() => window.dpState || null);
+    const until = async (pred, ms) => { const end = Date.now() + ms; for (;;) { const x = await st(); if (x && pred(x)) return x; if (Date.now() > end) throw new Error('perf: timed out, last ' + JSON.stringify(x)); await sleep(250); } };
+    const tap = async name => {
+      await sleep(600);
+      const x = await st();
+      const box = await pp.locator('#canvas').boundingBox();
+      await pp.mouse.click(box.x + x.buttons[name][0], box.y + x.buttons[name][1]);
+    };
+    await until(x => x.screen === 'Title', 120000);
+    await tap('Begin');
+    const y = await until(x => x.buttons && (x.buttons.Yes || x.screen === 'Command'), 30000);
+    if (y.buttons.Yes) await tap('Yes');
+    await until(x => x.screen === 'Command', 30000);
+    await sleep(4000);   // the command center prewarms the wave's frames
+    await tap('Deploy');
+    await until(x => x.screen === 'Siege', 30000);
+    const samples = [];
+    for (let i = 0; i < 24; i++) { await sleep(2500); const x = await st(); if (x.perf) samples.push(x.perf); }
+    await pp.screenshot({ path: join(out, `perf-wave${opt.perf}.png`) });
+    const fps = samples.map(x => x.fps);
+    const rep = { wave: Number(opt.perf), samples, minFps: Math.min(...fps), meanFps: Math.round(fps.reduce((a, b) => a + b, 0) / fps.length), maxZombies: Math.max(...samples.map(x => x.zombies)) };
+    (await import('node:fs')).writeFileSync(join(out, 'perf.json'), JSON.stringify(rep, null, 1));
+    console.log(`perf wave ${rep.wave}: mean ${rep.meanFps} fps, min ${rep.minFps}, up to ${rep.maxZombies} zombies alive`);
+  }
 
   check(errors.length === 0, `no console errors${errors.length ? ':\n  ' + errors.join('\n  ') : ''}`);
 } catch (e) {

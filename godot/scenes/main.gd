@@ -67,6 +67,10 @@ func show_command() -> void:
 
 ## DEPLOY: the wave starts on the current run.
 func start_wave() -> void:
+	var test_wave: Variant = WebHooks.test_option("wave")
+	if test_wave != null and int(Game.state["wave"]) == 1:
+		Game.state["wave"] = int(test_wave)
+		Game.state["day"] = int(test_wave)
 	Siege.start_wave(Game.state)
 	var s := SiegeScreen.new(Game.state)
 	s.ended.connect(_on_siege_ended)

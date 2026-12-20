@@ -39,6 +39,9 @@ var _hold := {left = false, right = false}
 var _last_frame_ms: float = 0.0
 ## Frame-time stats for the perf check (tools/web-smoke.mjs reads them).
 var frame_ms: PackedFloat32Array = PackedFloat32Array()
+## Script time per frame (simulation + drawing commands), ms, smoothed.
+var script_ms: float = 0.0
+var _draw_us: int = 0
 
 
 func _init(state: Dictionary, place_kind: String = "") -> void:
@@ -63,6 +66,8 @@ func _ready() -> void:
 	mat.shader = preload("res://render/postfx.gdshader")
 	_post.material = mat
 	add_child(_post)
+	if hd_off or WebHooks.test_option("nofx"):
+		_post.visible = false
 	_hud = HudLayer.new()
 	_hud.screen = self
 	add_child(_hud)
@@ -157,10 +162,30 @@ func _process(delta: float) -> void:
 	var ms := Time.get_ticks_msec()
 	if _last_frame_ms > 0:
 		frame_ms.append(ms - _last_frame_ms)
+		_adapt(ms - _last_frame_ms)
 		if frame_ms.size() > 600:
 			frame_ms = frame_ms.slice(frame_ms.size() - 600)
 	_last_frame_ms = ms
+	var used := Time.get_ticks_usec() - t0 + _draw_us
+	script_ms = lerpf(script_ms, used / 1000.0, 0.05)
 	Prewarm.run(maxi(2, 8 - (Time.get_ticks_usec() - t0) / 1000))
+
+
+## The HD light pass is the costly part on weak (software) GPUs: if the
+## frame time stays above ~30 fps for three seconds with it on, it goes
+## off for the rest of the session, as the React build dropped to its
+## classic renderer when WebGL was missing.
+static var hd_off: bool = false
+var _slow_ms: float = 0.0
+
+
+func _adapt(dt_ms: float) -> void:
+	if hd_off or not _post.visible:
+		return
+	_slow_ms = _slow_ms + dt_ms if dt_ms > 34.0 else maxf(0.0, _slow_ms - dt_ms)
+	if _slow_ms > 3000.0:
+		hd_off = true
+		_post.visible = false
 
 
 func _light_state() -> Dictionary:
@@ -363,7 +388,9 @@ class SiegeWorld:
 		material = LivePaint.shader_material()
 
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec()
 		SiegeView.draw_world(self, screen.gs, screen.view_now(), screen.view(), screen.mode, screen.placement())
+		screen._draw_us = Time.get_ticks_usec() - t0
 
 
 ## The HUD layer, over the light pass.

@@ -5,7 +5,8 @@ extends SceneTree
 ##   xvfb-run -s "-screen 0 1920x1080x24" godot --path godot -s res://tools/siege_shot.gd -- \
 ##     --wave 7 --ms 30000 --seed 3 --out /tmp/siege.png [--zoom 1.5] [--cam 300] [--mod fog] [--pause 1] [--place barricade]
 
-var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = ""}
+var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0"}
+var _t0 := 0
 var _f := 0
 
 
@@ -60,9 +61,15 @@ func _process(_d: float) -> bool:
 			scr.call_deferred("toggle_pause")
 	elif _f == 4 + 2:
 		var p: Node = current_scene.get("screen")
-		if p != null and p.get("mode") == "siege":
+		if _o["nofx"] == "1":
+			(p.get("_post") as CanvasItem).visible = false
+		if p != null and p.get("mode") == "siege" and _o["fps"] == "0":
 			p.set("frozen", true)
-	elif _f == 4 + 26:
+		_t0 = Time.get_ticks_usec()
+	elif _o["fps"] != "0" and _f == 6 + int(_o["fps"]):
+		var p2: Node = current_scene.get("screen")
+		print("fps %.1f script %.1f ms" % [float(_o["fps"]) / ((Time.get_ticks_usec() - _t0) / 1e6), p2.get("script_ms")])
+	elif _f == (6 + int(_o["fps"]) + 2 if _o["fps"] != "0" else 4 + 26):
 		var img := root.get_texture().get_image()
 		print(error_string(img.save_png(_o["out"])), " ", _o["out"], " ", img.get_size())
 		quit()
