@@ -55,6 +55,7 @@ void fragment() {
 		vec4 L = lights[i];
 		float a = clamp(1.0 - length(p - L.xy) / L.z, 0.0, 1.0);
 		a = a * a;
+		if (a <= 0.0) continue;
 		float nd = normalize(vec3(L.xy - p, 55.0)).z;
 		light += light_cols[i] * a * L.w * (0.4 + 0.95 * nd);
 		scat += light_cols[i] * a * a * L.w;
@@ -75,14 +76,18 @@ void fragment() {
 	float mx = max(max(sc.r, sc.g), sc.b);
 	light = mix(light, max(light, vec3(1.0)), smoothstep(0.55, 0.92, mx));
 	vec3 col = sc * light + scat * scatter_k;
-	// Bloom: a gaussian-weighted disc of bright-pass taps.
+	// Bloom: a gaussian-weighted disc of bright-pass taps (the React
+	// build blurred a quarter-size bright pass twice; this is one pass).
 	vec3 bl = vec3(0.0);
 	float wsum = 0.0;
 	vec2 aspect = vec2(res.y / res.x, 1.0);
-	for (int i = 0; i < 16; i++) {
+	// The tap pattern turns per pixel: a few taps then read as a soft
+	// glow with fine grain instead of ghost copies of bright shapes.
+	float rot = hash(floor(p * 2.0)) * 6.2831853;
+	for (int i = 0; i < 7; i++) {
 		float fi = float(i);
-		float r = sqrt((fi + 0.5) / 16.0);
-		float th = fi * 2.39996;
+		float r = sqrt((fi + 0.5) / 7.0);
+		float th = fi * 2.39996 + rot;
 		vec2 o = vec2(cos(th), sin(th)) * r * bloom_radius * aspect;
 		float w = exp(-r * r * 2.5);
 		bl += bright(suv + o) * w;

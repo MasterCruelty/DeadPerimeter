@@ -153,8 +153,9 @@ func _process(delta: float) -> void:
 	_world.queue_redraw()
 	_hud.queue_redraw()
 	var now := view_now()
-	var scene := Lighting.siege_lights(_light_state(), now)
-	Lighting.apply(_post.material as ShaderMaterial, Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
+	if _post.visible:
+		var scene := Lighting.siege_lights(_light_state(), now)
+		Lighting.apply(_post.material as ShaderMaterial, Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
 	if _speed_btn != null:
 		var fast := int(gs.get("speed", 1)) > 1
 		_speed_btn.text = "▶▶ 2×" if fast else "▶ 1×"
