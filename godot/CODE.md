@@ -7,7 +7,7 @@ extends this file.
 
 1. Layout · 2. Screen and resolution · 3. Core services · 4. Drawing
 5. Screens · 6. Tests and tools · 7. Web build · 8. Porting rules · 9. Stages
-10. Cinematics · 11. Audio
+10. Cinematics · 11. Audio · 12. Siege
 
 ---
 
@@ -17,14 +17,19 @@ extends this file.
 godot/
 ├── project.godot        Compatibility renderer, 900×530 canvas_items stretch, autoloads
 ├── export_presets.cfg   Web (nothreads) → ../dist/godot, Linux
-├── core/                autoloads: settings.gd, i18n.gd, game.gd; web_hooks.gd
-├── data/                tables and constants: palette.gd (C), world.gd, balance.gd
+├── core/                autoloads: settings.gd, i18n.gd, game.gd; web_hooks.gd, rng.gd,
+│                        react_import.gd
+├── data/                palette.gd (C), world.gd, balance.gd; d_*.gd (helpers of
+│                        src/data/*.js) over tables/*.gd (generated, do not edit)
 ├── i18n/                translations.json — generated from src/i18n, do not edit
-├── render/              vec_canvas.gd, sprite_cache.gd, paint.gd, humanoid.gd,
-│                        people.gd, weapons.gd, zombies.gd
-├── ui/                  style.gd, icons.gd, title_screen.gd, stage_screen.gd, …
-├── scenes/              main.tscn / main.gd (screen switcher)
-├── sim/                 simulation (siege, sorties…) — stage 2+
+├── render/              vec_canvas.gd, sprite_cache.gd, paint.gd, live_paint.gd,
+│                        humanoid.gd, people.gd, weapons.gd, zombies.gd, portrait.gd,
+│                        background.gd, base.gd, siege_fx.gd, siege_view.gd, fx.gd,
+│                        lighting.gd, prewarm.gd, actor/postfx .gdshader
+├── ui/                  style.gd, icons.gd, icons_siege.gd, rich_line.gd, hud.gd,
+│                        title_screen.gd, siege_screen.gd, command_stub.gd, …
+├── scenes/              main.tscn / main.gd (screen switcher, wave flow)
+├── sim/                 siege.gd, siege_events.gd, entities.gd, radio.gd, report.gd
 ├── audio/               audio.gd (autoload Audio), sounds.json, sfx/ and music/ (Ogg,
 │                        rendered by tools/audio/render.mjs — do not edit)
 ├── cine/                cinematics: Cine autoload, Canvas2D, the five scenes, stand_in/
@@ -124,9 +129,8 @@ pixel difference ≈ 0.1/255 for the idle rifleman).
 ## 5. Screens
 
 `scenes/main.gd` swaps one full-rect `Control` at a time:
-`TitleScreen` (`ui/title_screen.gd`, port of `scr === 'menu'`) and the
-temporary `StageScreen` (where BEGIN / CONTINUE lead until the siege
-exists). Screens are built in code from `Style` (`ui/style.gd`: `btn`,
+`TitleScreen` (`ui/title_screen.gd`, port of `scr === 'menu'`), the
+`CommandStub` between waves, and the `SiegeScreen` (§12). Screens are built in code from `Style` (`ui/style.gd`: `btn`,
 `mbtn`, `panel_box`, `hr`, fonts with CSS letter-spacing) and rebuild on
 `I18n.lang_changed` and on window resize (their icon textures follow
 the screen scale).
@@ -156,7 +160,14 @@ so pop-up blockers allow it), the system browser elsewhere.
 - `godot/tools/screenshot.gd` — runs the game in a window (xvfb-run
   works with software GL) and saves a screenshot, optionally after
   pressing buttons.
-- `tools/compare/` — React vs Godot side-by-side of an actor.
+- `tools/compare/` — React vs Godot side-by-side of an actor;
+  `siege-ref.mjs` writes the React reference numbers of the siege tests.
+- `godot/tools/siege_shot.gd` — the siege at a given wave and moment
+  (seeded), a fixed actor lineup, the placement view, or an fps count.
+- `godot/tools/check_scripts.gd` — loads every script, lists the ones
+  that do not compile.
+- `tools/data-to-godot.mjs` — `src/data/*.js` → `data/tables/*.gd`
+  (`npm run data:godot`; `--check` in CI).
 - `tools/web-smoke.mjs` — browser smoke test of the exported build. It
   reads `window.dpState` (`core/web_hooks.gd`: current screen, language,
   button centres), which is how it finds what to click on the canvas.
@@ -200,8 +211,8 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
 
 1. ✅ Project, core services, drawing foundation, title screen, web
    export, CI.
-2. Siege (lanes, wave flow, soldiers, zombies, turrets, barricades,
-   HUD, lighting).
+2. ✅ Siege (lanes, wave flow, soldiers, zombies, turrets, barricades,
+   HUD, lighting; §12).
 3. Command center (management panels).
 4. City map and sorties (depth band, rooms, floors / stairs, moves).
 5. Survivors, the Compact, quests, radio, cinematics, finale, reports.
@@ -395,3 +406,91 @@ Tools: `tools/cine_capture.gd` saves a frame every N ms of a cinematic
 draws a Canvas2D test card. In the web build `?cine=<name>&at=<ms>`
 plays a cinematic on load and publishes `window.dpCine`
 (`{fps, t, cpu}` = frame rate, clock, ms of script per frame).
+
+## 12. Siege
+
+**Game state.** `Game.state` is the React `gs`, field for field
+(`Ent.mk_gs`, `sim/entities.gd` = `src/entities/*`). The save is the
+React save object (persistence.js, `v: 3`): `Game.snapshot` /
+`Game.restore` are `saveGame` / `loadGame`. `ReactImport` copies the
+React build's localStorage (`dead-perimeter-save-v3`, `dp-records`,
+`dp-lang`, `dp-music`) into `user://` once, on the web, when the Godot
+side has none (same origin on GitHub Pages). New ids start past every
+id of a loaded save (`Rng.bump_uid`); turrets loaded without `y` get
+the emplacement height (the React load left it undefined).
+
+**Data.** `tools/data-to-godot.mjs` turns every exported value of
+`src/data/*.js` into a constant of `data/tables/<module>.gd`;
+`data/d_<module>.gd` (`DWeapons`, `DDifficulty`, `DWaveMods`, …)
+extends it with the module's functions ported by hand, so
+`DWeapons.WPN` and `DWeapons.wbase()` sit side by side.
+
+**Simulation** (`sim/siege.gd` = `update/siege.js` + the wave start and
+siege controls of `DeadPerimeter.jsx` + `update/zoom.js`). It runs on
+`gs.simNow` in fixed steps of 1000/60 ms (`Siege.step`): the React loop
+moved bullets once per frame at 60 fps, so the numbers are the same.
+2× = two steps per tick; pause = none. All randomness goes through
+`Rng` (seedable, `Rng.seed(n, true)` also restarts ids) so a seeded wave
+replays exactly; the radio picks its lines with its own generator and
+runs its cooldowns on the wall clock, as React did. Sounds are the
+React `soundQ` dicts (the screen hands them to `Audio.play_all`), radio
+lines go through `Radio.push_radio` (`sim/radio.gd` = `audio/radio.js`,
+voice by `Audio.speak`). Mid-wave events: `sim/siege_events.gd`; wave
+report and records: `sim/report.gd`.
+
+**Drawing.** `SiegeView.draw_world` keeps the React order (backdrop,
+fort, per lane back to front: dead then live zombies, humans, soldiers,
+barricades; turrets, effects, bullets, event, condition, marker).
+Bodies, corpses, guns, melee weapons, zombies, the fort and barricades
+are cached frames (`SpriteCache`); the arms of soldiers and survivors
+are drawn live as in React (`LivePaint`: the limb and blob shading of
+`paint.gd` done per pixel by `render/actor.gdshader`, outline as an
+anti-aliased polyline), so a gun recoils, tilts for a reload or a blade
+swings without rasterising anything per frame. Gradients of glows and
+flashes are `GradientTexture2D`s made once (`Fx`). `Prewarm` spreads the
+rasterising of a wave's frames over idle frame time (the command center
+queues the next wave). The HD pass (`render/postfx.gdshader`, lights
+from `Lighting.siege_lights` = `lighting.js`) is a rect over the world
+under the HUD reading the screen texture: light map, emissive bright
+pixels, scatter, bloom (one pass of turning taps), grade, vignette,
+grain. Sprites carry no normal maps here. When frames stay above ~30 ms
+for three seconds with it on (software GPUs), it switches off for the
+session, as React fell back to its classic renderer without WebGL.
+
+**Screen** (`ui/siege_screen.gd`): world, HD pass, HUD (`ui/hud.gd` =
+`render/hud.js` + the event banner and radio panel), and the control
+bar that sat under the React canvas (retreat / squad chips / advance /
+pause / speed / zoom) in the bottom 30 px of the view. Placement of a
+barricade or turret is the same screen in `mode = "placement"`.
+Emoji in canvas text are drawn by `RichLine` with the icons of
+`ui/icons.gd` / `ui/icons_siege.gd`.
+
+**Flow** (`scenes/main.gd`): BEGIN → `Cine.play("intro")` → command;
+DEPLOY → `Siege.start_wave(Game.state)` → `SiegeScreen`; its
+`ended(phase)`: `"management"` → save → command (a queued transmission
+plays first: `Cine.play("transmission")`, then
+`Transmissions.apply_drop`); `"gameover"` → clear the save →
+`Cine.play("defeat")` → title; `"vaccine-briefing"` (wave 30 cleared) →
+saved, back to command until the finale stage takes it.
+
+**Hand-off to the command center (stage 3).** Replace `CommandStub`
+with the real screen: it reads and edits `Game.state` like the React
+panels edit `gs`, and asks main.gd for `deploy_requested`,
+`build_requested(kind)` (placement) and `title_requested`. Useful
+helpers: `Siege.wave_intel(wave, mod)` (waveIntel),
+`Siege.ensure_next_wave_mod(gs)`, `SiegeScreen.can_build(gs, kind)`,
+`DQuests.turret_materials/heal_cost`, `Prewarm.queue_siege(gs)`. After a
+wave the results are in `gs.lastWaveReport` (grade, wall damage, losses,
+kills, time), `gs.lastFoodReport`, `gs.lastConvoy`, `gs.lastSupplyDrop`,
+`gs.reserve` (survivors brought in) and the radio log
+(`Radio.radio_log()`).
+
+**Tests** (`tests/test_siege.gd`): spawn counts per wave and condition,
+human waves, wave-clear ammo, perks / skills, XP and levels and the wave
+report against the React modules (`fixtures/siege_ref.json`), rations,
+determinism of a seeded wave, boss, raids, clicks / zoom, the save
+round trip with the React shape and the React-save import.
+`node tools/web-smoke.mjs` plays wave 1 in the exported build;
+`--perf <wave> --only perf [--nofx 1]` measures a crowded wave
+(`window.dpTest`).
+

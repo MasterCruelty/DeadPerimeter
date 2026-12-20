@@ -1,0 +1,146 @@
+class_name Lighting
+## Lights of the siege for the HD pass (port of the siege part of
+## src/render/lighting.js), derived from the game state every frame, in
+## canvas units of the 900 x 530 view, and handed to the post-processing
+## material (render/postfx.gdshader).
+
+const MAX_LIGHTS := 48
+const MAX_CONES := 6
+const WARM := Vector3(1.0, 0.72, 0.42)
+const MUZZLE := Vector3(1.0, 0.70, 0.30)
+const FIRE := Vector3(1.0, 0.50, 0.18)
+const TRACER := Vector3(1.0, 0.85, 0.45)
+const FLOOD := Vector3(1.0, 0.95, 0.78)
+const ACID := Vector3(0.45, 1.0, 0.30)
+const MOON := Vector3(0.55, 0.65, 0.95)
+
+
+static func flick(now: float, seed: float) -> float:
+	return 0.82 + 0.18 * sin(now / 53.0 + seed * 7.1) * sin(now / 91.0 + seed * 3.3)
+
+
+static func _push(list: Array, x: float, y: float, r: float, i: float, c: Vector3, cam: float) -> void:
+	var sx := x - cam
+	if sx < -r or sx > World.CW + r:
+		return
+	list.append([sx, y, r, i, c])
+
+
+static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
+	var cam := float(gs.get("cameraX", 0.0))
+	var lights := []
+	var cones := []
+	for k in Background.CITY_FIRES.size():
+		var f: Dictionary = Background.CITY_FIRES[k]
+		var sx: float = float(f["x"]) - cam * Background.CITY_FIRE_PARALLAX - 20
+		if sx > -260 and sx < World.CW + 260:
+			lights.append([sx, f["y"], 230.0 * float(f["s"]), 0.55 * flick(now, k), FIRE])
+	var mod: Variant = gs.get("waveMod")
+	if mod != "night":
+		lights.append([World.CW * 0.56, 112.0, 560.0, 0.08 if mod == "fog" else 0.16, MOON])
+	_push(lights, World.WX - 22, World.GY - 228, 110, 0.55, WARM, cam)
+	for li in 3:
+		var lx := 30.0 + li * 50 - cam
+		if lx > -40 and lx < World.CW + 600:
+			cones.append([lx, World.GY - 185.0, 0.62, 0.34, 520.0, 0.55, FLOOD])
+	var wp := float(gs["baseHp"]) / maxf(1.0, float(gs["baseMaxHp"]))
+	if wp < 0.25 and float(gs["baseHp"]) > 0:
+		_push(lights, World.WX - 30, World.GY - 165, 150, 0.9 * flick(now, 1), FIRE, cam)
+		_push(lights, 52, World.GY - 167, 150, 0.9 * flick(now, 2), FIRE, cam)
+	for s: Dictionary in gs["soldiers"]:
+		if s["state"] == "dead" or s.get("onExpedition", false):
+			continue
+		if now - float(s["shootAt"] if s.get("shootAt") else -1e9) > 75:
+			continue
+		if s.get("onRoof", false):
+			_push(lights, float(s["x"]) + 46, World.GY - 186, 200, 1.3, MUZZLE, cam)
+			continue
+		var sc := World.lane_sc(s["lane"])
+		_push(lights, float(s["x"]) + float(s.get("facing", 1)) * 42 * sc, World.lane_y(s["lane"]) - 43 * sc, 170 * sc, 1.2, MUZZLE, cam)
+	for t: Dictionary in gs["turrets"]:
+		if now - float(t.get("lastShot", -1e9)) < 70:
+			_push(lights, float(t["x"]) + 36, float(t.get("y", World.GY - 50)) - 8, 160, 1.1, MUZZLE, cam)
+	for h: Dictionary in gs["humans"]:
+		if h["state"] != "dead" and float(DHumans.HTP[h["type"]]["range"]) > 0 and now - float(h.get("lastShot", -1e9)) < 75:
+			var sc2 := World.lane_sc(h["lane"])
+			_push(lights, float(h["x"]) - 18, World.lane_y(h["lane"]) - 22 * sc2, 150 * sc2, 1.0, MUZZLE, cam)
+	var n := 0
+	for b: Dictionary in gs["bullets"]:
+		n += 1
+		if n > 15:
+			break
+		var spit: bool = b.get("spit", false)
+		_push(lights, float(b["x"]), float(b["y"]), 40.0 if spit else 46.0, 0.5 if spit else 0.45, ACID if spit else TRACER, cam)
+	for e: Dictionary in gs["effects"]:
+		if e["type"] != "hit":
+			continue
+		var life := 1.0 - (now - float(e["at"])) / float(e["dur"])
+		if life > 0:
+			_push(lights, float(e["x"]), float(e["y"]), 60, 0.7 * life, MUZZLE, cam)
+	var scene := {ambient = 0.78, tint = Vector3(0.74, 0.8, 1.0), lights = lights, cones = cones,
+		bloom = 0.62, threshold = 0.6, scatter = 0.26, vignette = 0.38, grain = 0.035, sat = 0.92,
+		flash = 0.04 if float(gs.get("shakeTimer", 0.0)) > 220 else 0.0}
+	match mod:
+		"night": scene.merge({ambient = 0.58, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
+		"fog": scene.merge({ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
+		"acid": scene.merge({tint = Vector3(0.78, 0.92, 0.72)}, true)
+	return scene
+
+
+## Scales the lights like the zoomed world layer (ZOOM_FY anchor).
+static func zoom_lights(scene: Dictionary, z: float) -> Dictionary:
+	if z == 1.0:
+		return scene
+	for key: String in ["lights", "cones"]:
+		for l: Array in scene[key]:
+			l[0] = float(l[0]) * z
+			l[1] = World.ZOOM_FY + (float(l[1]) - World.ZOOM_FY) * z
+	for l: Array in scene["lights"]:
+		l[2] = float(l[2]) * z
+	for c: Array in scene["cones"]:
+		c[4] = float(c[4]) * z
+	return scene
+
+
+## Hands a scene to the post-processing material.
+static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
+	var L := PackedVector4Array()
+	var LC := PackedVector3Array()
+	L.resize(MAX_LIGHTS)
+	LC.resize(MAX_LIGHTS)
+	var ls: Array = scene["lights"]
+	var nl := mini(ls.size(), MAX_LIGHTS)
+	for i in nl:
+		var l: Array = ls[i]
+		L[i] = Vector4(l[0], l[1], l[2], l[3])
+		LC[i] = l[4]
+	var K := PackedVector4Array()
+	var KC := PackedVector3Array()
+	var KP := PackedVector2Array()
+	K.resize(MAX_CONES)
+	KC.resize(MAX_CONES)
+	KP.resize(MAX_CONES)
+	var cs: Array = scene["cones"]
+	var nc := mini(cs.size(), MAX_CONES)
+	for i in nc:
+		var c: Array = cs[i]
+		K[i] = Vector4(c[0], c[1], c[2], c[3])
+		KP[i] = Vector2(c[4], c[5])
+		KC[i] = c[6]
+	mat.set_shader_parameter("lights", L)
+	mat.set_shader_parameter("light_cols", LC)
+	mat.set_shader_parameter("n_lights", nl)
+	mat.set_shader_parameter("cones", K)
+	mat.set_shader_parameter("cone_cols", KC)
+	mat.set_shader_parameter("cone_ri", KP)
+	mat.set_shader_parameter("n_cones", nc)
+	mat.set_shader_parameter("ambient", scene["ambient"])
+	mat.set_shader_parameter("tint", scene["tint"])
+	mat.set_shader_parameter("bloom", scene["bloom"])
+	mat.set_shader_parameter("threshold", scene["threshold"])
+	mat.set_shader_parameter("scatter_k", scene["scatter"])
+	mat.set_shader_parameter("vignette", scene["vignette"])
+	mat.set_shader_parameter("grain", scene["grain"])
+	mat.set_shader_parameter("sat", scene["sat"])
+	mat.set_shader_parameter("flash", scene["flash"])
+	mat.set_shader_parameter("time", now / 1000.0)

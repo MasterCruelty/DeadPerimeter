@@ -6,9 +6,12 @@ one until the port reaches parity; meanwhile every push to `main` also
 publishes this build at **https://mastercruelty.github.io/DeadPerimeter/godot/**.
 
 What works today: title screen (English / Italian, music switch, field
-manual, donate link), save / continue, and the squad drawn by the ported
-actor painters. The siege, command center, city, sorties, story and
-audio follow in the next stages (see [`CODE.md`](./CODE.md)).
+manual, donate link), the cinematics, the sound, save / continue (a save
+of the React build at the site root carries over), and the siege: every
+wave with its conditions, events, mini-bosses and raids, the HUD, the
+HD light pass and barricade / turret placement, between waves a minimal
+command center. The full command center, city, sorties and finale
+follow in the next stages (see [`CODE.md`](./CODE.md)).
 
 ## Open and run
 

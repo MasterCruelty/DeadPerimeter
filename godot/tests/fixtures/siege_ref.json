@@ -1,0 +1,728 @@
+{
+ "waves": {
+  "1|null": {
+   "walker": 6
+  },
+  "1|rush": {
+   "runner": 4,
+   "walker": 2
+  },
+  "1|heavy": {
+   "walker": 3,
+   "tank": 2,
+   "brute": 1
+  },
+  "1|acid": {
+   "spitter": 3,
+   "walker": 6
+  },
+  "5|null": {
+   "walker": 12,
+   "runner": 1,
+   "boss": 1
+  },
+  "5|rush": {
+   "runner": 9,
+   "walker": 4,
+   "boss": 1
+  },
+  "5|heavy": {
+   "walker": 6,
+   "tank": 2,
+   "boss": 1,
+   "brute": 1,
+   "runner": 1
+  },
+  "5|acid": {
+   "walker": 12,
+   "runner": 1,
+   "spitter": 3,
+   "boss": 1
+  },
+  "7|null": {
+   "walker": 15,
+   "runner": 4
+  },
+  "7|rush": {
+   "runner": 15,
+   "walker": 4
+  },
+  "7|heavy": {
+   "walker": 8,
+   "runner": 4,
+   "tank": 2,
+   "brute": 1
+  },
+  "7|acid": {
+   "walker": 15,
+   "runner": 4,
+   "spitter": 4
+  },
+  "10|null": {
+   "runner": 9,
+   "walker": 20,
+   "boss": 1,
+   "spitter": 1
+  },
+  "10|rush": {
+   "runner": 23,
+   "spitter": 1,
+   "walker": 6,
+   "boss": 1
+  },
+  "10|heavy": {
+   "walker": 10,
+   "runner": 9,
+   "spitter": 1,
+   "tank": 2,
+   "boss": 1,
+   "brute": 1
+  },
+  "10|acid": {
+   "runner": 9,
+   "spitter": 5,
+   "walker": 20,
+   "boss": 1
+  },
+  "15|null": {
+   "runner": 16,
+   "walker": 27,
+   "spitter": 3,
+   "tank": 3,
+   "boss": 1
+  },
+  "15|rush": {
+   "runner": 35,
+   "walker": 8,
+   "spitter": 3,
+   "tank": 3,
+   "boss": 1
+  },
+  "15|heavy": {
+   "walker": 14,
+   "runner": 16,
+   "tank": 6,
+   "boss": 1,
+   "spitter": 3,
+   "brute": 1
+  },
+  "15|acid": {
+   "runner": 16,
+   "spitter": 8,
+   "walker": 27,
+   "tank": 3,
+   "boss": 1
+  },
+  "16|null": {
+   "walker": 29,
+   "spitter": 3,
+   "runner": 18,
+   "tank": 3
+  },
+  "16|rush": {
+   "walker": 9,
+   "runner": 38,
+   "tank": 3,
+   "spitter": 3
+  },
+  "16|heavy": {
+   "runner": 18,
+   "spitter": 3,
+   "walker": 15,
+   "tank": 6,
+   "brute": 1
+  },
+  "16|acid": {
+   "walker": 29,
+   "runner": 18,
+   "spitter": 8,
+   "tank": 3
+  },
+  "20|null": {
+   "walker": 35,
+   "runner": 24,
+   "spitter": 4,
+   "tank": 5,
+   "boss": 1,
+   "brute": 1
+  },
+  "20|rush": {
+   "spitter": 4,
+   "runner": 49,
+   "walker": 10,
+   "tank": 5,
+   "boss": 1,
+   "brute": 1
+  },
+  "20|heavy": {
+   "walker": 18,
+   "runner": 24,
+   "spitter": 4,
+   "tank": 9,
+   "boss": 1,
+   "brute": 2
+  },
+  "20|acid": {
+   "walker": 35,
+   "spitter": 10,
+   "runner": 24,
+   "tank": 5,
+   "boss": 1,
+   "brute": 1
+  },
+  "25|null": {
+   "runner": 31,
+   "walker": 42,
+   "tank": 8,
+   "spitter": 6,
+   "boss": 1,
+   "brute": 3
+  },
+  "25|rush": {
+   "runner": 60,
+   "walker": 13,
+   "spitter": 6,
+   "tank": 8,
+   "boss": 1,
+   "brute": 3
+  },
+  "25|heavy": {
+   "runner": 31,
+   "walker": 21,
+   "spitter": 6,
+   "tank": 13,
+   "boss": 1,
+   "brute": 4
+  },
+  "25|acid": {
+   "runner": 31,
+   "walker": 42,
+   "spitter": 13,
+   "tank": 8,
+   "boss": 1,
+   "brute": 3
+  },
+  "29|null": {
+   "walker": 48,
+   "runner": 37,
+   "spitter": 7,
+   "tank": 10,
+   "brute": 4
+  },
+  "29|rush": {
+   "runner": 71,
+   "walker": 14,
+   "spitter": 7,
+   "tank": 10,
+   "brute": 4
+  },
+  "29|heavy": {
+   "runner": 37,
+   "walker": 24,
+   "spitter": 7,
+   "tank": 15,
+   "brute": 5
+  },
+  "29|acid": {
+   "walker": 48,
+   "runner": 37,
+   "spitter": 14,
+   "tank": 10,
+   "brute": 4
+  },
+  "30|null": {
+   "runner": 97,
+   "walker": 125,
+   "spitter": 18,
+   "tank": 26,
+   "brute": 10
+  },
+  "30|rush": {
+   "walker": 37,
+   "runner": 185,
+   "spitter": 18,
+   "tank": 26,
+   "brute": 10
+  },
+  "30|heavy": {
+   "runner": 97,
+   "walker": 63,
+   "spitter": 18,
+   "tank": 32,
+   "brute": 11
+  },
+  "30|acid": {
+   "walker": 125,
+   "spitter": 26,
+   "runner": 97,
+   "tank": 26,
+   "brute": 10
+  }
+ },
+ "human": {
+  "4": {
+   "knifeman": 5,
+   "gunman": 3
+  },
+  "9": {
+   "knifeman": 8,
+   "gunman": 5
+  },
+  "14": {
+   "knifeman": 12,
+   "gunman": 7
+  },
+  "19": {
+   "knifeman": 15,
+   "gunman": 9
+  },
+  "24": {
+   "knifeman": 18,
+   "gunman": 12
+  },
+  "29": {
+   "knifeman": 21,
+   "gunman": 14
+  }
+ },
+ "ammo": [
+  [
+   1,
+   17
+  ],
+  [
+   5,
+   25
+  ],
+  [
+   10,
+   35
+  ],
+  [
+   20,
+   55
+  ],
+  [
+   30,
+   60
+  ]
+ ],
+ "perk": [
+  [
+   "damageMul",
+   1.4000000000000001
+  ],
+  [
+   "reloadMul",
+   0.705
+  ],
+  [
+   "rangeBonus",
+   0
+  ],
+  [
+   "maxHpBonus",
+   30
+  ]
+ ],
+ "xp": [
+  1,
+  2,
+  55,
+  105,
+  1,
+  2,
+  4,
+  65,
+  115,
+  570
+ ],
+ "reportIn": {
+  "waveStats": {
+   "wave": 3,
+   "wall": 300,
+   "kills": 10,
+   "lost": 0,
+   "par": 60000
+  },
+  "wave": 3,
+  "baseHp": 250,
+  "baseMaxHp": 300,
+  "soldiersLost": 1,
+  "civiliansLost": 0,
+  "kills": 40,
+  "waveTime": 50000
+ },
+ "report": {
+  "kind": "wave",
+  "wave": 3,
+  "won": true,
+  "pts": 53,
+  "grade": "C",
+  "score": 533,
+  "wallDmg": 50,
+  "lost": 1,
+  "kills": 30,
+  "time": 50000,
+  "par": 60000
+ },
+ "reactSave": {
+  "v": 3,
+  "savedAt": 1700000000000,
+  "day": 7,
+  "wave": 7,
+  "baseHp": 300,
+  "baseMaxHp": 300,
+  "resources": {
+   "food": 80,
+   "ammo": 95,
+   "medicine": 12,
+   "materials": 35,
+   "sniperAmmo": 15,
+   "turretAmmo": 30
+  },
+  "soldiers": [
+   {
+    "id": 202,
+    "name": "Alpha",
+    "weapon": "rifle",
+    "destX": 224,
+    "lane": 0,
+    "x": 182,
+    "hp": 100,
+    "maxHp": 100,
+    "ammo": 0,
+    "maxAmmo": 30,
+    "state": "idle",
+    "facing": 1,
+    "civilian": false,
+    "veteran": false,
+    "kind": "recruit",
+    "onRoof": false,
+    "upgrades": {},
+    "xp": 0,
+    "level": 1,
+    "skillPts": 0,
+    "skills": {},
+    "melee": {
+     "type": "axe",
+     "dur": 12
+    }
+   },
+   {
+    "id": 203,
+    "name": "Bravo",
+    "weapon": "rifle",
+    "destX": 248,
+    "lane": 1,
+    "x": 182,
+    "hp": 100,
+    "maxHp": 100,
+    "ammo": 0,
+    "maxAmmo": 30,
+    "state": "idle",
+    "facing": 1,
+    "civilian": false,
+    "veteran": false,
+    "kind": "recruit",
+    "onRoof": false,
+    "upgrades": {},
+    "xp": 75,
+    "level": 2,
+    "skillPts": 0,
+    "skills": {
+     "aim": 1
+    },
+    "melee": null
+   },
+   {
+    "id": 204,
+    "name": "Charlie",
+    "weapon": "pistol",
+    "destX": 272,
+    "lane": 2,
+    "x": 182,
+    "hp": 100,
+    "maxHp": 100,
+    "ammo": 0,
+    "maxAmmo": 15,
+    "state": "dead",
+    "facing": 1,
+    "civilian": false,
+    "veteran": false,
+    "kind": "recruit",
+    "onRoof": false,
+    "upgrades": {},
+    "xp": 0,
+    "level": 1,
+    "skillPts": 0,
+    "skills": {},
+    "melee": null
+   },
+   {
+    "id": 201,
+    "name": "Delta",
+    "weapon": "sniper",
+    "destX": 0,
+    "lane": 0,
+    "x": 122,
+    "hp": 100,
+    "maxHp": 100,
+    "ammo": 0,
+    "maxAmmo": 5,
+    "state": "idle",
+    "facing": 1,
+    "civilian": false,
+    "veteran": false,
+    "kind": "recruit",
+    "onRoof": true,
+    "upgrades": {},
+    "xp": 0,
+    "level": 1,
+    "skillPts": 0,
+    "skills": {},
+    "melee": null
+   }
+  ],
+  "armory": {
+   "guns": {},
+   "melee": []
+  },
+  "barricades": [
+   {
+    "id": 999,
+    "x": 400,
+    "hp": 90,
+    "maxHp": 140
+   }
+  ],
+  "turrets": [
+   {
+    "id": 1000,
+    "x": 180,
+    "lane": 0
+   }
+  ],
+  "score": 2048,
+  "kills": 123,
+  "reserve": [
+   {
+    "name": "Lena",
+    "weapon": "pistol",
+    "civilian": true,
+    "veteran": false,
+    "lookId": 7004,
+    "hp": 60
+   }
+  ],
+  "expeditionsToday": 0,
+  "lastEvacWave": -10,
+  "lastRichCrate": -9,
+  "lastFoodReport": null,
+  "lastWaveReport": null,
+  "transmissionsDone": [],
+  "lastSupplyDrop": null,
+  "lastConvoy": null,
+  "city": {
+   "locs": {
+    "conv": {
+     "discovered": true,
+     "infest": 0.3471521336824081,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 391582281,
+     "today": null
+    },
+    "diner": {
+     "discovered": true,
+     "infest": 0.2740677238952673,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 794116920,
+     "today": null
+    },
+    "pharm": {
+     "discovered": true,
+     "infest": 0.29867805602924136,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 689236593,
+     "today": null
+    },
+    "resid": {
+     "discovered": true,
+     "infest": 0.5703522911160358,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 55185215,
+     "today": null
+    },
+    "school": {
+     "discovered": true,
+     "infest": 0.5676205115247541,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 682181682,
+     "today": null
+    },
+    "super": {
+     "discovered": true,
+     "infest": 0.2592548720819589,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1188689397,
+     "today": null
+    },
+    "gas": {
+     "discovered": false,
+     "infest": 0.5784472490882019,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1788427300,
+     "today": null
+    },
+    "hardware": {
+     "discovered": false,
+     "infest": 0.3116362837688547,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 404151421,
+     "today": null
+    },
+    "gunshop": {
+     "discovered": false,
+     "infest": 0.6031621565812522,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 188681111,
+     "today": null
+    },
+    "police": {
+     "discovered": false,
+     "infest": 0.5361191681096155,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1059824714,
+     "today": null
+    },
+    "clinic": {
+     "discovered": false,
+     "infest": 0.6360128736844161,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1279696145,
+     "today": null
+    },
+    "office": {
+     "discovered": false,
+     "infest": 0.8486775468348966,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 298461353,
+     "today": null
+    },
+    "precinct": {
+     "discovered": false,
+     "infest": 0.9068464100108454,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 682234364,
+     "today": null
+    },
+    "hospital": {
+     "discovered": false,
+     "infest": 0.8716972533791718,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 465754405,
+     "today": null
+    },
+    "mall": {
+     "discovered": false,
+     "infest": 0.8989207511579917,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 440478622,
+     "today": null
+    },
+    "compound": {
+     "discovered": false,
+     "infest": 0.8796654716044415,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1502667475,
+     "today": null
+    },
+    "depot": {
+     "discovered": false,
+     "infest": 0.8415754207720163,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 207841448,
+     "today": null
+    }
+   }
+  },
+  "quests": {
+   "done": [],
+   "active": [],
+   "offers": {},
+   "unlocks": {},
+   "nextSide": {},
+   "seq": 0
+  },
+  "compact": {
+   "status": "neutral",
+   "standing": 0,
+   "guns": 3,
+   "treasury": {
+    "materials": 30,
+    "food": 40,
+    "medicine": 8,
+    "ammo": 120
+   },
+   "envoyDay": -1,
+   "nextRaidDay": 0
+  },
+  "nextWaveMod": "fog",
+  "usedNames": [
+   "Alpha",
+   "Bravo",
+   "Charlie",
+   "Delta"
+  ],
+  "workbench": {
+   "built": false
+  },
+  "researchLab": {
+   "built": false
+  },
+  "research": {
+   "activeId": "combatDrills",
+   "progress": 2,
+   "completed": [
+    "improvedMags"
+   ]
+  },
+  "playMs": 3600000,
+  "soldiersLost": 0,
+  "civiliansLost": 0
+ }
+}

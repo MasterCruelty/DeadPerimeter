@@ -45,6 +45,8 @@ jobs:
         run: |
           node tools/i18n-to-godot.mjs --check
           node --test tools/i18n-to-godot.test.mjs
+      - name: Check the Godot data tables match src/data
+        run: node tools/data-to-godot.mjs --check
 
       # The sound files are rendered locally (tools/audio/render.mjs needs
       # Chromium) and committed: check they are indexed and tag-free.
