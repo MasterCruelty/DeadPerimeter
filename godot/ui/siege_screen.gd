@@ -136,7 +136,7 @@ func toggle_pause() -> void:
 	paused = not paused
 	Audio.pause(paused)
 	if _pause_btn != null:
-		_pause_btn.text = I18n.t("▶ RESUME") if paused else I18n.t("PAUSE")
+		_pause_btn.text = I18n.t("▶ RESUME") if paused else Icons.split(I18n.t("⏸ PAUSE"))[1]
 		_pause_btn.icon = null if paused else Icons.texture("pause", Vector2i(12, 12))
 
 

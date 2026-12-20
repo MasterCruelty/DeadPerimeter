@@ -54,7 +54,7 @@ func build() -> void:
 	_box.add_child(Style.label(I18n.t("DAY {d} · WAVE {w}/{max}", {d = gs["day"], w = gs["wave"], max = DDifficulty.BALANCE["maxWaves"]}), 16, C.acc, true))
 	var r: Dictionary = gs["resources"]
 	_box.add_child(Style.label("%s %d/%d   %s %d   %s %d   %s %d   %s %d" % [I18n.t("WALL"), roundi(float(gs["baseHp"])), roundi(float(gs["baseMaxHp"])),
-		I18n.t("Ammo"), int(r["ammo"]), I18n.t("Food"), int(r["food"]), I18n.t("Materials"), int(r["materials"]), I18n.t("Medicine"), int(r["medicine"])], 11, C.txt))
+		I18n.t("AMMO"), int(r["ammo"]), I18n.t("FOOD"), int(r["food"]), I18n.t("materials").to_upper(), int(r["materials"]), I18n.t("medicine").to_upper(), int(r["medicine"])], 11, C.txt))
 	var mod: Variant = Siege.ensure_next_wave_mod(gs)
 	var intel := Siege.wave_intel(gs["wave"], mod)
 	var parts := []
@@ -73,21 +73,24 @@ func build() -> void:
 	_box.add_child(row)
 	var dep := Button.new()
 	dep.name = "Deploy"
-	dep.text = I18n.t("DEPLOY")
+	dep.text = I18n.t("⚔ DEPLOY")
 	Style.btn(dep)
 	dep.pressed.connect(func() -> void: deploy_requested.emit())
 	row.add_child(dep)
 	for kind: String in ["barricade", "turret"]:
 		var b := Button.new()
 		b.name = "Build" + kind.capitalize()
-		b.text = I18n.t("Barricade") if kind == "barricade" else I18n.t("Turret")
+		var label := I18n.t("🪵 BARRICADE") if kind == "barricade" else I18n.t("🛠 MG TURRET")
+		var parts := Icons.split(label)
+		b.icon = Icons.texture(parts[0], Vector2i(12, 12)) if parts[0] != "" else null
+		b.text = parts[1]
 		Style.mbtn(b)
 		b.disabled = not SiegeScreen.can_build(gs, kind)
 		b.pressed.connect(func() -> void: build_requested.emit(kind))
 		row.add_child(b)
 	var back := Button.new()
 	back.name = "Title"
-	back.text = I18n.t("Main menu")
+	back.text = I18n.t("BACK")
 	Style.mbtn(back)
 	back.pressed.connect(func() -> void: title_requested.emit())
 	row.add_child(back)

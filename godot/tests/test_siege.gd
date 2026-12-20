@@ -238,3 +238,13 @@ func test_react_save_import() -> void:
 	game.free()
 	for p: String in [marker, rec]:
 		DirAccess.remove_absolute(p)
+
+
+func test_siege_symbols_have_glyphs() -> void:
+	# Symbols the siege draws as text (emoji go through the icons).
+	var f := Style.bold()
+	for c: String in ["⚔", "☠", "⚠", "✦", "✔", "✖", "▸", "◉", "●", "○", "★", "◀", "▶", "×", "→", "←", "−", "☣", "Ω", "▲", "·", "—", "…"]:
+		check(f.has_char(c.unicode_at(0)), "glyph " + c)
+	for e: String in ["🔫", "🎯", "🟠", "🔧", "💊", "📦", "🧍", "📻", "🔪", "🔍", "⭐", "⏸", "🪵", "🛠", "🌫", "🌑", "🏃", "🛡"]:
+		var parts := Icons.split(e + " x")
+		check(parts[0] != "" and Icons.has(parts[0]), "icon for " + e)
