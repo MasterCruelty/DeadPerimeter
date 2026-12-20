@@ -81,9 +81,9 @@ func build() -> void:
 		var b := Button.new()
 		b.name = "Build" + kind.capitalize()
 		var label := I18n.t("🪵 BARRICADE") if kind == "barricade" else I18n.t("🛠 MG TURRET")
-		var parts := Icons.split(label)
-		b.icon = Icons.texture(parts[0], Vector2i(12, 12)) if parts[0] != "" else null
-		b.text = parts[1]
+		var lp := Icons.split(label)
+		b.icon = Icons.texture(lp[0], Vector2i(12, 12)) if lp[0] != "" else null
+		b.text = lp[1]
 		Style.mbtn(b)
 		b.disabled = not SiegeScreen.can_build(gs, kind)
 		b.pressed.connect(func() -> void: build_requested.emit(kind))
