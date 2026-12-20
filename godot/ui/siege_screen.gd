@@ -73,7 +73,6 @@ func _ready() -> void:
 	add_child(_hud)
 	if mode == "siege":
 		_build_bar()
-		Audio.set_music("siege", 0.5)
 	grab_focus()
 
 
@@ -135,7 +134,7 @@ func _rebuild_chips() -> void:
 
 func toggle_pause() -> void:
 	paused = not paused
-	Audio.duck(paused)
+	Audio.pause(paused)
 	if _pause_btn != null:
 		_pause_btn.text = I18n.t("▶ RESUME") if paused else I18n.t("PAUSE")
 		_pause_btn.icon = null if paused else Icons.texture("pause", Vector2i(12, 12))
@@ -189,6 +188,24 @@ func _adapt(dt_ms: float) -> void:
 		_post.visible = false
 
 
+## The music this screen asks for (main.gd feeds Audio 4 times a
+## second): siegeHeat of music.js, or the command theme while placing.
+func music() -> Array:
+	if mode != "siege":
+		return ["command", 0.0, {}]
+	var pool: Array = gs["humans"] if gs.get("isHumanWave", false) else gs["zombies"]
+	var live := 0
+	var near := 0
+	for e: Dictionary in pool:
+		if e["state"] != "dead":
+			live += 1
+			if float(e["x"]) < World.WX + 760:
+				near += 1
+	var I := 0.0 if gs.get("waveComplete", false) else minf(1.0, live / 18.0) * 0.3 + minf(1.0, near / 6.0) * 0.45 + (0.25 if float(gs["shakeTimer"]) > 0 else 0.0)
+	var boss: Variant = gs.get("boss")
+	return ["siege", I, {boss = boss is Dictionary and boss["state"] != "dead", low = float(gs["baseHp"]) / maxf(1.0, float(gs["baseMaxHp"])) < 0.3, paused = paused}]
+
+
 func _light_state() -> Dictionary:
 	if mode == "siege":
 		return gs
@@ -218,17 +235,17 @@ func _tick(delta: float) -> void:
 				break
 		if steps == 8:
 			_acc = 0.0
-		Audio.listener_x = float(gs.get("cameraX", 0.0)) + World.CW / 2.0 / Siege.zoom_of(gs)
+		Audio.listener_x = float(gs.get("cameraX", 0.0))
+		Audio.listener_zoom = Siege.zoom_of(gs)
 		Audio.play_all(gs["soundQ"])
 		gs["soundQ"].clear()
-		Audio.set_music("siege", clampf(Hud.wave_remaining(gs) / 20.0, 0.2, 1.0), {boss = gs.get("boss") is Dictionary, low = float(gs["baseHp"]) / maxf(1.0, float(gs["baseMaxHp"])) < 0.3})
 	if _hold["left"] or _hold["right"]:
 		var cx := float(gs.get("cameraX", 0.0)) + (0.55 * dt) * ((1.0 if _hold["right"] else 0.0) - (1.0 if _hold["left"] else 0.0))
 		gs["cameraX"] = Siege.clamp_cam(gs, cx)
 	_shake = Vector2((randf() - 0.5) * 5, (randf() - 0.5) * 3) if float(gs["shakeTimer"]) > 0 else Vector2.ZERO
 	if gs["phase"] != "siege" and not _ended:
 		_ended = true
-		Audio.set_music("none")
+		Audio.pause(false)
 		ended.emit(gs["phase"])
 		return
 	if _chips != null and _chips.get_child_count() != _alive_count():

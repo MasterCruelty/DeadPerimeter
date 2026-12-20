@@ -7,6 +7,7 @@ extends this file.
 
 1. Layout · 2. Screen and resolution · 3. Core services · 4. Drawing
 5. Screens · 6. Tests and tools · 7. Web build · 8. Porting rules · 9. Stages
+10. Cinematics · 11. Audio · 12. Siege
 
 ---
 
@@ -16,15 +17,22 @@ extends this file.
 godot/
 ├── project.godot        Compatibility renderer, 900×530 canvas_items stretch, autoloads
 ├── export_presets.cfg   Web (nothreads) → ../dist/godot, Linux
-├── core/                autoloads: settings.gd, i18n.gd, game.gd; web_hooks.gd
-├── data/                tables and constants: palette.gd (C), world.gd, balance.gd
+├── core/                autoloads: settings.gd, i18n.gd, game.gd; web_hooks.gd, rng.gd,
+│                        react_import.gd
+├── data/                palette.gd (C), world.gd, balance.gd; d_*.gd (helpers of
+│                        src/data/*.js) over tables/*.gd (generated, do not edit)
 ├── i18n/                translations.json — generated from src/i18n, do not edit
-├── render/              vec_canvas.gd, sprite_cache.gd, paint.gd, humanoid.gd,
-│                        people.gd, weapons.gd, zombies.gd
-├── ui/                  style.gd, icons.gd, title_screen.gd, stage_screen.gd, …
-├── scenes/              main.tscn / main.gd (screen switcher)
-├── sim/                 simulation (siege, sorties…) — stage 2+
-├── audio/               synthesized sound and music files — stage 6
+├── render/              vec_canvas.gd, sprite_cache.gd, paint.gd, live_paint.gd,
+│                        humanoid.gd, people.gd, weapons.gd, zombies.gd, portrait.gd,
+│                        background.gd, base.gd, siege_fx.gd, siege_view.gd, fx.gd,
+│                        lighting.gd, prewarm.gd, actor/postfx .gdshader
+├── ui/                  style.gd, icons.gd, icons_siege.gd, rich_line.gd, hud.gd,
+│                        title_screen.gd, siege_screen.gd, command_stub.gd, …
+├── scenes/              main.tscn / main.gd (screen switcher, wave flow)
+├── sim/                 siege.gd, siege_events.gd, entities.gd, radio.gd, report.gd
+├── audio/               audio.gd (autoload Audio), sounds.json, sfx/ and music/ (Ogg,
+│                        rendered by tools/audio/render.mjs — do not edit)
+├── cine/                cinematics: Cine autoload, Canvas2D, the five scenes, stand_in/
 ├── tests/               in-house runner + test_*.gd
 ├── tools/               dev scripts run with -s (not exported)
 ├── web/shell.html       HTML page around the web build
@@ -121,9 +129,8 @@ pixel difference ≈ 0.1/255 for the idle rifleman).
 ## 5. Screens
 
 `scenes/main.gd` swaps one full-rect `Control` at a time:
-`TitleScreen` (`ui/title_screen.gd`, port of `scr === 'menu'`) and the
-temporary `StageScreen` (where BEGIN / CONTINUE lead until the siege
-exists). Screens are built in code from `Style` (`ui/style.gd`: `btn`,
+`TitleScreen` (`ui/title_screen.gd`, port of `scr === 'menu'`), the
+`CommandStub` between waves, and the `SiegeScreen` (§12). Screens are built in code from `Style` (`ui/style.gd`: `btn`,
 `mbtn`, `panel_box`, `hr`, fonts with CSS letter-spacing) and rebuild on
 `I18n.lang_changed` and on window resize (their icon textures follow
 the screen scale).
@@ -153,10 +160,20 @@ so pop-up blockers allow it), the system browser elsewhere.
 - `godot/tools/screenshot.gd` — runs the game in a window (xvfb-run
   works with software GL) and saves a screenshot, optionally after
   pressing buttons.
-- `tools/compare/` — React vs Godot side-by-side of an actor.
+- `tools/compare/` — React vs Godot side-by-side of an actor;
+  `siege-ref.mjs` writes the React reference numbers of the siege tests.
+- `godot/tools/siege_shot.gd` — the siege at a given wave and moment
+  (seeded), a fixed actor lineup, the placement view, or an fps count.
+- `godot/tools/check_scripts.gd` — loads every script, lists the ones
+  that do not compile.
+- `tools/data-to-godot.mjs` — `src/data/*.js` → `data/tables/*.gd`
+  (`npm run data:godot`; `--check` in CI).
 - `tools/web-smoke.mjs` — browser smoke test of the exported build. It
   reads `window.dpState` (`core/web_hooks.gd`: current screen, language,
   button centres), which is how it finds what to click on the canvas.
+- `tools/audio/` — the sound files and their checks (§10).
+- `godot/tools/pan_check.gd` — plays a sound centred, left and right for
+  a Movie Maker recording (`--write-movie out.avi`, under xvfb-run).
 
 ## 7. Web build
 
@@ -166,7 +183,8 @@ which GitHub Pages can't send), no GDExtension, Compatibility renderer
 (`web/shell.html`: CRT-style loading screen, errors shown in place).
 `tools/export-web.sh` exports headless, removes the engine's splash
 picture and strips text chunks from the exported icons. `.json` files
-are exported through the preset's include filter (`i18n/*.json`);
+are exported through the preset's include filter (`i18n/*.json`,
+`audio/*.json`);
 `tests/` and `tools/` are excluded.
 
 CI (`.github/workflows/pages.yml`): React lint + build as before, then
@@ -175,7 +193,7 @@ by version), the Godot tests, the export into `dist/godot/`, and one
 Pages artifact with both builds.
 
 Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
-≈1 MB, `index.js` 0.3 MB.
+≈6 MB (4.6 MB of it sound), `index.js` 0.3 MB.
 
 ## 8. Porting rules
 
@@ -186,17 +204,293 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
   and a row in `README.md`.
 - No per-frame vector drawing: cache frames (`SpriteCache`), quantise
   what animates continuously, and say so in the module header.
-- Strip metadata from generated PNG / WAV files before committing.
+- Strip metadata from generated PNG / WAV / Ogg files before committing
+  (`tools/audio/ogg.mjs` does it for the sound files).
 
 ## 9. Stages
 
 1. ✅ Project, core services, drawing foundation, title screen, web
    export, CI.
-2. Siege (lanes, wave flow, soldiers, zombies, turrets, barricades,
-   HUD, lighting).
+2. ✅ Siege (lanes, wave flow, soldiers, zombies, turrets, barricades,
+   HUD, lighting; §12).
 3. Command center (management panels).
 4. City map and sorties (depth band, rooms, floors / stairs, moves).
 5. Survivors, the Compact, quests, radio, cinematics, finale, reports.
-6. Audio (synthesized at build time into files, with variations; radio
+6. ✅ Audio (synthesized at build time into files, with variations;
+   radio voices through `DisplayServer.tts_speak`, §10). Then parity,
+   and the Godot build replaces the React one at the site root.
+
+## 11. Audio
+
+The React build synthesizes every sound live with Web Audio
+(`src/audio/AudioEngine.js`, `music.js`). Doing that in GDScript, on the
+web's single thread, is out of the question, so the **same code renders
+the sounds at build time** and the Godot build plays the files.
+
+**Rendering** (`tools/audio/render.mjs`, `npm run audio:render`, ~90 s):
+bundles `tools/audio/page.js` with the React audio modules (esbuild; a
+plugin exports music.js's private `Music` class), runs it in headless
+Chromium (Playwright) and drives the engine on an `OfflineAudioContext`
+at 32 kHz. Each sound is a call to the engine method the React
+`processSounds` makes (`shot`, `melee`, `groan`…), made at 0.256 s on a
+fresh engine with a seeded `Math.random`, rendered before the master
+limiter; `setTimeout` callbacks (the explosion's crackle) run on the
+offline clock. Variations differ by seed, as successive calls differ in
+the game. Tricks that keep the React code untouched:
+
+- gunshots: the report (gate forced to "no extras") and the extras
+  (receiver clatter, pump, bolt cycle) as *full shot − report* with the
+  same seed — the graph is linear, so the difference is exact; heavy
+  fire then drops the extras as `_shotGate` does;
+- reloads: one 20 s reload, cut at the moments its layers start
+  (`RELOADS` in `jobs.mjs`: seconds + fraction of the reload time); the
+  player starts layer *i* at `at + fraction × dur`, so any reload time
+  sounds as in React;
+- the siege's low-wall voice: track with − track without `low`;
+- loops (heli, wind, radio static, city hum, the music-off drum bed and
+  every music track): steady state, cut to whole periods of their LFOs
+  and tones (music: whole bars from a 4-bar chord boundary, seed chosen
+  so the chord before the end is the one before the start), the last
+  0.2–0.4 s cross-faded into what preceded the start. On disk a loop
+  starts with 4096 samples of its own end; `loop_offset` skips them, so
+  only one stream edge (where Vorbis is least exact) meets the seam.
+
+Encoding: peak-normalised to −1 dBFS (the gain is `db` in the index),
+ffmpeg libvorbis (effects q2, music q0, mono unless the sound is
+stereo: only gunshot tails are), then `tools/audio/ogg.mjs` rewrites the
+comment header with an empty vendor string and no tags and gives the
+stream a fixed serial. Short sounds share a file (*bank*: the
+variations of one sound back to back, 60 ms apart; `at` = [start, len]),
+since a Vorbis file spends ~3.5 KB on headers. Gunshots get one file per
+variation: the web player copies the whole decoded file each time a
+sound starts.
+
+`godot/audio/sounds.json`: `banks` (file, db, ch, at), `events` (name →
+its variations as [bank, index]: `shot.rifle.out`, `shotx.rifle`,
+`reload.rifle.2`, `groan.walker`, `chatter.mid.4u`…), `shot` (voice
+gate length per gun), `reload` (layer moments), `loop`, `music`
+(per state and intensity step: `siege.0`…`siege.2b`, `siege.low.N`),
+`sting` (victory, defeat). Total 4.6 MB: 238 effect files, 19 music.
+
+Checks: `node tools/audio/render.mjs --check` renders again into a temp
+folder and compares the decoded sound with the committed files (two
+renders differ by float rounding — Chromium sums a node's inputs in no
+fixed order — so it compares signal to difference, ≥ 25 dB);
+`node tools/audio/compare.mjs` plays sounds live through the React
+engine on a running AudioContext and checks their length and spectral
+centroid against the files; `tools/audio/ogg.test.mjs` (CI) checks every
+file is indexed, tag-free and valid. Rendering is not in CI (needs
+Chromium); the files are committed.
+
+**Player** (`audio/audio.gd`, autoload `Audio`):
+
+- `play(e)` / `play_all(q)`: every React soundQ event kind (§ the list in
+  `tests/test_audio.gd`). Throttles and limits as AudioEngine: gunshot
+  gate (same gun within 16 ms once, extras only up to 8 live, nothing
+  past 16), hit 85 ms, groans 0.65–1.15 s apart, two deaths per 90 ms
+  (then a thud), melee three per 70 ms, clink 60 ms, roar 0.6 s,
+  zombie attack 140 ms, shout 0.9 s, hurt 0.22 s. A random variation,
+  never the same twice running. 32 voices (oldest stolen).
+- Pan: `(x − listener_x) × listener_zoom / 450`, ×0.8 as the engine's
+  panner. Web sample playback has no bus effects, so effects play on
+  `AudioStreamPlayer2D`s placed against the autoload's own
+  `AudioListener2D` (`panning_strength` cancels the project's 2D pan
+  strength) and levelled so the louder side matches the engine's
+  equal-power panner (checked with `tools/pan_check.gd`).
+- Loops: `heliStart/Stop`, `windStart/Stop`, `staticStart/Stop`,
+  `cityHum/cityHumStop` fade with the engine's time constants;
+  `bed(on)` is `startBg/stopBg` (only while MUSIC is off).
+- `set_music(state, intensity, flags)`: call ~4×/s like tickMusic; the
+  intensity is smoothed the same way (×0.3 up, ×0.06 down) and picks a
+  step with a little hysteresis (siege 0.3 / 0.7, sortie 0.22 / 0.65,
+  finale 0.53); `flags.boss` switches to the boss version, `flags.low`
+  fades in the low-wall voice. A new state fades in from the top (0.7 s)
+  while the old fades out (0.45 s); a new step cross-fades at the same
+  point of the phrase. Victory: the sting, then the title theme at
+  6.5 s. Music and loops use *stream* playback (mixed by the engine):
+  the web's sample playback loops by restarting a source, which leaves
+  a seam. `audio/driver/output_latency.web` is 100 ms to ride out slow
+  frames.
+- `duck(on)`: music to 0.32 under a radio voice (12 s at most);
+  `pause(on)`: everything to 0.18 (the pause menu).
+- `speak(line, params, who)`: `DisplayServer.tts_speak` (Web Speech on
+  the web; `audio/general/text_to_speech` is on) with radioVoice.js's
+  rules: the line in the game language when the device has a voice for
+  it, else the English line; natural voices first, novelty voices out,
+  female for Reyes and Voss, a steady voice per speaker; pitch from the
+  speaker; click + hiss around it, music ducked. No voice, or no start
+  within 3 s: the procedural chatter (after two failures, chatter only).
+- Settings: SOUND off mutes the master bus and stops speech; MUSIC off
+  stops the music (and lets the drum bed play in a siege).
+- Unlock: nothing plays before the first click, key or touch on the web
+  (`unlocked`); the click also primes speech.
+
+`tools/audio/web-check.mjs` checks the exported build in Chromium: no
+sound before a click, sound at the output after it, the music in the
+engine mixer, a four-second burst of automatic fire within the gunshot
+gate and the 32-voice pool, frame times quiet vs burst, every kind
+without console errors. It uses `window.dpAudio`, which exists only with
+`?audiotest` in the address.
    voices through `DisplayServer.tts_speak`) and parity; then the Godot
    build replaces the React one at the site root.
+
+
+## 10. Cinematics
+
+`Cine` (`cine/cine.gd`) plays the five cinematics of the React build on
+its own canvas layer: `Cine.play(name, params, on_done)`.
+
+| name | React source | duration | params | ends |
+| --- | --- | --- | --- | --- |
+| `intro` | `render/intro.js` | 50 s | — | key, SKIP → |
+| `defeat` | `render/defeat.js` | 36 s | — | key, SKIP → |
+| `transmission` | `render/transmission.js` | data `durMs` | `{wave}` (10, 20, 25) | key, click anywhere |
+| `evac` | `render/evac.js` | 5.4 s | `{civCount, baseHp, baseMaxHp, reward}` | key, SKIP → |
+| `extraction` | `render/extraction.js` | 21 s | `CineExtraction.mk(gs, result, party)` | key, click anywhere |
+
+Keys are Space / Enter / Esc. The evac's SKIP is drawn in the corner
+(React had an HTML button under the canvas). `on_done` runs once, after
+the frame, with no argument or with `{name, skipped}` (+ `wave`,
+`supplyDrop` for a transmission). Game-state effects stay with the
+caller, as in `DeadPerimeter.jsx`: `Transmissions.apply_drop(gs, wave)`
+(`data/transmissions.gd`) does what `finishTransmission` did; the evac
+rewards and the victory / game-over routing are the screen's. When a
+cinematic ends the loops it may have started stop (`heliStop`,
+`windStop`, `cityHumStop`, `staticStop`) and `Audio.stop_speech()` is
+called if Audio has it. Sounds go to `Audio.play` with the React soundQ
+events; radio lines to `Audio.speak(line, params, {pitch, urgent, npc})`;
+transmission lines are also sent on `Cine.radio_logged` for the radio
+log. While a cinematic plays, the current scene is hidden (it is
+covered, and drawing it costs GPU time).
+
+**Canvas2D** (`cine/canvas2d.gd`) is the immediate-mode twin of
+VecCanvas: the same Canvas 2D names, drawn every frame straight into
+canvas items. Paths are flattened (circles, arcs and curves by one
+native transform of cached unit shapes) and triangulated; strokes are
+polylines (dashes, round caps); gradients are exact through a 1-pixel
+colour strip and `canvas2d.gdshader` (linear: along the axis; radial:
+by distance); `multiply` / `lighter` composites and rect clips switch to
+a new segment item; text uses DejaVu Sans Mono (what the browser's
+`monospace` is) at screen resolution, with shadow glow from outlines;
+inline emoji come from `CineIcons`. The compatibility renderer has no
+2D MSAA, so fill edges get a feathered outline (always in retained
+drawing, every frame only below 1.75 screen px per logical px).
+
+Three ways to keep the per-frame work down, all keyed by what they draw:
+`ctx.blit(SpriteCache frame)` for actors; `ctx.group(key, painter)` for
+static pieces (recorded once, re-placed each frame; one retained copy
+per use in a frame); `ctx.baked(key, rect, painter)` for the big
+backdrop layers (rendered once into a SubViewport texture at screen
+resolution, then one quad). A solid circle or ellipse fill is a placed,
+tinted retained disk.
+
+**Porting.** The scene files are line-by-line ports (names in
+snake_case, comments kept); `Js` (`cine/js.gd`) supplies the JS
+semantics they lean on (`Js.g` for a key that may be missing, `Js.nz`
+for `??`, `Js.or_` for `||` on values, slices, spreads).
+
+**Stand-ins** (`cine/stand_in/`, until the siege stage lands its ports
+in `render/`; same names and inputs as React, so the swap is
+mechanical): `CineBg.d_bg` (+ `d_decor`, `SIEGE_DECOR`), `CineBase.d_base`,
+`CineActors` (`draw_soldier_body` with every look, knife, reload and
+death; `draw_zombie_body` with walker / runner / spitter / tank / brute;
+`d_soldier`, `d_zombie`, `d_contact_shadow`, `human_look`,
+`zombie_look`, `sprite_at` = intro/defeat `dSpriteAt`), `CineRadio`
+(`push_radio`, `d_radio_subtitle`, `d_portrait`; the clock is passed
+in).
+
+Tests: `tests/test_cine.gd` (every cinematic to its end with no script
+error and one `on_done`; skips; extraction tiers; supply drop).
+Tools: `tools/cine_capture.gd` saves a frame every N ms of a cinematic
+(`--name --every --out --params --lang`); `tools/cine_canvas_check.gd`
+draws a Canvas2D test card. In the web build `?cine=<name>&at=<ms>`
+plays a cinematic on load and publishes `window.dpCine`
+(`{fps, t, cpu}` = frame rate, clock, ms of script per frame).
+
+## 12. Siege
+
+**Game state.** `Game.state` is the React `gs`, field for field
+(`Ent.mk_gs`, `sim/entities.gd` = `src/entities/*`). The save is the
+React save object (persistence.js, `v: 3`): `Game.snapshot` /
+`Game.restore` are `saveGame` / `loadGame`. `ReactImport` copies the
+React build's localStorage (`dead-perimeter-save-v3`, `dp-records`,
+`dp-lang`, `dp-music`) into `user://` once, on the web, when the Godot
+side has none (same origin on GitHub Pages). New ids start past every
+id of a loaded save (`Rng.bump_uid`); turrets loaded without `y` get
+the emplacement height (the React load left it undefined).
+
+**Data.** `tools/data-to-godot.mjs` turns every exported value of
+`src/data/*.js` into a constant of `data/tables/<module>.gd`;
+`data/d_<module>.gd` (`DWeapons`, `DDifficulty`, `DWaveMods`, …)
+extends it with the module's functions ported by hand, so
+`DWeapons.WPN` and `DWeapons.wbase()` sit side by side.
+
+**Simulation** (`sim/siege.gd` = `update/siege.js` + the wave start and
+siege controls of `DeadPerimeter.jsx` + `update/zoom.js`). It runs on
+`gs.simNow` in fixed steps of 1000/60 ms (`Siege.step`): the React loop
+moved bullets once per frame at 60 fps, so the numbers are the same.
+2× = two steps per tick; pause = none. All randomness goes through
+`Rng` (seedable, `Rng.seed(n, true)` also restarts ids) so a seeded wave
+replays exactly; the radio picks its lines with its own generator and
+runs its cooldowns on the wall clock, as React did. Sounds are the
+React `soundQ` dicts (the screen hands them to `Audio.play_all`), radio
+lines go through `Radio.push_radio` (`sim/radio.gd` = `audio/radio.js`,
+voice by `Audio.speak`). Mid-wave events: `sim/siege_events.gd`; wave
+report and records: `sim/report.gd`.
+
+**Drawing.** `SiegeView.draw_world` keeps the React order (backdrop,
+fort, per lane back to front: dead then live zombies, humans, soldiers,
+barricades; turrets, effects, bullets, event, condition, marker).
+Bodies, corpses, guns, melee weapons, zombies, the fort and barricades
+are cached frames (`SpriteCache`); the arms of soldiers and survivors
+are drawn live as in React (`LivePaint`: the limb and blob shading of
+`paint.gd` done per pixel by `render/actor.gdshader`, outline as an
+anti-aliased polyline), so a gun recoils, tilts for a reload or a blade
+swings without rasterising anything per frame. Gradients of glows and
+flashes are `GradientTexture2D`s made once (`Fx`). `Prewarm` spreads the
+rasterising of a wave's frames over idle frame time (the command center
+queues the next wave). The HD pass (`render/postfx.gdshader`, lights
+from `Lighting.siege_lights` = `lighting.js`) is a rect over the world
+under the HUD reading the screen texture: light map, emissive bright
+pixels, scatter, bloom (one pass of turning taps), grade, vignette,
+grain. Sprites carry no normal maps here. When frames stay above ~30 ms
+for three seconds with it on (software GPUs), it switches off for the
+session, as React fell back to its classic renderer without WebGL.
+
+**Screen** (`ui/siege_screen.gd`): world, HD pass, HUD (`ui/hud.gd` =
+`render/hud.js` + the event banner and radio panel), and the control
+bar that sat under the React canvas (retreat / squad chips / advance /
+pause / speed / zoom) in the bottom 30 px of the view. Placement of a
+barricade or turret is the same screen in `mode = "placement"`.
+Emoji in canvas text are drawn by `RichLine` with the icons of
+`ui/icons.gd` / `ui/icons_siege.gd`.
+
+**Flow** (`scenes/main.gd`): BEGIN → `Cine.play("intro")` → command;
+DEPLOY → `Siege.start_wave(Game.state)` → `SiegeScreen`; its
+`ended(phase)`: `"management"` → save → command (a queued transmission
+plays first: `Cine.play("transmission")`, then
+`Transmissions.apply_drop`); `"gameover"` → clear the save →
+`Cine.play("defeat")` → title; `"vaccine-briefing"` (wave 30 cleared) →
+saved, back to command until the finale stage takes it.
+
+**Hand-off to the command center (stage 3).** Replace `CommandStub`
+with the real screen: it reads and edits `Game.state` like the React
+panels edit `gs`, and asks main.gd for `deploy_requested`,
+`build_requested(kind)` (placement) and `title_requested`. Useful
+helpers: `Siege.wave_intel(wave, mod)` (waveIntel),
+`Siege.ensure_next_wave_mod(gs)`, `SiegeScreen.can_build(gs, kind)`,
+`DQuests.turret_materials/heal_cost`, `Prewarm.queue_siege(gs)`. After a
+wave the results are in `gs.lastWaveReport` (grade, wall damage, losses,
+kills, time), `gs.lastFoodReport`, `gs.lastConvoy`, `gs.lastSupplyDrop`,
+`gs.reserve` (survivors brought in) and the radio log
+(`Radio.radio_log()`).
+
+**Tests** (`tests/test_siege.gd`): spawn counts per wave and condition,
+human waves, wave-clear ammo, perks / skills, XP and levels and the wave
+report against the React modules (`fixtures/siege_ref.json`), rations,
+determinism of a seeded wave, boss, raids, clicks / zoom, the save
+round trip with the React shape and the React-save import.
+`node tools/web-smoke.mjs` plays wave 1 in the exported build;
+`--perf <wave> --only perf [--nofx 1]` measures a crowded wave
+(`window.dpTest`).
+

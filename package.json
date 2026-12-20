@@ -11,7 +11,8 @@
     "lint": "eslint src --ext .js,.jsx --report-unused-disable-directives --max-warnings 0",
     "i18n:godot": "node tools/i18n-to-godot.mjs",
     "data:godot": "node tools/data-to-godot.mjs",
-    "test:tools": "node --test tools/i18n-to-godot.test.mjs"
+    "test:tools": "node --test tools/i18n-to-godot.test.mjs tools/audio/ogg.test.mjs",
+    "audio:render": "node tools/audio/render.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

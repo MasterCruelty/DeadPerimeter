@@ -1158,26 +1158,3 @@ static func wave_intel(n: int, mod: Variant = null) -> Dictionary:
 	var c := func(t: String) -> int: return q2.filter(func(x: Dictionary) -> bool: return x["type"] == t).size()
 	return {human = false, boss = DWaveMods.boss_name(n) if DWaveMods.is_boss_wave(n, int(DDifficulty.BALANCE["maxWaves"])) else "",
 		parts = [[c.call("walker"), "walkers"], [c.call("runner"), "runners"], [c.call("spitter"), "spitters"], [c.call("tank"), "tanks"], [c.call("brute"), "brutes"]]}
-
-
-## After the transmission cinematic of `wave` (finishTransmission): mark
-## it done, deliver Command's supply drop, clear pendingTransmission.
-static func finish_transmission(gs: Dictionary, wave: int) -> void:
-	if not (gs.get("transmissionsDone") is Array):
-		gs["transmissionsDone"] = []
-	if not (gs["transmissionsDone"] as Array).has(wave):
-		gs["transmissionsDone"].append(wave)
-		var data: Dictionary = DTransmissions.TRANSMISSIONS.get(str(wave), {})
-		var drop: Dictionary = data.get("supplyDrop", {})
-		if not drop.is_empty():
-			var r := _res(gs)
-			var breakdown := {}
-			for k: String in ["ammo", "food", "medicine", "materials", "sniperAmmo", "turretAmmo"]:
-				if not drop.get(k):
-					continue
-				var before := int(r.get(k, 0))
-				var after := mini(99 if k == "sniperAmmo" else 999, before + int(drop[k]))
-				r[k] = after
-				breakdown[k] = after - before
-			gs["lastSupplyDrop"] = {wave = wave, breakdown = breakdown}
-	gs["pendingTransmission"] = null

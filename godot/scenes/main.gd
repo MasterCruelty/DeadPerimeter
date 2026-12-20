@@ -25,6 +25,13 @@ func _process(delta: float) -> void:
 	if _hook_t <= 0.0:
 		_hook_t = 0.25
 		WebHooks.publish(get_tree(), screen)
+		# Music follows the screen (music.js stateFor; fed 4 times a second).
+		# Screens with their own music say so (siege heat, command theme).
+		if screen != null and screen.has_method("music"):
+			var m: Array = screen.call("music")
+			Audio.set_music(m[0], m[1], m[2])
+		else:
+			Audio.set_music("title" if screen is TitleScreen else "none")
 
 
 func _swap(next: Control) -> void:
@@ -53,8 +60,8 @@ func show_command() -> void:
 	var gs := Game.state
 	if gs.get("pendingTransmission") != null:
 		var wave := int(gs["pendingTransmission"])
-		Cine.play("transmission", {wave = wave, data = DTransmissions.TRANSMISSIONS.get(str(wave), {})}, func() -> void:
-			Siege.finish_transmission(Game.state, wave)
+		Cine.play("transmission", {wave = wave}, func() -> void:
+			Transmissions.apply_drop(Game.state, wave)
 			Game.save_game()
 			show_command())
 		return
@@ -96,7 +103,7 @@ func _on_siege_ended(phase: String) -> void:
 			show_command()
 		"gameover":
 			Game.clear_save()
-			Cine.play("defeat", {}, show_title)
+			Cine.play("defeat", {}, func() -> void: show_title())
 		_:
 			# Wave 30 cleared: the vaccine campaign (a later stage) takes
 			# over from gs.phase == "vaccine-briefing"; until then, save.

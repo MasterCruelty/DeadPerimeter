@@ -37,7 +37,10 @@ func _ready() -> void:
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: build())
 	Prewarm.queue_siege(Game.state)
-	Audio.set_music("command")
+
+
+func music() -> Array:
+	return ["command", 0.0, {}]
 
 
 func _process(_d: float) -> void:
