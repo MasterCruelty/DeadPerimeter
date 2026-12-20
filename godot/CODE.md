@@ -7,6 +7,7 @@ extends this file.
 
 1. Layout · 2. Screen and resolution · 3. Core services · 4. Drawing
 5. Screens · 6. Tests and tools · 7. Web build · 8. Porting rules · 9. Stages
+10. Cinematics
 
 ---
 
@@ -25,6 +26,7 @@ godot/
 ├── scenes/              main.tscn / main.gd (screen switcher)
 ├── sim/                 simulation (siege, sorties…) — stage 2+
 ├── audio/               synthesized sound and music files — stage 6
+├── cine/                cinematics: Cine autoload, Canvas2D, the five scenes, stand_in/
 ├── tests/               in-house runner + test_*.gd
 ├── tools/               dev scripts run with -s (not exported)
 ├── web/shell.html       HTML page around the web build
@@ -200,3 +202,76 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
 6. Audio (synthesized at build time into files, with variations; radio
    voices through `DisplayServer.tts_speak`) and parity; then the Godot
    build replaces the React one at the site root.
+
+
+## 10. Cinematics
+
+`Cine` (`cine/cine.gd`) plays the five cinematics of the React build on
+its own canvas layer: `Cine.play(name, params, on_done)`.
+
+| name | React source | duration | params | ends |
+| --- | --- | --- | --- | --- |
+| `intro` | `render/intro.js` | 50 s | — | key, SKIP → |
+| `defeat` | `render/defeat.js` | 36 s | — | key, SKIP → |
+| `transmission` | `render/transmission.js` | data `durMs` | `{wave}` (10, 20, 25) | key, click anywhere |
+| `evac` | `render/evac.js` | 5.4 s | `{civCount, baseHp, baseMaxHp, reward}` | key, SKIP → |
+| `extraction` | `render/extraction.js` | 21 s | `CineExtraction.mk(gs, result, party)` | key, click anywhere |
+
+Keys are Space / Enter / Esc. The evac's SKIP is drawn in the corner
+(React had an HTML button under the canvas). `on_done` runs once, after
+the frame, with no argument or with `{name, skipped}` (+ `wave`,
+`supplyDrop` for a transmission). Game-state effects stay with the
+caller, as in `DeadPerimeter.jsx`: `Transmissions.apply_drop(gs, wave)`
+(`data/transmissions.gd`) does what `finishTransmission` did; the evac
+rewards and the victory / game-over routing are the screen's. When a
+cinematic ends the loops it may have started stop (`heliStop`,
+`windStop`, `cityHumStop`, `staticStop`) and `Audio.stop_speech()` is
+called if Audio has it. Sounds go to `Audio.play` with the React soundQ
+events; radio lines to `Audio.speak(line, params, {pitch, urgent, npc})`;
+transmission lines are also sent on `Cine.radio_logged` for the radio
+log. While a cinematic plays, the current scene is hidden (it is
+covered, and drawing it costs GPU time).
+
+**Canvas2D** (`cine/canvas2d.gd`) is the immediate-mode twin of
+VecCanvas: the same Canvas 2D names, drawn every frame straight into
+canvas items. Paths are flattened (circles, arcs and curves by one
+native transform of cached unit shapes) and triangulated; strokes are
+polylines (dashes, round caps); gradients are exact through a 1-pixel
+colour strip and `canvas2d.gdshader` (linear: along the axis; radial:
+by distance); `multiply` / `lighter` composites and rect clips switch to
+a new segment item; text uses DejaVu Sans Mono (what the browser's
+`monospace` is) at screen resolution, with shadow glow from outlines;
+inline emoji come from `CineIcons`. The compatibility renderer has no
+2D MSAA, so fill edges get a feathered outline (always in retained
+drawing, every frame only below 1.75 screen px per logical px).
+
+Three ways to keep the per-frame work down, all keyed by what they draw:
+`ctx.blit(SpriteCache frame)` for actors; `ctx.group(key, painter)` for
+static pieces (recorded once, re-placed each frame; one retained copy
+per use in a frame); `ctx.baked(key, rect, painter)` for the big
+backdrop layers (rendered once into a SubViewport texture at screen
+resolution, then one quad). A solid circle or ellipse fill is a placed,
+tinted retained disk.
+
+**Porting.** The scene files are line-by-line ports (names in
+snake_case, comments kept); `Js` (`cine/js.gd`) supplies the JS
+semantics they lean on (`Js.g` for a key that may be missing, `Js.nz`
+for `??`, `Js.or_` for `||` on values, slices, spreads).
+
+**Stand-ins** (`cine/stand_in/`, until the siege stage lands its ports
+in `render/`; same names and inputs as React, so the swap is
+mechanical): `CineBg.d_bg` (+ `d_decor`, `SIEGE_DECOR`), `CineBase.d_base`,
+`CineActors` (`draw_soldier_body` with every look, knife, reload and
+death; `draw_zombie_body` with walker / runner / spitter / tank / brute;
+`d_soldier`, `d_zombie`, `d_contact_shadow`, `human_look`,
+`zombie_look`, `sprite_at` = intro/defeat `dSpriteAt`), `CineRadio`
+(`push_radio`, `d_radio_subtitle`, `d_portrait`; the clock is passed
+in).
+
+Tests: `tests/test_cine.gd` (every cinematic to its end with no script
+error and one `on_done`; skips; extraction tiers; supply drop).
+Tools: `tools/cine_capture.gd` saves a frame every N ms of a cinematic
+(`--name --every --out --params --lang`); `tools/cine_canvas_check.gd`
+draws a Canvas2D test card. In the web build `?cine=<name>&at=<ms>`
+plays a cinematic on load and publishes `window.dpCine`
+(`{fps, t, cpu}` = frame rate, clock, ms of script per frame).
