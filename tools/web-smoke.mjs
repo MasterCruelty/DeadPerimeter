@@ -168,9 +168,12 @@ try {
     };
     await until(x => x.screen === 'Title', 120000);
     await tap('Begin');
-    const y = await until(x => x.buttons && (x.buttons.Yes || x.screen === 'Command'), 30000);
+    await sleep(1500);
+    const y = await st();
     if (y.buttons.Yes) await tap('Yes');
-    await until(x => x.screen === 'Command', 30000);
+    // Skip the opening cinematic.
+    for (let i = 0; i < 6; i++) { await sleep(1500); await pp.keyboard.press('Space'); }
+    await until(x => x.screen === 'Command', 120000);
     await sleep(4000);   // the command center prewarms the wave's frames
     await tap('Deploy');
     await until(x => x.screen === 'Siege', 30000);
