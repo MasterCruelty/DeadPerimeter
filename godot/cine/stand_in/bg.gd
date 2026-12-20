@@ -2,7 +2,7 @@ class_name CineBg
 ## STAND-IN for the cinematics until the siege stage lands its port:
 ## the siege backdrop of src/render/background.js (dBg, dDecor), same
 ## names and inputs in snake_case. The sky, the two city layers and the
-## ground (with its decor) are retained Canvas2D groups, drawn once; the
+## ground (with its decor) are baked once into textures; the
 ## fire plumes, the fog and the embers are drawn every frame.
 
 const CW := float(World.CW)
@@ -553,21 +553,21 @@ static func d_bg(ctx: Canvas2D, cam_x: float = 0.0, now: float = 0.0) -> void:
 	# The static layers are retained groups: drawn once, reused.
 	ctx.save()
 	ctx.translate(cam_x, 0.0)
-	ctx.group("bg|sky", draw_sky)
+	ctx.baked("bg|sky", Rect2(0.0, 0.0, CW, HORIZON + 2.0), draw_sky)
 	ctx.restore()
 	ctx.save()
 	ctx.translate(cam_x * (1.0 - 0.22) - 20.0, 0.0)
-	ctx.group("bg|far", func(g: Canvas2D) -> void: draw_city(g, layer_w(0.22), 11.0, FAR))
+	ctx.baked("bg|far", Rect2(-12.0, 0.0, layer_w(0.22) + 24.0, HORIZON + 2.0), func(g: Canvas2D) -> void: draw_city(g, layer_w(0.22), 11.0, FAR))
 	ctx.restore()
 	ctx.save()
 	ctx.translate(cam_x * (1.0 - CITY_FIRE_PARALLAX), 0.0)
 	ctx.save()
 	ctx.translate(-20.0, 0.0)
-	ctx.group("bg|mid", func(g: Canvas2D) -> void: draw_city(g, layer_w(CITY_FIRE_PARALLAX), 23.0, MID))
+	ctx.baked("bg|mid", Rect2(-12.0, 0.0, layer_w(CITY_FIRE_PARALLAX) + 24.0, HORIZON + 2.0), func(g: Canvas2D) -> void: draw_city(g, layer_w(CITY_FIRE_PARALLAX), 23.0, MID))
 	ctx.restore()
 	d_plumes(ctx, now)
 	ctx.restore()
-	ctx.group("bg|ground", func(g: Canvas2D) -> void:
+	ctx.baked("bg|ground", Rect2(0.0, 0.0, WORLD_W, CH), func(g: Canvas2D) -> void:
 		draw_ground(g)
 		# Decorations sit on the ground. Craters and blood draw first
 		# (they're below entities), then back-lane scenery (wrecks /

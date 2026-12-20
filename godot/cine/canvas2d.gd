@@ -30,6 +30,7 @@ extends RefCounted
 const SHADER := preload("res://cine/canvas2d.gdshader")
 const SHADER_MUL := preload("res://cine/canvas2d_mul.gdshader")
 const SHADER_ADD := preload("res://cine/canvas2d_add.gdshader")
+const SHADER_PREMUL := preload("res://cine/canvas2d_premul.gdshader")
 const STRIP_W := 128
 const MAX_STRIPS := 384
 const MAX_GROUPS := 160
@@ -162,6 +163,11 @@ static func clear_groups() -> void:
 	for k: String in _groups:
 		_free_group(_groups[k])
 	_groups.clear()
+	for k: String in _bakes:
+		var b: Dictionary = _bakes[k]
+		(b["ctx"] as Canvas2D).free_items()
+		(b["vp"] as Node).queue_free()
+	_bakes.clear()
 
 
 static func _free_group(g: Dictionary) -> void:
@@ -445,7 +451,7 @@ func _material(mode: String) -> ShaderMaterial:
 	var m: ShaderMaterial = _materials.get(mode)
 	if m == null:
 		m = ShaderMaterial.new()
-		m.shader = SHADER_MUL if mode == "multiply" else SHADER_ADD if mode == "lighter" else SHADER
+		m.shader = SHADER_MUL if mode == "multiply" else SHADER_ADD if mode == "lighter" else SHADER_PREMUL if mode == "premul" else SHADER
 		_materials[mode] = m
 	return m
 
@@ -454,7 +460,7 @@ func _material(mode: String) -> ShaderMaterial:
 ## the clip changed.
 func _item() -> RID:
 	var mode := global_composite_operation
-	if mode != "multiply" and mode != "lighter":
+	if mode != "multiply" and mode != "lighter" and mode != "premul":
 		mode = "source-over"
 	if _seg.is_valid() and mode == _seg_mode and _has_clip == _seg_has_clip and (not _has_clip or _clip == _seg_clip):
 		return _seg
@@ -977,3 +983,50 @@ static func _paint_disk(g: Canvas2D) -> void:
 	g.begin_path()
 	g.arc(0.0, 0.0, DISK_R, 0.0, TAU)
 	g.fill()
+
+
+## Where baked groups render (a node in the tree: the Cine autoload).
+static var bake_host: Node
+static var _bakes: Dictionary[String, Dictionary] = {}
+const BAKE_MAX_PX := 4096
+
+
+## Like group(), for big static layers (the sky, the city, the road):
+## the painter renders once into an off-screen texture at screen
+## resolution, which is then one textured quad per frame instead of
+## thousands of retained shapes. `rect` bounds what the painter draws.
+## Until the texture is ready (the frame after) it shows as a group.
+func baked(key: String, rect: Rect2, painter: Callable) -> void:
+	var b: Dictionary = _bakes.get(key, {})
+	if b.is_empty():
+		if bake_host == null or not bake_host.is_inside_tree() or DisplayServer.get_name() == "headless":
+			group(key, painter)
+			return
+		var k := minf(SpriteCache.screen_scale(), minf(BAKE_MAX_PX / rect.size.x, BAKE_MAX_PX / rect.size.y))
+		var vp := SubViewport.new()
+		vp.size = Vector2i(ceili(rect.size.x * k), ceili(rect.size.y * k))
+		vp.transparent_bg = true
+		vp.disable_3d = true
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+		var holder := Node2D.new()
+		holder.transform = Transform2D(0.0, Vector2(k, k), 0.0, -rect.position * k)
+		vp.add_child(holder)
+		bake_host.add_child(vp)
+		var c := Canvas2D.new(holder.get_canvas_item())
+		c._owner_groups = false
+		c._hair = 1.0 / k
+		c.begin_frame()
+		c._hair = 1.0 / k
+		painter.call(c)
+		c.end_frame()
+		b = {vp = vp, ctx = c, frame = Engine.get_frames_drawn(), rect = rect}
+		_bakes[key] = b
+	if Engine.get_frames_drawn() <= int(b["frame"]) + 1:
+		group(key, painter)
+		return
+	var vpn: SubViewport = b["vp"]
+	var mode := global_composite_operation
+	global_composite_operation = "premul"
+	draw_texture(vpn.get_texture(), b["rect"])
+	global_composite_operation = mode

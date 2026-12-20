@@ -1,7 +1,7 @@
 class_name CineBase
 ## STAND-IN for the cinematics until the siege stage lands its port:
 ## Fort Omega's wall, src/render/base.js dBase (same name and inputs in
-## snake_case). The wall is a retained Canvas2D group, its damage stage
+## snake_case). The wall is baked once into a texture, its damage stage
 ## (cracks, missing chunks) another; the fires and the HP bar are drawn
 ## every frame.
 
@@ -16,7 +16,7 @@ const WX := float(World.WX)
 # watchtower with a swinging searchlight, mounted floodlights, a
 # reinforced gate panel, and weathering/battle damage.
 static func d_base(ctx: Canvas2D, hp: float, mhp: float, now: float = 0.0) -> void:
-	ctx.group("base|wall", _wall)
+	ctx.baked("base|wall", Rect2(-24.0, GY - 272.0, 300.0, 272.0 + CH - GY), _wall)
 	# ── Progressive battle damage: the wall visibly cracks below 70 %,
 	# loses chunks below 45 % and burns below 25 %. Positions are fixed
 	# so the damage reads as persistent, not as flicker.

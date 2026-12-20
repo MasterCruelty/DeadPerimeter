@@ -51,6 +51,7 @@ var last_frame_ok: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Canvas2D.bake_host = self
 	_layer = CanvasLayer.new()
 	_layer.layer = 100
 	_layer.visible = false
@@ -110,6 +111,7 @@ func play(cine_name: String, params: Dictionary = {}, on_done: Callable = Callab
 	_state["startedAt"] = _start_ms
 	_layer.visible = true
 	_view.begin()
+	_hide_scene(true)
 	_render()
 
 
@@ -244,6 +246,23 @@ func _evac_skip(ctx: Canvas2D) -> void:
 	ctx.text_align = "left"
 
 
+var _hidden_scene: CanvasItem
+
+
+## The screen under a cinematic is covered: stop drawing it meanwhile
+## (it would cost as much GPU time as the cinematic itself).
+func _hide_scene(hide: bool) -> void:
+	if hide:
+		var cs := get_tree().current_scene as CanvasItem
+		if cs != null and cs.visible:
+			cs.visible = false
+			_hidden_scene = cs
+	elif _hidden_scene != null:
+		if is_instance_valid(_hidden_scene):
+			_hidden_scene.visible = true
+		_hidden_scene = null
+
+
 ## Space / Enter / Esc.
 func on_key() -> void:
 	skip()
@@ -279,6 +298,7 @@ func _finish(skipped: bool) -> void:
 		Audio.call("stop_speech")
 	_view.end()
 	_layer.visible = false
+	_hide_scene(false)
 	_done_later(cine_name, cb, result)
 
 
