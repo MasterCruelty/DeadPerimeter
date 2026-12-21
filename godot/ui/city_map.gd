@@ -26,6 +26,7 @@ func _init(c: Dictionary, d: Array, sel: int, active_jobs: Array) -> void:
 	selected = sel
 	jobs = active_jobs
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	add_to_group("dp_hooks")
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resized.connect(_fit)
 
@@ -203,3 +204,11 @@ func _gui_input(e: InputEvent) -> void:
 func place_pos(loc_id: String) -> Vector2:
 	var l := DCity.location(loc_id)
 	return _p(l["x"], l["y"])
+
+
+## Web test hooks: "Place_<id>" for every place that can be picked.
+func hook_points() -> Dictionary:
+	var out := {}
+	for d: Dictionary in dests:
+		out["Place_" + str(d["locId"])] = place_pos(d["locId"])
+	return out

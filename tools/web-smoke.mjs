@@ -12,6 +12,8 @@
 //   options: --locale it-IT (browser language), --dpr 2 (device pixel ratio)
 //
 // Screenshots: <out>/title-en.png, title-it.png, command.png, siege.png,
+// command-it.png, command-en.png, expedition*.png, briefing / victory /
+// gameover-<lang>.png,
 // title-continue.png, manual.png, confirm.png, perf-wave<N>.png. Needs python3 (http.server) and
 // Playwright with Chromium (PLAYWRIGHT / CHROMIUM env vars override
 // where they are).
@@ -69,13 +71,24 @@ try {
   };
   const click = async name => {
     await sleep(600);   // the layout and window.dpState settle
-    const s = await state();
-    const p = s.buttons[name];
-    if (!p) throw new Error(`no button ${name} on ${s.screen}: ${Object.keys(s.buttons)}`);
     const dpr = await page.evaluate(() => window.devicePixelRatio);
     const box = await page.locator('#canvas').boundingBox();
-    await page.mouse.click(box.x + p[0] / dpr, box.y + p[1] / dpr);
+    // Scroll the page (wheel over the canvas) until the target is in view.
+    for (let i = 0; ; i++) {
+      const s = await state();
+      const p = s.buttons[name];
+      if (!p) throw new Error(`no button ${name} on ${s.screen}: ${Object.keys(s.buttons)}`);
+      const y = p[1] / dpr;
+      if ((y > 8 && y < box.height - 8) || i > 40) {
+        await page.mouse.click(box.x + p[0] / dpr, box.y + y);
+        return;
+      }
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, y < 8 ? -240 : 240);
+      await sleep(350);
+    }
   };
+  const shot = async name => { await sleep(900); await page.screenshot({ path: join(out, name) }); };
 
   let s;
   if (opt.only !== 'perf') {
@@ -126,8 +139,29 @@ try {
     s = await waitFor(x => x.screen === 'Command', 'wave 1 cleared', 240000);
     check(true, 'wave 1 cleared, back at the command center');
 
-    await click('Title');
-    s = await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'CONTINUE after saving');
+    // The management screens in both languages (wave 2 is a sortie day).
+    await shot('command-it.png');
+    await click('Lang_en');
+    await waitFor(x => x.lang === 'en', 'English');
+    await shot('command-en.png');
+    await click('Expedition');
+    s = await waitFor(x => x.screen === 'Expedition', 'the expedition screen');
+    await shot('expedition.png');
+    await click('Pick_0');
+    await click('Place_conv');
+    await shot('expedition-picked.png');
+    await click('Launch');
+    s = await waitFor(x => x.screen === 'Expedition' && !x.buttons.Launch, 'the sortie result');
+    await shot('expedition-result.png');
+    check(true, 'a sortie goes out and comes back with its result');
+    await click('Back');
+    s = await waitFor(x => x.screen === 'Command', 'back to the command center');
+    await click('Lang_it');
+    await waitFor(x => x.lang === 'it', 'Italian again');
+    await shot('command-after-sortie-it.png');
+
+    await page.reload();
+    s = await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'CONTINUE after saving', 120000);
     await sleep(800);
     await page.screenshot({ path: join(out, 'title-continue.png') });
     check(true, 'CONTINUE shows after a save');
@@ -142,14 +176,33 @@ try {
     check(true, 'CONTINUE loads the operation');
 
     // Over a save, NEW OPERATION asks first; CANCEL keeps the save.
-    await click('Title');
-    await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'the title screen');
+    await page.reload();
+    await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'the title screen', 120000);
     await click('Begin');
     s = await waitFor(x => x.buttons.Yes && x.buttons.No, 'the confirmation');
     await page.screenshot({ path: join(out, 'confirm.png') });
     await click('No');
     s = await waitFor(x => !x.buttons.Yes, 'the confirmation to close');
     check(s.screen === 'Title' && !!s.buttons.Continue, 'CANCEL keeps the saved operation');
+  }
+
+  if (opt.only !== 'perf') {
+    // The end screens, each in a fresh page (window.dpTest.screen).
+    // In the browser's language (run with --locale it-IT for Italian).
+    for (const [scr, name] of [['briefing', 'Briefing'], ['victory', 'Victory'], ['gameover', 'GameOver']]) {
+      const pe = await ctx.newPage();
+      pe.on('pageerror', e => errors.push(String(e)));
+      pe.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      await pe.addInitScript(([sc]) => { window.dpTest = { screen: sc }; }, [scr]);
+      await pe.goto(`http://127.0.0.1:${opt.port}/${opt.base}index.html`);
+      const end = Date.now() + 120000;
+      let x = null;
+      while (Date.now() < end) { x = await pe.evaluate(() => window.dpState || null); if (x && x.screen === name) break; await sleep(250); }
+      check(!!x && x.screen === name, `${scr} screen shows`);
+      await sleep(1500);
+      await pe.screenshot({ path: join(out, `${scr}-${x ? x.lang : 'x'}.png`) });
+      await pe.close();
+    }
   }
 
   if (opt.perf) {

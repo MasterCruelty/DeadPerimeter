@@ -10,6 +10,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	get_tree().root.size_changed.connect(_update_scale)
 	_update_scale()
+	# Web smoke test: open an end screen straight away (window.dpTest.screen).
+	var test_screen: Variant = WebHooks.test_option("screen")
+	if test_screen is String and ["briefing", "victory", "gameover"].has(test_screen):
+		Game.new_game()
+		if test_screen == "briefing":
+			show_briefing()
+		else:
+			show_end(test_screen, {tier = "gold", scenariosCleared = 3, vaccineDelivered = true} if test_screen == "victory" else null)
+		return
 	show_title()
 
 
