@@ -1,0 +1,9418 @@
+{
+ "cases": [
+  {
+   "name": "city-med",
+   "seed": 11,
+   "dest": {
+    "locId": "pharm",
+    "name": "Pharmacy",
+    "biome": "downtown",
+    "interiors": [
+     "office_interior",
+     "police_interior"
+    ],
+    "W": 3200,
+    "size": "M",
+    "risk": "MED",
+    "zSpawn": 1.2,
+    "valueMul": 1.1,
+    "infest": 0.55,
+    "lootLeft": 0.8,
+    "seed": 123456789,
+    "loot": [
+     "medicine",
+     "medicine",
+     "food",
+     "ammo"
+    ],
+    "cond": "night",
+    "side": "cache",
+    "quests": [
+     {
+      "id": "q1",
+      "kind": "fetch",
+      "item": "Surgical kit"
+     },
+     {
+      "id": "q2",
+      "kind": "rescue",
+      "person": "Marta"
+     }
+    ]
+   },
+   "wave": 8,
+   "gs": {
+    "phase": "menu",
+    "day": 8,
+    "wave": 8,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 202,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.8927687848229977,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 203,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 2.462659687592301,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 204,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 3.885742440266784,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 201,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 3.368300405631935,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.35800781683064997,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 2083002058,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.2733782570064068,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1034095068,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.2982220562361181,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1822321950,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.5618436300195753,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 120212732,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.570240238988772,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1685084707,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.3252577922400087,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 640308486,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.5960668691992759,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 577081793,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.29132116134278474,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1606752977,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.5789112332463264,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1540589528,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.5944233643449842,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 422164730,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.6068474796600639,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 695373022,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.8910398259200156,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 2121948752,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.8957351041864604,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1309746972,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.9316102227196098,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1900307688,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.8783399076573551,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1551982666,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.9404708266351373,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1147619389,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.8664845033828169,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1009089317,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "loc": "pharm",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991933,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 3200,
+    "objective": "explore",
+    "biomeKey": "downtown",
+    "indoorBiomeKey": null,
+    "entranceX": 0,
+    "fork": null,
+    "cond": "night",
+    "side": {
+     "type": "cache",
+     "x": 1954,
+     "depth": 8,
+     "hp": null,
+     "timeLimit": null
+    },
+    "alarm": {
+     "x": 1954,
+     "depth": 42
+    },
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "runner",
+      "x": 1724.866,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 35,
+      "spd": 1.437,
+      "walkPhase": 3.38,
+      "activated": false,
+      "id": 1
+     },
+     {
+      "type": "walker",
+      "x": 600.065,
+      "depth": 40,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.542,
+      "walkPhase": 3.016,
+      "activated": false,
+      "id": 2
+     },
+     {
+      "type": "walker",
+      "x": 2508.802,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 60,
+      "spd": 0.58,
+      "walkPhase": 1.01,
+      "activated": false,
+      "id": 3
+     },
+     {
+      "type": "runner",
+      "x": 846.286,
+      "depth": 28,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.14,
+      "walkPhase": 3.66,
+      "activated": false,
+      "id": 4
+     },
+     {
+      "type": "walker",
+      "x": 718.704,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 60,
+      "spd": 0.537,
+      "walkPhase": 5.305,
+      "activated": false,
+      "id": 5
+     },
+     {
+      "type": "runner",
+      "x": 2413.462,
+      "depth": 24,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.348,
+      "walkPhase": 1.581,
+      "activated": false,
+      "id": 6
+     },
+     {
+      "type": "runner",
+      "x": 540.584,
+      "depth": 61,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.221,
+      "walkPhase": 0.921,
+      "activated": false,
+      "id": 7
+     },
+     {
+      "type": "runner",
+      "x": 2258.879,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 35,
+      "spd": 1.149,
+      "walkPhase": 5.312,
+      "activated": false,
+      "id": 8
+     },
+     {
+      "type": "spitter",
+      "x": 758.046,
+      "depth": 52,
+      "standingY": 0,
+      "hp": 80,
+      "spd": 0.483,
+      "walkPhase": 0.16,
+      "activated": false,
+      "id": 9
+     },
+     {
+      "type": "spitter",
+      "x": 591.801,
+      "depth": 34,
+      "standingY": 0,
+      "hp": 80,
+      "spd": 0.504,
+      "walkPhase": 1.699,
+      "activated": false,
+      "id": 10
+     },
+     {
+      "type": "runner",
+      "x": 1655.021,
+      "depth": 11,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.356,
+      "walkPhase": 0.283,
+      "activated": false,
+      "id": 11
+     }
+    ],
+    "pickups": [
+     {
+      "type": "food",
+      "x": 538,
+      "depth": 59,
+      "value": 9,
+      "standingY": null,
+      "questId": null,
+      "id": 12,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 784,
+      "depth": 0,
+      "value": 8,
+      "standingY": -80,
+      "questId": null,
+      "id": 13,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1023,
+      "depth": 25,
+      "value": 40,
+      "standingY": null,
+      "questId": null,
+      "id": 14,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1260,
+      "depth": 18,
+      "value": 32,
+      "standingY": null,
+      "questId": null,
+      "id": 15,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 1531,
+      "depth": 0,
+      "value": 21,
+      "standingY": -80,
+      "questId": null,
+      "id": 16,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1750,
+      "depth": 53,
+      "value": 69,
+      "standingY": null,
+      "questId": null,
+      "id": 17,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1996,
+      "depth": 39,
+      "value": 43,
+      "standingY": null,
+      "questId": null,
+      "id": 18,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2230,
+      "depth": 10,
+      "value": 15,
+      "standingY": null,
+      "questId": null,
+      "id": 19,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 2473,
+      "depth": 0,
+      "value": 7,
+      "standingY": -80,
+      "questId": null,
+      "id": 20,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2761,
+      "depth": 36,
+      "value": 10,
+      "standingY": null,
+      "questId": null,
+      "id": 21,
+      "item": null
+     },
+     {
+      "type": "quest",
+      "x": 1599,
+      "depth": 0,
+      "value": 1,
+      "standingY": -80,
+      "questId": "q1",
+      "id": 28,
+      "item": null
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "trash-bin",
+      "x": 337,
+      "depth": 10,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "trash-bin",
+      "x": 557,
+      "depth": 15,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "trash-bin",
+      "x": 1933,
+      "depth": 8,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "sign",
+      "x": 3002,
+      "depth": 16,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "evidence-box",
+      "x": 785,
+      "depth": 9,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "filing-cabinet",
+      "x": 952,
+      "depth": 14,
+      "searchable": true,
+      "searched": false,
+      "hasKey": true,
+      "rich": null
+     },
+     {
+      "type": "filing-cabinet",
+      "x": 1461,
+      "depth": 14,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": true
+     },
+     {
+      "type": "crate",
+      "x": 1622,
+      "depth": 22,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": true
+     },
+     {
+      "type": "cubicle",
+      "x": 2213,
+      "depth": 11,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 2446,
+      "depth": 11,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     }
+    ],
+    "props": [
+     {
+      "type": "streetlamp-broken",
+      "x": 224
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 408
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 574
+     },
+     {
+      "type": "wall-poster",
+      "x": 793
+     },
+     {
+      "type": "wall-poster",
+      "x": 1023
+     },
+     {
+      "type": "wall-poster",
+      "x": 1199
+     },
+     {
+      "type": "wall-poster",
+      "x": 1394
+     },
+     {
+      "type": "wall-poster",
+      "x": 1571
+     },
+     {
+      "type": "wall-poster",
+      "x": 1784
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 2016
+     },
+     {
+      "type": "exit-sign",
+      "x": 2218
+     },
+     {
+      "type": "exit-sign",
+      "x": 2418
+     },
+     {
+      "type": "exit-sign",
+      "x": 2627
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 2793
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 3005
+     }
+    ],
+    "buildings": [
+     {
+      "x": 709,
+      "w": 437,
+      "biomeKey": "police_interior"
+     },
+     {
+      "x": 1412,
+      "w": 422,
+      "biomeKey": "police_interior"
+     },
+     {
+      "x": 2156,
+      "w": 540,
+      "biomeKey": "office_interior"
+     }
+    ],
+    "platforms": [
+     {
+      "x": 749,
+      "y": 320,
+      "w": 357,
+      "type": "floor"
+     },
+     {
+      "x": 1452,
+      "y": 320,
+      "w": 342,
+      "type": "floor"
+     },
+     {
+      "x": 2196,
+      "y": 320,
+      "w": 460,
+      "type": "floor"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 788,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1067,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1488,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1758,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 2258,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 2594,
+      "yTop": 320,
+      "type": "stairs"
+     }
+    ],
+    "segs": [
+     {
+      "x0": 679,
+      "x1": 1176,
+      "biomeKey": "police_interior",
+      "locked": false
+     },
+     {
+      "x0": 1382,
+      "x1": 1864,
+      "biomeKey": "police_interior",
+      "locked": true
+     },
+     {
+      "x0": 2126,
+      "x1": 2726,
+      "biomeKey": "office_interior",
+      "locked": false
+     }
+    ],
+    "rdoors": [
+     {
+      "x": 902,
+      "kind": "office",
+      "num": 16,
+      "seed": 420298067
+     },
+     {
+      "x": 1649,
+      "kind": "clinic",
+      "num": 27,
+      "seed": 424853823
+     },
+     {
+      "x": 2406,
+      "kind": "storage",
+      "num": 32,
+      "seed": 908085564
+     }
+    ],
+    "hazards": [
+     {
+      "type": "mine",
+      "x": 1434.862,
+      "depth": 47,
+      "w": null
+     }
+    ],
+    "humans": [],
+    "rescuables": [
+     {
+      "name": "Nurse-89",
+      "x": 1374,
+      "depth": 39,
+      "questId": null
+     },
+     {
+      "name": "Nurse-53",
+      "x": 2035,
+      "depth": 42,
+      "questId": null
+     },
+     {
+      "name": "Marta",
+      "x": 1647,
+      "depth": 31,
+      "questId": "q2"
+     }
+    ],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 200,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 2.6,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 170,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 2.125,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 140,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 3.699,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": true,
+    "pts": 60,
+    "grade": "C",
+    "score": 600,
+    "time": 180000,
+    "par": 183400,
+    "kills": 4,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": "active",
+    "jobs": 0,
+    "loot": 16
+   },
+   "result": {
+    "outcome": "success",
+    "reward": {
+     "returnedAmmo": 45,
+     "gear": [
+      "MP5"
+     ],
+     "ammo": 12,
+     "food": 3,
+     "rescuedCivs": 1
+    },
+    "recruit": {
+     "name": "Sierra",
+     "weapon": "pistol",
+     "hp": 44,
+     "civilian": true,
+     "veteran": false
+    },
+    "dmgTaken": 139,
+    "discovered": [
+     "Gun Shop"
+    ],
+    "compact": null,
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 83,
+     "ammo": 207,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 4,
+    "score": 90,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 45,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": 20,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Sierra",
+      "hp": 44,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [
+     {
+      "name": "Recon",
+      "weapon": "pistol",
+      "hp": 70
+     }
+    ],
+    "city": {
+     "infest": 0.135,
+     "loot": 0.65,
+     "visits": 1
+    },
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  },
+  {
+   "name": "city-high-nest",
+   "seed": 22,
+   "dest": {
+    "locId": "hospital",
+    "name": "Pharmacy",
+    "biome": "hospital",
+    "interiors": [
+     "clinic_interior",
+     "office_interior"
+    ],
+    "W": 3800,
+    "size": "L",
+    "risk": "HIGH",
+    "zSpawn": 1.6,
+    "valueMul": 1.1,
+    "infest": 0.55,
+    "lootLeft": 0.8,
+    "seed": 987654321,
+    "loot": [
+     "medicine",
+     "medicine",
+     "food",
+     "ammo"
+    ],
+    "cond": "horde",
+    "side": "nest",
+    "quests": []
+   },
+   "wave": 14,
+   "gs": {
+    "phase": "menu",
+    "day": 14,
+    "wave": 14,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 238,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.2597880857447277,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 239,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 5.439510026111982,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 240,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 5.1000190553275075,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 237,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 2.314348439753521,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.25934645131230355,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 395917434,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.2598382410686463,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1868700747,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.29242672565393146,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 44126508,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.5903183453157543,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1214504925,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.5661360197607428,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1988730987,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.27197463216260076,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 70455869,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.6250054120551795,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1896368789,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.24292037274688483,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 865507064,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.5867472140397876,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 883796613,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.5364295351784676,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 49276255,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.5462253592163324,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 586646818,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.8719218158349396,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1543186241,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.8506715759262443,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1144335814,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.9314059808570891,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1585593360,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.9568989412486554,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1535095575,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.8985152175463736,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1767329977,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.9569969226792455,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1315617894,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "loc": "hospital",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991939,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 3800,
+    "objective": "explore",
+    "biomeKey": "hospital",
+    "indoorBiomeKey": null,
+    "entranceX": 0,
+    "fork": null,
+    "cond": "horde",
+    "side": {
+     "type": "nest",
+     "x": 2961,
+     "depth": 39,
+     "hp": 468,
+     "timeLimit": null
+    },
+    "alarm": null,
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "runner",
+      "x": 1133.87,
+      "depth": 17,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.247,
+      "walkPhase": 5.637,
+      "activated": false,
+      "id": 1
+     },
+     {
+      "type": "spitter",
+      "x": 1780.652,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 80,
+      "spd": 0.427,
+      "walkPhase": 0.674,
+      "activated": false,
+      "id": 2
+     },
+     {
+      "type": "walker",
+      "x": 816.599,
+      "depth": 34,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.493,
+      "walkPhase": 3.469,
+      "activated": false,
+      "id": 3
+     },
+     {
+      "type": "runner",
+      "x": 1095.533,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 35,
+      "spd": 1.365,
+      "walkPhase": 4.866,
+      "activated": false,
+      "id": 4
+     },
+     {
+      "type": "spitter",
+      "x": 716.396,
+      "depth": 30,
+      "standingY": 0,
+      "hp": 80,
+      "spd": 0.426,
+      "walkPhase": 0.299,
+      "activated": false,
+      "id": 5
+     },
+     {
+      "type": "runner",
+      "x": 2350.908,
+      "depth": 16,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.208,
+      "walkPhase": 5.129,
+      "activated": false,
+      "id": 6
+     },
+     {
+      "type": "runner",
+      "x": 741.158,
+      "depth": 9,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.219,
+      "walkPhase": 1.857,
+      "activated": false,
+      "id": 7
+     },
+     {
+      "type": "runner",
+      "x": 796.387,
+      "depth": 27,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.152,
+      "walkPhase": 0.018,
+      "activated": false,
+      "id": 8
+     },
+     {
+      "type": "walker",
+      "x": 1737.852,
+      "depth": 51,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.57,
+      "walkPhase": 0.235,
+      "activated": false,
+      "id": 9
+     },
+     {
+      "type": "runner",
+      "x": 767.474,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 35,
+      "spd": 1.427,
+      "walkPhase": 1.256,
+      "activated": false,
+      "id": 10
+     },
+     {
+      "type": "spitter",
+      "x": 1692.218,
+      "depth": 31,
+      "standingY": 0,
+      "hp": 80,
+      "spd": 0.56,
+      "walkPhase": 2.635,
+      "activated": false,
+      "id": 11
+     },
+     {
+      "type": "runner",
+      "x": 1002.127,
+      "depth": 30,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.386,
+      "walkPhase": 3.293,
+      "activated": false,
+      "id": 12
+     },
+     {
+      "type": "tank",
+      "x": 2274.589,
+      "depth": 13,
+      "standingY": 0,
+      "hp": 150,
+      "spd": 0.267,
+      "walkPhase": 4.752,
+      "activated": false,
+      "id": 13
+     },
+     {
+      "type": "walker",
+      "x": 741.394,
+      "depth": 25,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.597,
+      "walkPhase": 3.012,
+      "activated": false,
+      "id": 14
+     },
+     {
+      "type": "runner",
+      "x": 3123.466,
+      "depth": 13,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.108,
+      "walkPhase": 3.865,
+      "activated": false,
+      "id": 15
+     },
+     {
+      "type": "runner",
+      "x": 2135.239,
+      "depth": 28,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.221,
+      "walkPhase": 0.884,
+      "activated": false,
+      "id": 16
+     },
+     {
+      "type": "brute",
+      "x": 3580,
+      "depth": 34,
+      "standingY": 0,
+      "hp": 600,
+      "spd": 0.4,
+      "walkPhase": 5.292,
+      "activated": false,
+      "id": 32
+     },
+     {
+      "type": "walker",
+      "x": 614.462,
+      "depth": 30,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.596,
+      "walkPhase": 0.468,
+      "activated": false,
+      "id": 45
+     },
+     {
+      "type": "walker",
+      "x": 2098.423,
+      "depth": 43,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.609,
+      "walkPhase": 0.53,
+      "activated": false,
+      "id": 46
+     },
+     {
+      "type": "walker",
+      "x": 2810.69,
+      "depth": 49,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.623,
+      "walkPhase": 2.173,
+      "activated": false,
+      "id": 47
+     },
+     {
+      "type": "walker",
+      "x": 3049.492,
+      "depth": 51,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.557,
+      "walkPhase": 0.778,
+      "activated": false,
+      "id": 48
+     },
+     {
+      "type": "walker",
+      "x": 2045.055,
+      "depth": 18,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.539,
+      "walkPhase": 2.368,
+      "activated": false,
+      "id": 49
+     },
+     {
+      "type": "walker",
+      "x": 2257.405,
+      "depth": 22,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.505,
+      "walkPhase": 1.231,
+      "activated": false,
+      "id": 50
+     },
+     {
+      "type": "walker",
+      "x": 2532.162,
+      "depth": 35,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.489,
+      "walkPhase": 2.453,
+      "activated": false,
+      "id": 51
+     },
+     {
+      "type": "walker",
+      "x": 3293.28,
+      "depth": 58,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.523,
+      "walkPhase": 5.55,
+      "activated": false,
+      "id": 52
+     },
+     {
+      "type": "runner",
+      "x": 797.058,
+      "depth": 23,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.159,
+      "walkPhase": 5.444,
+      "activated": false,
+      "id": 53
+     },
+     {
+      "type": "walker",
+      "x": 2069.592,
+      "depth": 47,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.599,
+      "walkPhase": 1.923,
+      "activated": false,
+      "id": 54
+     }
+    ],
+    "pickups": [
+     {
+      "type": "medicine",
+      "x": 538,
+      "depth": 34,
+      "value": 6,
+      "standingY": null,
+      "questId": null,
+      "id": 17,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 756,
+      "depth": 38,
+      "value": 11,
+      "standingY": null,
+      "questId": null,
+      "id": 18,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 896,
+      "depth": 30,
+      "value": 18,
+      "standingY": null,
+      "questId": null,
+      "id": 19,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1094,
+      "depth": 31,
+      "value": 88,
+      "standingY": null,
+      "questId": null,
+      "id": 20,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1328,
+      "depth": 43,
+      "value": 6,
+      "standingY": null,
+      "questId": null,
+      "id": 21,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1534,
+      "depth": 0,
+      "value": 11,
+      "standingY": -80,
+      "questId": null,
+      "id": 22,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 1734,
+      "depth": 0,
+      "value": 29,
+      "standingY": -80,
+      "questId": null,
+      "id": 23,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1936,
+      "depth": 10,
+      "value": 10,
+      "standingY": null,
+      "questId": null,
+      "id": 24,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2121,
+      "depth": 31,
+      "value": 26,
+      "standingY": null,
+      "questId": null,
+      "id": 25,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2362,
+      "depth": 0,
+      "value": 38,
+      "standingY": -80,
+      "questId": null,
+      "id": 26,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 2547,
+      "depth": 14,
+      "value": 75,
+      "standingY": null,
+      "questId": null,
+      "id": 27,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2760,
+      "depth": 46,
+      "value": 26,
+      "standingY": null,
+      "questId": null,
+      "id": 28,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2981,
+      "depth": 33,
+      "value": 24,
+      "standingY": null,
+      "questId": null,
+      "id": 29,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 3147,
+      "depth": 0,
+      "value": 21,
+      "standingY": -80,
+      "questId": null,
+      "id": 30,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 3396,
+      "depth": 41,
+      "value": 13,
+      "standingY": null,
+      "questId": null,
+      "id": 31,
+      "item": null
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "stretcher",
+      "x": 345,
+      "depth": 54,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "medkit",
+      "x": 3475,
+      "depth": 25,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "locker",
+      "x": 661,
+      "depth": 10,
+      "searchable": true,
+      "searched": true,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "medkit",
+      "x": 812,
+      "depth": 17,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "filing-cabinet",
+      "x": 1005,
+      "depth": 3,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "medkit",
+      "x": 1394,
+      "depth": 15,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "medkit",
+      "x": 1548,
+      "depth": 4,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "medkit",
+      "x": 1775,
+      "depth": 37,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "medkit",
+      "x": 2125,
+      "depth": 7,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "locker",
+      "x": 2290,
+      "depth": 9,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "filing-cabinet",
+      "x": 2525,
+      "depth": 13,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "office-chair",
+      "x": 2889,
+      "depth": 3,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "cubicle",
+      "x": 3104,
+      "depth": 8,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     }
+    ],
+    "props": [
+     {
+      "type": "lamppost-hospital",
+      "x": 205
+     },
+     {
+      "type": "lamppost-hospital",
+      "x": 431
+     },
+     {
+      "type": "exit-sign",
+      "x": 642
+     },
+     {
+      "type": "exit-sign",
+      "x": 853
+     },
+     {
+      "type": "exit-sign",
+      "x": 1088
+     },
+     {
+      "type": "exit-sign",
+      "x": 1314
+     },
+     {
+      "type": "exit-sign",
+      "x": 1522
+     },
+     {
+      "type": "exit-sign",
+      "x": 1734
+     },
+     {
+      "type": "lamppost-hospital",
+      "x": 1998
+     },
+     {
+      "type": "exit-sign",
+      "x": 2221
+     },
+     {
+      "type": "exit-sign",
+      "x": 2444
+     },
+     {
+      "type": "lamppost-hospital",
+      "x": 2621
+     },
+     {
+      "type": "exit-sign",
+      "x": 2866
+     },
+     {
+      "type": "exit-sign",
+      "x": 3053
+     },
+     {
+      "type": "exit-sign",
+      "x": 3298
+     },
+     {
+      "type": "lamppost-hospital",
+      "x": 3502
+     },
+     {
+      "type": "lamppost-hospital",
+      "x": 3769
+     }
+    ],
+    "buildings": [
+     {
+      "x": 593,
+      "w": 495,
+      "biomeKey": "clinic_interior"
+     },
+     {
+      "x": 1338,
+      "w": 495,
+      "biomeKey": "clinic_interior"
+     },
+     {
+      "x": 2070,
+      "w": 491,
+      "biomeKey": "clinic_interior"
+     },
+     {
+      "x": 2815,
+      "w": 495,
+      "biomeKey": "office_interior"
+     }
+    ],
+    "platforms": [
+     {
+      "x": 633,
+      "y": 320,
+      "w": 415,
+      "type": "floor"
+     },
+     {
+      "x": 1378,
+      "y": 320,
+      "w": 415,
+      "type": "floor"
+     },
+     {
+      "x": 2110,
+      "y": 320,
+      "w": 411,
+      "type": "floor"
+     },
+     {
+      "x": 2855,
+      "y": 320,
+      "w": 415,
+      "type": "floor"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 685,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 996,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1430,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1741,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 2161,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 2470,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 2907,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 3218,
+      "yTop": 320,
+      "type": "stairs"
+     }
+    ],
+    "segs": [
+     {
+      "x0": 563,
+      "x1": 1118,
+      "biomeKey": "clinic_interior",
+      "locked": false
+     },
+     {
+      "x0": 1308,
+      "x1": 1863,
+      "biomeKey": "clinic_interior",
+      "locked": false
+     },
+     {
+      "x0": 2040,
+      "x1": 2591,
+      "biomeKey": "clinic_interior",
+      "locked": false
+     },
+     {
+      "x0": 2785,
+      "x1": 3340,
+      "biomeKey": "office_interior",
+      "locked": false
+     }
+    ],
+    "rdoors": [
+     {
+      "x": 802,
+      "kind": "office",
+      "num": 19,
+      "seed": 203469944
+     },
+     {
+      "x": 1543,
+      "kind": "office",
+      "num": 27,
+      "seed": 325281719
+     },
+     {
+      "x": 3054,
+      "kind": "clinic",
+      "num": 41,
+      "seed": 277384337
+     }
+    ],
+    "hazards": [
+     {
+      "type": "mine",
+      "x": 1195.013,
+      "depth": 44,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 1227.198,
+      "depth": 57,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 3404.717,
+      "depth": 46,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 2428.748,
+      "depth": 48,
+      "w": null
+     },
+     {
+      "type": "acid",
+      "x": 2334.018,
+      "depth": 45,
+      "w": 62
+     },
+     {
+      "type": "acid",
+      "x": 1545.03,
+      "depth": 38,
+      "w": 79
+     },
+     {
+      "type": "acid",
+      "x": 1108.93,
+      "depth": 42,
+      "w": 72
+     }
+    ],
+    "humans": [],
+    "rescuables": [
+     {
+      "name": "Engineer-91",
+      "x": 1420,
+      "depth": 48,
+      "questId": null
+     },
+     {
+      "name": "Nurse-14",
+      "x": 2467,
+      "depth": 12,
+      "questId": null
+     }
+    ],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 200,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 5.649,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 170,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 0.446,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 140,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 3.464,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": false,
+    "pts": 50,
+    "grade": "C",
+    "score": 500,
+    "time": 180000,
+    "par": 202600,
+    "kills": 9,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": "active",
+    "jobs": 0,
+    "loot": 0
+   },
+   "result": {
+    "outcome": "kia",
+    "reward": {
+     "returnedAmmo": 45,
+     "lootLost": {
+      "ammo": 12,
+      "food": 3
+     }
+    },
+    "recruit": null,
+    "dmgTaken": 139,
+    "discovered": [
+     "Precinct HQ",
+     "Central Hospital",
+     "Northgate Compound"
+    ],
+    "compact": null,
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 80,
+     "ammo": 195,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 9,
+    "score": 90,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 25,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [],
+    "city": {
+     "infest": 0.781,
+     "loot": 0.595,
+     "visits": 1
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  },
+  {
+   "name": "city-low-sos",
+   "seed": 33,
+   "dest": {
+    "locId": "diner",
+    "name": "Pharmacy",
+    "biome": "downtown",
+    "interiors": [
+     "office_interior",
+     "police_interior"
+    ],
+    "W": 2600,
+    "size": "S",
+    "risk": "LOW",
+    "zSpawn": 0.6,
+    "valueMul": 1.1,
+    "infest": 0.55,
+    "lootLeft": 0.8,
+    "seed": 4242,
+    "loot": [
+     "medicine",
+     "medicine",
+     "food",
+     "ammo"
+    ],
+    "cond": null,
+    "side": "sos",
+    "quests": []
+   },
+   "wave": 3,
+   "gs": {
+    "phase": "menu",
+    "day": 3,
+    "wave": 3,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 297,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.0202026623015965,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 298,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.376944547404468,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 299,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 0.7570818727788565,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 296,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 6.24944928543601,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.34252021355554463,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 2076318200,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.30177912443876265,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1621461651,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.24708422871306537,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1530727124,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.52762086475268,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1408614252,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.5845131295640021,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1608378737,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.29841124908998606,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1267957590,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.6236276528984308,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 784135521,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.347153500970453,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 266350685,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.5298232638183981,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 803572770,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.5386544090602546,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 675325380,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.5617463141679764,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 557948880,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.91378164161928,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 336046102,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.8508886326849461,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1292605130,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.8628126304876059,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 353265462,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.932052660305053,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 788419942,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.9448525667376817,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1033193063,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.9435026169754565,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 670148534,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "loc": "diner",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991940,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 2600,
+    "objective": "explore",
+    "biomeKey": "downtown",
+    "indoorBiomeKey": null,
+    "entranceX": 0,
+    "fork": null,
+    "cond": null,
+    "side": {
+     "type": "sos",
+     "x": 1432,
+     "depth": null,
+     "hp": null,
+     "timeLimit": 70000
+    },
+    "alarm": null,
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "walker",
+      "x": 1805.042,
+      "depth": 7,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.541,
+      "walkPhase": 5.145,
+      "activated": false,
+      "id": 1
+     },
+     {
+      "type": "walker",
+      "x": 905.492,
+      "depth": 50,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.626,
+      "walkPhase": 2.026,
+      "activated": false,
+      "id": 2
+     },
+     {
+      "type": "walker",
+      "x": 1936.042,
+      "depth": 52,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.609,
+      "walkPhase": 3.948,
+      "activated": false,
+      "id": 3
+     },
+     {
+      "type": "walker",
+      "x": 1482.91,
+      "depth": 11,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.513,
+      "walkPhase": 5.266,
+      "activated": false,
+      "id": 4
+     },
+     {
+      "type": "walker",
+      "x": 838.704,
+      "depth": 38,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.559,
+      "walkPhase": 3.906,
+      "activated": false,
+      "id": 5
+     },
+     {
+      "type": "walker",
+      "x": 1981.62,
+      "depth": 30,
+      "standingY": 0,
+      "hp": 60,
+      "spd": 0.58,
+      "walkPhase": 5.512,
+      "activated": false,
+      "id": 6
+     }
+    ],
+    "pickups": [
+     {
+      "type": "medicine",
+      "x": 580,
+      "depth": 55,
+      "value": 5,
+      "standingY": null,
+      "questId": null,
+      "id": 7,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 825,
+      "depth": 0,
+      "value": 13,
+      "standingY": -80,
+      "questId": null,
+      "id": 8,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 1053,
+      "depth": 0,
+      "value": 10,
+      "standingY": -80,
+      "questId": null,
+      "id": 9,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1382,
+      "depth": 56,
+      "value": 40,
+      "standingY": null,
+      "questId": null,
+      "id": 10,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1639,
+      "depth": 24,
+      "value": 6,
+      "standingY": null,
+      "questId": null,
+      "id": 11,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1847,
+      "depth": 42,
+      "value": 8,
+      "standingY": null,
+      "questId": null,
+      "id": 12,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 2097,
+      "depth": 49,
+      "value": 7,
+      "standingY": null,
+      "questId": null,
+      "id": 13,
+      "item": null
+     },
+     {
+      "type": "gear",
+      "x": 1744,
+      "depth": 52,
+      "value": 1,
+      "standingY": null,
+      "questId": null,
+      "id": 18,
+      "item": "{\"kind\":\"melee\",\"type\":\"bat\"}"
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "traffic-cone",
+      "x": 316,
+      "depth": 26,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "trash-bin",
+      "x": 1453,
+      "depth": 11,
+      "searchable": true,
+      "searched": false,
+      "hasKey": true,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 2276,
+      "depth": 3,
+      "searchable": true,
+      "searched": true,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "evidence-box",
+      "x": 666,
+      "depth": 6,
+      "searchable": true,
+      "searched": true,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 860,
+      "depth": 36,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 1052,
+      "depth": 59,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 1601,
+      "depth": 17,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": true
+     },
+     {
+      "type": "photocopier",
+      "x": 1751,
+      "depth": 2,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": true
+     },
+     {
+      "type": "crate",
+      "x": 1911,
+      "depth": 49,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": true
+     }
+    ],
+    "props": [
+     {
+      "type": "streetlamp-broken",
+      "x": 213
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 377
+     },
+     {
+      "type": "wall-poster",
+      "x": 617
+     },
+     {
+      "type": "wall-poster",
+      "x": 820
+     },
+     {
+      "type": "wall-poster",
+      "x": 995
+     },
+     {
+      "type": "wall-poster",
+      "x": 1222
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1429
+     },
+     {
+      "type": "exit-sign",
+      "x": 1580
+     },
+     {
+      "type": "exit-sign",
+      "x": 1817
+     },
+     {
+      "type": "exit-sign",
+      "x": 2027
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 2211
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 2415
+     }
+    ],
+    "buildings": [
+     {
+      "x": 625,
+      "w": 524,
+      "biomeKey": "police_interior"
+     },
+     {
+      "x": 1552,
+      "w": 512,
+      "biomeKey": "office_interior"
+     }
+    ],
+    "platforms": [
+     {
+      "x": 665,
+      "y": 320,
+      "w": 444,
+      "type": "floor"
+     },
+     {
+      "x": 1592,
+      "y": 320,
+      "w": 432,
+      "type": "floor"
+     },
+     {
+      "x": 1254.306,
+      "y": 346.845,
+      "w": 136.257,
+      "type": "ledge"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 723,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1051,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1648,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1968,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1264.306,
+      "yTop": 346.845,
+      "type": "ladder"
+     }
+    ],
+    "segs": [
+     {
+      "x0": 595,
+      "x1": 1179,
+      "biomeKey": "police_interior",
+      "locked": false
+     },
+     {
+      "x0": 1522,
+      "x1": 2094,
+      "biomeKey": "office_interior",
+      "locked": true
+     }
+    ],
+    "rdoors": [
+     {
+      "x": 911,
+      "kind": "office",
+      "num": 19,
+      "seed": 337131751
+     },
+     {
+      "x": 1781,
+      "kind": "storage",
+      "num": 21,
+      "seed": 187082311
+     }
+    ],
+    "hazards": [],
+    "humans": [],
+    "rescuables": [
+     {
+      "name": "Engineer-79",
+      "x": 1419,
+      "depth": 62,
+      "questId": null
+     },
+     {
+      "name": "SOS-49",
+      "x": 1432,
+      "depth": 28,
+      "questId": null
+     }
+    ],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 200,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 3.79,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 170,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 0.143,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 140,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 1.191,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": true,
+    "pts": 50,
+    "grade": "C",
+    "score": 500,
+    "time": 180000,
+    "par": 152200,
+    "kills": 2,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": "active",
+    "jobs": 0,
+    "loot": 16
+   },
+   "result": {
+    "outcome": "success",
+    "reward": {
+     "returnedAmmo": 45,
+     "gear": [
+      "MP5"
+     ],
+     "ammo": 12,
+     "food": 3,
+     "rescuedCivs": 1
+    },
+    "recruit": {
+     "name": "Wolf",
+     "weapon": "pistol",
+     "hp": 41,
+     "civilian": true,
+     "veteran": false
+    },
+    "dmgTaken": 139,
+    "discovered": [],
+    "compact": null,
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 83,
+     "ammo": 207,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 2,
+    "score": 70,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 45,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": 20,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Wolf",
+      "hp": 41,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [
+     {
+      "name": "Iris",
+      "weapon": "pistol",
+      "hp": 70
+     }
+    ],
+    "city": {
+     "infest": 0.152,
+     "loot": 0.691,
+     "visits": 1
+    },
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  },
+  {
+   "name": "compact",
+   "seed": 44,
+   "dest": {
+    "locId": "compound",
+    "name": "Pharmacy",
+    "biome": "armory",
+    "interiors": [
+     "armory_interior",
+     "police_interior"
+    ],
+    "W": 3200,
+    "size": "M",
+    "risk": "HIGH",
+    "zSpawn": 1,
+    "valueMul": 1.1,
+    "infest": 0.55,
+    "lootLeft": 0.8,
+    "seed": 777,
+    "loot": [
+     "medicine",
+     "medicine",
+     "food",
+     "ammo"
+    ],
+    "cond": null,
+    "side": null,
+    "quests": [],
+    "faction": true,
+    "compactInfo": {
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     }
+    }
+   },
+   "wave": 12,
+   "gs": {
+    "phase": "menu",
+    "day": 12,
+    "wave": 12,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 323,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 5.828508257152564,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 324,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 2.9297446367666975,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 325,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 4.839624520438502,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 322,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 0.11672762770565621,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.34301732037216426,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1209864588,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.26455398185178636,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1683098403,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.3597694629896432,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 442712818,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.5893700384162366,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1647844603,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.58406653678976,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 710374146,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.26472082916647194,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 267024941,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.5456226317584514,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 959185119,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.3268394872918725,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1660986306,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.5504579202458262,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 865161937,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.6255152367893606,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 894623638,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.6072520893253386,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 526005814,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.9254399180877954,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1633148249,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.9171419546194375,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 183517217,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.9345905078016221,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1139140271,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.9341080824751407,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1257066593,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.8770434662327171,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 546853687,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.8731200457178057,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 539465412,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "loc": "compound",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991941,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 3200,
+    "objective": "explore",
+    "biomeKey": "armory",
+    "indoorBiomeKey": null,
+    "entranceX": 0,
+    "fork": null,
+    "cond": null,
+    "side": null,
+    "alarm": {
+     "x": 1990,
+     "depth": 49
+    },
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "walker",
+      "x": 799.287,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 60,
+      "spd": 0.572,
+      "walkPhase": 3.113,
+      "activated": false,
+      "id": 1
+     },
+     {
+      "type": "spitter",
+      "x": 1439.946,
+      "depth": 35,
+      "standingY": 0,
+      "hp": 80,
+      "spd": 0.502,
+      "walkPhase": 3.128,
+      "activated": false,
+      "id": 4
+     },
+     {
+      "type": "runner",
+      "x": 879.479,
+      "depth": 24,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.244,
+      "walkPhase": 0.048,
+      "activated": false,
+      "id": 7
+     },
+     {
+      "type": "runner",
+      "x": 1634.538,
+      "depth": 48,
+      "standingY": 0,
+      "hp": 35,
+      "spd": 1.284,
+      "walkPhase": 4.642,
+      "activated": false,
+      "id": 10
+     }
+    ],
+    "pickups": [
+     {
+      "type": "medicine",
+      "x": 526,
+      "depth": 20,
+      "value": 4,
+      "standingY": null,
+      "questId": null,
+      "id": 12,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 719,
+      "depth": 0,
+      "value": 6,
+      "standingY": -80,
+      "questId": null,
+      "id": 13,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 921,
+      "depth": 20,
+      "value": 50,
+      "standingY": null,
+      "questId": null,
+      "id": 14,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1078,
+      "depth": 42,
+      "value": 7,
+      "standingY": null,
+      "questId": null,
+      "id": 15,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1295,
+      "depth": 54,
+      "value": 6,
+      "standingY": null,
+      "questId": null,
+      "id": 16,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1450,
+      "depth": 18,
+      "value": 8,
+      "standingY": null,
+      "questId": null,
+      "id": 17,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1646,
+      "depth": 0,
+      "value": 11,
+      "standingY": -80,
+      "questId": null,
+      "id": 18,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1800,
+      "depth": 0,
+      "value": 11,
+      "standingY": -80,
+      "questId": null,
+      "id": 19,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 2052,
+      "depth": 49,
+      "value": 5,
+      "standingY": null,
+      "questId": null,
+      "id": 20,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2173,
+      "depth": 57,
+      "value": 10,
+      "standingY": null,
+      "questId": null,
+      "id": 21,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 2421,
+      "depth": 36,
+      "value": 60,
+      "standingY": null,
+      "questId": null,
+      "id": 22,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 2617,
+      "depth": 39,
+      "value": 14,
+      "standingY": null,
+      "questId": null,
+      "id": 23,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 2753,
+      "depth": 33,
+      "value": 5,
+      "standingY": null,
+      "questId": null,
+      "id": 24,
+      "item": null
+     },
+     {
+      "type": "gear",
+      "x": 2349,
+      "depth": 42,
+      "value": 1,
+      "standingY": null,
+      "questId": null,
+      "id": 46,
+      "item": "{\"kind\":\"gun\",\"w\":\"ak\"}"
+     },
+     {
+      "type": "gear",
+      "x": 2461,
+      "depth": 0,
+      "value": 1,
+      "standingY": -80,
+      "questId": null,
+      "id": 47,
+      "item": "{\"kind\":\"gun\",\"w\":\"smg\"}"
+     },
+     {
+      "type": "gear",
+      "x": 2572,
+      "depth": 12,
+      "value": 1,
+      "standingY": null,
+      "questId": null,
+      "id": 48,
+      "item": "{\"kind\":\"gun\",\"w\":\"revolver\"}"
+     },
+     {
+      "type": "materials",
+      "x": 2343,
+      "depth": 0,
+      "value": 21,
+      "standingY": -80,
+      "questId": null,
+      "id": 49,
+      "item": null
+     },
+     {
+      "type": "materials",
+      "x": 2377,
+      "depth": 36,
+      "value": 15,
+      "standingY": null,
+      "questId": null,
+      "id": 50,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2410,
+      "depth": 40,
+      "value": 20,
+      "standingY": null,
+      "questId": null,
+      "id": 51,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 2444,
+      "depth": 30,
+      "value": 20,
+      "standingY": null,
+      "questId": null,
+      "id": 52,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 2477,
+      "depth": 17,
+      "value": 4,
+      "standingY": null,
+      "questId": null,
+      "id": 53,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 2511,
+      "depth": 13,
+      "value": 4,
+      "standingY": null,
+      "questId": null,
+      "id": 54,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 2544,
+      "depth": 0,
+      "value": 84,
+      "standingY": -80,
+      "questId": null,
+      "id": 55,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 2578,
+      "depth": 38,
+      "value": 60,
+      "standingY": null,
+      "questId": null,
+      "id": 56,
+      "item": null
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "crate",
+      "x": 351,
+      "depth": 4,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "container",
+      "x": 1363,
+      "depth": 10,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 2117,
+      "depth": 29,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "sandbag",
+      "x": 2996,
+      "depth": 18,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 670,
+      "depth": 52,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 825,
+      "depth": 58,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 990,
+      "depth": 15,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "glass-case",
+      "x": 1547,
+      "depth": 11,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "workbench",
+      "x": 1712,
+      "depth": 10,
+      "searchable": true,
+      "searched": true,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "filing-cabinet",
+      "x": 2291,
+      "depth": 11,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": true
+     },
+     {
+      "type": "locker",
+      "x": 2445,
+      "depth": 10,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": true
+     }
+    ],
+    "props": [
+     {
+      "type": "fence-military",
+      "x": 271
+     },
+     {
+      "type": "fence-military",
+      "x": 538
+     },
+     {
+      "type": "wall-flag",
+      "x": 799
+     },
+     {
+      "type": "wall-flag",
+      "x": 1043
+     },
+     {
+      "type": "fence-military",
+      "x": 1276
+     },
+     {
+      "type": "wall-flag",
+      "x": 1545
+     },
+     {
+      "type": "wall-flag",
+      "x": 1835
+     },
+     {
+      "type": "fence-military",
+      "x": 2081
+     },
+     {
+      "type": "wall-poster",
+      "x": 2320
+     },
+     {
+      "type": "wall-poster",
+      "x": 2588
+     },
+     {
+      "type": "fence-military",
+      "x": 2878
+     },
+     {
+      "type": "fence-military",
+      "x": 3133
+     }
+    ],
+    "buildings": [
+     {
+      "x": 591,
+      "w": 540,
+      "biomeKey": "armory_interior"
+     },
+     {
+      "x": 1473,
+      "w": 397,
+      "biomeKey": "armory_interior"
+     },
+     {
+      "x": 2243,
+      "w": 435,
+      "biomeKey": "police_interior"
+     }
+    ],
+    "platforms": [
+     {
+      "x": 631,
+      "y": 320,
+      "w": 460,
+      "type": "floor"
+     },
+     {
+      "x": 1513,
+      "y": 320,
+      "w": 317,
+      "type": "floor"
+     },
+     {
+      "x": 2283,
+      "y": 320,
+      "w": 355,
+      "type": "floor"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 693,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1029,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1544,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1799,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 2322,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 2599,
+      "yTop": 320,
+      "type": "stairs"
+     }
+    ],
+    "segs": [
+     {
+      "x0": 561,
+      "x1": 1161,
+      "biomeKey": "armory_interior",
+      "locked": false
+     },
+     {
+      "x0": 1443,
+      "x1": 1900,
+      "biomeKey": "armory_interior",
+      "locked": false
+     },
+     {
+      "x0": 2213,
+      "x1": 2708,
+      "biomeKey": "police_interior",
+      "locked": true
+     }
+    ],
+    "rdoors": [
+     {
+      "x": 826,
+      "kind": "apartment",
+      "num": 15,
+      "seed": 927948048
+     },
+     {
+      "x": 1641,
+      "kind": "apartment",
+      "num": 27,
+      "seed": 982000799
+     },
+     {
+      "x": 2450,
+      "kind": "lockers",
+      "num": 38,
+      "seed": 581620793
+     }
+    ],
+    "hazards": [
+     {
+      "type": "mine",
+      "x": 669.678,
+      "depth": 48,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 2434.929,
+      "depth": 23,
+      "w": null
+     },
+     {
+      "type": "acid",
+      "x": 1935.095,
+      "depth": 22,
+      "w": 88
+     },
+     {
+      "type": "acid",
+      "x": 1146.736,
+      "depth": 17,
+      "w": 55
+     }
+    ],
+    "humans": [
+     {
+      "x": 2262.261,
+      "depth": 50,
+      "weapon": "rifle",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 911.804,
+      "depth": 9,
+      "weapon": "rifle",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 2303.768,
+      "depth": 61,
+      "weapon": "ak",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 886.96,
+      "depth": 29,
+      "weapon": "smg",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 1576.313,
+      "depth": 26,
+      "weapon": "shotgun",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 2677.888,
+      "depth": 25,
+      "weapon": "pistol",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 946.003,
+      "depth": 42,
+      "weapon": "rifle",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 1816.052,
+      "depth": 47,
+      "weapon": "rifle",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 2442.644,
+      "depth": 45,
+      "weapon": "ak",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 875.678,
+      "depth": 31,
+      "weapon": "smg",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 1819.92,
+      "depth": 19,
+      "weapon": "shotgun",
+      "hp": 80,
+      "compact": true,
+      "colonel": null,
+      "hostile": true
+     },
+     {
+      "x": 2628,
+      "depth": 34,
+      "weapon": "ak",
+      "hp": 260,
+      "compact": true,
+      "colonel": true,
+      "hostile": true
+     }
+    ],
+    "rescuables": [
+     {
+      "name": "Refugee-51",
+      "x": 1614,
+      "depth": 54,
+      "questId": null
+     }
+    ],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 200,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 5.735,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 170,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 0.271,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 140,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 1.411,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": false,
+    "pts": 50,
+    "grade": "C",
+    "score": 500,
+    "time": 180000,
+    "par": 243400,
+    "kills": 8,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": null,
+    "jobs": 0,
+    "loot": 0
+   },
+   "result": {
+    "outcome": "kia",
+    "reward": {
+     "returnedAmmo": 45,
+     "lootLost": {
+      "ammo": 12,
+      "food": 3
+     }
+    },
+    "recruit": null,
+    "dmgTaken": 139,
+    "discovered": [
+     "Central Hospital",
+     "Shopping Mall",
+     "Northgate Compound",
+     "Industrial Depot"
+    ],
+    "compact": {
+     "fallen": false,
+     "line": "Northgate Compact survived the attack. Expect them at the wall."
+    },
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 80,
+     "ammo": 195,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 8,
+    "score": 80,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 25,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [],
+    "city": {
+     "infest": 0.427,
+     "loot": 0.589,
+     "visits": 1
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "hostile",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  },
+  {
+   "name": "pool-low",
+   "seed": 55,
+   "dest": {
+    "name": "Diner",
+    "icon": "🍔",
+    "biome": "downtown",
+    "loot": [
+     "food",
+     "food",
+     "medicine",
+     "ammo"
+    ],
+    "risk": "LOW",
+    "zSpawn": 0.8
+   },
+   "wave": 2,
+   "gs": {
+    "phase": "menu",
+    "day": 2,
+    "wave": 2,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 384,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 4.1207810411736485,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 385,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 0.36706914169741833,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 386,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.2600278199820494,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 383,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 0.6172968655322209,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.2920890736207366,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 589432804,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.3066519898083061,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 129285877,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.2826951523125172,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1751383848,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.6333981166500597,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 775696219,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.5914999561198055,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1936584576,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.2467836028151214,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 850784797,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.5583990667667239,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1566607341,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.2670529329590499,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1053939664,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.6026224226411432,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1186183228,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.6226960583124309,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 775388485,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.5537393759656697,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 548992224,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.9296466118656099,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 790140369,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.9456042250525206,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1335336459,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.8567259429115802,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1480036845,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.935177719630301,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 698875074,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.951988222533837,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1461221533,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.9234657048527152,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1507772632,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991942,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 1900,
+    "objective": "reach",
+    "biomeKey": "downtown",
+    "indoorBiomeKey": null,
+    "entranceX": 0,
+    "fork": null,
+    "cond": null,
+    "side": null,
+    "alarm": null,
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "walker",
+      "x": 1448.336,
+      "depth": 48,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.478,
+      "walkPhase": 1.389,
+      "activated": false,
+      "id": 1
+     },
+     {
+      "type": "walker",
+      "x": 1003.821,
+      "depth": 35,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.481,
+      "walkPhase": 3.724,
+      "activated": false,
+      "id": 2
+     },
+     {
+      "type": "walker",
+      "x": 861.018,
+      "depth": 9,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.574,
+      "walkPhase": 2.783,
+      "activated": false,
+      "id": 3
+     },
+     {
+      "type": "walker",
+      "x": 756.33,
+      "depth": 15,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.49,
+      "walkPhase": 2.097,
+      "activated": false,
+      "id": 4
+     }
+    ],
+    "pickups": [
+     {
+      "type": "food",
+      "x": 532,
+      "depth": 52,
+      "value": 8,
+      "standingY": null,
+      "questId": null,
+      "id": 5,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 713,
+      "depth": 16,
+      "value": 6,
+      "standingY": null,
+      "questId": null,
+      "id": 6,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 843,
+      "depth": 42,
+      "value": 4,
+      "standingY": null,
+      "questId": null,
+      "id": 7,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 1042,
+      "depth": 57,
+      "value": 10,
+      "standingY": null,
+      "questId": null,
+      "id": 8,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1256,
+      "depth": 39,
+      "value": 5,
+      "standingY": null,
+      "questId": null,
+      "id": 9,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 1533,
+      "depth": 41,
+      "value": 12,
+      "standingY": null,
+      "questId": null,
+      "id": 10,
+      "item": null
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "car",
+      "x": 226,
+      "depth": 56,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "trash-bin",
+      "x": 540.667,
+      "depth": 30,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "sign",
+      "x": 823.333,
+      "depth": 8,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "car",
+      "x": 1138,
+      "depth": 17,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 1481.667,
+      "depth": 28,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     }
+    ],
+    "props": [
+     {
+      "type": "streetlamp-broken",
+      "x": 178
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 392
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 573
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 800
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1019
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1181
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1420
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1611
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1806
+     }
+    ],
+    "buildings": [],
+    "platforms": [
+     {
+      "x": 291,
+      "y": 341,
+      "w": 166,
+      "type": "ledge"
+     },
+     {
+      "x": 1090,
+      "y": 352,
+      "w": 135,
+      "type": "ledge"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 301,
+      "yTop": 341,
+      "type": "ladder"
+     },
+     {
+      "x": 1211,
+      "yTop": 352,
+      "type": "ladder"
+     }
+    ],
+    "segs": [],
+    "rdoors": [],
+    "hazards": [],
+    "humans": [],
+    "rescuables": [],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 80,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 1.697,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 50,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 2.74,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 20,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 2.21,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": true,
+    "pts": 50,
+    "grade": "C",
+    "score": 500,
+    "time": 180000,
+    "par": 61800,
+    "kills": 2,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": null,
+    "jobs": 0,
+    "loot": 16
+   },
+   "result": {
+    "outcome": "success",
+    "reward": {
+     "foodCost": 6,
+     "returnedAmmo": 45,
+     "gear": [
+      "MP5"
+     ],
+     "ammo": 12,
+     "food": 3,
+     "rescuedCivs": 1
+    },
+    "recruit": {
+     "name": "Tango",
+     "weapon": "shotgun",
+     "hp": 40,
+     "civilian": true,
+     "veteran": false
+    },
+    "dmgTaken": 139,
+    "discovered": [],
+    "compact": null,
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 77,
+     "ammo": 207,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 2,
+    "score": 70,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 45,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": 20,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Tango",
+      "hp": 40,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [
+     {
+      "name": "Viper",
+      "weapon": "pistol",
+      "hp": 70
+     }
+    ],
+    "city": null,
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  },
+  {
+   "name": "pool-high",
+   "seed": 66,
+   "dest": {
+    "name": "Army Depot",
+    "icon": "🎖",
+    "biome": "armory",
+    "loot": [
+     "ammo",
+     "ammo",
+     "turretAmmo",
+     "lostSoldier"
+    ],
+    "risk": "HIGH",
+    "zSpawn": 1.5,
+    "cond": "scavenged",
+    "side": null
+   },
+   "wave": 9,
+   "gs": {
+    "phase": "menu",
+    "day": 9,
+    "wave": 9,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 404,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.0639396806496813,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 405,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 0.7815704250767831,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 406,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 2.3960459922702237,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 403,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 4.643591369270897,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.2564411505125463,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 447887134,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.28384541398845614,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 421139791,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.3590687576215714,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 316593753,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.5636496893689036,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 453782571,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.6229756270814687,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1556437363,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.3409883155021816,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 761280409,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.5836355624906718,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1620002820,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.26173854058608415,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 2059322451,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.59543730892241,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 106026679,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.5997284879814833,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1966934990,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.5341639788914472,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 646204496,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.9141565444506705,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1863213848,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.9494711536355317,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1509649143,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.859227607017383,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 45839312,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.921335826907307,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 2146547383,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.9053387232776732,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 333368040,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.8755801736935973,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 588052587,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991943,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 1900,
+    "objective": "defend",
+    "biomeKey": "armory",
+    "indoorBiomeKey": "police_interior",
+    "entranceX": 736,
+    "fork": null,
+    "cond": "scavenged",
+    "side": null,
+    "alarm": null,
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "spitter",
+      "x": 586.085,
+      "depth": 50,
+      "standingY": null,
+      "hp": 80,
+      "spd": 0.453,
+      "walkPhase": 1.151,
+      "activated": false,
+      "id": 5
+     },
+     {
+      "type": "runner",
+      "x": 460.401,
+      "depth": 21,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.276,
+      "walkPhase": 3.75,
+      "activated": false,
+      "id": 6
+     },
+     {
+      "type": "brute",
+      "x": 1680,
+      "depth": 34,
+      "standingY": null,
+      "hp": 600,
+      "spd": 0.4,
+      "walkPhase": 3.024,
+      "activated": false,
+      "id": 16
+     },
+     {
+      "type": "walker",
+      "x": 1047.157,
+      "depth": 23,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.534,
+      "walkPhase": 6.016,
+      "activated": true,
+      "id": 25
+     },
+     {
+      "type": "runner",
+      "x": 1065.398,
+      "depth": 39,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.461,
+      "walkPhase": 5.506,
+      "activated": true,
+      "id": 26
+     },
+     {
+      "type": "walker",
+      "x": 1006.784,
+      "depth": 26,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.486,
+      "walkPhase": 5.057,
+      "activated": true,
+      "id": 27
+     },
+     {
+      "type": "walker",
+      "x": 1118.531,
+      "depth": 9,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.589,
+      "walkPhase": 5.383,
+      "activated": true,
+      "id": 28
+     },
+     {
+      "type": "spitter",
+      "x": 1007.12,
+      "depth": 50,
+      "standingY": null,
+      "hp": 80,
+      "spd": 0.493,
+      "walkPhase": 4.827,
+      "activated": true,
+      "id": 29
+     },
+     {
+      "type": "walker",
+      "x": 1123.46,
+      "depth": 18,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.505,
+      "walkPhase": 0.127,
+      "activated": true,
+      "id": 30
+     }
+    ],
+    "pickups": [
+     {
+      "type": "ammo",
+      "x": 406,
+      "depth": 21,
+      "value": 16,
+      "standingY": null,
+      "questId": null,
+      "id": 7,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 556,
+      "depth": 60,
+      "value": 23,
+      "standingY": null,
+      "questId": null,
+      "id": 8,
+      "item": null
+     },
+     {
+      "type": "turretAmmo",
+      "x": 762,
+      "depth": 17,
+      "value": 16,
+      "standingY": null,
+      "questId": null,
+      "id": 9,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 875,
+      "depth": 0,
+      "value": 32,
+      "standingY": -80,
+      "questId": null,
+      "id": 10,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1022,
+      "depth": 0,
+      "value": 29,
+      "standingY": -80,
+      "questId": null,
+      "id": 11,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1103,
+      "depth": 53,
+      "value": 19,
+      "standingY": null,
+      "questId": null,
+      "id": 12,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1255,
+      "depth": 52,
+      "value": 31,
+      "standingY": null,
+      "questId": null,
+      "id": 13,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1438,
+      "depth": 29,
+      "value": 32,
+      "standingY": null,
+      "questId": null,
+      "id": 14,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1554,
+      "depth": 31,
+      "value": 26,
+      "standingY": null,
+      "questId": null,
+      "id": 15,
+      "item": null
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "car",
+      "x": 221,
+      "depth": 54,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "container",
+      "x": 479.429,
+      "depth": 8,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "desk",
+      "x": 777.857,
+      "depth": 6,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "desk",
+      "x": 964.286,
+      "depth": 3,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "locker",
+      "x": 1274.714,
+      "depth": 9,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "filing-cabinet",
+      "x": 1507.143,
+      "depth": 6,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     }
+    ],
+    "props": [
+     {
+      "type": "fence-military",
+      "x": 230
+     },
+     {
+      "type": "fence-military",
+      "x": 549
+     },
+     {
+      "type": "wall-poster",
+      "x": 753
+     },
+     {
+      "type": "wall-poster",
+      "x": 1028
+     },
+     {
+      "type": "wall-poster",
+      "x": 1298
+     },
+     {
+      "type": "wall-poster",
+      "x": 1554
+     },
+     {
+      "type": "wall-poster",
+      "x": 1815
+     }
+    ],
+    "buildings": [
+     {
+      "x": 766,
+      "w": 1074,
+      "biomeKey": "police_interior"
+     }
+    ],
+    "platforms": [
+     {
+      "x": 806,
+      "y": 320,
+      "w": 994,
+      "type": "floor"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 959,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1603,
+      "yTop": 320,
+      "type": "stairs"
+     }
+    ],
+    "segs": [],
+    "rdoors": [],
+    "hazards": [
+     {
+      "type": "mine",
+      "x": 1399.47,
+      "depth": 18,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 580.678,
+      "depth": 39,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 1270.337,
+      "depth": 38,
+      "w": null
+     },
+     {
+      "type": "acid",
+      "x": 835.184,
+      "depth": 36,
+      "w": 70
+     }
+    ],
+    "humans": [],
+    "rescuables": [
+     {
+      "name": "Refugee-14",
+      "x": 1057,
+      "depth": 46,
+      "questId": null
+     }
+    ],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 80,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 0.041,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 50,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 2.169,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 20,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 0.488,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": false,
+    "pts": 50,
+    "grade": "C",
+    "score": 500,
+    "time": 180000,
+    "par": 89000,
+    "kills": 3,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": null,
+    "jobs": 0,
+    "loot": 0
+   },
+   "result": {
+    "outcome": "kia",
+    "reward": {
+     "foodCost": 6,
+     "returnedAmmo": 45,
+     "lootLost": {
+      "ammo": 12,
+      "food": 3
+     }
+    },
+    "recruit": null,
+    "dmgTaken": 139,
+    "discovered": [],
+    "compact": null,
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 74,
+     "ammo": 195,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 3,
+    "score": 30,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 25,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [],
+    "city": null,
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  },
+  {
+   "name": "pool-med",
+   "seed": 77,
+   "dest": {
+    "name": "Residential Block",
+    "icon": "🏢",
+    "biome": "downtown",
+    "loot": [
+     "civilian",
+     "medicine",
+     "materials",
+     "food",
+     "civilian"
+    ],
+    "risk": "MED",
+    "zSpawn": 1.1
+   },
+   "wave": 6,
+   "gs": {
+    "phase": "menu",
+    "day": 6,
+    "wave": 6,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 439,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 4.8674824144544635,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 440,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 0.5536479521737845,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 441,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 6.201587048764596,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 438,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.1261025588973619,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.2713475808408111,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1208473383,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.3486900232359767,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 431709081,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.2596187548153102,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 207645000,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.5372832257580011,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1442998106,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.5449441176187246,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1182252809,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.34978490849956867,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1743602872,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.5484662533458322,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 901246058,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.26317454407922924,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 245011506,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.5745650958642363,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1636986284,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.5965267185959965,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 452919256,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.5256768861878663,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1930178452,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.8723276044428349,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1082067572,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.899146810406819,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1457179725,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.9496504254452884,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 704040786,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.9328808013629168,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 242340708,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.9112494125962257,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 545605134,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.8853350205626339,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 888026306,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991943,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 1900,
+    "objective": "reach",
+    "biomeKey": "downtown",
+    "indoorBiomeKey": null,
+    "entranceX": 0,
+    "fork": {
+     "startX": 760,
+     "endX": 1178
+    },
+    "cond": null,
+    "side": null,
+    "alarm": null,
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "runner",
+      "x": 450.664,
+      "depth": 33,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.15,
+      "walkPhase": 5.191,
+      "activated": false,
+      "id": 1
+     },
+     {
+      "type": "runner",
+      "x": 1459.778,
+      "depth": 9,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.175,
+      "walkPhase": 5.713,
+      "activated": false,
+      "id": 2
+     },
+     {
+      "type": "walker",
+      "x": 1100.702,
+      "depth": 45,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.537,
+      "walkPhase": 0.337,
+      "activated": false,
+      "id": 3
+     },
+     {
+      "type": "walker",
+      "x": 556.353,
+      "depth": 29,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.551,
+      "walkPhase": 6.136,
+      "activated": false,
+      "id": 4
+     },
+     {
+      "type": "walker",
+      "x": 469.028,
+      "depth": 20,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.49,
+      "walkPhase": 1.306,
+      "activated": false,
+      "id": 5
+     }
+    ],
+    "pickups": [
+     {
+      "type": "medicine",
+      "x": 445,
+      "depth": 51,
+      "value": 4,
+      "standingY": null,
+      "questId": null,
+      "id": 6,
+      "item": null
+     },
+     {
+      "type": "materials",
+      "x": 643,
+      "depth": 25,
+      "value": 3,
+      "standingY": null,
+      "questId": null,
+      "id": 7,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 828,
+      "depth": 45,
+      "value": 5,
+      "standingY": null,
+      "questId": null,
+      "id": 8,
+      "item": null
+     },
+     {
+      "type": "materials",
+      "x": 1003,
+      "depth": 30,
+      "value": 4,
+      "standingY": null,
+      "questId": null,
+      "id": 9,
+      "item": null
+     },
+     {
+      "type": "materials",
+      "x": 1143,
+      "depth": 10,
+      "value": 6,
+      "standingY": null,
+      "questId": null,
+      "id": 10,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 1297,
+      "depth": 34,
+      "value": 13,
+      "standingY": null,
+      "questId": null,
+      "id": 11,
+      "item": null
+     },
+     {
+      "type": "materials",
+      "x": 1490,
+      "depth": 24,
+      "value": 5,
+      "standingY": null,
+      "questId": null,
+      "id": 12,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 897.5,
+      "depth": 51,
+      "value": 13,
+      "standingY": null,
+      "questId": null,
+      "id": 13,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 897.5,
+      "depth": 15,
+      "value": 6,
+      "standingY": null,
+      "questId": null,
+      "id": 14,
+      "item": null
+     },
+     {
+      "type": "turretAmmo",
+      "x": 974,
+      "depth": 53,
+      "value": 11,
+      "standingY": null,
+      "questId": null,
+      "id": 15,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 974,
+      "depth": 17,
+      "value": 6,
+      "standingY": null,
+      "questId": null,
+      "id": 16,
+      "item": null
+     },
+     {
+      "type": "turretAmmo",
+      "x": 1042.5,
+      "depth": 47,
+      "value": 10,
+      "standingY": null,
+      "questId": null,
+      "id": 17,
+      "item": null
+     },
+     {
+      "type": "food",
+      "x": 1042.5,
+      "depth": 21,
+      "value": 7,
+      "standingY": null,
+      "questId": null,
+      "id": 18,
+      "item": null
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "sign",
+      "x": 195,
+      "depth": 11,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "traffic-cone",
+      "x": 585,
+      "depth": 25,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "traffic-cone",
+      "x": 991,
+      "depth": 62,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "car",
+      "x": 1319,
+      "depth": 49,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     }
+    ],
+    "props": [
+     {
+      "type": "streetlamp-broken",
+      "x": 179
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 372
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 594
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 770
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1019
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1198
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1375
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1610
+     },
+     {
+      "type": "streetlamp-broken",
+      "x": 1791
+     }
+    ],
+    "buildings": [],
+    "platforms": [
+     {
+      "x": 266,
+      "y": 353,
+      "w": 135,
+      "type": "ledge"
+     },
+     {
+      "x": 1088,
+      "y": 339,
+      "w": 129,
+      "type": "ledge"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 276,
+      "yTop": 353,
+      "type": "ladder"
+     },
+     {
+      "x": 1203,
+      "yTop": 339,
+      "type": "ladder"
+     }
+    ],
+    "segs": [],
+    "rdoors": [],
+    "hazards": [
+     {
+      "type": "mine",
+      "x": 1016.437,
+      "depth": 52,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 1132.491,
+      "depth": 35,
+      "w": null
+     },
+     {
+      "type": "acid",
+      "x": 678.71,
+      "depth": 14,
+      "w": 59
+     }
+    ],
+    "humans": [],
+    "rescuables": [
+     {
+      "name": "Doctor-37",
+      "x": 1123,
+      "depth": 20,
+      "questId": null
+     }
+    ],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 80,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 1.208,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 50,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 2.933,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 20,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 4.55,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": true,
+    "pts": 50,
+    "grade": "C",
+    "score": 500,
+    "time": 180000,
+    "par": 61800,
+    "kills": 2,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": null,
+    "jobs": 0,
+    "loot": 16
+   },
+   "result": {
+    "outcome": "success",
+    "reward": {
+     "foodCost": 6,
+     "returnedAmmo": 45,
+     "gear": [
+      "MP5"
+     ],
+     "ammo": 12,
+     "food": 3,
+     "rescuedCivs": 1
+    },
+    "recruit": {
+     "name": "Sierra",
+     "weapon": "pistol",
+     "hp": 49,
+     "civilian": true,
+     "veteran": false
+    },
+    "dmgTaken": 139,
+    "discovered": [],
+    "compact": null,
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 77,
+     "ammo": 207,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 2,
+    "score": 70,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 45,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": 20,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Sierra",
+      "hp": 49,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [
+     {
+      "name": "Foxtrot",
+      "weapon": "pistol",
+      "hp": 70
+     }
+    ],
+    "city": null,
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  },
+  {
+   "name": "vaccine-hospital",
+   "seed": 88,
+   "dest": {
+    "name": "Central Hospital — Vault",
+    "icon": "🏥",
+    "biome": "hospital",
+    "loot": [
+     "medicine",
+     "medicine",
+     "ammo"
+    ],
+    "desc": "The vaccine sample is in cold storage. Get in, grab it, get out.",
+    "risk": "HIGH",
+    "riskColor": "#cc3333",
+    "missionLen": 2000,
+    "zSpawn": 1.6,
+    "solDmg": [
+     0,
+     0
+    ],
+    "rewards": "💉  💊",
+    "_vaccineSegment": "hospital"
+   },
+   "wave": 30,
+   "gs": {
+    "phase": "menu",
+    "day": 30,
+    "wave": 30,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 471,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 3.985410280975264,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 472,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 4.145863678651893,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 473,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.8623576203845027,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 470,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 0.21975131032413606,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.24103662597946823,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1197387944,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.25688260501250626,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 657777309,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.2991626354400068,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1188470346,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.6350106593966484,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 732034921,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.5985589009616523,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 849614518,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.2641174305975437,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1660342309,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.5600515520758926,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 571520363,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.3393604561965913,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 560557590,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.6285177906882018,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1919507625,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.6116877077426761,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1563465854,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.572343213232234,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1410416563,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.9394747963920236,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1440642505,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.8873667682148516,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1534420273,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.9250866740383208,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1035499428,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.9131992247141898,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1413934261,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.8885918801184743,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1844979812,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.911562434937805,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1419202216,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991944,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 1900,
+    "objective": "reach",
+    "biomeKey": "hospital",
+    "indoorBiomeKey": "armory_interior",
+    "entranceX": 824,
+    "fork": null,
+    "cond": null,
+    "side": null,
+    "alarm": null,
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "runner",
+      "x": 1707.52,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 35,
+      "spd": 1.25,
+      "walkPhase": 1.166,
+      "activated": false,
+      "id": 1
+     },
+     {
+      "type": "runner",
+      "x": 1023.931,
+      "depth": 18,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.216,
+      "walkPhase": 0.72,
+      "activated": false,
+      "id": 2
+     },
+     {
+      "type": "runner",
+      "x": 1536.763,
+      "depth": 31,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.398,
+      "walkPhase": 3.886,
+      "activated": false,
+      "id": 3
+     },
+     {
+      "type": "runner",
+      "x": 968.055,
+      "depth": 7,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.197,
+      "walkPhase": 0.635,
+      "activated": false,
+      "id": 4
+     },
+     {
+      "type": "walker",
+      "x": 1577.499,
+      "depth": 22,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.607,
+      "walkPhase": 0.003,
+      "activated": false,
+      "id": 5
+     },
+     {
+      "type": "spitter",
+      "x": 1597.981,
+      "depth": 19,
+      "standingY": null,
+      "hp": 80,
+      "spd": 0.545,
+      "walkPhase": 4.548,
+      "activated": false,
+      "id": 6
+     },
+     {
+      "type": "tank",
+      "x": 895.726,
+      "depth": 28,
+      "standingY": null,
+      "hp": 150,
+      "spd": 0.264,
+      "walkPhase": 5.633,
+      "activated": false,
+      "id": 7
+     },
+     {
+      "type": "runner",
+      "x": 967.715,
+      "depth": 22,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.199,
+      "walkPhase": 1.016,
+      "activated": false,
+      "id": 8
+     },
+     {
+      "type": "tank",
+      "x": 1361.577,
+      "depth": 28,
+      "standingY": null,
+      "hp": 150,
+      "spd": 0.253,
+      "walkPhase": 2.151,
+      "activated": false,
+      "id": 9
+     },
+     {
+      "type": "brute",
+      "x": 1680,
+      "depth": 34,
+      "standingY": null,
+      "hp": 600,
+      "spd": 0.4,
+      "walkPhase": 5.014,
+      "activated": false,
+      "id": 20
+     }
+    ],
+    "pickups": [
+     {
+      "type": "ammo",
+      "x": 459,
+      "depth": 49,
+      "value": 48,
+      "standingY": null,
+      "questId": null,
+      "id": 10,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 623,
+      "depth": 40,
+      "value": 5,
+      "standingY": null,
+      "questId": null,
+      "id": 11,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 693,
+      "depth": 20,
+      "value": 67,
+      "standingY": null,
+      "questId": null,
+      "id": 12,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 804,
+      "depth": 16,
+      "value": 55,
+      "standingY": null,
+      "questId": null,
+      "id": 13,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1031,
+      "depth": 0,
+      "value": 59,
+      "standingY": -80,
+      "questId": null,
+      "id": 14,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1101,
+      "depth": 0,
+      "value": 11,
+      "standingY": -80,
+      "questId": null,
+      "id": 15,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1232,
+      "depth": 36,
+      "value": 10,
+      "standingY": null,
+      "questId": null,
+      "id": 16,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1361,
+      "depth": 42,
+      "value": 10,
+      "standingY": null,
+      "questId": null,
+      "id": 17,
+      "item": null
+     },
+     {
+      "type": "medicine",
+      "x": 1500,
+      "depth": 29,
+      "value": 11,
+      "standingY": null,
+      "questId": null,
+      "id": 18,
+      "item": null
+     },
+     {
+      "type": "vaccine",
+      "x": 1720,
+      "depth": 34,
+      "value": 1,
+      "standingY": null,
+      "questId": null,
+      "id": 19,
+      "item": null
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "iv",
+      "x": 208,
+      "depth": 5,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "iv",
+      "x": 573,
+      "depth": 10,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "glass-case",
+      "x": 953,
+      "depth": 10,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "crate",
+      "x": 1370,
+      "depth": 17,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     }
+    ],
+    "props": [
+     {
+      "type": "lamppost-hospital",
+      "x": 239
+     },
+     {
+      "type": "lamppost-hospital",
+      "x": 469
+     },
+     {
+      "type": "lamppost-hospital",
+      "x": 667
+     },
+     {
+      "type": "wall-flag",
+      "x": 867
+     },
+     {
+      "type": "wall-flag",
+      "x": 1079
+     },
+     {
+      "type": "wall-flag",
+      "x": 1311
+     },
+     {
+      "type": "wall-flag",
+      "x": 1534
+     },
+     {
+      "type": "wall-flag",
+      "x": 1742
+     }
+    ],
+    "buildings": [
+     {
+      "x": 854,
+      "w": 986,
+      "biomeKey": "armory_interior"
+     }
+    ],
+    "platforms": [
+     {
+      "x": 894,
+      "y": 320,
+      "w": 906,
+      "type": "floor"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 1031,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1623,
+      "yTop": 320,
+      "type": "stairs"
+     }
+    ],
+    "segs": [],
+    "rdoors": [],
+    "hazards": [
+     {
+      "type": "mine",
+      "x": 567.98,
+      "depth": 44,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 1191.855,
+      "depth": 17,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 445.449,
+      "depth": 59,
+      "w": null
+     },
+     {
+      "type": "acid",
+      "x": 1238.001,
+      "depth": 34,
+      "w": 82
+     },
+     {
+      "type": "acid",
+      "x": 1402.954,
+      "depth": 36,
+      "w": 66
+     },
+     {
+      "type": "acid",
+      "x": 550.27,
+      "depth": 52,
+      "w": 88
+     }
+    ],
+    "humans": [],
+    "rescuables": [
+     {
+      "name": "Survivor-43",
+      "x": 992,
+      "depth": 33,
+      "questId": null
+     },
+     {
+      "name": "Teacher-83",
+      "x": 1459,
+      "depth": 59,
+      "questId": null
+     }
+    ],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 80,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 0.848,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 50,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 1.631,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 20,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 2.948,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": false,
+    "pts": 50,
+    "grade": "C",
+    "score": 500,
+    "time": 180000,
+    "par": 61800,
+    "kills": 4,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": null,
+    "jobs": 0,
+    "loot": 0
+   },
+   "result": {
+    "outcome": "kia",
+    "reward": {
+     "foodCost": 6,
+     "returnedAmmo": 45,
+     "lootLost": {
+      "ammo": 12,
+      "food": 3
+     }
+    },
+    "recruit": null,
+    "dmgTaken": 139,
+    "discovered": [],
+    "compact": null,
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 74,
+     "ammo": 195,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 4,
+    "score": 40,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 25,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [],
+    "city": null,
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  },
+  {
+   "name": "vaccine-rooftop",
+   "seed": 99,
+   "dest": {
+    "name": "Rooftop Evac — LZ Bravo",
+    "icon": "🚁",
+    "biome": "office_interior",
+    "loot": [
+     "ammo"
+    ],
+    "desc": "Hold the rooftop. The chopper is 90 seconds out. Something big is climbing the stairs.",
+    "risk": "HIGH",
+    "riskColor": "#cc3333",
+    "missionLen": 2000,
+    "zSpawn": 1.8,
+    "solDmg": [
+     0,
+     0
+    ],
+    "rewards": "🚁",
+    "_vaccineSegment": "rooftop"
+   },
+   "wave": 30,
+   "gs": {
+    "phase": "menu",
+    "day": 30,
+    "wave": 30,
+    "baseHp": 300,
+    "baseMaxHp": 300,
+    "resources": {
+     "food": 80,
+     "ammo": 150,
+     "medicine": 12,
+     "materials": 35,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "soldiers": [
+     {
+      "id": 507,
+      "name": "Alpha",
+      "weapon": "rifle",
+      "destX": 224,
+      "lane": 0,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 5.777634170591227,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {
+       "heavyBarrel": true
+      },
+      "melee": {
+       "type": "axe",
+       "dur": 12
+      },
+      "_sortieMags": 2
+     },
+     {
+      "id": 508,
+      "name": "Bravo",
+      "weapon": "rifle",
+      "destX": 248,
+      "lane": 1,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 30,
+      "maxAmmo": 30,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 185,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 4.82307877944769,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "skills": {
+       "aim": 2
+      },
+      "_sortieMags": 3
+     },
+     {
+      "id": 509,
+      "name": "Charlie",
+      "weapon": "pistol",
+      "destX": 272,
+      "lane": 2,
+      "x": 182,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 15,
+      "maxAmmo": 15,
+      "state": "walk",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": false,
+      "voicePitch": 235,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 4.750463230101445,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": true,
+      "upgrades": {},
+      "_sortieMags": 4
+     },
+     {
+      "id": 506,
+      "name": "Delta",
+      "weapon": "sniper",
+      "destX": 0,
+      "lane": 0,
+      "x": 122,
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "recruit",
+      "ammo": 0,
+      "maxAmmo": 5,
+      "state": "idle",
+      "facing": 1,
+      "civilian": false,
+      "veteran": false,
+      "onRoof": true,
+      "voicePitch": 140,
+      "lastShot": 0,
+      "reloadStart": 0,
+      "shootAt": 0,
+      "knifeTimer": 0,
+      "recoil": 0,
+      "walkPhase": 1.7515160581999587,
+      "hurtTimer": 0,
+      "reloadTriggered": false,
+      "onExpedition": false,
+      "upgrades": {}
+     }
+    ],
+    "zombies": [],
+    "humans": [],
+    "bullets": [],
+    "effects": [],
+    "barricades": [],
+    "turrets": [],
+    "soundQ": [],
+    "spawnQueue": [],
+    "waveTime": 0,
+    "waveClearAt": null,
+    "waveComplete": false,
+    "score": 0,
+    "kills": 0,
+    "zombiesSpawned": 0,
+    "shakeTimer": 0,
+    "cameraX": 0,
+    "squadTarget": null,
+    "squadLane": null,
+    "selectedSoldierId": null,
+    "expeditionResult": null,
+    "isHumanWave": false,
+    "reserve": [],
+    "expeditionsToday": 0,
+    "lastEvacWave": -10,
+    "transmissionsDone": [],
+    "pendingTransmission": null,
+    "lastFoodReport": null,
+    "lastSupplyDrop": null,
+    "lastConvoy": null,
+    "usedNames": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "workbench": {
+     "built": false
+    },
+    "researchLab": {
+     "built": false
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": []
+    },
+    "city": {
+     "locs": {
+      "conv": {
+       "discovered": true,
+       "infest": 0.2901188494451344,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 720196517,
+       "today": null
+      },
+      "diner": {
+       "discovered": true,
+       "infest": 0.3098764809966087,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1887103855,
+       "today": null
+      },
+      "pharm": {
+       "discovered": true,
+       "infest": 0.32515632692724467,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 301556801,
+       "today": null
+      },
+      "resid": {
+       "discovered": true,
+       "infest": 0.5510479397047311,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1150465161,
+       "today": null
+      },
+      "school": {
+       "discovered": true,
+       "infest": 0.5671855971217155,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1535553675,
+       "today": null
+      },
+      "super": {
+       "discovered": true,
+       "infest": 0.27737492132931946,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1459022484,
+       "today": null
+      },
+      "gas": {
+       "discovered": false,
+       "infest": 0.5743576925713568,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1614937733,
+       "today": null
+      },
+      "hardware": {
+       "discovered": false,
+       "infest": 0.3493841767217964,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 2103203607,
+       "today": null
+      },
+      "gunshop": {
+       "discovered": false,
+       "infest": 0.5813393847364932,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1500982503,
+       "today": null
+      },
+      "police": {
+       "discovered": false,
+       "infest": 0.5286142448056489,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 132515313,
+       "today": null
+      },
+      "clinic": {
+       "discovered": false,
+       "infest": 0.5824708400759846,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 657156315,
+       "today": null
+      },
+      "office": {
+       "discovered": false,
+       "infest": 0.8801077048759908,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 2043126929,
+       "today": null
+      },
+      "precinct": {
+       "discovered": false,
+       "infest": 0.8749230622965842,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 58724636,
+       "today": null
+      },
+      "hospital": {
+       "discovered": false,
+       "infest": 0.9430976432282477,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1208836130,
+       "today": null
+      },
+      "mall": {
+       "discovered": false,
+       "infest": 0.9538270888756961,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 879498898,
+       "today": null
+      },
+      "compound": {
+       "discovered": false,
+       "infest": 0.9271232914365828,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1810024366,
+       "today": null
+      },
+      "depot": {
+       "discovered": false,
+       "infest": 0.9451251476537437,
+       "loot": 1,
+       "visits": 0,
+       "lastDay": 0,
+       "seed": 1099716292,
+       "today": null
+      }
+     }
+    },
+    "armory": {
+     "guns": {},
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "standing": 0,
+     "guns": 3,
+     "treasury": {
+      "materials": 30,
+      "food": 40,
+      "medicine": 8,
+      "ammo": 120
+     },
+     "envoyDay": -1,
+     "nextRaidDay": 0
+    },
+    "quests": {
+     "done": [],
+     "active": [
+      {
+       "id": "q1",
+       "npc": "reyes",
+       "kind": "fetch",
+       "item": "Surgical kit",
+       "title": "Fetch",
+       "reward": {
+        "medicine": 6,
+        "xp": 20
+       }
+      },
+      {
+       "id": "q3",
+       "npc": "jun",
+       "kind": "clear",
+       "loc": "pharm",
+       "below": 0.9,
+       "title": "Clear",
+       "reward": {
+        "materials": 10
+       }
+      }
+     ],
+     "offers": {},
+     "unlocks": {},
+     "nextSide": {},
+     "seq": 0
+    },
+    "startedAt": 1797855991944,
+    "playMs": 0,
+    "soldiersLost": 0,
+    "civiliansLost": 0
+   },
+   "mission": {
+    "W": 1900,
+    "objective": "defend",
+    "biomeKey": "office_interior",
+    "indoorBiomeKey": null,
+    "entranceX": 0,
+    "fork": null,
+    "cond": null,
+    "side": null,
+    "alarm": null,
+    "encounter": null,
+    "zombies": [
+     {
+      "type": "runner",
+      "x": 1030.092,
+      "depth": 0,
+      "standingY": -80,
+      "hp": 35,
+      "spd": 1.105,
+      "walkPhase": 5.137,
+      "activated": false,
+      "id": 1
+     },
+     {
+      "type": "walker",
+      "x": 413.621,
+      "depth": 28,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.578,
+      "walkPhase": 2.301,
+      "activated": false,
+      "id": 2
+     },
+     {
+      "type": "runner",
+      "x": 477.265,
+      "depth": 47,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.204,
+      "walkPhase": 1.178,
+      "activated": false,
+      "id": 3
+     },
+     {
+      "type": "spitter",
+      "x": 949.8,
+      "depth": 34,
+      "standingY": null,
+      "hp": 80,
+      "spd": 0.466,
+      "walkPhase": 3.499,
+      "activated": false,
+      "id": 4
+     },
+     {
+      "type": "runner",
+      "x": 1314.703,
+      "depth": 49,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.484,
+      "walkPhase": 3.26,
+      "activated": false,
+      "id": 5
+     },
+     {
+      "type": "tank",
+      "x": 713.086,
+      "depth": 18,
+      "standingY": null,
+      "hp": 150,
+      "spd": 0.276,
+      "walkPhase": 4.324,
+      "activated": false,
+      "id": 6
+     },
+     {
+      "type": "runner",
+      "x": 869.506,
+      "depth": 20,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.374,
+      "walkPhase": 2.477,
+      "activated": false,
+      "id": 7
+     },
+     {
+      "type": "walker",
+      "x": 1483.519,
+      "depth": 52,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.548,
+      "walkPhase": 3.804,
+      "activated": false,
+      "id": 8
+     },
+     {
+      "type": "brute",
+      "x": 1680,
+      "depth": 34,
+      "standingY": null,
+      "hp": 600,
+      "spd": 0.4,
+      "walkPhase": 5.229,
+      "activated": false,
+      "id": 18
+     },
+     {
+      "type": "walker",
+      "x": 1087.371,
+      "depth": 55,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.516,
+      "walkPhase": 0.285,
+      "activated": true,
+      "id": 30
+     },
+     {
+      "type": "tank",
+      "x": 969.004,
+      "depth": 61,
+      "standingY": null,
+      "hp": 150,
+      "spd": 0.277,
+      "walkPhase": 2.443,
+      "activated": true,
+      "id": 31
+     },
+     {
+      "type": "spitter",
+      "x": 1164.681,
+      "depth": 53,
+      "standingY": null,
+      "hp": 80,
+      "spd": 0.573,
+      "walkPhase": 2.202,
+      "activated": true,
+      "id": 32
+     },
+     {
+      "type": "walker",
+      "x": 1003.392,
+      "depth": 16,
+      "standingY": null,
+      "hp": 60,
+      "spd": 0.48,
+      "walkPhase": 4.205,
+      "activated": true,
+      "id": 33
+     },
+     {
+      "type": "runner",
+      "x": 980.832,
+      "depth": 48,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.262,
+      "walkPhase": 2.661,
+      "activated": true,
+      "id": 34
+     },
+     {
+      "type": "runner",
+      "x": 966.006,
+      "depth": 51,
+      "standingY": null,
+      "hp": 35,
+      "spd": 1.332,
+      "walkPhase": 1.419,
+      "activated": true,
+      "id": 35
+     }
+    ],
+    "pickups": [
+     {
+      "type": "ammo",
+      "x": 458,
+      "depth": 0,
+      "value": 74,
+      "standingY": -80,
+      "questId": null,
+      "id": 9,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 603,
+      "depth": 0,
+      "value": 53,
+      "standingY": -80,
+      "questId": null,
+      "id": 10,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 729,
+      "depth": 0,
+      "value": 67,
+      "standingY": -80,
+      "questId": null,
+      "id": 11,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 874,
+      "depth": 35,
+      "value": 61,
+      "standingY": null,
+      "questId": null,
+      "id": 12,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 965,
+      "depth": 41,
+      "value": 66,
+      "standingY": null,
+      "questId": null,
+      "id": 13,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1093,
+      "depth": 14,
+      "value": 51,
+      "standingY": null,
+      "questId": null,
+      "id": 14,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1279,
+      "depth": 27,
+      "value": 74,
+      "standingY": null,
+      "questId": null,
+      "id": 15,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1360,
+      "depth": 12,
+      "value": 65,
+      "standingY": null,
+      "questId": null,
+      "id": 16,
+      "item": null
+     },
+     {
+      "type": "ammo",
+      "x": 1548,
+      "depth": 11,
+      "value": 83,
+      "standingY": null,
+      "questId": null,
+      "id": 17,
+      "item": null
+     }
+    ],
+    "obstacles": [
+     {
+      "type": "water-cooler",
+      "x": 219,
+      "depth": 8,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "cubicle",
+      "x": 465.429,
+      "depth": 14,
+      "searchable": true,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "office-chair",
+      "x": 728.857,
+      "depth": 15,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "office-chair",
+      "x": 1039.286,
+      "depth": 15,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "cubicle",
+      "x": 1268.714,
+      "depth": 10,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     },
+     {
+      "type": "cubicle",
+      "x": 1590.143,
+      "depth": 7,
+      "searchable": false,
+      "searched": false,
+      "hasKey": null,
+      "rich": null
+     }
+    ],
+    "props": [
+     {
+      "type": "exit-sign",
+      "x": 171
+     },
+     {
+      "type": "exit-sign",
+      "x": 402
+     },
+     {
+      "type": "exit-sign",
+      "x": 589
+     },
+     {
+      "type": "exit-sign",
+      "x": 798
+     },
+     {
+      "type": "exit-sign",
+      "x": 990
+     },
+     {
+      "type": "exit-sign",
+      "x": 1179
+     },
+     {
+      "type": "exit-sign",
+      "x": 1399
+     },
+     {
+      "type": "exit-sign",
+      "x": 1613
+     },
+     {
+      "type": "exit-sign",
+      "x": 1779
+     }
+    ],
+    "buildings": [
+     {
+      "x": 220,
+      "w": 1620,
+      "biomeKey": "office_interior"
+     }
+    ],
+    "platforms": [
+     {
+      "x": 260,
+      "y": 320,
+      "w": 1540,
+      "type": "floor"
+     }
+    ],
+    "ladders": [
+     {
+      "x": 706,
+      "yTop": 320,
+      "type": "stairs"
+     },
+     {
+      "x": 1386,
+      "yTop": 320,
+      "type": "stairs"
+     }
+    ],
+    "segs": [],
+    "rdoors": [],
+    "hazards": [
+     {
+      "type": "mine",
+      "x": 1142.779,
+      "depth": 18,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 454.812,
+      "depth": 62,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 918.874,
+      "depth": 36,
+      "w": null
+     },
+     {
+      "type": "mine",
+      "x": 1222.99,
+      "depth": 55,
+      "w": null
+     },
+     {
+      "type": "acid",
+      "x": 1215.114,
+      "depth": 25,
+      "w": 81
+     },
+     {
+      "type": "acid",
+      "x": 790.146,
+      "depth": 51,
+      "w": 80
+     },
+     {
+      "type": "acid",
+      "x": 1547.584,
+      "depth": 52,
+      "w": 70
+     }
+    ],
+    "humans": [],
+    "rescuables": [
+     {
+      "name": "Nurse-81",
+      "x": 1204,
+      "depth": 14,
+      "questId": null
+     }
+    ],
+    "party": [
+     {
+      "name": "Alpha",
+      "x": 80,
+      "depth": 34,
+      "magsLeft": 1,
+      "walkPhase": 1.354,
+      "dmgMul": 1.25,
+      "rlMul": 1
+     },
+     {
+      "name": "Bravo",
+      "x": 50,
+      "depth": 52,
+      "magsLeft": 2,
+      "walkPhase": 2.234,
+      "dmgMul": 1.12,
+      "rlMul": 1
+     },
+     {
+      "name": "Charlie",
+      "x": 20,
+      "depth": 16,
+      "magsLeft": 3,
+      "walkPhase": 5.615,
+      "dmgMul": 1,
+      "rlMul": 1
+     }
+    ]
+   },
+   "report": {
+    "won": true,
+    "pts": 50,
+    "grade": "C",
+    "score": 500,
+    "time": 180000,
+    "par": 119000,
+    "kills": 5,
+    "dmg": 139,
+    "lost": 1,
+    "party": 3,
+    "side": null,
+    "jobs": 0,
+    "loot": 16
+   },
+   "result": {
+    "outcome": "success",
+    "reward": {
+     "foodCost": 6,
+     "returnedAmmo": 45,
+     "gear": [
+      "MP5"
+     ],
+     "ammo": 12,
+     "food": 3,
+     "rescuedCivs": 1
+    },
+    "recruit": {
+     "name": "Foxtrot",
+     "weapon": "pistol",
+     "hp": 49,
+     "civilian": true,
+     "veteran": false
+    },
+    "dmgTaken": 139,
+    "discovered": [],
+    "compact": null,
+    "quests": [
+     {
+      "id": "q3",
+      "title": "Clear",
+      "reward": "+10 materials",
+      "unlock": null
+     }
+    ]
+   },
+   "after": {
+    "resources": {
+     "food": 77,
+     "ammo": 207,
+     "medicine": 12,
+     "materials": 45,
+     "sniperAmmo": 15,
+     "turretAmmo": 30
+    },
+    "kills": 5,
+    "score": 100,
+    "soldiersLost": 1,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 61,
+      "state": "walk",
+      "xp": 45,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 0,
+      "state": "dead",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Charlie",
+      "hp": 100,
+      "state": "walk",
+      "xp": 20,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Delta",
+      "hp": 100,
+      "state": "idle",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     },
+     {
+      "name": "Foxtrot",
+      "hp": 49,
+      "state": "walk",
+      "xp": null,
+      "level": null,
+      "onExpedition": false
+     }
+    ],
+    "reserve": [
+     {
+      "name": "Kilo",
+      "weapon": "pistol",
+      "hp": 70
+     }
+    ],
+    "city": null,
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": []
+    },
+    "compact": {
+     "status": "neutral",
+     "guns": 3
+    },
+    "questsActive": [
+     "q1"
+    ]
+   }
+  }
+ ]
+}

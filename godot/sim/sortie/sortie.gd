@@ -27,3 +27,10 @@ static func sortie_ready(s: Dictionary) -> bool:
 static func f(d: Dictionary, k: String, def: float = 0.0) -> float:
 	var v: Variant = d.get(k)
 	return float(v) if v != null else def
+
+
+## A number as JS prints it (whole values without ".0").
+static func num(v: Variant) -> String:
+	if v is float and is_equal_approx(v, roundf(v)):
+		return str(int(v))
+	return str(v)

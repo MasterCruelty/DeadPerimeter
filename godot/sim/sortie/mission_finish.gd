@@ -284,7 +284,7 @@ static func reward_text(r: Variant, tr: bool = true) -> String:
 	if r is Dictionary:
 		for k: String in r:
 			if r[k] and k != "xp" and k != "gear":
-				parts.append("+%s %s" % [str(r[k]), I18n.t(k) if tr else k])
+				parts.append("+%s %s" % [Sortie.num(r[k]), I18n.t(k) if tr else k])
 		if r.get("gear"):
 			parts.append(I18n.t("a weapon") if tr else "a weapon")
 	return ", ".join(PackedStringArray(parts))
