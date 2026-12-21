@@ -10,6 +10,10 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	get_tree().root.size_changed.connect(_update_scale)
 	_update_scale()
+	var dev: Variant = dev_sortie_param()
+	if dev != null:
+		start_dev_sortie(str(dev))
+		return
 	show_title()
 
 
@@ -109,3 +113,44 @@ func _on_siege_ended(phase: String) -> void:
 			# over from gs.phase == "vaccine-briefing"; until then, save.
 			Game.save_game()
 			show_command()
+
+
+## A sortie on screen; when it ends the command center comes back (the
+## expedition result panel of the command stage reads the result).
+func show_sortie(s: SortieScreen, on_done: Callable = Callable()) -> void:
+	s.finished.connect(func(result: Variant) -> void:
+		if on_done.is_valid():
+			on_done.call(result)
+		else:
+			show_command())
+	_swap(s)
+
+
+## ?sortie=<place> in the web build's address (a city location id,
+## "compound" for the Compact assault, "finale" for the vaccine acts):
+## a new run that goes straight there with the first three soldiers.
+static func dev_sortie_param() -> Variant:
+	if not OS.has_feature("web"):
+		return null
+	var q := str(JavaScriptBridge.eval("location.search", true))
+	var r := RegEx.create_from_string("[?&]sortie=([a-z_]+)").search(q)
+	return r.get_string(1) if r != null else null
+
+
+func start_dev_sortie(dest: String) -> void:
+	Game.new_game()
+	var gs := Game.state
+	var s: SortieScreen
+	if dest == "finale":
+		gs["wave"] = 30
+		s = SortieScreen.start_vaccine(gs, 3)
+	else:
+		DCity.ensure_city(gs)
+		if gs["city"]["locs"].has(dest):
+			gs["city"]["locs"][dest]["discovered"] = true
+		var ids: Array = (gs["soldiers"] as Array).slice(0, 3).map(func(x: Dictionary) -> Variant: return x["id"])
+		s = SortieScreen.start(gs, ids, dest, 3, {free = true})
+	if s == null:
+		show_title()
+		return
+	show_sortie(s, func(_r: Variant) -> void: show_title())

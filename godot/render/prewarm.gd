@@ -55,3 +55,8 @@ static func queue_siege(gs: Dictionary) -> void:
 	if DHumans.is_human_wave_number(int(gs["wave"])):
 		return
 	_jobs.append_array(Zombies.prewarm_jobs(int(gs.get("day", 1))))
+
+
+## Queues one job (another screen's needs, e.g. a sortie's frames).
+static func add(job: Callable) -> void:
+	_jobs.append(job)
