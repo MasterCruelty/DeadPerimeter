@@ -102,3 +102,8 @@ static func type_of(v: Variant) -> String:
 		TYPE_STRING, TYPE_STRING_NAME: return "string"
 		TYPE_CALLABLE: return "function"
 	return "object"
+
+
+## Math.round: halves go up (-2.5 -> -2), unlike roundf.
+static func rnd(v: float) -> float:
+	return floorf(v + 0.5)
