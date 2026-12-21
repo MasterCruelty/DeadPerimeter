@@ -1,0 +1,3048 @@
+{
+ "input": {
+  "phase": "management",
+  "day": 9,
+  "wave": 9,
+  "baseHp": 200,
+  "baseMaxHp": 350,
+  "resources": {
+   "food": 120,
+   "ammo": 200,
+   "medicine": 30,
+   "materials": 150,
+   "sniperAmmo": 20,
+   "turretAmmo": 40
+  },
+  "soldiers": [
+   {
+    "id": 301,
+    "name": "Alpha",
+    "weapon": "rifle",
+    "hp": 50,
+    "maxHp": 100,
+    "ammo": 10,
+    "maxAmmo": 30,
+    "state": "idle",
+    "lane": 0,
+    "upgrades": {},
+    "xp": 0,
+    "level": 1,
+    "skillPts": 1,
+    "skills": {},
+    "melee": null
+   },
+   {
+    "id": 302,
+    "name": "Bravo",
+    "weapon": "pistol",
+    "hp": 80,
+    "maxHp": 100,
+    "ammo": 5,
+    "maxAmmo": 12,
+    "state": "idle",
+    "lane": 0,
+    "upgrades": {},
+    "xp": 0,
+    "level": 1,
+    "skillPts": 1,
+    "skills": {},
+    "melee": null
+   },
+   {
+    "id": 303,
+    "name": "Mara",
+    "weapon": "pistol",
+    "hp": 60,
+    "maxHp": 70,
+    "ammo": 10,
+    "maxAmmo": 12,
+    "state": "idle",
+    "lane": 0,
+    "upgrades": {},
+    "xp": 0,
+    "level": 1,
+    "skillPts": 1,
+    "skills": {},
+    "melee": null,
+    "civilian": true
+   },
+   {
+    "id": 304,
+    "name": "Nico",
+    "weapon": "shotgun",
+    "hp": 70,
+    "maxHp": 70,
+    "ammo": 10,
+    "maxAmmo": 6,
+    "state": "idle",
+    "lane": 0,
+    "upgrades": {},
+    "xp": 0,
+    "level": 1,
+    "skillPts": 1,
+    "skills": {},
+    "melee": null,
+    "civilian": true
+   },
+   {
+    "id": 305,
+    "name": "Sasha",
+    "weapon": "pistol",
+    "hp": 65,
+    "maxHp": 70,
+    "ammo": 10,
+    "maxAmmo": 12,
+    "state": "idle",
+    "lane": 0,
+    "upgrades": {},
+    "xp": 0,
+    "level": 1,
+    "skillPts": 1,
+    "skills": {},
+    "melee": null,
+    "civilian": true
+   }
+  ],
+  "reserve": [
+   {
+    "name": "Lena",
+    "weapon": "pistol",
+    "civilian": true,
+    "hp": 60
+   },
+   {
+    "name": "Tom",
+    "weapon": "rifle",
+    "civilian": true,
+    "hp": 70
+   },
+   {
+    "name": "Ivo",
+    "weapon": "shotgun",
+    "civilian": true,
+    "hp": 70
+   }
+  ],
+  "lastEvacWave": 2,
+  "expeditionsToday": 0,
+  "usedNames": [
+   "Alpha"
+  ],
+  "workbench": {
+   "built": true
+  },
+  "researchLab": {
+   "built": true
+  },
+  "research": {
+   "activeId": null,
+   "progress": 0,
+   "completed": [
+    "improvedMags",
+    "reinforcedWalls",
+    "fieldMedicine"
+   ]
+  },
+  "armory": {
+   "guns": {
+    "smg": 1
+   },
+   "melee": [
+    {
+     "type": "machete",
+     "dur": 30
+    }
+   ]
+  },
+  "compact": {
+   "status": "neutral",
+   "standing": 20,
+   "guns": 3,
+   "treasury": {
+    "materials": 30,
+    "food": 40,
+    "medicine": 8,
+    "ammo": 120
+   },
+   "envoyDay": -1,
+   "nextRaidDay": 0
+  },
+  "quests": {
+   "done": [
+    "s1"
+   ],
+   "active": [],
+   "offers": {},
+   "unlocks": {
+    "infirmary": true
+   },
+   "nextSide": {
+    "reyes": 99,
+    "jun": 99
+   },
+   "seq": 4,
+   "log": []
+  },
+  "city": {
+   "locs": {
+    "conv": {
+     "discovered": true,
+     "infest": 0.3,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1000,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "diner": {
+     "discovered": true,
+     "infest": 0.42,
+     "loot": 0.8,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1001,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "pharm": {
+     "discovered": true,
+     "infest": 0.54,
+     "loot": 0.6,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1002,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "resid": {
+     "discovered": true,
+     "infest": 0.6599999999999999,
+     "loot": 0.3999999999999999,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1003,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "school": {
+     "discovered": true,
+     "infest": 0.78,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1004,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "super": {
+     "discovered": true,
+     "infest": 0.8999999999999999,
+     "loot": 0.8,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1005,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "gas": {
+     "discovered": true,
+     "infest": 1.02,
+     "loot": 0.6,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1006,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "hardware": {
+     "discovered": true,
+     "infest": 0.3,
+     "loot": 0.3999999999999999,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1007,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "gunshop": {
+     "discovered": true,
+     "infest": 0.42,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1008,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "police": {
+     "discovered": false,
+     "infest": 0.54,
+     "loot": 0.8,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1009,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "clinic": {
+     "discovered": false,
+     "infest": 0.6599999999999999,
+     "loot": 0.6,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1010,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "office": {
+     "discovered": false,
+     "infest": 0.78,
+     "loot": 0.3999999999999999,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1011,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "precinct": {
+     "discovered": false,
+     "infest": 0.8999999999999999,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1012,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "hospital": {
+     "discovered": false,
+     "infest": 1.02,
+     "loot": 0.8,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1013,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "mall": {
+     "discovered": false,
+     "infest": 0.3,
+     "loot": 0.6,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1014,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "compound": {
+     "discovered": false,
+     "infest": 0.42,
+     "loot": 0.3999999999999999,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1015,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    },
+    "depot": {
+     "discovered": false,
+     "infest": 0.54,
+     "loot": 1,
+     "visits": 0,
+     "lastDay": 0,
+     "seed": 1016,
+     "today": {
+      "day": 9,
+      "cond": null,
+      "side": null
+     }
+    }
+   }
+  }
+ },
+ "steps": [
+  [
+   "heal",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 200,
+     "medicine": 27,
+     "materials": 150,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 200,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 100,
+      "maxHp": 100,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 5,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": [
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "repair",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 200,
+     "medicine": 27,
+     "materials": 142,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 100,
+      "maxHp": 100,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 5,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": [
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "craftMag",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 245,
+     "medicine": 27,
+     "materials": 138,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 100,
+      "maxHp": 100,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 5,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": [
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "craftAxe",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 245,
+     "medicine": 27,
+     "materials": 124,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 100,
+      "maxHp": 100,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 5,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": [
+      {
+       "type": "machete",
+       "dur": 30
+      },
+      {
+       "type": "axe",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "vest",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 245,
+     "medicine": 27,
+     "materials": 104,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 5,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": [
+      {
+       "type": "machete",
+       "dur": 30
+      },
+      {
+       "type": "axe",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "extMag",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 245,
+     "medicine": 27,
+     "materials": 92,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 5,
+      "maxAmmo": 22,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": [
+      {
+       "type": "machete",
+       "dur": 30
+      },
+      {
+       "type": "axe",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "bipodRefused",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 245,
+     "medicine": 27,
+     "materials": 92,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 5,
+      "maxAmmo": 22,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "smg": 1
+     },
+     "melee": [
+      {
+       "type": "machete",
+       "dur": 30
+      },
+      {
+       "type": "axe",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "equipSmg",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 210,
+     "medicine": 27,
+     "materials": 92,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1
+     },
+     "melee": [
+      {
+       "type": "machete",
+       "dur": 30
+      },
+      {
+       "type": "axe",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "meleeOn",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 210,
+     "medicine": 27,
+     "materials": 92,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": {
+       "type": "machete",
+       "dur": 30
+      },
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "meleeOff",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 210,
+     "medicine": 27,
+     "materials": 92,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      },
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "skill",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 210,
+     "medicine": 27,
+     "materials": 92,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {
+       "aim": 1
+      },
+      "skillPts": 0,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      },
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": null,
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "research",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 210,
+     "medicine": 27,
+     "materials": 62,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {
+       "aim": 1
+      },
+      "skillPts": 0,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      },
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": "apRounds",
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "researchTwice",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 210,
+     "medicine": 27,
+     "materials": 62,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {
+       "aim": 1
+      },
+      "skillPts": 0,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      },
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": "apRounds",
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "vols",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 210,
+     "medicine": 27,
+     "materials": 62,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {
+       "aim": 1
+      },
+      "skillPts": 0,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Nico",
+      "hp": 70,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 6,
+      "weapon": "shotgun",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": true
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      },
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": "apRounds",
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "bench",
+   {
+    "resources": {
+     "food": 120,
+     "ammo": 210,
+     "medicine": 27,
+     "materials": 62,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {
+       "aim": 1
+      },
+      "skillPts": 0,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": true
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      },
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": "apRounds",
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Nico",
+      "weapon": "shotgun",
+      "civilian": true,
+      "veteran": false,
+      "lookId": 304,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "afterBuy",
+   {
+    "resources": {
+     "food": 70,
+     "ammo": 330,
+     "medicine": 27,
+     "materials": 46,
+     "sniperAmmo": 20,
+     "turretAmmo": 40
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {
+       "aim": 1
+      },
+      "skillPts": 0,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": true
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1,
+      "revolver": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      },
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": "apRounds",
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Nico",
+      "weapon": "shotgun",
+      "civilian": true,
+      "veteran": false,
+      "lookId": 304,
+      "hp": 70
+     }
+    ]
+   }
+  ],
+  [
+   "afterQuests",
+   {
+    "resources": {
+     "food": 70,
+     "ammo": 330,
+     "medicine": 41,
+     "materials": 21,
+     "sniperAmmo": 20,
+     "turretAmmo": 110
+    },
+    "baseHp": 250,
+    "baseMaxHp": 350,
+    "soldiers": [
+     {
+      "name": "Alpha",
+      "hp": 130,
+      "maxHp": 130,
+      "ammo": 10,
+      "maxAmmo": 30,
+      "weapon": "rifle",
+      "melee": null,
+      "upgrades": {
+       "vest": true
+      },
+      "skills": {
+       "aim": 1
+      },
+      "skillPts": 0,
+      "volunteer": false
+     },
+     {
+      "name": "Bravo",
+      "hp": 80,
+      "maxHp": 100,
+      "ammo": 40,
+      "maxAmmo": 40,
+      "weapon": "smg",
+      "melee": null,
+      "upgrades": {
+       "extMag": true
+      },
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Mara",
+      "hp": 60,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": false
+     },
+     {
+      "name": "Sasha",
+      "hp": 65,
+      "maxHp": 70,
+      "ammo": 10,
+      "maxAmmo": 12,
+      "weapon": "pistol",
+      "melee": null,
+      "upgrades": {},
+      "skills": {},
+      "skillPts": 1,
+      "volunteer": true
+     }
+    ],
+    "armory": {
+     "guns": {
+      "pistol": 1,
+      "revolver": 1
+     },
+     "melee": [
+      {
+       "type": "axe",
+       "dur": 30
+      },
+      {
+       "type": "machete",
+       "dur": 30
+      }
+     ]
+    },
+    "research": {
+     "activeId": "apRounds",
+     "progress": 0,
+     "completed": [
+      "improvedMags",
+      "reinforcedWalls",
+      "fieldMedicine"
+     ]
+    },
+    "reserve": [
+     {
+      "name": "Lena",
+      "weapon": "pistol",
+      "civilian": true,
+      "hp": 60
+     },
+     {
+      "name": "Tom",
+      "weapon": "rifle",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Ivo",
+      "weapon": "shotgun",
+      "civilian": true,
+      "hp": 70
+     },
+     {
+      "name": "Nico",
+      "weapon": "shotgun",
+      "civilian": true,
+      "veteran": false,
+      "lookId": 304,
+      "hp": 70
+     }
+    ]
+   }
+  ]
+ ],
+ "evac": {
+  "civs": 3,
+  "food": 105,
+  "medicine": 18,
+  "sniperAmmo": 6,
+  "materials": 24
+ },
+ "ammoCost": {
+  "ammo": 160,
+  "sniperAmmo": 0
+ },
+ "hash": [
+  [
+   "will|Mara",
+   0.49965589912608266,
+   "will|Mara"
+  ],
+  [
+   "ask|Mara|9",
+   0.49965589912608266,
+   "ask|Mara|9"
+  ],
+  [
+   "ask|Nico|9",
+   0.5886512967990711,
+   "ask|Nico|9"
+  ],
+  [
+   "ask|Sasha|9",
+   0.7323809891240671,
+   "ask|Sasha|9"
+  ],
+  [
+   "Zoë|ünï",
+   0.5857913917861879,
+   "Zoë|ünï"
+  ]
+ ],
+ "hash01": [
+  [
+   "will|Mara",
+   0.4993117982521653
+  ],
+  [
+   "ask|Mara|9",
+   0.8278372546192259
+  ],
+  [
+   "x",
+   0.046427267137914896
+  ],
+  [
+   "",
+   0
+  ]
+ ],
+ "short": false,
+ "vols": {
+  "yes": [
+   "Sasha"
+  ],
+  "no": [
+   "Mara",
+   "Nico"
+  ]
+ },
+ "prices": [
+  [
+   0,
+   [
+    [
+     "revolver",
+     {
+      "materials": 16,
+      "food": 10
+     }
+    ],
+    [
+     "dbarrel",
+     {
+      "materials": 14,
+      "food": 14
+     }
+    ],
+    [
+     "ammo",
+     {
+      "food": 18
+     }
+    ],
+    [
+     "sniper",
+     {
+      "medicine": 4
+     }
+    ]
+   ]
+  ],
+  [
+   30,
+   [
+    [
+     "revolver",
+     {
+      "materials": 16,
+      "food": 10
+     }
+    ],
+    [
+     "dbarrel",
+     {
+      "materials": 14,
+      "food": 14
+     }
+    ],
+    [
+     "ammo",
+     {
+      "food": 18
+     }
+    ],
+    [
+     "sniper",
+     {
+      "medicine": 4
+     }
+    ],
+    [
+     "smg",
+     {
+      "materials": 26,
+      "medicine": 6
+     }
+    ],
+    [
+     "hunting",
+     {
+      "materials": 24,
+      "food": 16
+     }
+    ],
+    [
+     "belts",
+     {
+      "food": 16
+     }
+    ]
+   ]
+  ],
+  [
+   70,
+   [
+    [
+     "revolver",
+     {
+      "materials": 14,
+      "food": 9
+     }
+    ],
+    [
+     "dbarrel",
+     {
+      "materials": 12,
+      "food": 12
+     }
+    ],
+    [
+     "ammo",
+     {
+      "food": 15
+     }
+    ],
+    [
+     "sniper",
+     {
+      "medicine": 3
+     }
+    ],
+    [
+     "smg",
+     {
+      "materials": 22,
+      "medicine": 5
+     }
+    ],
+    [
+     "hunting",
+     {
+      "materials": 20,
+      "food": 14
+     }
+    ],
+    [
+     "belts",
+     {
+      "food": 14
+     }
+    ],
+    [
+     "ak",
+     {
+      "materials": 29,
+      "medicine": 9
+     }
+    ]
+   ]
+  ]
+ ],
+ "buys": [
+  [
+   "ammo",
+   "60 ammo"
+  ],
+  [
+   "ammo",
+   "60 ammo"
+  ],
+  [
+   "revolver",
+   ".357 Revolver"
+  ],
+  [
+   "ak",
+   null
+  ]
+ ],
+ "compact": {
+  "status": "neutral",
+  "standing": 44,
+  "guns": 2,
+  "treasury": {
+   "materials": 46,
+   "food": 86,
+   "medicine": 8,
+   "ammo": 120
+  },
+  "envoyDay": 9,
+  "nextRaidDay": 0
+ },
+ "offers": {
+  "hale": {
+   "id": "s2",
+   "npc": "hale",
+   "after": "s1",
+   "minWave": 4,
+   "kind": "fetch",
+   "loc": "police",
+   "item": "Radio transceiver",
+   "title": "Ears on the city",
+   "unlock": "radio",
+   "offer": "The precinct had a long-range transceiver in the dispatch room. With it we can coordinate more runs a day.",
+   "done": "Static, then voices. We are not alone: a group calling itself the Northgate Compact is broadcasting from the north. And more teams can go out each day.",
+   "story": true,
+   "reward": {
+    "xp": 60
+   }
+  }
+ },
+ "acceptHale": true,
+ "goal": "Recover the Radio transceiver — Police Station",
+ "text": "The precinct had a long-range transceiver in the dispatch room. With it we can coordinate more runs a day.",
+ "sideTexts": [
+  [
+   "Hand over 25 materials",
+   "We are short on the basics. Can the stash spare this?",
+   "+70 turretAmmo"
+  ],
+  [
+   "Clear Diner (infestation < 35%)",
+   "The Diner is crawling. Clear it out so our runners can pass.",
+   "+14 medicine"
+  ]
+ ],
+ "canDeliver": true,
+ "deliver": {
+  "title": "Supplies",
+  "reward": "+70 turretAmmo",
+  "unlock": null
+ },
+ "cleared": [
+  [
+   "side10",
+   "+14 medicine"
+  ]
+ ],
+ "quests": {
+  "done": [
+   "s1",
+   "side9",
+   "side10"
+  ],
+  "active": [
+   "s2"
+  ],
+  "nextSide": {
+   "reyes": 10,
+   "jun": 10
+  },
+  "log": [
+   [
+    9,
+    "reyes",
+    "Thin the herd",
+    "+14 medicine"
+   ],
+   [
+    9,
+    "jun",
+    "Supplies",
+    "+70 turretAmmo"
+   ]
+  ]
+ },
+ "dests": [
+  {
+   "locId": "conv",
+   "name": "Convenience Store",
+   "travel": 1,
+   "slots": 1,
+   "risk": "LOW",
+   "valueMul": 0.9299999999999999,
+   "zSpawn": 0.85,
+   "rewards": "🥫  💊  🔧  🔫",
+   "faction": false
+  },
+  {
+   "locId": "diner",
+   "name": "Diner",
+   "travel": 1,
+   "slots": 1,
+   "risk": "LOW",
+   "valueMul": 0.87,
+   "zSpawn": 0.7000000000000001,
+   "rewards": "🥫  💊  🔫",
+   "faction": false
+  },
+  {
+   "locId": "pharm",
+   "name": "Pharmacy",
+   "travel": 2,
+   "slots": 1,
+   "risk": "MED",
+   "valueMul": 1.1384400000000001,
+   "zSpawn": 1.21,
+   "rewards": "💊  🥫",
+   "faction": false
+  },
+  {
+   "locId": "resid",
+   "name": "Residential Block",
+   "travel": 1,
+   "slots": 1,
+   "risk": "MED",
+   "valueMul": 1.146,
+   "zSpawn": 1.39,
+   "rewards": "👤  💊  🔧  🥫",
+   "faction": false
+  },
+  {
+   "locId": "school",
+   "name": "School Shelter",
+   "travel": 2,
+   "slots": 1,
+   "risk": "HIGH",
+   "valueMul": 1.29108,
+   "zSpawn": 1.5699999999999998,
+   "rewards": "👤  🥫  💊",
+   "faction": false
+  },
+  {
+   "locId": "super",
+   "name": "Supermarket",
+   "travel": 2,
+   "slots": 1,
+   "risk": "HIGH",
+   "valueMul": 1.3674000000000002,
+   "zSpawn": 1.75,
+   "rewards": "🥫  💊",
+   "faction": false
+  },
+  {
+   "locId": "gas",
+   "name": "Gas Station",
+   "travel": 3,
+   "slots": 2,
+   "risk": "HIGH",
+   "valueMul": 1.5254400000000004,
+   "zSpawn": 1.9300000000000002,
+   "rewards": "🔧  🔫  🥫",
+   "faction": false
+  },
+  {
+   "locId": "hardware",
+   "name": "Hardware Store",
+   "travel": 3,
+   "slots": 2,
+   "risk": "LOW",
+   "valueMul": 1.0416,
+   "zSpawn": 0.85,
+   "rewards": "🔧  🔫",
+   "faction": false
+  },
+  {
+   "locId": "gunshop",
+   "name": "Gun Shop",
+   "travel": 2,
+   "slots": 1,
+   "risk": "MED",
+   "valueMul": 1.06212,
+   "zSpawn": 1.03,
+   "rewards": "🔫  🎯  🟠",
+   "faction": false
+  },
+  {
+   "locId": "police",
+   "name": "Police Station",
+   "travel": 2,
+   "slots": 1,
+   "risk": "MED",
+   "valueMul": 1.1384400000000001,
+   "zSpawn": 1.21,
+   "rewards": "🔫  👤  🪖  🔧",
+   "faction": false
+  }
+ ],
+ "found": [
+  "Clinic"
+ ],
+ "school": {
+  "discovered": true,
+  "infest": 0.555,
+  "loot": 0.49,
+  "visits": 1,
+  "lastDay": 9,
+  "seed": 1004,
+  "today": {
+   "day": 9,
+   "cond": null,
+   "side": null
+  }
+ },
+ "discovered": [
+  "conv",
+  "diner",
+  "pharm",
+  "resid",
+  "school",
+  "super",
+  "gas",
+  "hardware",
+  "gunshop",
+  "police",
+  "clinic"
+ ]
+}

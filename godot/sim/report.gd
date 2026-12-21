@@ -54,9 +54,50 @@ static func wave_rows(r: Dictionary) -> Array:
 	return [
 		[I18n.t("Time"), "%s / %s" % [fmt_time(r["time"]), fmt_time(r["par"])]],
 		[I18n.t("Wall damage"), ("−%d" % r["wallDmg"]) if r["wallDmg"] else "0"],
-		[I18n.t("Soldiers lost"), str(r["lost"])],
-		[I18n.t("Kills"), str(r["kills"])],
+		[I18n.t("Soldiers lost"), num(r["lost"])],
+		[I18n.t("Kills"), num(r["kills"])],
 	]
+
+
+## A number as the React UI prints it (3, not 3.0).
+static func num(v: Variant) -> String:
+	if v is float and is_equal_approx(v, roundf(v)):
+		return str(roundi(v))
+	return str(v)
+
+
+## Display rows [label, value] of any report (reportRows): wave,
+## sortie or the finale campaign.
+static func report_rows(r: Dictionary) -> Array:
+	if r.get("kind") == "wave":
+		return wave_rows(r)
+	var acc: Variant = r.get("acc")
+	var pct := "—" if acc == null else "%d%%" % roundi(float(acc) * 100)
+	if r.get("kind") == "campaign":
+		return [
+			[I18n.t("Acts"), " · ".join(r["acts"])],
+			[I18n.t("Time"), fmt_time(r["time"])],
+			[I18n.t("Kills"), num(r["kills"])],
+			[I18n.t("Accuracy"), pct],
+			[I18n.t("Damage taken"), num(r["dmg"])],
+			[I18n.t("Soldiers lost"), num(r["lost"])],
+			[I18n.t("Retries"), num(r["retries"])],
+			[I18n.t("Score"), num(r["score"])],
+		]
+	var side_txt := {done = "✔", failed = "✖", active = "—"}
+	var rows := [
+		[I18n.t("Time"), "%s / %s" % [fmt_time(r["time"]), fmt_time(r["par"])]],
+		[I18n.t("Kills"), num(r["kills"])],
+		[I18n.t("Accuracy"), ("%s (%d/%d)" % [pct, int(r["hits"]), int(r["shots"])]) if r.get("shots") else pct],
+		[I18n.t("Damage taken"), num(r["dmg"])],
+		[I18n.t("Soldiers lost"), "%d/%d" % [int(r["lost"]), int(r["party"])]],
+		[I18n.t("Side objective"), side_txt.get(r["side"], "—") if r.get("side") else "—"],
+	]
+	if r.get("jobs"):
+		rows.append([I18n.t("Jobs done"), num(r["jobs"])])
+	rows.append([I18n.t("Loot home"), num(r["loot"]) if r.get("loot") else "—"])
+	rows.append([I18n.t("Score"), num(r["score"])])
+	return rows
 
 
 # ── Records ────────────────────────────────────────────────────────

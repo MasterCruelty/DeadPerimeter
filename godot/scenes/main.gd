@@ -10,6 +10,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	get_tree().root.size_changed.connect(_update_scale)
 	_update_scale()
+	# Web smoke test: open an end screen straight away (window.dpTest.screen).
+	var test_screen: Variant = WebHooks.test_option("screen")
+	if test_screen is String and ["briefing", "victory", "gameover"].has(test_screen):
+		Game.new_game()
+		if test_screen == "briefing":
+			show_briefing()
+		else:
+			show_end(test_screen, {tier = "gold", scenariosCleared = 3, vaccineDelivered = true} if test_screen == "victory" else null)
+		return
 	show_title()
 
 
@@ -36,6 +45,9 @@ func _process(delta: float) -> void:
 
 func _swap(next: Control) -> void:
 	if screen != null:
+		# Out of the tree now, so the next screen keeps its name.
+		if screen.get_parent() == self:
+			remove_child(screen)
 		screen.queue_free()
 	screen = next
 	add_child(next)
@@ -44,20 +56,28 @@ func _swap(next: Control) -> void:
 func show_title() -> void:
 	var t := TitleScreen.new()
 	t.name = "Title"
-	t.begin_requested.connect(func() -> void:
-		Game.new_game()
-		Game.save_game()
-		Cine.play("intro", {}, show_command))
+	t.begin_requested.connect(begin)
 	t.continue_requested.connect(func() -> void:
 		if Game.load_game():
 			show_command())
 	_swap(t)
 
 
-## Between waves. The real command center (stage 3) replaces CommandStub
-## with the same three requests.
+## BEGIN / NEW OPERATION / TRY AGAIN: a new run, the opening cinematic,
+## then the command center.
+func begin() -> void:
+	Game.new_game()
+	Game.save_game()
+	Cine.play("intro", {}, show_command)
+
+
+## Between waves: the command center (a loaded save past wave 30 goes to
+## the vaccine briefing).
 func show_command() -> void:
 	var gs := Game.state
+	if gs.get("phase") == "vaccine-briefing":
+		show_briefing()
+		return
 	if gs.get("pendingTransmission") != null:
 		var wave := int(gs["pendingTransmission"])
 		Cine.play("transmission", {wave = wave}, func() -> void:
@@ -65,11 +85,50 @@ func show_command() -> void:
 			Game.save_game()
 			show_command())
 		return
-	var c := CommandStub.new()
+	var c := CommandScreen.new(gs)
 	c.deploy_requested.connect(start_wave)
 	c.build_requested.connect(show_placement)
 	c.title_requested.connect(show_title)
+	c.expedition_requested.connect(show_expedition)
 	_swap(c)
+
+
+## The expedition screen; with a sortie result, its result panel.
+func show_expedition(result: Dictionary = {}) -> void:
+	var e := ExpeditionScreen.new(Game.state)
+	e.result = result
+	e.back_requested.connect(show_command)
+	e.deploy_requested.connect(start_wave)
+	e.launch_requested.connect(func(idxs: Array, dest: Dictionary, mags: int) -> void:
+		SortieBridge.start(Game.state, idxs, dest, mags, _swap, func(res: Variant) -> void:
+			show_expedition(res if res is Dictionary else {})))
+	_swap(e)
+
+
+## Wave 30 cleared: the final transmission, then the finale.
+func show_briefing() -> void:
+	var b := EndScreen.new(Game.state, "briefing")
+	b.finale_requested.connect(func() -> void:
+		Game.state["phase"] = "vaccine-mission"
+		SortieBridge.start_finale(Game.state, _swap, _on_finale_done))
+	_swap(b)
+
+
+## The finale is over: the run ends (no save to continue), the ending
+## cinematic, then the victory screen.
+func _on_finale_done(result: Variant) -> void:
+	var gs := Game.state
+	var r: Dictionary = result if result is Dictionary else {}
+	gs["phase"] = "victory"
+	Game.clear_save()
+	var party := (gs["soldiers"] as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead")
+	Cine.play("extraction", CineExtraction.mk(gs, r, party), func(_d: Variant = null) -> void: show_end("victory", r))
+
+
+func show_end(kind: String, finale: Variant = null) -> void:
+	var e := EndScreen.new(Game.state, kind, finale)
+	e.new_game_requested.connect(begin)
+	_swap(e)
 
 
 ## DEPLOY: the wave starts on the current run.
@@ -103,9 +162,8 @@ func _on_siege_ended(phase: String) -> void:
 			show_command()
 		"gameover":
 			Game.clear_save()
-			Cine.play("defeat", {}, func() -> void: show_title())
+			Cine.play("defeat", {}, func(_d: Variant = null) -> void: show_end("gameover"))
 		_:
-			# Wave 30 cleared: the vaccine campaign (a later stage) takes
-			# over from gs.phase == "vaccine-briefing"; until then, save.
+			# Wave 30 cleared: saved, then the vaccine briefing.
 			Game.save_game()
-			show_command()
+			show_briefing()

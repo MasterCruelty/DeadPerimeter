@@ -64,3 +64,89 @@ static func city_day_tick(gs: Dictionary) -> void:
 	for st: Dictionary in (gs["city"]["locs"] as Dictionary).values():
 		st["infest"] = minf(1.2, float(st["infest"]) + 0.025)
 		st["loot"] = minf(1.0, float(st["loot"]) + 0.03)
+
+
+## Today's condition + side objective (stable for the whole day).
+static func today_of(gs: Dictionary, st: Dictionary) -> Dictionary:
+	if not (st.get("today") is Dictionary) or st["today"].get("day") != gs["day"]:
+		var ex := DMissionExtras.roll_mission_extras(risk_of(float(st["infest"])))
+		st["today"] = {day = gs["day"], cond = ex["cond"], side = ex["side"]}
+	return st["today"]
+
+
+## Destination objects for every discovered location (cityDests), the
+## shape mkMission and the loadout read.
+static func city_dests(gs: Dictionary) -> Array:
+	ensure_city(gs)
+	var out := []
+	for l: Dictionary in LOCATIONS:
+		var st: Dictionary = gs["city"]["locs"][l["id"]]
+		if not st["discovered"]:
+			continue
+		var risk := risk_of(float(st["infest"]))
+		var t := today_of(gs, st)
+		var cp: Variant = gs.get("compact") if l.get("faction", false) else null
+		var faction: bool = cp is Dictionary and cp["status"] != "destroyed"
+		var quests := []
+		var q: Variant = gs.get("quests")
+		if q is Dictionary and q.get("active") is Array:
+			for j: Dictionary in q["active"]:
+				if j.get("loc") == l["id"]:
+					quests.append({id = j["id"], kind = j["kind"], item = j.get("item"), person = j.get("person"), title = j.get("title"), below = j.get("below")})
+		out.append({
+			faction = faction, compactStatus = cp["status"] if cp is Dictionary else null,
+			compactInfo = {guns = cp["guns"], treasury = (cp["treasury"] as Dictionary).duplicate()} if faction else null,
+			locId = l["id"], name = ("%s (ruins)" % l["name"]) if cp is Dictionary and not faction else l["name"], icon = l["icon"], desc = l["desc"], loot = l["loot"],
+			biome = l["street"], interiors = l["interiors"], W = SIZE_W[l["size"]], size = l["size"],
+			risk = risk, riskColor = RISK_COLOR[risk],
+			zSpawn = 0.4 + float(st["infest"]) * 1.5,
+			solDmg = [0, 0], missionLen = SIZE_W[l["size"]],
+			valueMul = DRewards.dest_value_mul(float(st["infest"]), travel_cost(l)),
+			infest = st["infest"], lootLeft = st["loot"], seed = st["seed"], visits = st["visits"], lastDay = st["lastDay"],
+			travel = travel_cost(l), slots = travel_slots(l), district = l["district"],
+			cond = t["cond"], side = t["side"],
+			quests = quests,
+			rewards = DExpeditions.loot_summary(l["loot"]),
+		})
+	return out
+
+
+## After a sortie to a city location: what was taken / killed, and the
+## places nearby revealed. Returns the newly discovered names (English).
+static func apply_city_visit(gs: Dictionary, m: Dictionary) -> Array:
+	var dest: Variant = m.get("dest")
+	var id: Variant = dest.get("locId") if dest is Dictionary else null
+	if not (id is String):
+		return []
+	ensure_city(gs)
+	var st: Dictionary = gs["city"]["locs"][id]
+	st["visits"] = int(st["visits"]) + 1
+	st["lastDay"] = gs["day"]
+	# The street plus every room the party went into.
+	var worlds := [m]
+	for d: Variant in m.get("rdoors", []):
+		if d is Dictionary and d.get("world") is Dictionary:
+			worlds.append(d["world"])
+	var all := func(k: String) -> Array:
+		var a := []
+		for w: Dictionary in worlds:
+			a.append_array(w.get(k, []))
+		return a
+	var z_total := maxi(1, (all.call("zombies") as Array).size())
+	st["infest"] = maxf(0.1, float(st["infest"]) - 0.45 * minf(1.0, float(m.get("killedCount", 0)) / z_total))
+	# Grenades are kit, not the place's stock.
+	var pickups := (all.call("pickups") as Array).filter(func(p: Dictionary) -> bool: return p.get("type") != "grenade")
+	var boxes := (all.call("obstacles") as Array).filter(func(o: Dictionary) -> bool: return o.get("searchable", false))
+	var lootable := pickups.size() + boxes.size()
+	var taken := pickups.filter(func(p: Dictionary) -> bool: return p.get("collected", false)).size() \
+		+ boxes.filter(func(o: Dictionary) -> bool: return o.get("searched", false) and not o.get("_preLooted", false)).size()
+	if lootable > 0:
+		st["loot"] = maxf(0.05, float(st["loot"]) * (1 - 0.85 * taken / float(lootable)))
+	var here := location(id)
+	var found := []
+	for l: Dictionary in LOCATIONS:
+		var s: Dictionary = gs["city"]["locs"][l["id"]]
+		if not s["discovered"] and Vector2(float(l["x"]) - float(here["x"]), float(l["y"]) - float(here["y"])).length() <= SCOUT_RADIUS:
+			s["discovered"] = true
+			found.append(l["name"])
+	return found
