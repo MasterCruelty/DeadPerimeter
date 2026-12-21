@@ -28,6 +28,9 @@ static func publish(tree: SceneTree, screen: Control) -> void:
 				var p: Vector2 = (c.get_global_transform() * (pts[key] as Vector2)) * k + off
 				buttons[key] = [roundf(p.x), roundf(p.y)]
 	var state := {screen = str(screen.name), lang = I18n.lang, buttons = buttons, music = Settings.music}
+	var bm: Variant = screen.get("build_ms")
+	if bm is float:
+		state["buildMs"] = snappedf(bm, 0.1)
 	# The siege reports its frame times and how busy it is (perf check).
 	var fm: Variant = screen.get("frame_ms")
 	if fm is PackedFloat32Array and (fm as PackedFloat32Array).size() > 10:

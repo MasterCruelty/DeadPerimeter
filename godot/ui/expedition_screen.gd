@@ -248,7 +248,7 @@ func _party_card(s: Dictionary, i: int) -> Control:
 	r.add_child(hp)
 	var b := RichButton.new(r, HORIZONTAL_ALIGNMENT_LEFT)
 	b.name = "Pick_%d" % i
-	Style.style_button(b, CUI.CARD_BG, C.acc if on else C.uib, C.txt, 9, false, 11, 7)
+	CUI.style_button(b, CUI.CARD_BG, C.acc if on else C.uib, C.txt, 9, false, 11, 7)
 	b.min_width = 110
 	b.content.modulate.a = 1.0 if on else 0.7
 	b.pressed.connect(toggle_soldier.bind(i))
@@ -303,7 +303,7 @@ func _bar(label: String, v: float, col: Color) -> Control:
 	h.add_child(CUI.bar(clampf(v, 0, 1), col, 6, 0, Color("#141612"), C.uib))
 	var p := CUI.txt("%d%%" % roundi(v * 100), 9, C.txt)
 	p.custom_minimum_size = Vector2(30, 0)
-	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	p.set("horizontal_alignment", HORIZONTAL_ALIGNMENT_RIGHT)
 	h.add_child(p)
 	return CUI.pad(h, 0, 3, 0, 0)
 

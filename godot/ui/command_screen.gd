@@ -24,6 +24,8 @@ var _scroll: ScrollContainer
 var _box: VBoxContainer
 var _keep_scroll: int = -1
 var _pending_build: bool = false
+## How long the last page build took (ms; the web perf check reads it).
+var build_ms: float = 0.0
 
 
 func _init(state: Dictionary = {}) -> void:
@@ -79,6 +81,12 @@ func changed(ok: bool = true) -> void:
 # ── Page ───────────────────────────────────────────────────────────
 
 func build() -> void:
+	var t0 := Time.get_ticks_usec()
+	_build()
+	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+func _build() -> void:
 	for c in _box.get_children():
 		_box.remove_child(c)
 		c.queue_free()

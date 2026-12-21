@@ -144,6 +144,8 @@ try {
     await click('Lang_en');
     await waitFor(x => x.lang === 'en', 'English');
     await shot('command-en.png');
+    s = await state();
+    console.log(`command center page build (language switch): ${s.buildMs} ms`);
     await click('Expedition');
     s = await waitFor(x => x.screen === 'Expedition', 'the expedition screen');
     await shot('expedition.png');
@@ -159,6 +161,9 @@ try {
     await click('Lang_it');
     await waitFor(x => x.lang === 'it', 'Italian again');
     await shot('command-after-sortie-it.png');
+    s = await state();
+    console.log(`command center page build after a sortie: ${s.buildMs} ms`);
+    await sleep(2500);   // the settings reach IndexedDB
 
     await page.reload();
     s = await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'CONTINUE after saving', 120000);

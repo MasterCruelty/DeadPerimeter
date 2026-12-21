@@ -45,6 +45,9 @@ func _process(delta: float) -> void:
 
 func _swap(next: Control) -> void:
 	if screen != null:
+		# Out of the tree now, so the next screen keeps its name.
+		if screen.get_parent() == self:
+			remove_child(screen)
 		screen.queue_free()
 	screen = next
 	add_child(next)

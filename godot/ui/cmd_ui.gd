@@ -40,10 +40,44 @@ static func flow(gap: int = 7, vgap: int = -1) -> HFlowContainer:
 	return f
 
 
+static var _boxes: Dictionary = {}
+static var _btn_styles: Dictionary = {}
+
+
+## Style.box, shared: the pages rebuild often and never change a box.
+static func sbox(bg: Color, border: Color, border_w: int, pad_x: float, pad_y: float, radius: int = 0) -> StyleBoxFlat:
+	var key := "%s|%s|%d|%s|%s|%d" % [bg.to_html(), border.to_html(), border_w, pad_x, pad_y, radius]
+	if not _boxes.has(key):
+		_boxes[key] = Style.box(bg, border, border_w, pad_x, pad_y, radius)
+	return _boxes[key]
+
+
+## Style.style_button with its style boxes and fonts made once per look.
+static func style_button(b: Button, bg: Color, border: Color, fg: Color, size: int, bold: bool, pad_x: float, pad_y: float, spacing: float = 0.0) -> void:
+	var key := "%s|%s|%s|%d|%s|%s|%s|%s" % [bg.to_html(), border.to_html(), fg.to_html(), size, bold, pad_x, pad_y, spacing]
+	if not _btn_styles.has(key):
+		var proto := Button.new()
+		Style.style_button(proto, bg, border, fg, size, bold, pad_x, pad_y, spacing)
+		var st := {}
+		for k: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			st[k] = proto.get_theme_stylebox(k)
+		st["font"] = proto.get_theme_font("font")
+		proto.free()
+		_btn_styles[key] = st
+	var c: Dictionary = _btn_styles[key]
+	for k: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(k, c[k])
+	b.add_theme_font_override("font", c["font"])
+	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_color_override("font_color", fg)
+	b.add_theme_color_override("font_hover_color", Color(minf(fg.r * 1.35, 1), minf(fg.g * 1.35, 1), minf(fg.b * 1.35, 1), fg.a))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
 ## A box with a background, a 1 px border and padding.
 static func box(bg: Color, border: Color, pad_x: float, pad_y: float, min_w: float = 0.0, border_w: int = 1) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Style.box(bg, border, border_w, pad_x, pad_y))
+	p.add_theme_stylebox_override("panel", sbox(bg, border, border_w, pad_x, pad_y))
 	p.custom_minimum_size = Vector2(min_w, 0)
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	return p
@@ -75,22 +109,39 @@ static func spacer() -> Control:
 
 # ── Text ───────────────────────────────────────────────────────────
 
-static func txt(text: String, size: int, color: Color, bold: bool = false, wrap: bool = false, spacing: float = 0.0) -> Rich:
-	return Rich.make(size, color, bold, wrap, spacing).add(text)
+## One style of text: a plain Label (cheaper) unless it holds emoji,
+## which need the Rich block's inline icons.
+static func txt(text: String, size: int, color: Color, bold: bool = false, wrap: bool = false, spacing: float = 0.0) -> Control:
+	if _has_emoji(text):
+		return Rich.make(size, color, bold, wrap, spacing).add(text)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", Style.font(bold, spacing, size))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("line_spacing", roundi(size * 0.12))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
 
 
-## A wrapping paragraph `w` px wide at most (min width so it never
-## collapses inside a flow).
-static func para(text: String, size: int, color: Color, min_w: float = 0.0) -> Rich:
-	var r := Rich.make(size, color, false, true)
-	r.add(text)
+static func _has_emoji(text: String) -> bool:
+	for i in text.length():
+		if Icons._is_emoji(text.unicode_at(i)):
+			return true
+	return false
+
+
+## A wrapping paragraph (min width so it never collapses inside a flow).
+static func para(text: String, size: int, color: Color, min_w: float = 0.0) -> Control:
+	var r := txt(text, size, color, false, true)
 	r.custom_minimum_size = Vector2(min_w, 0)
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return r
 
 
 ## h1: 24px bold acc, letter-spacing .1em.
-static func h1(text: String, color: Color = C.acc, size: int = 24) -> Rich:
+static func h1(text: String, color: Color = C.acc, size: int = 24) -> Control:
 	return txt(text, size, color, true, false, 0.1)
 
 
@@ -110,7 +161,7 @@ static func lbl(text: String, color: Color = C.txt) -> Control:
 
 
 ## val: 17px bold acc.
-static func val(text: String, color: Color = C.acc, size: int = 17) -> Rich:
+static func val(text: String, color: Color = C.acc, size: int = 17) -> Control:
 	return txt(text, size, color, true)
 
 
@@ -153,11 +204,16 @@ static func hr() -> Control:
 ## btn(bg, bd) with the font size and padding the React button had.
 ## Text may hold inline emoji; `sub` adds a smaller second line.
 static func btn(text: String, bg: Color = Color("#243e12"), bd: Color = C.acc, size: int = 12, pad_x: float = 18, pad_y: float = 8, bold: bool = true, fg: Color = WHITE_TXT, sub: String = "", h_align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> RichButton:
-	var r := Rich.make(size, fg, bold, false, 0.05 if bold else 0.0).add(text)
-	if sub != "":
-		r.nl().add(sub, null, false, maxi(7, size - 1), false, 0.7)
-	var b := RichButton.new(r, h_align)
-	Style.style_button(b, bg, bd, fg, size, bold, pad_x, pad_y, 0.05 if bold else 0.0)
+	var face: Control
+	if sub == "" and not _has_emoji(text):
+		face = txt(text, size, fg, bold, false, 0.05 if bold else 0.0)
+	else:
+		var r := Rich.make(size, fg, bold, false, 0.05 if bold else 0.0).add(text)
+		if sub != "":
+			r.nl().add(sub, null, false, maxi(7, size - 1), false, 0.7)
+		face = r
+	var b := RichButton.new(face, h_align)
+	style_button(b, bg, bd, fg, size, bold, pad_x, pad_y, 0.05 if bold else 0.0)
 	return b
 
 
@@ -319,7 +375,7 @@ static func compact_panel(gs: Dictionary, at_fort: bool, on_change: Callable) ->
 			var r := Rich.make(9, C.txt).add(label).nl().add(Faction.fmt(price), null, null, 0, false, 0.75)
 			var btn := RichButton.new(r)
 			btn.name = "Buy_" + str(it["id"])
-			Style.style_button(btn, Color("#2a2410"), ccol, C.txt, 9, false, 8, 3)
+			style_button(btn, Color("#2a2410"), ccol, C.txt, 9, false, 8, 3)
 			btn.set_enabled(ok)
 			var id: String = it["id"]
 			btn.pressed.connect(func() -> void:
