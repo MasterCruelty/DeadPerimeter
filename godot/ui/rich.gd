@@ -12,6 +12,8 @@ var base_bold: bool = false
 var spacing: float = 0.0
 
 static var _italic: Dictionary[String, FontVariation] = {}
+## Emoji met with no icon (tests read it; they are dropped on screen).
+static var missing: Dictionary = {}
 
 
 static func make(size: int, color: Color, bold: bool = false, wrap: bool = false, letter_spacing: float = 0.0) -> Rich:
@@ -82,6 +84,7 @@ static func _runs(text: String) -> Array:
 			if id != "":
 				out.append(StringName(id))
 			else:
+				missing[text.substr(i, j - i)] = true
 				push_warning("no icon for %s" % text.substr(i, j - i))
 			i = j
 			continue

@@ -19,6 +19,10 @@ class_name SortieBridge
 
 const SCREEN_CLASS := "SortieScreen"
 
+## The stand-in hands its result back on the next frame; tests set this
+## to false to get it at once.
+static var defer: bool = true
+
 
 static func screen_script() -> GDScript:
 	for c: Dictionary in ProjectSettings.get_global_class_list():
@@ -60,7 +64,7 @@ static func start(gs: Dictionary, idxs: Array, dest: Dictionary, mags: int, on_s
 	var res := fake_result(gs, idxs, dest, mags)
 	if res.is_empty():
 		return false
-	(func() -> void: on_done.call(res)).call_deferred()
+	_later(func() -> void: on_done.call(res))
 	return true
 
 
@@ -156,4 +160,11 @@ static func start_finale(gs: Dictionary, on_screen: Callable, on_done: Callable)
 				return
 	var alive := (gs["soldiers"] as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead")
 	var res := {tier = "gold", survivors = alive.size() + (gs.get("reserve", []) as Array).size(), scenariosCleared = 3, vaccineDelivered = true, retries = 0}
-	(func() -> void: on_done.call(res)).call_deferred()
+	_later(func() -> void: on_done.call(res))
+
+
+static func _later(f: Callable) -> void:
+	if defer:
+		f.call_deferred()
+	else:
+		f.call()
