@@ -133,3 +133,27 @@ static func fake_result(gs: Dictionary, idxs: Array, dest: Dictionary, mags: int
 	result["record"] = Report.submit_record(key, rep)
 	Game.save_game()
 	return result
+
+
+# ── The finale (vaccine campaign) ──────────────────────────────────
+
+const FINALE_CLASS := "FinaleScreen"
+
+
+## DEPLOY — MOVE OUT on the briefing. With class FinaleScreen
+## (FinaleScreen.start(gs) -> Control emitting finished(result), result
+## as finishVaccineCampaign + report = campaignReport) the campaign is
+## played; until then a stand-in result: everyone makes it, the vial is
+## delivered (gold), no report. on_done(result, party).
+static func start_finale(gs: Dictionary, on_screen: Callable, on_done: Callable) -> void:
+	for c: Dictionary in ProjectSettings.get_global_class_list():
+		if c["class"] == FINALE_CLASS:
+			var scr: GDScript = load(c["path"])
+			var node: Variant = scr.call("start", gs)
+			if node is Control:
+				(node as Control).connect("finished", func(result: Variant) -> void: on_done.call(result))
+				on_screen.call(node)
+				return
+	var alive := (gs["soldiers"] as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead")
+	var res := {tier = "gold", survivors = alive.size() + (gs.get("reserve", []) as Array).size(), scenariosCleared = 3, vaccineDelivered = true, retries = 0}
+	(func() -> void: on_done.call(res)).call_deferred()
