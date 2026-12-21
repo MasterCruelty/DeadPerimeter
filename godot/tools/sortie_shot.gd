@@ -16,6 +16,8 @@ extends SceneTree
 ##   {"room": 0}                                into the street's door n
 ##   {"top": 1}                                 the lead on the first floor
 ##   {"state": "won"}                           end the sortie
+##   {"defendAgo": 46000}                       the hold started that long ago
+##   {"kill": 1}                                every zombie down
 
 var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0"}
 var _f := 0
@@ -130,6 +132,13 @@ func _run_steps(m: Dictionary, gs: Dictionary, steps: Variant) -> void:
 			m["soldier"]["x"] = float(p["x"]) + 120
 			m["soldier"]["standingY"] = float(p["y"]) - 400.0
 			m["soldier"]["depth"] = 0.0
+		if st.has("defendAgo"):
+			m["defendStartedAt"] = t - float(st["defendAgo"])
+		if st.has("kill"):
+			for z: Dictionary in m["zombies"]:
+				z["hp"] = 0.0
+				z["state"] = "dead"
+				z["deadAt"] = t - 1000
 		if st.has("press"):
 			m[st["press"]] = true
 		if st.has("state"):
