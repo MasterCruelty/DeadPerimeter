@@ -28,14 +28,14 @@ static func split(text: String) -> Array[String]:
 		i += 1
 	var emoji := text.substr(0, i)
 	var rest := text.substr(i).strip_edges(true, false)
-	var id: String = EMOJI.get(emoji, IconsSiege.EMOJI.get(emoji, ""))
+	var id: String = EMOJI.get(emoji, IconsSiege.EMOJI.get(emoji, IconsSortie.EMOJI.get(emoji, "")))
 	if id.is_empty():
 		push_warning("no icon for %s" % emoji)
 	return [id, rest]
 
 
 static func _is_emoji(c: int) -> bool:
-	return (c >= 0x1F000 and c <= 0x1FAFF) or c == 0x2B50 or c == 0x23F8
+	return (c >= 0x1F000 and c <= 0x1FAFF) or c == 0x2B50 or c == 0x23F8 or c == 0x231B or c == 0x26D3 or c == 0x26FD
 
 
 static func has(id: String) -> bool:

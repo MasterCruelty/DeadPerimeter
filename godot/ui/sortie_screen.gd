@@ -220,8 +220,10 @@ func _build_bar() -> void:
 	_bar = HBoxContainer.new()
 	_bar.name = "Bar"
 	_bar.add_theme_constant_override("separation", 2)
-	_bar.position = Vector2(424, World.CH - 26)
-	_bar.size = Vector2(270, 22)
+	# In the gutter under the street, clear of the key hints (bottom
+	# left) and the moves panel (bottom right).
+	_bar.position = Vector2(432, World.CH - 54)
+	_bar.size = Vector2(258, 20)
 	add_child(_bar)
 	var hold := func(id: String, text: String, key: String) -> void:
 		var b := _btn(id, text)
@@ -247,10 +249,10 @@ func _btn(id: String, text: String) -> Button:
 	var b := Button.new()
 	b.name = id
 	_set_btn_text(b, text)
-	Style.mbtn(b)
-	b.add_theme_font_size_override("font_size", 10)
+	Style.style_button(b, Color(26 / 255.0, 42 / 255.0, 18 / 255.0, 0.9), C.uib, C.txt, 10, false, 2, 1)
+	b.add_theme_constant_override("icon_max_width", 11)
 	b.focus_mode = FOCUS_NONE
-	b.custom_minimum_size = Vector2(22, 20)
+	b.custom_minimum_size = Vector2(21, 19)
 	_bar.add_child(b)
 	return b
 

@@ -7,6 +7,15 @@ class_name CineIcons
 static func draw(ctx: Canvas2D, emoji: String, x: float, y: float, size: float) -> void:
 	var p := _painter(emoji)
 	if not p.is_valid():
+		# The other emoji: the UI icons (ui/icons.gd), as a texture at
+		# screen resolution.
+		var id: String = Icons.EMOJI.get(emoji, IconsSiege.EMOJI.get(emoji, IconsSortie.EMOJI.get(emoji, "")))
+		if id == "" or not Icons.has(id):
+			return
+		var px := maxi(8, ceili(size * ctx._scale_of(ctx.get_transform())))
+		var tex := Icons.texture(id, Vector2i(px, px))
+		if tex != null:
+			ctx.draw_texture(tex, Rect2(x, y, size, size))
 		return
 	ctx.save()
 	ctx.translate(x, y)

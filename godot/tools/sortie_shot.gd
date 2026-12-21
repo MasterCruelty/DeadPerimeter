@@ -17,7 +17,7 @@ extends SceneTree
 ##   {"top": 1}                                 the lead on the first floor
 ##   {"state": "won"}                           end the sortie
 
-var _o := {dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0"}
+var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0"}
 var _f := 0
 var _t0 := 0
 var _scr: Control
@@ -48,7 +48,20 @@ func _process(_d: float) -> bool:
 		gs["day"] = int(_o["wave"])
 		_cls("Rng").call("seed_mulberry", int(_o["seed"]))
 		var S := _cls("SortieScreen")
-		if _o["dest"] == "finale":
+		if _o["case"] != "":
+			# The street of a reference case (tests/fixtures/sortie_ref.json),
+			# built exactly as tools/compare/sortie-ref.mjs builds it.
+			var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/sortie_ref.json"))
+			for c: Dictionary in ref["cases"]:
+				if c["name"] == _o["case"]:
+					var cgs: Dictionary = (c["gs"] as Dictionary).duplicate(true)
+					_cls("Rng").call("seed_mulberry", int(c["seed"]))
+					_cls("Rng").call("uid")
+					var mm: Dictionary = _cls("Mission").call("mk_mission", (cgs["soldiers"] as Array).slice(0, 3), (c["dest"] as Dictionary).duplicate(true), int(c["wave"]), 2, ["improvedMags"])
+					_scr = S.new()
+					_scr.set("gs", gs)
+					_scr.set("m", mm)
+		elif _o["dest"] == "finale":
 			gs["wave"] = 30
 			_scr = S.call("start_vaccine", gs, 3)
 			var camp: Dictionary = _scr.get("campaign")
@@ -68,6 +81,8 @@ func _process(_d: float) -> bool:
 			_scr = S.call("start", gs, ids, _o["dest"], 3, {free = true})
 		var m: Dictionary = _scr.get("m")
 		_run_steps(m, gs, JSON.parse_string(_o["steps"]))
+		if _o["case"] != "":
+			m["radioMsg"] = null
 		current_scene.call("_swap", _scr)
 		_cls("Prewarm").call("run", 1e9)
 	elif _f == 6:
