@@ -41,10 +41,12 @@ func _sync() -> void:
 		custom_minimum_size = want
 
 
-## Enabled / disabled with the faded face of Style buttons.
+## Enabled / disabled: the whole button at 38% (index.css
+## button:disabled).
 func set_enabled(on: bool) -> void:
 	disabled = not on
-	content.modulate.a = 1.0 if on else 0.38
+	modulate.a = 1.0 if on else 0.38
+	add_theme_color_override("font_disabled_color", get_theme_color("font_color"))
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
 
 

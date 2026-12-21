@@ -13,6 +13,10 @@ static func state(kind: String) -> Dictionary:
 	Radio.clear_radio_log()
 	if kind == "new":
 		return gs
+	if kind.begins_with("save:"):
+		# A React save object (tools: the same state on both builds).
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(kind.substr(5)))
+		return Game.restore(data)
 	gs["wave"] = 7
 	gs["day"] = 7
 	gs["kills"] = 312

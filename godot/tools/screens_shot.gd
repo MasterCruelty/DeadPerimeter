@@ -33,6 +33,12 @@ func _process(_d: float) -> bool:
 		(load("res://core/rng.gd") as GDScript).call("seed", 7, true)
 		var gs: Dictionary = F.call("state", _opts["state"])
 		(root.get_node("Game") as Node).set("state", gs)
+		if _opts.has("dump"):
+			# The same state as a React save (persistence.js shape).
+			var snap: Dictionary = (load("res://core/game.gd") as GDScript).call("snapshot", gs)
+			var f := FileAccess.open(_opts["dump"], FileAccess.WRITE)
+			f.store_string(JSON.stringify(snap))
+			f.close()
 		(root.get_node("Game") as Node).set("save_path", "user://tests/shot_save.json")
 		_screen = F.call("screen", _opts["screen"], gs, _opts["open"])
 		var host := Control.new()

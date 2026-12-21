@@ -403,7 +403,7 @@ func _soldier_card(s: Dictionary, i: int) -> Control:
 			t.tooltip_text = "%s — %s" % [I18n.t(p["name"]), I18n.t(p["desc"])]
 			ic.add_child(t)
 		v.add_child(CUI.pad(ic, 0, 3, 0, 0))
-	var acts := CUI.flow(3)
+	var acts := CUI.hbox(3)
 	if float(s["hp"]) < float(s["maxHp"]):
 		var heal := CUI.sbtn(I18n.t("💊 HEAL {n}", {n = DQuests.heal_cost(gs)}), Color("#162814"), Color("#336622"), 8, 6, 2)
 		heal.name = "Heal_%d" % i

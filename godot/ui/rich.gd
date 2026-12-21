@@ -28,7 +28,7 @@ static func make(size: int, color: Color, bold: bool = false, wrap: bool = false
 	r.bbcode_enabled = false
 	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.add_theme_constant_override("line_separation", roundi(size * 0.35))
+	r.add_theme_constant_override("line_separation", roundi(size * 0.12))
 	r.add_theme_color_override("default_color", color)
 	r.add_theme_font_override("normal_font", Style.font(bold, letter_spacing, size))
 	r.add_theme_font_size_override("normal_font_size", size)

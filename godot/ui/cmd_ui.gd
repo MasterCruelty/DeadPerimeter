@@ -365,7 +365,7 @@ static func stat(label: String, value: String, size: int = 20) -> Control:
 
 ## The scrolling page every management screen sits on (wrap + panel):
 ## returns [scroll, panel content box]. The panel is `max_w` wide at
-## most (94% of the view), centred, with the panel padding.
+## most (94% of the view) plus the panel padding, centred.
 static func page(host: Control, max_w: float) -> Array:
 	var bg := ColorRect.new()
 	bg.color = Color("#030504")
@@ -393,9 +393,11 @@ static func page(host: Control, max_w: float) -> Array:
 	var content := vbox(0)
 	panel.add_child(content)
 	var fit := func() -> void:
-		var w := minf(max_w, host.size.x * 0.94)
-		panel.custom_minimum_size = Vector2(w, 0)
-		content.custom_minimum_size = Vector2(w - 68, 0)
+		# CSS content-box: max-width / width are the content's, the
+		# padding (34 px a side) comes on top.
+		var w := minf(minf(max_w, host.size.x * 0.94), host.size.x - 68)
+		panel.custom_minimum_size = Vector2(w + 68, 0)
+		content.custom_minimum_size = Vector2(w, 0)
 		center.custom_minimum_size = Vector2(0, host.size.y - 20)
 	host.resized.connect(fit)
 	fit.call()
