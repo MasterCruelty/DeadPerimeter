@@ -28,14 +28,21 @@ static func split(text: String) -> Array[String]:
 		i += 1
 	var emoji := text.substr(0, i)
 	var rest := text.substr(i).strip_edges(true, false)
-	var id: String = EMOJI.get(emoji, IconsSiege.EMOJI.get(emoji, ""))
+	var id := id_of(emoji)
 	if id.is_empty():
 		push_warning("no icon for %s" % emoji)
 	return [id, rest]
 
 
 static func _is_emoji(c: int) -> bool:
-	return (c >= 0x1F000 and c <= 0x1FAFF) or c == 0x2B50 or c == 0x23F8
+	return (c >= 0x1F000 and c <= 0x1FAFF) or c == 0x2B50 or c == 0x23F8 or IconsCommand.EXTRA.has(c)
+
+
+## Icon id of an emoji ("" when none is drawn); the variation selector
+## (U+FE0F) is ignored.
+static func id_of(emoji: String) -> String:
+	var e := emoji.replace("\uFE0F", "")
+	return EMOJI.get(e, IconsSiege.EMOJI.get(e, IconsCommand.EMOJI.get(e, "")))
 
 
 static func has(id: String) -> bool:
@@ -65,7 +72,8 @@ static func _painter(id: String) -> Callable:
 		"flag_en": return _flag_en
 		"flag_it": return _flag_it
 		"zombie": return _zombie
-	return IconsSiege.painter(id)
+	var p := IconsSiege.painter(id)
+	return p if p.is_valid() else IconsCommand.painter(id)
 
 
 # ── Painters (box 0..w x 0..h) ─────────────────────────────────────
