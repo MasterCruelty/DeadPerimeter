@@ -388,7 +388,7 @@ static func page(host: Control, max_w: float) -> Array:
 	scroll.add_child(center)
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
-	panel.add_theme_stylebox_override("panel", Style.panel_box())
+	panel.add_theme_stylebox_override("panel", Style.box(C.ui, C.uib, 1, 34, 26))
 	center.add_child(panel)
 	var content := vbox(0)
 	panel.add_child(content)
