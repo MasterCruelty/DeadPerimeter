@@ -13,19 +13,32 @@ func _init(c: Control, h_align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTE
 	align = h_align
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(c)
-	c.minimum_size_changed.connect(update_minimum_size)
+	c.minimum_size_changed.connect(_sync)
+	if c is RichTextLabel:
+		(c as RichTextLabel).finished.connect(_sync)
+	c.resized.connect(_sync)
 	resized.connect(_layout)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAW:
 		_layout()
+	elif what == NOTIFICATION_ENTER_TREE:
+		_sync.call_deferred()
 
 
-func _get_minimum_size() -> Vector2:
+## Button sizes itself from its own text (empty here), so the face's
+## size goes into custom_minimum_size; `min_width` is the floor.
+var min_width: float = 0.0
+
+
+func _sync() -> void:
 	var sb := get_theme_stylebox("normal")
 	var m := sb.get_minimum_size() if sb != null else Vector2.ZERO
-	return content.get_combined_minimum_size() + m
+	var want := content.get_combined_minimum_size() + m
+	want.x = maxf(want.x, min_width)
+	if not want.is_equal_approx(custom_minimum_size):
+		custom_minimum_size = want
 
 
 ## Enabled / disabled with the faded face of Style buttons.

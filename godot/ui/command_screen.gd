@@ -161,7 +161,7 @@ func _header() -> void:
 static func next_sortie_note(state: Dictionary) -> String:
 	var nxt := DDifficulty.next_sortie_wave(int(state["wave"]))
 	if nxt > int(DDifficulty.BALANCE["maxWaves"]):
-		return I18n.t("No sorties days left before the final wave.".replace("sorties days", "sortie days"))
+		return I18n.t("No sortie days left before the final wave.")
 	return I18n.t("Next sortie window: after wave {n}.", {n = nxt - 1})
 
 
@@ -771,7 +771,7 @@ func _workshop() -> void:
 				out = " ".join(parts)
 			var b := CUI.btn("%s %s" % [r["icon"], out], Color("#2a2410"), Color("#aa8822"), 9, 8, 4, true, CUI.WHITE_TXT, I18n.t("cost {cost}", {cost = cost}), HORIZONTAL_ALIGNMENT_LEFT)
 			b.name = "Craft_" + str(r["id"])
-			b.custom_minimum_size = Vector2(110, 0)
+			b.min_width = 110
 			CUI.able(b, Command.can_pay(gs, r["cost"]), I18n.t("{name}: pay {cost}, get {out}", {name = I18n.t(r["name"]), cost = cost, out = out}))
 			var id: String = r["id"]
 			b.pressed.connect(func() -> void: changed(Command.craft(gs, id)))
