@@ -218,29 +218,10 @@ static func para(text: String, size: int, color: Color, min_w: float = 0.0) -> C
 	return r
 
 
-## h1: 24px bold acc, letter-spacing .1em.
-static func h1(text: String, color: Color = C.acc, size: int = 22) -> Control:
-	return txt(text, size, color, true, false, 0.1)
-
-
-## h2: 12px bold acc, .05em, 16px above and 7px below.
-static func h2(text: String) -> Control:
-	return pad(txt(text, 12, C.acc, true, false, 0.05), 0, 16, 0, 7)
-
-
-## h2 holding a rich block (extra spans).
-static func h2_rich(r: Rich) -> Control:
-	return pad(r, 0, 16, 0, 7)
-
-
 ## lbl: 9px, txt at 60%, .04em, block, 2px below.
 static func lbl(text: String, color: Color = C.txt) -> Control:
 	return pad(txt(text, 9, Color(color, color.a * 0.75), false, false, 0.04), 0, 0, 0, 2)
 
-
-## val: 17px bold acc.
-static func val(text: String, color: Color = C.acc, size: int = 17) -> Control:
-	return txt(text, size, color, true)
 
 
 # ── Bars ───────────────────────────────────────────────────────────

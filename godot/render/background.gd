@@ -455,6 +455,7 @@ static var _sky_item: Node2D
 static var _sky_key: String = ""
 static var _sky_tick: int = 0
 static var _sky_drawn: int = 0
+static var _sky_due: int = 0
 static var _sky_draw: Callable
 
 
@@ -529,7 +530,14 @@ static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: flo
 	var tick := int(now / _cloud_step())
 	var drawn := Engine.get_frames_drawn()
 	# For the clouds alone it waits a few frames, however slow they are.
-	if key != _sky_key or (tick != _sky_tick and drawn - _sky_drawn >= 8):
+	# And once more a few frames after a change: composed in the frame
+	# that paints the layers (a new window scale) it would stay black.
+	var due := _sky_due > 0 and drawn >= _sky_due
+	if key != _sky_key:
+		_sky_due = drawn + 4
+	elif due:
+		_sky_due = 0
+	if key != _sky_key or due or (tick != _sky_tick and drawn - _sky_drawn >= 8):
 		_sky_key = key
 		_sky_tick = tick
 		_sky_drawn = drawn
