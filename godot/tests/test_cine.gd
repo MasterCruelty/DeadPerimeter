@@ -41,14 +41,20 @@ func after_each() -> void:
 	cine.set("defer_callbacks", true)
 
 
-## Plays `name` to its end in `step` ms frames; returns frames that did
-## not draw to the end.
+## The next frame: the layers of the picture draw at its end.
+func _frame() -> void:
+	await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+## Plays `name` to its end in `step` ms frames, each of them drawn;
+## returns frames that did not draw to the end.
 func _run(cine_name: String, params: Dictionary, step: float = 100.0) -> int:
 	var bad := 0
 	cine.call("play", cine_name, params, func(r: Dictionary) -> void: done.append(r))
 	var guard := 0
 	while cine.call("is_playing") and guard < 2000:
 		cine.call("step", step)
+		await _frame()
 		if not cine.get("last_frame_ok"):
 			bad += 1
 		guard += 1
@@ -64,7 +70,7 @@ func test_every_cinematic_runs_to_its_end() -> void:
 			[{name = "Alpha", id = 1, weapon = "rifle"}, {name = "Reyes", id = 2, civilian = true, weapon = "pistol"}]),
 	}
 	for n: String in cases:
-		var bad := _run(n, cases[n])
+		var bad: int = await _run(n, cases[n])
 		eq(bad, 0, n + " frames that failed")
 		check(not cine.call("is_playing"), n + " ended")
 	eq(done.size(), cases.size(), "on_done once each")
@@ -75,12 +81,12 @@ func test_every_cinematic_runs_to_its_end() -> void:
 func test_extraction_tiers_and_failure_run() -> void:
 	for tier: String in ["silver", "bronze", "failure"]:
 		var p := CineExtraction.mk({day = 31}, {tier = tier, survivors = 1, vaccineDelivered = tier != "bronze"}, [{name = "Bravo", id = 3}])
-		eq(_run("extraction", p, 250.0), 0, tier)
+		eq(await _run("extraction", p, 250.0), 0, tier)
 
 
 func test_transmission_waves() -> void:
 	for w: int in [20, 25]:
-		eq(_run("transmission", {wave = w}, 250.0), 0, "wave %d" % w)
+		eq(await _run("transmission", {wave = w}, 250.0), 0, "wave %d" % w)
 
 
 func test_extraction_params_follow_the_tier() -> void:
@@ -133,24 +139,80 @@ func test_skip_and_end_report_once() -> void:
 	check(not cine.call("is_playing"), "a key skips the defeat")
 
 
-## The rehearsal paints the characters of the coming seconds beforehand:
-## playing them then paints (almost) nothing new, and says nothing early.
+## What the coming seconds need is painted beforehand: playing them then
+## paints (almost) nothing new, neither figures nor scenery.
 func test_next_shot_is_prepared() -> void:
-	var cine: Node = (load("res://cine/cine.gd") as GDScript).new()
-	(Engine.get_main_loop() as SceneTree).root.add_child(cine)
-	cine.set("manual_clock", true)
-	cine.set("defer_callbacks", false)
+	var own: Node = (load("res://cine/cine.gd") as GDScript).new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(own)
+	own.set("manual_clock", true)
+	own.set("defer_callbacks", false)
+	for n: String in ["defeat", "intro"]:
+		SpriteCache.clear()
+		own.call("play", n, {})
+		var ahead: CanvasItem = (own.get("_view") as Control).get("ahead")
+		for i in 4000:
+			ahead.queue_redraw()
+			await _frame()
+			if not _waiting(own) and float(own.get("_ahead_t")) >= 6000.0:
+				break
+		var painted := SpriteCache.drawn
+		var plates := Scenery.painted
+		check(painted > 0, "something was painted ahead")
+		for i in 58:
+			own.call("step", 100.0)
+			await _frame()
+		check(SpriteCache.drawn - painted <= 3, "%s: %d frames painted during the shots" % [n, SpriteCache.drawn - painted])
+		check(Scenery.painted - plates <= 1, "%s: %d plates painted during the shots" % [n, Scenery.painted - plates])
+		own.call("skip")
+		check(not _waiting(own), "nothing left to paint after the end")
+	own.queue_free()
+
+
+func _waiting(c: Node) -> bool:
+	var st: CineStage = c.get("_ahead_stage")
+	return not (c.get("_sprite_jobs") as Array).is_empty() or (st != null and not st.jobs.is_empty())
+
+
+## A cinematic opens on black until its first picture is painted, and
+## never waits for long.
+func test_opens_on_black_then_lifts() -> void:
 	SpriteCache.clear()
-	cine.call("play", "defeat", {})
-	for i in 4000:
-		cine.call("_look_ahead")
-		if (cine.get("_sprite_jobs") as Array).is_empty() and Canvas2D.jobs.is_empty() and float(cine.get("_ahead_t")) >= 6000.0:
-			break
-	var painted := SpriteCache.drawn
-	check(painted > 0, "something was painted ahead")
-	for i in 58:
-		cine.call("step", 100.0)
-	check(SpriteCache.drawn - painted <= 3, "%d frames painted during the shots" % (SpriteCache.drawn - painted))
+	cine.set("manual_clock", false)
+	cine.call("play", "intro", {})
+	check(cine.get("_opening"), "black at first")
+	var t0 := Time.get_ticks_msec()
+	while cine.get("_opening") and Time.get_ticks_msec() - t0 < 6000:
+		await _frame()
+	check(not cine.get("_opening"), "it lifts")
 	cine.call("skip")
-	check((cine.get("_sprite_jobs") as Array).is_empty() and Canvas2D.jobs.is_empty(), "nothing left to paint after the end")
-	cine.queue_free()
+	cine.set("manual_clock", true)
+
+
+## Every graphics level draws every kind of shot.
+func test_graphics_levels() -> void:
+	var was := Gfx.level
+	for l: int in [Gfx.LOW, Gfx.MEDIUM, Gfx.HIGH]:
+		Gfx.level = l
+		eq(await _run("intro", {}, 1700.0), 0, "intro, level %d" % l)
+		Gfx.level = l
+		eq(await _run("defeat", {}, 1700.0), 0, "defeat, level %d" % l)
+		Gfx.level = l
+		eq(await _run("extraction", CineExtraction.mk({day = 31}, {tier = "silver", survivors = 2, vaccineDelivered = true}, [{name = "Bravo", id = 3}]), 1700.0), 0, "extraction, level %d" % l)
+	Gfx.level = was
+
+
+## The evacuation copes with none, one and many civilians and with
+## parameters left out.
+func test_evac_params() -> void:
+	for p: Dictionary in [{}, {civCount = 0}, {civCount = 1, reward = {food = 2}}, {civCount = 12, baseHp = 20, baseMaxHp = 200, reward = {}}]:
+		eq(await _run("evac", p, 150.0), 0, str(p))
+
+
+## The scenery of a cinematic is let go when it ends.
+func test_plates_are_released() -> void:
+	cine.call("play", "intro", {})
+	cine.call("step", 200.0)
+	await _frame()
+	check(Scenery.memory("cine|") > 0, "plates while it plays")
+	cine.call("skip")
+	eq(Scenery.memory("cine|"), 0, "none after")
