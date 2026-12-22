@@ -404,7 +404,8 @@ static func d_moves_hud(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	var wpn: Dictionary = DWeapons.WPN.get(s["weapon"], DWeapons.WPN["rifle"])
 	HudKit.art(ci, UiArt.melee(mt, Vector2(46, 16)) if slung else UiArt.gun(s["weapon"] if DWeapons.WPN.has(s["weapon"]) else "rifle", Vector2(46, 16)), x + 25, y + 20, Color(1.3, 1.3, 1.25))
 	var label: String = I18n.t(DWeapons.MELEE[mt]["name"]).to_upper() if slung else I18n.t(wpn["name"])
-	HudKit.text(ci, x + 76, y + 32, HudKit.cut(label, 10, w - 84, true), 10, Color("#ffcc80") if slung else HudKit.TXT, true)
+	var ls := HudKit.fit(label, 10, w - 84, true, 8)
+	HudKit.text(ci, x + 76, y + 32, HudKit.cut(label, ls, w - 84, true), ls, Color("#ffcc80") if slung else HudKit.TXT, true)
 	if now - Sortie.f(s, "swapAt", -1e9) < 220:
 		ci.draw_rect(Rect2(x + 3, y + 19, w - 6, 18), Color(1, 220 / 255.0, 120 / 255.0, 0.3 * (1 - (now - float(s["swapAt"])) / 220.0)))
 	# [F] and [R], with the loose rounds.

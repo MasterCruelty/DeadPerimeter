@@ -374,7 +374,18 @@ static func d_radio_log(ci: CanvasItem, x: float, y: float, w: float, rows: int 
 		var nm := str(sp["name"]) + ":"
 		_t(ci, x + 34, ry + 12, nm, 9, Style.ink(Color(sp["color"])), true)
 		var nw := _w(nm, 9, true) + 6
-		_t(ci, x + 34 + nw, ry + 12, HudKit.cut(_line_of(e), 9, w - 46 - nw), 9, HudKit.TXT)
+		var said := _line_of(e)
+		var room := w - 46 - nw
+		if _w(said, 9) <= room:
+			_t(ci, x + 34 + nw, ry + 12, said, 9, HudKit.TXT)
+			continue
+		# A long one takes two smaller lines of the same row.
+		var at := said.length()
+		while at > 0 and _w(said.left(at), 8) > room:
+			at = said.rfind(" ", at - 1)
+		at = maxi(at, 0)
+		_t(ci, x + 34 + nw, ry + 7, said.left(at), 8, HudKit.TXT)
+		_t(ci, x + 34 + nw, ry + 16, HudKit.cut(said.substr(at).strip_edges(), 8, room), 8, HudKit.TXT)
 
 
 # ── Pause and placement ────────────────────────────────────────────
