@@ -33,6 +33,8 @@ func test_pages_reflow() -> void:
 	tree.root.add_child(host)
 	for w: float in [390.0, 360.0]:
 		host.size = Vector2(w, 800)
+		# As on a phone: larger print and buttons.
+		ScreenFit.small_page = true
 		for lang: String in ["en", "it"]:
 			I18n.set_lang(lang)
 			for kind: String in ["title", "command", "expedition", "result", "briefing", "victory", "gameover"]:
@@ -81,6 +83,7 @@ func test_pages_reflow() -> void:
 				check(worst <= 1.0, "%s %s at %d px: %d px too wide (%s)" % [kind, lang, int(w), int(worst), who])
 				host.remove_child(s)
 				s.queue_free()
+	ScreenFit.small_page = false
 	host.queue_free()
 
 

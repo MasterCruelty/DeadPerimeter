@@ -18,6 +18,7 @@ static var missing: Dictionary = {}
 
 static func make(size: int, color: Color, bold: bool = false, wrap: bool = false, letter_spacing: float = 0.0) -> Rich:
 	var r := Rich.new()
+	size = CUI.fs(size)
 	r.base_size = size
 	r.base_color = color
 	r.base_bold = bold
@@ -29,7 +30,7 @@ static func make(size: int, color: Color, bold: bool = false, wrap: bool = false
 	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_theme_constant_override("line_separation", roundi(size * 0.12))
-	r.add_theme_color_override("default_color", color)
+	r.add_theme_color_override("default_color", Style.ink(color))
 	r.add_theme_font_override("normal_font", Style.font(bold, letter_spacing, size))
 	r.add_theme_font_size_override("normal_font_size", size)
 	return r
@@ -39,9 +40,12 @@ static func make(size: int, color: Color, bold: bool = false, wrap: bool = false
 ## block's size; alpha multiplies the colour.
 func add(text: String, color: Variant = null, bold: Variant = null, size: int = 0, italic: bool = false, alpha: float = 1.0) -> Rich:
 	var col: Color = color if color is Color else (Color(color) if color is String else base_color)
-	col.a *= alpha
+	if col == C.dng:
+		col = CUI.BAD
+	var faded := col.a * alpha
+	col = Style.ink(Color(col, faded))
 	var b: bool = bold if bold is bool else base_bold
-	var sz := size if size > 0 else base_size
+	var sz := CUI.fs(size) if size > 0 else base_size
 	var font := Style.font(b, spacing, sz)
 	if italic:
 		font = _italic_of(b)
@@ -54,10 +58,10 @@ func add(text: String, color: Variant = null, bold: Variant = null, size: int = 
 			pop()
 		else:
 			var id: String = r
-			var px := roundf(sz * 1.15)
+			var px := roundf(sz * 1.3)
 			var tex := Icons.texture(id, Vector2i(maxi(8, ceili(px)), maxi(8, ceili(px))))
 			if tex != null:
-				add_image(tex, int(px), int(px), Color(1, 1, 1, col.a), INLINE_ALIGNMENT_CENTER)
+				add_image(tex, int(px), int(px), Color(1, 1, 1, maxf(0.8, faded)), INLINE_ALIGNMENT_CENTER)
 	return self
 
 

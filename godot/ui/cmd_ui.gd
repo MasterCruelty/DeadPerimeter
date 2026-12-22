@@ -4,10 +4,29 @@ class_name CUI
 ## the sub-components ReportCard, RadioLog, CompactPanel, DonateLink).
 ## Sizes are CSS pixels of the React screens = logical pixels here.
 
-const CARD_BG := Color(18 / 255.0, 30 / 255.0, 12 / 255.0, 0.9)
+const CARD_BG := Plate.FACE
 const WHITE_TXT := Color("#e8f0e0")
 const GOLD := Color("#ffd54a")
 const CIV := Color("#88ddff")
+
+
+## Texts that say something is wrong (C.dng is made for bars and frames).
+const BAD := Color("#ff7566")
+const DIM := Color("#93a588")
+
+
+## Sizes were chosen for a canvas shown larger than drawn. On a small
+## screen a page is laid out in CSS pixels, one to one: small print grows
+## there to what a hand-held screen needs.
+static func fs(size: int) -> int:
+	if not ScreenFit.small_page or size >= 14:
+		return size
+	return 11 if size <= 9 else size + 1
+
+
+## The least height of a button under a finger.
+static func touch_h() -> float:
+	return 34.0 if ScreenFit.small_page else 0.0
 
 
 static func rgba(r: int, g: int, b: int, a: float) -> Color:
@@ -48,7 +67,7 @@ static var _btn_styles: Dictionary = {}
 static func sbox(bg: Color, border: Color, border_w: int, pad_x: float, pad_y: float, radius: int = 0) -> StyleBoxFlat:
 	var key := "%s|%s|%d|%s|%s|%d" % [bg.to_html(), border.to_html(), border_w, pad_x, pad_y, radius]
 	if not _boxes.has(key):
-		_boxes[key] = Style.box(bg, border, border_w, pad_x, pad_y, radius)
+		_boxes[key] = Style.chamfer(Style.box(bg, border, border_w, pad_x, pad_y), 5) if radius == 0 and border_w > 0 else Style.box(bg, border, border_w, pad_x, pad_y, radius)
 	return _boxes[key]
 
 
@@ -69,8 +88,8 @@ static func style_button(b: Button, bg: Color, border: Color, fg: Color, size: i
 		b.add_theme_stylebox_override(k, c[k])
 	b.add_theme_font_override("font", c["font"])
 	b.add_theme_font_size_override("font_size", size)
-	b.add_theme_color_override("font_color", fg)
-	b.add_theme_color_override("font_hover_color", Color(minf(fg.r * 1.35, 1), minf(fg.g * 1.35, 1), minf(fg.b * 1.35, 1), fg.a))
+	b.add_theme_color_override("font_color", Style.ink(fg))
+	b.add_theme_color_override("font_hover_color", Style._brighten(Style.ink(fg), 1.35))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	# A finger that starts on a button can still scroll the page.
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -86,8 +105,53 @@ static func box(bg: Color, border: Color, pad_x: float, pad_y: float, min_w: flo
 
 
 ## card: rgba(18,30,12,.9), border uib, padding 7px 11px, min 110px.
-static func card(border: Color = C.uib, min_w: float = 110.0, bg: Color = CARD_BG) -> PanelContainer:
-	return box(bg, border, 11, 7, min_w)
+static func card(border: Color = Plate.LINE, min_w: float = 110.0, bg: Color = CARD_BG, edge: Color = Color.TRANSPARENT) -> Plate:
+	var p := Plate.make("card", bg, border, edge, 9, 7)
+	p.custom_minimum_size = Vector2(min_w, 0)
+	return p
+
+
+## A group of the page: header strip (icon, title, tools on the right)
+## over a body. Returns the body; `tools` receives the header's right end.
+static func section(parent: Container, icon: String, title: Variant, accent: Color = C.acc, tools: Control = null) -> VBoxContainer:
+	var p := Plate.make("section", Plate.DEEP, Plate.LINE, accent, 0, 0)
+	p.head_h = 30.0 if ScreenFit.small_page else Plate.HEAD_H
+	var v := vbox(0)
+	p.add_child(v)
+	var head := hbox(7)
+	head.custom_minimum_size = Vector2(0, p.head_h)
+	if icon != "":
+		head.add_child(UiArt.icon(icon, 17))
+	var t: Control = title if title is Control else txt(str(title), 12, accent.lerp(Color.WHITE, 0.12), true, false, 0.05)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if t is Label:
+		(t as Label).clip_text = false
+	head.add_child(t)
+	if tools != null:
+		tools.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(tools)
+	v.add_child(pad(head, 9, 0, 9, 0))
+	var body := vbox(0)
+	v.add_child(pad(body, 9, 8, 9, 10))
+	parent.add_child(pad(p, 0, 9, 0, 0))
+	return body
+
+
+## Columns of equal width.
+static func grid(cols: int, gap: int = 7) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = maxi(1, cols)
+	g.add_theme_constant_override("h_separation", gap)
+	g.add_theme_constant_override("v_separation", gap)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.mouse_filter = Control.MOUSE_FILTER_PASS
+	return g
+
+
+## "🔫 ARMORY" -> "ARMORY": the section header draws its own icon.
+static func bare(text: String) -> String:
+	return Icons.split(text)[1]
 
 
 ## A box with an explicit padding per side.
@@ -109,6 +173,16 @@ static func spacer() -> Control:
 	return c
 
 
+## A strip with one line to say, coloured on its edge.
+static func note(edge: Color, c: Control, bg: Color = Plate.FACE) -> Plate:
+	var p := Plate.make("note", bg, Color(edge, 0.45), edge, 10, 6)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if c is Rich or c is Label:
+		c.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
+	p.add_child(c)
+	return p
+
+
 # ── Text ───────────────────────────────────────────────────────────
 
 ## One style of text: a plain Label (cheaper) unless it holds emoji,
@@ -116,6 +190,8 @@ static func spacer() -> Control:
 static func txt(text: String, size: int, color: Color, bold: bool = false, wrap: bool = false, spacing: float = 0.0) -> Control:
 	if _has_emoji(text):
 		return Rich.make(size, color, bold, wrap, spacing).add(text)
+	size = fs(size)
+	color = Style.ink(BAD if color == C.dng else color)
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", Style.font(bold, spacing, size))
@@ -143,7 +219,7 @@ static func para(text: String, size: int, color: Color, min_w: float = 0.0) -> C
 
 
 ## h1: 24px bold acc, letter-spacing .1em.
-static func h1(text: String, color: Color = C.acc, size: int = 24) -> Control:
+static func h1(text: String, color: Color = C.acc, size: int = 22) -> Control:
 	return txt(text, size, color, true, false, 0.1)
 
 
@@ -159,7 +235,7 @@ static func h2_rich(r: Rich) -> Control:
 
 ## lbl: 9px, txt at 60%, .04em, block, 2px below.
 static func lbl(text: String, color: Color = C.txt) -> Control:
-	return pad(Rich.make(9, Color(color, color.a * 0.6), false, false, 0.04).add(text), 0, 0, 0, 2)
+	return pad(txt(text, 9, Color(color, color.a * 0.75), false, false, 0.04), 0, 0, 0, 2)
 
 
 ## val: 17px bold acc.
@@ -174,12 +250,22 @@ class Bar extends Control:
 	var fg: Color = Color.WHITE
 	var bg: Color = Color("#1a1a1a")
 	var border: Color = Color.TRANSPARENT
+	## Marks that cut the bar in this many parts.
+	var ticks: int = 0
 
+	## A trough with the level in it, lit along its top edge.
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), bg)
-		draw_rect(Rect2(0, 0, size.x * clampf(frac, 0.0, 1.0), size.y), fg)
-		if border.a > 0.0:
-			draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), border, false, 1.0)
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#070a06"))
+		draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), border if border.a > 0.0 else Color("#2b3626"), false, 1.0)
+		var w := (size.x - 2.0) * clampf(frac, 0.0, 1.0)
+		if w > 0.0:
+			draw_rect(Rect2(1, 1, w, size.y - 2.0), fg.darkened(0.12))
+			draw_rect(Rect2(1, 1, w, maxf(1.0, (size.y - 2.0) * 0.4)), fg.lightened(0.18))
+			draw_rect(Rect2(maxf(1.0, w - 0.5), 0.5, 1.0, size.y - 1.0), fg.lightened(0.55))
+		if ticks > 1:
+			for i in range(1, ticks):
+				var x := roundf(size.x * i / ticks) + 0.5
+				draw_line(Vector2(x, 1), Vector2(x, size.y - 1), Color(0, 0, 0, 0.55), 1.0)
 
 
 static func bar(frac: float, fg: Color, h: float, w: float = 0.0, bg: Color = Color("#1a1a1a"), border: Color = Color.TRANSPARENT) -> Bar:
@@ -188,7 +274,7 @@ static func bar(frac: float, fg: Color, h: float, w: float = 0.0, bg: Color = Co
 	b.fg = fg
 	b.bg = bg
 	b.border = border
-	b.custom_minimum_size = Vector2(w, h)
+	b.custom_minimum_size = Vector2(w, maxf(5.0, h))
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if w <= 0.0:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -248,19 +334,19 @@ static func report_card(rep: Variant, title: String, record: Variant = null, com
 		return Control.new()
 	var r: Dictionary = rep
 	var col := Color(Report.GRADE_COL.get(r.get("grade", ""), C.txt.to_html()))
-	var outer := box(rgba(6, 12, 6, 0.9), C.uib, 10 if compact else 12, 6 if compact else 8)
-	var wrap := pad(outer, 0, 8, 0, 0)
+	var outer: PanelContainer = box(Color.TRANSPARENT, Color.TRANSPARENT, 0, 0, 0, 0) if compact else box(rgba(6, 12, 6, 0.9), Plate.LINE, 12, 8)
+	var wrap := pad(outer, 0, 0 if compact else 8, 0, 0)
 	var h := hbox(10)
 	outer.add_child(h)
 	var left := vbox(0)
 	left.custom_minimum_size = Vector2(44 if compact else 62, 0)
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	var gl := txt(I18n.t("GRADE"), 8, Color(C.txt, 0.6), false, false, 0.08)
+	var gl := txt(I18n.t("GRADE"), 9, Color(C.txt, 0.6), false, false, 0.08)
 	gl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	left.add_child(gl)
 	var g := GlowText.new()
 	g.text = str(r.get("grade", ""))
-	g.font_size = 26 if compact else 40
+	g.font_size = 34 if compact else 44
 	g.font = Style.bold()
 	g.color = col
 	g.glow = Color(col, 0.33)
@@ -269,7 +355,7 @@ static func report_card(rep: Variant, title: String, record: Variant = null, com
 	left.add_child(g)
 	h.add_child(left)
 	var sep := ColorRect.new()
-	sep.color = C.uib
+	sep.color = Plate.LINE
 	sep.custom_minimum_size = Vector2(1, 0)
 	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(sep)
@@ -304,93 +390,166 @@ static func radio_log(open: bool, on_toggle: Callable) -> Control:
 	var log := Radio.radio_log()
 	if log.is_empty():
 		return Control.new()
-	var outer := box(rgba(8, 14, 8, 0.7), C.uib, 10, 6)
-	var v := vbox(0)
-	outer.add_child(v)
-	var head := hbox(0)
-	head.add_child(txt(I18n.t("📻 RADIO LOG"), 9, Color("#9ad0ff"), true, false, 0.05))
-	head.add_child(spacer())
+	var t: Button = null
 	if log.size() > 4:
-		var t := Button.new()
+		t = Button.new()
 		t.name = "RadioLogToggle"
 		t.text = I18n.t("▴ latest only") if open else I18n.t("▾ all {n}", {n = log.size()})
-		Style.style_button(t, Color.TRANSPARENT, Color.TRANSPARENT, Color(C.txt, 0.7), 9, false, 0, 0)
+		Style.style_button(t, Color("#142030"), Color("#3a5a7a"), C.txt, fs(9), false, 8, 1)
+		t.mouse_filter = Control.MOUSE_FILTER_PASS
 		t.pressed.connect(on_toggle)
-		head.add_child(t)
-	v.add_child(head)
+	var host := vbox(0)
+	var v := section(host, "radio", bare(I18n.t("📻 RADIO LOG")), Color("#7ab8f0"), t)
 	var rows: Array = log if open else log.slice(0, 4)
-	for e: Dictionary in rows:
+	for i in rows.size():
+		var e: Dictionary = rows[i]
 		var sp := Radio.speaker_info(e)
-		var line := hbox(7)
-		line.add_child(Face.new(e.get("who")))
-		var r := Rich.make(9, C.txt, false, true)
-		r.add(str(sp["name"]), Color(sp["color"]), true).add("  " + I18n.t(e["line"], e.get("params", {}) if e.get("params") is Dictionary else {}))
-		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(r)
-		v.add_child(pad(line, 0, 4, 0, 0))
-	return pad(outer, 0, 8, 0, 0)
+		var line := hbox(9)
+		var face := Face.new(e.get("who"), 34)
+		face.ring = Color(sp["color"]).lerp(Color("#3a4a30"), 0.5)
+		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		line.add_child(face)
+		var say := vbox(0)
+		say.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		say.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		say.add_child(txt(str(sp["name"]), 10, Color(sp["color"]), true))
+		say.add_child(para(I18n.t(e["line"], e.get("params", {}) if e.get("params") is Dictionary else {}), 10, C.txt))
+		line.add_child(say)
+		v.add_child(pad(line, 0, 0 if i == 0 else 6, 0, 0))
+	return host
 
 
 ## CompactPanel.jsx: relations, intel, trade stock, the assault note.
+## It looks like their paper, not like our terminal: khaki, stencil
+## band, the colonel's photograph clipped to it, crates with a price.
 static func compact_panel(gs: Dictionary, at_fort: bool, on_change: Callable) -> Control:
 	var c := Faction.ensure_compact(gs)
 	var CP: Dictionary = DFaction.COMPACT
 	var ccol := Color(CP["color"])
-	var outer := box(rgba(30, 24, 10, 0.9), ccol, 12, 8)
-	var wrap := pad(outer, 0, 6, 0, 0)
+	var outer := Dossier.new()
+	outer.mouse_filter = Control.MOUSE_FILTER_PASS
+	var pd := 14 if ScreenFit.small_page else 18
+	var sb := Style.box(Color("#221c10"), Color("#8a7038"), 1, pd, 12)
+	outer.add_theme_stylebox_override("panel", sb)
+	var wrap := pad(outer, 0, 9, 0, 0)
 	if c["status"] == "destroyed":
-		outer.add_child(Rich.make(9, C.txt).add("🏴 ").add(CP["name"], ccol, true).add(" " + I18n.t("— gone. Only their empty depot remains.")))
+		outer.add_child(Rich.make(10, C.txt, false, true).add("🏴 ").add(CP["name"], ccol, true).add(" " + I18n.t("— gone. Only their empty depot remains.")))
 		return wrap
+	sb.content_margin_top = 18
+	var hostile: bool = c["status"] == "hostile"
 	var tier := DFaction.tier_of(float(c["standing"]))
 	var v := vbox(0)
 	outer.add_child(v)
-	var top := flow(6)
-	var a := vbox(0)
+	var top := hbox(12)
+	v.add_child(top)
+	var face := Face.new({npc = "voss"}, 62)
+	face.ring = ccol.lerp(Color("#3a3018"), 0.3)
+	face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	top.add_child(face)
+	var a := vbox(3)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	a.custom_minimum_size = Vector2(300, 0)
-	a.add_child(Rich.make(9, C.txt).add("%s %s" % [CP["icon"], CP["name"]], ccol, true, 11)
-		.add("  " + I18n.t(str(c["status"]).to_upper()), C.dng if c["status"] == "hostile" else Color("#a8e070"), true))
-	a.add_child(para(I18n.t(CP["desc"]) + " " + I18n.t("Led by {name}.", {name = CP["leader"]}), 9, Color(C.txt, 0.75), 300))
 	top.add_child(a)
-	var b := vbox(2)
-	b.custom_minimum_size = Vector2(170, 0)
+	var nm := flow(10, 0)
+	nm.add_child(Rich.make(15, ccol, true).add("%s %s" % [CP["icon"], CP["name"]]))
+	var stamp := txt(I18n.t(str(c["status"]).to_upper()), 11, BAD if hostile else Color("#b8e080"), true, false, 0.12)
+	stamp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nm.add_child(stamp)
+	a.add_child(nm)
+	a.add_child(para(I18n.t(CP["desc"]) + " " + I18n.t("Led by {name}.", {name = CP["leader"]}), 9, Color("#d8ccaa"), 120))
 	var st := I18n.t("Standing {n}/100 · tier {tier}/3", {n = int(c["standing"]), tier = tier + 1})
 	if tier >= 2:
 		st += " · " + I18n.t("15% discount")
-	b.add_child(txt(st, 9, C.txt))
-	b.add_child(bar(float(c["standing"]) / 100.0, ccol, 4))
-	top.add_child(b)
-	v.add_child(top)
+	a.add_child(txt(st, 10, ccol, true))
+	a.add_child(Standing.new(float(c["standing"]) / 100.0, BAD if hostile else ccol))
 	var intel := Rich.make(9, Color("#ffcc88"), false, true)
 	intel.add(I18n.t("Intel: about {n} guns in their armory · treasury ≈ {treasury}", {n = int(c["guns"]), treasury = Faction.fmt(c["treasury"])}))
-	intel.add(" (%s)" % I18n.t("everything you pay them ends up there"), null, null, 0, false, 0.7)
-	v.add_child(pad(intel, 0, 5, 0, 0))
+	intel.add(" (%s)" % I18n.t("everything you pay them ends up there"), null, null, 0, false, 0.8)
+	v.add_child(pad(intel, 0, 8, 0, 0))
 	if c["status"] == "neutral":
 		var env := I18n.t("The first purchase today sends an envoy: {n} 🥫 for the trip, no sortie used.", {n = Faction.envoy_food()}) if Faction.envoy_needed(gs) else I18n.t("Envoy already at the compound today: buy freely.")
-		v.add_child(pad(para(env, 9, Color(C.txt, 0.8)), 0, 6, 0, 0))
-		var stock := flow(4)
+		v.add_child(pad(para(env, 9, Color("#d8ccaa")), 0, 5, 0, 6))
+		var stock := flow(6)
 		for it: Dictionary in Faction.stock_for(gs):
-			var price := Faction.price_of(gs, it)
-			var ok := Faction.can_afford(gs, Faction.with_envoy(gs, price)) and (not it.has("gun") or int(c["guns"]) > 0)
-			var label := ("🔫 " + I18n.t(DWeapons.WPN[it["gun"]]["name"])) if it.has("gun") else ("📦 " + Faction.fmt(it["give"]))
-			var r := Rich.make(9, C.txt).add(label).nl().add(Faction.fmt(price), null, null, 0, false, 0.75)
-			var btn := RichButton.new(r)
-			btn.name = "Buy_" + str(it["id"])
-			style_button(btn, Color("#2a2410"), ccol, C.txt, 9, false, 8, 3)
-			btn.set_enabled(ok)
-			var id: String = it["id"]
-			btn.pressed.connect(func() -> void:
-				if Faction.buy(gs, id) != "":
-					on_change.call())
-			stock.add_child(btn)
-		v.add_child(pad(stock, 0, 4, 0, 0))
-		v.add_child(pad(para(I18n.t("Better stock at standing 25 and 60. Or pick a squad and launch an assault: kill the colonel or 80% of the garrison to take everything — and lose them as a trade partner for good. Fail, and they turn hostile."), 9, Color(C.txt, 0.7)), 0, 6, 0, 0))
+			stock.add_child(_lot(gs, it, int(c["guns"]) > 0, ccol, on_change))
+		v.add_child(stock)
+		v.add_child(pad(para(I18n.t("Better stock at standing 25 and 60. Or pick a squad and launch an assault: kill the colonel or 80% of the garrison to take everything — and lose them as a trade partner for good. Fail, and they turn hostile."), 9, Color("#d8ccaa")), 0, 8, 0, 0))
 		if at_fort:
-			v.add_child(pad(para(I18n.t("Assaults leave from the EXPEDITION screen, on a sortie day."), 9, Color(C.txt, 0.7)), 0, 3, 0, 0))
+			v.add_child(pad(para(I18n.t("Assaults leave from the EXPEDITION screen, on a sortie day."), 9, Color("#d8ccaa")), 0, 3, 0, 0))
 	else:
-		v.add_child(pad(para(I18n.t("Hostile. They raid the fort every 5 days. Assault the compound and finish them to make it stop."), 9, C.dng), 0, 6, 0, 0))
+		v.add_child(pad(para(I18n.t("Hostile. They raid the fort every 5 days. Assault the compound and finish them to make it stop."), 10, C.dng), 0, 6, 0, 0))
 	return wrap
+
+
+## One lot of the Compact's stock: what it is, drawn, and its price.
+static func _lot(gs: Dictionary, it: Dictionary, has_guns: bool, ccol: Color, on_change: Callable) -> RichButton:
+	var price := Faction.price_of(gs, it)
+	var ok := Faction.can_afford(gs, Faction.with_envoy(gs, price)) and (not it.has("gun") or has_guns)
+	var v := vbox(3)
+	var pic: Control
+	if it.has("gun"):
+		pic = UiArt.gun_pic(it["gun"], 88, 28, Color(1.25, 1.22, 1.15))
+	else:
+		pic = hbox(4, BoxContainer.ALIGNMENT_CENTER)
+		pic.add_child(UiArt.BuildPic.new("crate", Vector2(34, 28)))
+		pic.add_child(UiArt.icon(Icons.id_of(Faction.ICON[(it["give"] as Dictionary).keys()[0]]), 20))
+	v.add_child(pic)
+	var label := txt(I18n.t(DWeapons.WPN[it["gun"]]["name"]) if it.has("gun") else Faction.fmt(it["give"]), 10, WHITE_TXT, true)
+	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(label)
+	var cost := txt(Faction.fmt(price), 10, Color("#ffdf9a"))
+	cost.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(cost)
+	var b := RichButton.new(v)
+	b.name = "Buy_" + str(it["id"])
+	style_button(b, Color("#33290f"), ccol.darkened(0.25), C.txt, 9, false, 8, 5)
+	b.min_width = 104
+	b.set_enabled(ok)
+	var id: String = it["id"]
+	b.pressed.connect(func() -> void:
+		if Faction.buy(gs, id) != "":
+			on_change.call())
+	return b
+
+
+## The Compact's sheet: a stencilled band across the top, a worn fold
+## and rivets.
+class Dossier:
+	extends PanelContainer
+
+	func _draw() -> void:
+		var w := size.x
+		draw_rect(Rect2(1, 1, w - 2, 7), Color("#3a2e14"))
+		var x := 2.0
+		while x < w - 12:
+			draw_colored_polygon(PackedVector2Array([Vector2(x + 5, 1), Vector2(x + 11, 1), Vector2(x + 6, 8), Vector2(x, 8)]), Color("#b08a3a"))
+			x += 14.0
+		var hi := Color(1.0, 0.8, 0.45, 0.07)
+		var lo := Color(1.0, 0.8, 0.45, 0.0)
+		draw_polygon(PackedVector2Array([Vector2(1, 8), Vector2(w - 1, 8), Vector2(w - 1, 70), Vector2(1, 70)]), PackedColorArray([hi, hi, lo, lo]))
+		for q: Vector2 in [Vector2(7, size.y - 7), Vector2(w - 7, size.y - 7)]:
+			draw_circle(q, 2.4, Color("#8a7038"))
+			draw_circle(q + Vector2(-0.6, -0.6), 0.9, Color("#e0c888"))
+
+
+## The standing with the Compact, with the marks where the stock grows.
+class Standing:
+	extends Control
+	var frac: float
+	var col: Color
+
+	func _init(f: float, c: Color) -> void:
+		frac = clampf(f, 0.0, 1.0)
+		col = c
+		custom_minimum_size = Vector2(0, 10)
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_rect(Rect2(0, 1, size.x, 7), Color("#120e06"))
+		draw_rect(Rect2(0, 1, size.x * frac, 7), col.darkened(0.15))
+		draw_rect(Rect2(0, 1, size.x * frac, 3), col.lightened(0.15))
+		draw_rect(Rect2(0, 1, size.x, 7), Color("#6a5628"), false, 1.0)
+		for t: float in [0.25, 0.6]:
+			draw_line(Vector2(size.x * t, 0), Vector2(size.x * t, 10), Color("#ffe0a0") if frac >= t else Color("#7a6a40"), 1.5)
 
 
 ## DonateLink.jsx
@@ -426,7 +585,7 @@ static func stat(label: String, value: String, size: int = 20) -> Control:
 static func reflow(box: Control, page_w: float) -> void:
 	if page_w >= 600:
 		return
-	var room := page_w - 34.0
+	var room := page_w - 62.0
 	for n: Node in box.find_children("*", "Control", true, false):
 		if n is Label or n is RichTextLabel:
 			var c := n as Control
@@ -447,43 +606,61 @@ static func reflow(box: Control, page_w: float) -> void:
 ## The scrolling page every management screen sits on (wrap + panel):
 ## returns [scroll, panel content box]. The panel is `max_w` wide at
 ## most (94% of the view) plus the panel padding, centred.
-static func page(host: Control, max_w: float) -> Array:
+static func page(host: Control, max_w: float, framed: bool = false) -> Array:
 	var bg := ColorRect.new()
-	bg.color = Color("#030504")
+	bg.color = Color("#070b06")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if Gfx.level != Gfx.LOW:
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://ui/page.gdshader")
+		bg.material = mat
 	host.add_child(bg)
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var sbar := scroll.get_v_scroll_bar()
-	sbar.add_theme_stylebox_override("scroll", Style.box(Color(0, 0, 0, 0.4), Color.TRANSPARENT, 0, 3, 0))
-	sbar.add_theme_stylebox_override("grabber", Style.box(C.uib, Color.TRANSPARENT, 0, 3, 0, 2))
-	sbar.add_theme_stylebox_override("grabber_highlight", Style.box(Color("#2e5a1e"), Color.TRANSPARENT, 0, 3, 0, 2))
-	sbar.add_theme_stylebox_override("grabber_pressed", Style.box(C.acc, Color.TRANSPARENT, 0, 3, 0, 2))
+	scroll_look(scroll)
 	host.add_child(scroll)
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.add_child(center)
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
-	panel.add_theme_stylebox_override("panel", Style.box(C.ui, C.uib, 1, 34, 26))
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.scroll_deadzone = 8
 	center.add_child(panel)
 	var content := vbox(0)
 	panel.add_child(content)
 	var fit := func() -> void:
-		# CSS content-box: max-width / width are the content's, the
-		# padding (34 px a side, less on a phone) comes on top.
-		var px := 34.0 if host.size.x >= 560 else 12.0
-		panel.add_theme_stylebox_override("panel", Style.box(C.ui, C.uib, 1, px, minf(26.0, px)))
-		var w := minf(minf(max_w, host.size.x * 0.94), host.size.x - px * 2 - (0.0 if px > 12 else 8.0))
+		# The width is the content's, the padding comes on top.
+		var narrow := host.size.x < 560
+		var px := (12.0 if narrow else 28.0) if framed else (7.0 if narrow else 14.0)
+		if framed:
+			var sb := Style.panel_box(px)
+			sb.content_margin_top = 14.0 if narrow else 22.0
+			sb.content_margin_bottom = sb.content_margin_top
+			panel.add_theme_stylebox_override("panel", sb)
+		else:
+			panel.add_theme_stylebox_override("panel", sbox(Color.TRANSPARENT, Color.TRANSPARENT, 0, px, 10.0))
+		var w := minf(max_w, host.size.x - px * 2 - 8.0)
 		panel.custom_minimum_size = Vector2(w + px * 2, 0)
 		content.custom_minimum_size = Vector2(w, 0)
-		center.custom_minimum_size = Vector2(0, host.size.y - 20)
+		var mat := bg.material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("size", host.size)
+			mat.set_shader_parameter("px", SpriteCache.screen_scale())
 	host.resized.connect(fit)
+	scroll.resized.connect(func() -> void: center.custom_minimum_size = Vector2(0, scroll.size.y) if framed else Vector2.ZERO)
 	fit.call()
 	return [scroll, content, center]
+
+
+## The scroll bar of the pages.
+static func scroll_look(scroll: ScrollContainer) -> void:
+	var sbar := scroll.get_v_scroll_bar()
+	sbar.add_theme_stylebox_override("scroll", Style.box(Color(0, 0, 0, 0.45), Color.TRANSPARENT, 0, 3, 0))
+	for q: Array in [["grabber", "#3a5a2c"], ["grabber_highlight", "#5a8a40"], ["grabber_pressed", "#72bc40"]]:
+		sbar.add_theme_stylebox_override(q[0], Style.box(Color(str(q[1])), Color.TRANSPARENT, 0, 3, 0, 3))

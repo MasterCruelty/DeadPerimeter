@@ -37,15 +37,17 @@ func _sync() -> void:
 	var m := sb.get_minimum_size() if sb != null else Vector2.ZERO
 	var want := content.get_combined_minimum_size() + m
 	want.x = maxf(want.x, min_width)
+	want.y = maxf(want.y, CUI.touch_h())
+	if want.y > 0.0 and ScreenFit.small_page:
+		want.x = maxf(want.x, 34.0)
 	if not want.is_equal_approx(custom_minimum_size):
 		custom_minimum_size = want
 
 
-## Enabled / disabled: the whole button at 38% (index.css
-## button:disabled).
+## Enabled / disabled: a hollow key with its text faded, still readable.
 func set_enabled(on: bool) -> void:
 	disabled = not on
-	modulate.a = 1.0 if on else 0.38
+	content.modulate.a = 1.0 if on else 0.62
 	add_theme_color_override("font_disabled_color", get_theme_color("font_color"))
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
 

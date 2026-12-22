@@ -155,7 +155,7 @@ static func _flag(T: VecCanvas, w: float, h: float) -> void:
 	_s(T, w, h)
 	T.fill_style = _v(0, 0, 16, 0, "#8a8e92", "#5a5e62", T)
 	T.fill_rect(2.4, 1.2, 1.4, 14)
-	T.fill_style = Color("#1a1a1a")
+	T.fill_style = _v(0, 2, 0, 10, "#5e5644", "#322c20", T)
 	T.begin_path()
 	T.move_to(3.8, 2)
 	T.bezier_to(7, 0.6, 9, 3.6, 14.6, 2.2)
@@ -163,8 +163,8 @@ static func _flag(T: VecCanvas, w: float, h: float) -> void:
 	T.bezier_to(9, 10.6, 7, 7.6, 3.8, 9)
 	T.close_path()
 	T.fill()
-	T.fill_style = Color(1, 1, 1, 0.12)
-	T.fill_rect(3.8, 2.6, 10.8, 0.8)
+	_circ(T, 9.2, 5.6, 2.1, Color("#e0b860"))
+	_circ(T, 9.2, 5.6, 1.0, Color("#3a3224"))
 
 
 static func _truck(T: VecCanvas, w: float, h: float) -> void:

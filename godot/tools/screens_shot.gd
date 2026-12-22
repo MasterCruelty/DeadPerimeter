@@ -13,7 +13,7 @@ extends SceneTree
 ## through and put together in one picture. --press <button>: pressed
 ## before the shot. --save 1: the title with a saved run.
 
-var _opts := {out = "shot.png", screen = "command", state = "rich", scroll = "0", lang = "en", frames = "20", open = "", css = "", dpr = "1", full = "0", press = "", save = "0", wave = ""}
+var _opts := {out = "shot.png", screen = "command", state = "rich", scroll = "0", lang = "en", frames = "20", open = "", css = "", dpr = "1", full = "0", press = "", save = "0", wave = "", still = "1"}
 var _frame := 0
 var _screen: Control
 var _scroll: ScrollContainer
@@ -69,6 +69,7 @@ func _open() -> void:
 	(load("res://core/rng.gd") as GDScript).call("seed", 7, true)
 	var game: Node = root.get_node("Game")
 	game.set("save_path", "user://tests/shot_save_%s.json" % OS.get_process_id())
+	(load("res://ui/motion.gd") as GDScript).set("still", _opts["still"] != "0")
 	var css := Vector2.ZERO
 	if _opts["css"] != "":
 		var p := str(_opts["css"]).split("x")
@@ -103,13 +104,21 @@ func _open() -> void:
 	host.add_child(_screen)
 
 
+## The strips that do not scroll are kept once: the top of the first
+## view and the foot of the last.
 func _join() -> void:
 	var k := float(root.size.y) / root.get_visible_rect().size.y
 	var w := _parts[0].get_width()
-	var last := _tops[-1] - _tops[0]
-	var out := Image.create(w, roundi(last * k) + _parts[-1].get_height(), false, _parts[0].get_format())
+	var h := _parts[0].get_height()
+	var r := _scroll.get_global_rect()
+	var y0 := roundi(r.position.y * k)
+	var y1 := roundi(r.end.y * k)
+	var last := roundi((_tops[-1] - _tops[0]) * k)
+	var out := Image.create(w, last + h, false, _parts[0].get_format())
+	out.blit_rect(_parts[0], Rect2i(0, 0, w, y0), Vector2i.ZERO)
 	for i in _parts.size():
-		out.blit_rect(_parts[i], Rect2i(0, 0, w, _parts[i].get_height()), Vector2i(0, roundi((_tops[i] - _tops[0]) * k)))
+		out.blit_rect(_parts[i], Rect2i(0, y0, w, y1 - y0), Vector2i(0, y0 + roundi((_tops[i] - _tops[0]) * k)))
+	out.blit_rect(_parts[-1], Rect2i(0, y1, w, h - y1), Vector2i(0, last + y1))
 	_save(out)
 
 

@@ -49,18 +49,59 @@ static func has(id: String) -> bool:
 	return _painter(id).is_valid()
 
 
-## Texture of icon `id`, laid out at `size` logical pixels.
+## Texture of icon `id`, laid out at `size` logical pixels. Every icon
+## gets the same finish, whatever it shows: a dark contour like the one
+## around the figures, and colours a shade drier than the paint.
 static func texture(id: String, size: Vector2i) -> Texture2D:
 	var paint := _painter(id)
 	if not paint.is_valid():
 		return null
+	if _tex_scale != SpriteCache.screen_scale():
+		_tex.clear()
+		_tex_scale = SpriteCache.screen_scale()
+	var key := "%s|%dx%d" % [id, size.x, size.y]
+	var tex: ImageTexture = _tex.get(key)
+	if tex != null:
+		return tex
+	var flat := FLAT.has(id)
 	var w := float(size.x)
 	var h := float(size.y)
-	var f := SpriteCache.frame("icon|%s|%dx%d" % [id, size.x, size.y], Rect2(0, 0, w, h),
-		func(T: VecCanvas) -> void: paint.call(T, w, h), 1.0)
-	var tex := f.tex as ImageTexture
+	# Room for the contour inside the box.
+	var m := 0.0 if flat else maxf(0.4, minf(w, h) * 0.045)
+	var img := SpriteCache.render(Rect2(0, 0, w, h), func(T: VecCanvas) -> void:
+		T.translate(m, m)
+		T.scale((w - m * 2.0) / w, (h - m * 2.0) / h)
+		paint.call(T, w, h), minf(SpriteCache.screen_scale(), SpriteCache.MAX_K))
+	if not flat:
+		img = finish(img, m * SpriteCache.screen_scale())
+	tex = ImageTexture.create_from_image(img)
 	tex.set_size_override(size)
+	_tex[key] = tex
 	return tex
+
+
+## Icons with a frame of their own.
+const FLAT: Array[String] = ["flag_en", "flag_it", "zombie", "pause"]
+const CONTOUR := Color(0.03, 0.045, 0.025, 0.85)
+static var _tex: Dictionary[String, ImageTexture] = {}
+static var _tex_scale: float = 0.0
+
+
+## The picture over its own dark silhouette, `r` pixels wider.
+static func finish(img: Image, r: float) -> Image:
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var size := img.get_size()
+	var all := Rect2i(Vector2i.ZERO, size)
+	var dark := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	dark.fill(CONTOUR)
+	var out := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var d := maxi(1, roundi(r))
+	for o: Vector2i in [Vector2i(d, 0), Vector2i(-d, 0), Vector2i(0, d), Vector2i(0, -d), Vector2i(d, d), Vector2i(-d, -d), Vector2i(d, -d), Vector2i(-d, d)]:
+		out.blend_rect_mask(dark, img, all, o)
+	img.adjust_bcs(1.0, 1.04, 0.82)
+	out.blend_rect(img, all, Vector2i.ZERO)
+	return out
 
 
 static func _painter(id: String) -> Callable:
@@ -73,6 +114,8 @@ static func _painter(id: String) -> Callable:
 		"flag_it": return _flag_it
 		"zombie": return _zombie
 	var p := IconsSiege.painter(id)
+	if not p.is_valid():
+		p = IconsGear.painter(id)
 	return p if p.is_valid() else IconsCommand.painter(id)
 
 
