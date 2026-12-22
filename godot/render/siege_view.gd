@@ -9,8 +9,9 @@ class_name SiegeView
 ## screen, and the plain shader is cheaper on them than the actors'.
 static func draw_back(ci: CanvasItem, gs: Dictionary, now: float, view: Transform2D, mode: String, place: Dictionary) -> void:
 	var cam := float(gs.get("cameraX", 0.0)) if mode == "siege" else float(place.get("cameraX", 0.0))
-	Background.d_bg(ci, view, cam, now)
-	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now)
+	var mod: Variant = gs.get("waveMod") if mode == "siege" else null
+	Background.d_bg(ci, view, cam, now, mod)
+	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now, 0.0 if mod == "night" else 1.0)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

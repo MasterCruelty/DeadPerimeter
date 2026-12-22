@@ -31,10 +31,10 @@ static func run(budget_ms: float) -> void:
 
 ## Everything the next wave of `gs` will draw.
 static func queue_siege(gs: Dictionary) -> void:
-	for id: String in ["sky", "far", "mid", "ground"]:
-		_jobs.append(Background.layer.bind(id))
+	for id: String in Background.LAYERS:
+		_jobs.append(Background.layer.bind(id, gs.get("waveMod")))
 	for st in 3:
-		_jobs.append(Base.frame.bind(st))
+		_jobs.append(Base.texture.bind(st))
 		_jobs.append(SiegeFx.barricade_frame.bind(st))
 	for w: String in Weapons.WSCALE:
 		_jobs.append(People.weapon_frame.bind(w))
