@@ -354,11 +354,17 @@ func _lift() -> void:
 		_warm_ms = _frame_ms
 	if _warming < WARM_FRAMES:
 		return
-	if minf(_warm_ms, _frame_ms) > WARM_SLOW_MS:
+	var cost := minf(_warm_ms, _frame_ms)
+	if cost > WARM_SLOW_MS:
+		var was := Gfx.level
+		# Far too slow: medium, about half the cost, would not do either.
+		var to := Gfx.LOW if cost > WARM_SLOW_MS * 4.0 else was - 1
 		for i in 60:
-			if Gfx.adapt(_frame_ms):
-				_warming = 1
-				return
+			if Gfx.adapt(cost) and Gfx.level <= to:
+				break
+		if Gfx.level != was:
+			_warming = 1
+			return
 	_opening = false
 	_warming = 0
 	_open_at = _now_ms()
