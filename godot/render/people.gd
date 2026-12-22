@@ -335,7 +335,8 @@ static func fall_rig(from: Dictionary, af: Vector2, ab: Vector2, lie: Dictionary
 	var fly := sin(clampf(t * 1.15, 0.0, 1.0) * PI)
 	var a1 := af.lerp(lie["af"], k) + Vector2(0.9, -0.5) * fly
 	var a2 := ab.lerp(lie["ab"], k) + Vector2(1.1, -0.3) * fly
-	var th := -PI / 2.0 * (turn - bounce)
+	# `prone`: over the toes and down on the face.
+	var th := (PI / 2.0 if lie.get("prone", false) else -PI / 2.0) * (turn - bounce)
 	# Thick backs lie higher off the ground.
 	var dy := -(7.0 + thick) * turn
 	return {G = rotate_geom(G0, th, 0.0, dy), armF = _rot_arm(Humanoid.fk_arm(G0, a1.x, a1.y), th, 0.0, dy), armB = _rot_arm(Humanoid.fk_arm(G0, a2.x, a2.y), th, 0.0, dy)}

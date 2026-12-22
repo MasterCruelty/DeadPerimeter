@@ -329,7 +329,8 @@ func _queue_prewarm() -> void:
 		for anim: String in ["walk", "attack", "idle"]:
 			for f in int(Zombies.FR[anim]):
 				Prewarm.add(Zombies.frame_sprite.bind(z["type"], look, anim, f))
-		Prewarm.add(Zombies.corpse.bind(z["type"], look))
+		for j in Zombies.death_jobs(z["type"], look):
+			Prewarm.add(j)
 	var people: Array = [m["soldier"]] + (m.get("followers", []) as Array)
 	for p: Dictionary in people:
 		var look := People.soldier_look(p)

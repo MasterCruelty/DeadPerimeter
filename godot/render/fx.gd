@@ -160,26 +160,32 @@ static func splat_frame(v: int) -> SpriteCache.Frame:
 				g.fill(), 2.0)
 
 
-## A ball of burning fuel: dark red licks round an orange body and a
-## white-yellow heart, broken into lobes.
+## One tongue-edged mass of flame, white, to be tinted: a blast lays the
+## same masses down several times, hotter and smaller each time, so that
+## they melt into one fire whatever their number. Torn on top, where it
+## is drawn upwards, blunt below; four of them, none round.
 static func fire_frame(v: int) -> SpriteCache.Frame:
-	return SpriteCache.frame("fire|%d" % v, Rect2(-22, -24, 44, 44), func(g: VecCanvas) -> void:
+	return SpriteCache.frame("fire|%d" % v, Rect2(-24, -28, 48, 48), func(g: VecCanvas) -> void:
 		var r := RandomNumberGenerator.new()
 		r.seed = 5 + v * 31
-		var lobes: Array = []
-		for i in 9:
-			var a := i / 9.0 * TAU + r.randf_range(-0.2, 0.2)
-			var d := r.randf_range(6.0, 11.5)
-			lobes.append([Vector2(cos(a) * d, sin(a) * d * 0.9 - 1.0), r.randf_range(4.6, 8.2)])
-		lobes.append([Vector2.ZERO, 10.0])
-		for pass_: Array in [[1.0, Color(0.24, 0.05, 0.02, 0.5)], [0.84, Color(0.78, 0.2, 0.04, 0.8)], [0.64, Color(1.0, 0.5, 0.1, 0.9)], [0.4, Color(1.0, 0.82, 0.38, 0.95)], [0.2, Color(1.0, 0.97, 0.82, 1.0)]]:
-			var k: float = pass_[0]
-			for l: Array in lobes:
-				var c := (l[0] as Vector2) * (0.55 + 0.45 * k) + Vector2(0, 2.0 * (1.0 - k))
-				var rad := float(l[1]) * k
-				var col: Color = pass_[1]
-				g.fill_style = g.radial_gradient(c.x, c.y, 0.0, c.x, c.y, rad).add_stop(0.0, col).add_stop(0.72, col).add_stop(1.0, Color(col, 0.0))
-				g.fill_rect(c.x - rad, c.y - rad, rad * 2.0, rad * 2.0), 1.6)
+		var ph: Array[float] = []
+		for i in 5:
+			ph.append(r.randf() * TAU)
+		var stretch := Vector2(r.randf_range(0.82, 1.12), r.randf_range(0.8, 1.02))
+		var n := 72
+		for pass_: Array in [[1.0, 0.28], [0.93, 0.45], [0.85, 1.0]]:
+			g.fill_style = Color(1, 1, 1, pass_[1])
+			g.begin_path()
+			for i in n:
+				var a := i / float(n) * TAU
+				var up := maxf(0.0, -sin(a))
+				# Broad lobes, then the ragged edge, sharper towards the top.
+				var d := 1.0 + 0.17 * sin(a * 2.0 + ph[0]) + 0.13 * sin(a * 3.0 + ph[1]) + 0.06 * sin(a * 7.0 + ph[2])
+				d += (0.05 + 0.13 * up) * absf(sin(a * 5.5 + ph[3])) + (0.03 + 0.05 * up) * sin(a * 17.0 + ph[4])
+				var q := Vector2(cos(a), sin(a)) * stretch * 14.0 * d * float(pass_[0]) + Vector2(0.0, -2.5 * up)
+				g.line_to(q.x, q.y)
+			g.close_path()
+			g.fill(), 1.6)
 
 
 ## Heavy smoke: billows lit from above, black underneath. The tint sets
