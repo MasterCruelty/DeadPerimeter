@@ -228,9 +228,9 @@ static func _material(mode: int) -> Material:
 	var m: Material = _mats.get(mode)
 	if m == null:
 		if mode < 0:
-			var cm := CanvasItemMaterial.new()
-			cm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-			m = cm
+			var am := ShaderMaterial.new()
+			am.shader = load("res://render/add_light.gdshader")
+			m = am
 		else:
 			var sm := ShaderMaterial.new()
 			sm.shader = load("res://render/surface.gdshader")

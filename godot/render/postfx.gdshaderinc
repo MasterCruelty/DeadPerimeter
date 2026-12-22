@@ -29,7 +29,7 @@ vec3 light_up(vec3 sc, vec3 light) {
 	vec3 l = mix(light, vec3(1.0), smoothstep(0.62, 0.92, mx));
 	// Haze: the air glows where there is more light than the night's.
 	vec3 extra = max(light - amb, vec3(0.0));
-	return sc * l + extra * extra * scatter_k * 0.16 + extra * scatter_k * 0.055;
+	return sc * l + extra * extra / (1.0 + 0.7 * extra) * scatter_k * 0.16 + extra * scatter_k * 0.055;
 }
 
 vec3 grade(vec3 col, vec2 uv, vec2 px) {

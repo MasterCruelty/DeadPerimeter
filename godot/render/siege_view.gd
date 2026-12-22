@@ -91,6 +91,10 @@ static func d_zombie(ci: CanvasItem, view: Transform2D, z: Dictionary, now: floa
 	if boss and not dead:
 		var a := 0.13 + 0.06 * sin(now / 180.0)
 		Fx.glow(ci, Vector2(x, ly - 50 * sc), 70 * sc, [[0.0, Color(1, 60 / 255.0, 30 / 255.0, 1)], [1.0, Color(1, 40 / 255.0, 20 / 255.0, 0)]], Color(1, 1, 1, a))
+	if not dead and (boss or type == "brute" or type == "tank"):
+		# Pale air behind the big ones: their hide is as dark as the street.
+		var big := sc * bulk
+		Fx.glow_ellipse(ci, Vector2(x, ly - 34 * big), 44 * big, 48 * big, [[0.0, Color(0.62, 0.70, 0.88, 0.34)], [0.55, Color(0.62, 0.70, 0.88, 0.20)], [1.0, Color(0.62, 0.70, 0.88, 0)]])
 	Fx.contact_shadow(ci, x, ly + 1, sc * bulk, 26.0 if dead else 15.0)
 	var walking: bool = z["state"] == "walk"
 	if walking and type in ["brute", "tank", "runner"]:
