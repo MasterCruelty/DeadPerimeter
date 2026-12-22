@@ -78,13 +78,14 @@ func _dev_url_hook() -> void:
 		params = CineExtraction.mk({day = 31}, {tier = "gold", survivors = 4, vaccineDelivered = true}, [{name = "Alpha", id = 1}, {name = "Bravo", id = 2}])
 	play(m.get_string(1), params)
 	if at != null:
-		_start_ms -= float(at.get_string(1))
-		_state["startedAt"] = _start_ms
+		_held_at = float(at.get_string(1))
+		_hold_clock()
 	_dev_fps = true
 
 
 var _dev_fps: bool = false
 var _dev_t: float = 0.0
+var _dev_black: bool = false
 
 
 ## Starts a cinematic (ending any that is playing, which calls its
@@ -109,6 +110,7 @@ func play(cine_name: String, params: Dictionary = {}, on_done: Callable = Callab
 	_state["soundQ"] = []
 	_start_ms = _now_ms()
 	_state["startedAt"] = _start_ms
+	_held_at = 0.0
 	_layer.visible = true
 	_view.begin()
 	_hide_scene(true)
@@ -155,14 +157,17 @@ func _now_ms() -> float:
 func _process(delta: float) -> void:
 	if is_playing() and not manual_clock:
 		_frame_ms = delta * 1000.0
+		if _opening:
+			_hold_clock()
 		if not _opening and elapsed() > 900.0:
 			Gfx.adapt(_frame_ms)
 		_tick()
 	if _dev_fps:
 		_dev_t += delta
-		if _dev_t >= 0.5:
+		if _dev_t >= 0.5 or _opening != _dev_black:
+			_dev_black = _opening
 			_dev_t = 0.0
-			JavaScriptBridge.eval("window.dpCine = {fps: %d, t: %d, name: '%s', level: %d, cpu: %.1f}" % [Engine.get_frames_per_second(), int(elapsed()), _name, Gfx.level, _dev_render_ms])
+			JavaScriptBridge.eval("window.dpCine = {fps: %d, t: %d, name: '%s', level: %d, black: %s, cpu: %.1f}" % [Engine.get_frames_per_second(), int(elapsed()), _name, Gfx.level, _opening, _dev_render_ms])
 
 
 func _tick() -> void:
@@ -246,7 +251,9 @@ const OPEN_MAX := 1500.0
 ## What it waits for: the pictures of the first moments (ms).
 const OPEN_SHOWN := 360.0
 const OPEN_FADE := 500.0
-const WARM_FRAMES := 3
+const WARM_FRAMES := 4
+## Frames this slow at the opening cost a graphics level at once ("auto").
+const WARM_SLOW_MS := 60.0
 
 ## True while the scene code runs for a later moment: it must not speak.
 var rehearsing: bool = false
@@ -256,7 +263,11 @@ var _ahead_t: float = 0.0
 var _sprite_jobs: Array[Callable] = []
 var _opening: bool = false
 var _open_at: float = 0.0
+## When the black came up; the scene's clock stands at _held_at meanwhile.
+var _black_ms: float = 0.0
+var _held_at: float = 0.0
 var _warming: int = 0
+var _warm_ms: float = 0.0
 var _frame_ms: float = 16.0
 
 
@@ -265,7 +276,16 @@ func _start_ahead() -> void:
 	_ahead = _state.duplicate(true)
 	_ahead_t = 0.0
 	_opening = not manual_clock
+	_black_ms = _now_ms()
 	_open_at = _start_ms - (OPEN_FADE if manual_clock else 0.0)
+
+
+## The story starts when the picture does: a slow machine misses nothing.
+func _hold_clock() -> void:
+	_start_ms = _now_ms() - _held_at
+	_state["startedAt"] = _start_ms
+	if not _ahead.is_empty():
+		_ahead["startedAt"] = _start_ms
 
 
 func _drop_ahead() -> void:
@@ -288,6 +308,9 @@ func _look_ahead() -> void:
 		_ahead_stage.hud = Canvas2D.new()
 		_ahead_stage.hud.dry = true
 		_ahead_stage.hud._owner_groups = false
+	if _warming > 0:
+		_lift()
+		return
 	var t0 := Time.get_ticks_usec()
 	var at := elapsed()
 	var budget := OPEN_BUDGET_MS if _opening else clampf(_frame_ms * LOOK_SHARE, LOOK_BUDGET_MS, 40.0)
@@ -317,16 +340,25 @@ func _look_ahead() -> void:
 			_ahead_t += LOOK_STEP
 		else:
 			return
-	if _opening and at > OPEN_MAX:
+	if _opening and _now_ms() - _black_ms > OPEN_MAX:
 		_lift()
 
 
 ## The picture is drawn under the black for a few frames first: what a
-## texture or a shader costs on its first use is paid where nobody sees it.
+## texture or a shader costs on its first use is paid where nobody sees
+## it, and a machine too slow for the graphics level is known before the
+## picture comes up rather than after seconds of it.
 func _lift() -> void:
 	_warming += 1
-	if _warming <= WARM_FRAMES:
+	if _warming == WARM_FRAMES - 1:
+		_warm_ms = _frame_ms
+	if _warming < WARM_FRAMES:
 		return
+	if minf(_warm_ms, _frame_ms) > WARM_SLOW_MS:
+		for i in 60:
+			if Gfx.adapt(_frame_ms):
+				_warming = 1
+				return
 	_opening = false
 	_warming = 0
 	_open_at = _now_ms()

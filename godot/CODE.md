@@ -39,7 +39,7 @@ godot/
 │                        command.gd, quests.gd, faction.gd, volunteers.gd
 ├── audio/               audio.gd (autoload Audio), sounds.json, sfx/ and music/ (Ogg,
 │                        rendered by tools/audio/render.mjs — do not edit)
-├── cine/                cinematics: Cine autoload, Canvas2D, the five scenes, stand_in/
+├── cine/                cinematics: Cine autoload, CineStage, the five scenes, Canvas2D (lettering)
 ├── tests/               in-house runner + test_*.gd
 ├── tools/               dev scripts run with -s (not exported)
 ├── web/shell.html       HTML page around the web build
@@ -576,56 +576,73 @@ transmission lines are also sent on `Cine.radio_logged` for the radio
 log. While a cinematic plays, the current scene is hidden (it is
 covered, and drawing it costs GPU time).
 
-**Rehearsal.** A new shot used to paint its characters and backdrops in
-its first frame (about 1.8 s in the web build at the intro's crowd).
-`Cine._look_ahead` now plays the scene up to 6 s ahead on a dry Canvas2D
-with a copy of the state: missing sprite frames (`SpriteCache.later`),
-groups and bakes (`Canvas2D.jobs`) are listed and painted, about 7 ms per
-frame. Scene code that speaks checks `Cine.rehearsing`.
+**Stage** (`cine/stage.gd`, `CineStage`). A shot is a few layers under one
+camera, drawn with the painters of the game (`render/`) and lit by
+`Lighting`, so it follows the graphics level like the siege does:
+
+| call | what |
+| --- | --- |
+| `camera(centre, zoom, roll)`, `handheld`, `jolt` | the camera; `view(par)` is its transform at a depth |
+| `back(cb, par)` | live scenery, premultiplied (alpha 0 adds light) |
+| `plate(key, rect, painter, par)` | scenery baked once with a `Scenery.Pen`, freed 1.5 s after its last use |
+| `act(cb, par, closeup)` | figures and props with the actor shader |
+| `plain(cb, par)`, `top(cb)` | straight colours; over the light pass |
+| `far(key, par)` ... `near()` | the layers between are composed into one texture every 62 / 100 / 150 ms |
+| `siege(key, now, hp, mod)` | the siege's backdrop and fort as that distance |
+| `light`, `cone`, `grade` | the shot's lights and grading |
+| `hud` | a Canvas2D for text, fades and panels |
+
+Callbacks run when the items draw: capture values, do not read the clock.
+Text goes on `plain`, `top` or `hud`, never on a premultiplied layer.
+Without the screen pass (low) the stage lays a dark sheet and the three
+strongest lights over the picture. `closeup` paints the figures at 2, 3
+or 4.5 times their size in play (`SpriteCache.closeup`), so a face that
+fills the screen is sharp; a negative value fixes it for a shot that
+moves in.
+
+`stage.siege` draws the parts of `Background.d_bg` itself: the cache that
+one keeps of the skyline, inside the stage's own, would show a camera
+move one refresh late. A new part of `d_bg` goes in `_backdrop` too.
+
+| file | content |
+| --- | --- |
+| `intro.gd` + `intro_city`, `intro_fall`, `intro_fort` | timeline, sounds and captions; shots 1-5, 6-10, 11-14 |
+| `defeat.gd`, `evac.gd`, `extraction.gd`, `transmission.gd` | the others; `CineExtraction.MOODS` is the light of each tier |
+| `cast.gd` | people and dead: `soldier`, `zombie`, `puppet` (a body posed limb by limb for acting), `runner`, `spurt` |
+| `vehicles.gd`, `sets.gd`, `air.gd`, `titles.gd` | vehicles; streets and skies; rain, fire, smoke, dust; captions, cards, logo |
+| `radio.gd` | the siege's radio panel on the clock of the cinematic |
+
+**Rehearsal.** A new shot brings figures and plates nobody has painted.
+`Cine._look_ahead` plays the scene up to 6 s ahead on a dry stage with a
+copy of the state: missing frames (`SpriteCache.later`) and plates
+(`CineStage.jobs`) are listed and painted, a few ms per frame and one
+plate at most. Scene code that speaks checks `Cine.rehearsing`. Crowds
+use few faces (`CineCast.crowd`) and every other frame of the walk.
+
+**Opening.** The first pictures are painted behind black, with the clock
+of the cinematic held. Then the scene is drawn under the black for a few
+frames, so first uses of shaders and textures are not seen, and on "auto"
+a machine too slow for the graphics level steps down there.
 
 **Canvas2D** (`cine/canvas2d.gd`) is the immediate-mode twin of
-VecCanvas: the same Canvas 2D names, drawn every frame straight into
-canvas items. Paths are flattened (circles, arcs and curves by one
-native transform of cached unit shapes) and triangulated; strokes are
-polylines (dashes, round caps); gradients are exact through a 1-pixel
-colour strip and `canvas2d.gdshader` (linear: along the axis; radial:
-by distance); `multiply` / `lighter` composites and rect clips switch to
-a new segment item; text uses DejaVu Sans Mono (what the browser's
-`monospace` is) at screen resolution, with shadow glow from outlines;
-inline emoji come from `CineIcons`. The compatibility renderer has no
-2D MSAA, so fill edges get a feathered outline (always in retained
-drawing, every frame only below 1.75 screen px per logical px).
-
-Three ways to keep the per-frame work down, all keyed by what they draw:
-`ctx.blit(SpriteCache frame)` for actors; `ctx.group(key, painter)` for
-static pieces (recorded once, re-placed each frame; one retained copy
-per use in a frame); `ctx.baked(key, rect, painter)` for the big
-backdrop layers (rendered once into a SubViewport texture at screen
-resolution, then one quad). A solid circle or ellipse fill is a placed,
-tinted retained disk.
-
-**Porting.** The scene files are line-by-line ports (names in
-snake_case, comments kept); `Js` (`cine/js.gd`) supplies the JS
-semantics they lean on (`Js.g` for a key that may be missing, `Js.nz`
-for `??`, `Js.or_` for `||` on values, slices, spreads).
-
-**Stand-ins** (`cine/stand_in/`, until the siege stage lands its ports
-in `render/`; same names and inputs as React, so the swap is
-mechanical): `CineBg.d_bg` (+ `d_decor`, `SIEGE_DECOR`), `CineBase.d_base`,
-`CineActors` (`draw_soldier_body` with every look, knife, reload and
-death; `draw_zombie_body` with walker / runner / spitter / tank / brute;
-`d_soldier`, `d_zombie`, `d_contact_shadow`, `human_look`,
-`zombie_look`, `sprite_at` = intro/defeat `dSpriteAt`), `CineRadio`
-(`push_radio`, `d_radio_subtitle`, `d_portrait`; the clock is passed
-in).
+VecCanvas, for lettering and panels: the same Canvas 2D names, drawn
+every frame into canvas items. Gradients go through a colour strip and
+`canvas2d.gdshader`; `multiply` / `lighter` composites and rect clips
+switch to a new segment item; text uses DejaVu Sans Mono at screen
+resolution, with a glow from outlines and `letter_spacing`; inline emoji
+come from `CineIcons`. `ctx.blit(frame)` and `ctx.group(key, painter)`
+keep static pieces cheap.
 
 Tests: `tests/test_cine.gd` (every cinematic to its end with no script
-error and one `on_done`; skips; extraction tiers; supply drop).
+error and one `on_done`; skips; extraction tiers; supply drop; graphics
+levels; opening; plates released). They await frames, as the layers draw
+at the end of one.
 Tools: `tools/cine_capture.gd` saves a frame every N ms of a cinematic
-(`--name --every --out --params --lang`); `tools/cine_canvas_check.gd`
+(`--name --every --from --to --out --params --lang --quality`, `--run 1`
+to play it and print the slow frames); `tools/cine_canvas_check.gd`
 draws a Canvas2D test card. In the web build `?cine=<name>&at=<ms>`
 plays a cinematic on load and publishes `window.dpCine`
-(`{fps, t, cpu}` = frame rate, clock, ms of script per frame).
+(`{fps, t, level, black, cpu}`; cpu = ms of script per frame).
 
 ## 12. Siege
 
