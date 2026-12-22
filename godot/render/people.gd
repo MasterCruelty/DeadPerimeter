@@ -78,8 +78,10 @@ static func paint_body(T: VecCanvas, G: Humanoid.Rig, look: Dictionary, expr: Di
 static func paint_trunk(T: VecCanvas, G: Humanoid.Rig, look: Dictionary) -> void:
 	Humanoid.paint_leg(T, G, G.leg_b, look, true)
 	Humanoid.paint_leg(T, G, G.leg_f, look, false)
-	Humanoid.paint_torso(T, G, look)
+	# The shoulders and the collar close over the neck.
 	Humanoid.paint_neck(T, G, look)
+	Humanoid.paint_torso(T, G, look)
+	Humanoid.paint_collar(T, G, look)
 
 
 ## How people stand when nothing happens, by look["stance"]: at ease,
@@ -747,7 +749,8 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 	return {anchor = (P["anchor"] as Vector2) + (P["give"] as Vector2), tilt = tilt, rcl = rcl}
 
 
-## Rescuable civilians: they wave for help, swing their arms walking.
+## Rescuable civilians: they call out behind a hand and wave the other
+## arm, swing both walking.
 static func _unarmed(ci: CanvasItem, s: Dictionary, now: float, xf: Transform2D, shadow: bool) -> void:
 	var look := soldier_look(s)
 	var is_walk: bool = s.get("state", "idle") == "walk"
@@ -765,8 +768,8 @@ static func _unarmed(ci: CanvasItem, s: Dictionary, now: float, xf: Transform2D,
 		xf = xf * Transform2D(-hurt * hurt * 0.1, Vector2.ZERO)
 	var wave := sin(now / 160.0 + float(s.get("walkPhase", 0.0)))
 	var sw: float = pose["swing"]
-	var near := Humanoid.fk_arm(G, sw * 0.55, 0.45) if is_walk else Humanoid.fk_arm(G, 2.2 + wave * 0.22, 0.55 + wave * 0.12)
-	var far := Humanoid.fk_arm(G, -sw * 0.55, 0.45) if is_walk else Humanoid.fk_arm(G, 2.65 - wave * 0.18, 0.25)
+	var near := Humanoid.fk_arm(G, sw * 0.55, 0.45) if is_walk else Humanoid.fk_arm(G, 0.72 + wave * 0.05, 1.95)
+	var far := Humanoid.fk_arm(G, -sw * 0.55, 0.45) if is_walk else Humanoid.fk_arm(G, 2.7 - wave * 0.26, 0.3 - wave * 0.2)
 	LivePaint.arm(ci, G, far, look, true, xf, "open")
 	LivePaint.blit(ci, trunk, xf, hurt)
 	LivePaint.blit(ci, head, xf * hx, hurt)

@@ -444,7 +444,7 @@ static func paint_torso(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 
 ## Collar, scarf: they stand in front of the neck, so they are painted
 ## after it (paint_neck).
-static func _paint_collar(T: VecCanvas, G: Rig, look: Dictionary) -> void:
+static func paint_collar(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 	var P := func(v: float, u: float) -> Vector2: return torso_point(G, v, u)
 	if look.get("collar", true):
 		var shirt := _c(look, "shirt")
@@ -596,6 +596,7 @@ static func _head_pts(L: Callable, R: float, look: Dictionary) -> Array:
 ## Head: neck, profile, face, then headgear from the look.
 static func paint_head(T: VecCanvas, G: Rig, look: Dictionary, expr: Dictionary = {}) -> void:
 	paint_neck(T, G, look)
+	paint_collar(T, G, look)
 	if not look.has("key"):
 		paint_skull(T, G, look, expr)
 		return
@@ -621,7 +622,6 @@ static func paint_neck(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 	# The tendon that turns the head, and the jaw's shadow.
 	Paint.line(T, [Vector2(h.x - sin(a) * R * 0.4 - 2.2, h.y + cos(a) * R * 0.7), G.neck + Vector2(1.4, -0.6)] as Array[Vector2], Color(Paint.shade(neck_col, -0.6), 0.45), 0.7)
 	T.z = 0.0
-	_paint_collar(T, G, look)
 
 
 ## The head without its neck: the part People keeps as a frame of its own
@@ -1471,13 +1471,13 @@ static func _civ_torso(top: Color, style: int) -> Callable:
 		if style == 2:
 			# Canvas apron: bib, neck strap, pocket, old stains.
 			g.fill_style = Color("#b8aa8c")
-			_patch(g, P, -2.0, -2.0, 10.0, 8.0)
-			_patch(g, P, 1.4, 8.0, 10.0, 15.6)
+			_fill(g, [P.call(-3.4, -2.0), _q(P.call(-3.0, 6.6), P.call(0.0, 9.0)), _q(P.call(1.6, 11.0), P.call(1.8, 15.8)), P.call(12.0, 15.6), P.call(12.0, -2.0)], Color("#b8aa8c"))
 			_curve(g, P.call(2.0, 15.4), P.call(1.4, 19.0), P.call(-2.4, 22.0), Color("#8a7c60"), 1.0)
-			_curve(g, P.call(-2.0, 7.8), P.call(-5.0, 8.2), P.call(-9.0, 7.4), Color("#8a7c60"), 0.9)
+			_curve(g, P.call(-2.0, 7.4), P.call(-5.0, 8.2), P.call(-9.0, 7.4), Color("#8a7c60"), 0.9)
 			g.stroke_style = Paint.rgba(60, 48, 30, 0.6)
 			g.line_width = 0.5
-			_seg(g, P.call(1.4, 7.8), P.call(1.4, 15.6))
+			_curve(g, P.call(-3.4, -2.0), P.call(-3.0, 6.6), P.call(0.0, 9.0), Paint.rgba(60, 48, 30, 0.6), 0.6)
+			_curve(g, P.call(0.0, 9.0), P.call(1.6, 11.0), P.call(1.8, 15.8), Paint.rgba(60, 48, 30, 0.6), 0.6)
 			_seg(g, P.call(0.6, 6.4), P.call(6.6, 6.6))
 			_fill(g, [P.call(3.0, 11.4), _q(P.call(6.0, 12.6), P.call(6.4, 9.8)), _q(P.call(4.0, 8.6), P.call(3.0, 11.4))], Paint.rgba(90, 40, 20, 0.3))
 		if style == 3:
