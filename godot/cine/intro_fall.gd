@@ -46,6 +46,7 @@ static func _night_sky(p: Scenery.Pen, base: float) -> void:
 
 
 static func _dark_city(st: CineStage, key: String, base: float, now: float, fires: Array, scroll: float, smoke: float) -> void:
+	st.far(key)
 	st.plate(key + "|sky", Rect2(-40, -30, 980, base + 40), func(p: Scenery.Pen) -> void: _night_sky(p, base), 0.06, 0.6)
 	st.plate(key + "|far", Rect2(-80, base - 240, 1300, 242), func(p: Scenery.Pen) -> void:
 		CineSets.living_row(p, 31, -90, 1220, base, CineSets.pal(Color("#2c3350"), Color("#1f2540"), Color(0.6, 0.6, 0.9, 0.16), 0.10, 0), 28, 66, 90, 232, 10)
@@ -55,6 +56,7 @@ static func _dark_city(st: CineStage, key: String, base: float, now: float, fire
 	st.plate(key + "|near", Rect2(-80, base - 230, 1500, 232), func(p: Scenery.Pen) -> void:
 		CineSets.burning_row(p, 74, -90, 1420, base, Color("#241f28"), 80, 200)
 		p.vgrad(-80, base - 90, 1500, 92, Color(0.24, 0.14, 0.16, 0), Color(0.26, 0.15, 0.16, 0.6)), 0.45, 0.9, Vector2(-scroll * 0.45, 0))
+	st.near()
 
 
 # ── 3.1 The policeman ──────────────────────────────────────────────
@@ -330,6 +332,7 @@ static func defender(st: CineStage, t: float, ms: float, now: float) -> void:
 static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.camera(Vector2(lerpf(420, 470, t), 272), lerpf(1.16, 1.04, CineAir.ease(t)))
 	st.handheld(now, 0.5)
+	st.far("dead")
 	st.plate("dead|sky", Rect2(-40, -30, 980, 440), func(p: Scenery.Pen) -> void:
 		CineSets.sky(p, Rect2(-40, -30, 980, 440), [Color("#1c1a22"), Color("#4a3336"), Color("#a86046"), Color("#f0ae74")])
 		p.glow(690, 396, 330, 180, Color(1.0, 0.62, 0.32, 0.55))
@@ -350,6 +353,7 @@ static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 		ci.draw_set_transform_matrix(v)
 		for i in 4:
 			Scenery.smoke(ci, Vector2(90 + i * 250, 340), Vector2(170 + i * 250, -20), 26, 130, 90, now, i * 1.1, Color(0.18, 0.12, 0.12, 0.7), Color(0.16, 0.12, 0.13, 0.75)), 0.45)
+	st.near()
 	st.plate("dead|street", Rect2(-60, 210, 1040, 360), func(p: Scenery.Pen) -> void:
 		CineSets.road(p, -60, 980, 386, 570, [[690, Color(1.0, 0.62, 0.36), 130.0]], 0.9, 91, Color("#3a3236"))
 		StreetArt.litter(p, -40, 960, 400, 540, 260, 41)

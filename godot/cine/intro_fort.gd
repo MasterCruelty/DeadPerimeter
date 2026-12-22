@@ -80,6 +80,7 @@ static func convoy(st: CineStage, t: float, ms: float, now: float) -> void:
 	var scroll := ms * 0.34
 	st.camera(Vector2(lerpf(470, 436, CineAir.ease(t)), 262), lerpf(1.16, 1.02, CineAir.ease(t)))
 	st.handheld(now, 1.0)
+	st.far("conv")
 	_road_sky(st, "conv", 392, now)
 	_road_city(st, "conv", 392, scroll)
 	st.plate("conv|mid", Rect2(-200, 200, 1900, 194), func(p: Scenery.Pen) -> void:
@@ -91,7 +92,8 @@ static func convoy(st: CineStage, t: float, ms: float, now: float) -> void:
 			var x := 220.0 + i * 420.0 - scroll * 0.3
 			Scenery.smoke(ci, Vector2(x, 350), Vector2(x + 90, -20), 30, 150, 90, now, i * 1.4, Color(0.40, 0.18, 0.09, 0.7), Color(0.10, 0.10, 0.13, 0.75))
 			CineAir.fire_glow(ci, Vector2(x, 372), 90, 50, now + i * 300, 0.55), 0.4)
-	st.plate("conv|road", Rect2(-200, 120, 3000, 450), _highway, 1.0, 0.8, Vector2(-scroll, 0))
+	st.near()
+	st.plate("conv|road", Rect2(-60, 120, 2240, 450), _highway, 1.0, 0.65, Vector2(-scroll, 0))
 	var roll := scroll
 	var lead := 640.0 + 26.0 * sin(now / 1900.0)
 	# Dust boiling up behind the wheels.
@@ -128,6 +130,7 @@ static func gunner(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.camera(Vector2(lerpf(430, 470, CineAir.ease(t)), lerpf(268, 258, t)), lerpf(1.02, 1.12, CineAir.ease(t)))
 	st.handheld(now, 1.5)
 	var bob := _bob(now, 1.0) * Vector2(3.0, 1.6)
+	st.far("gun")
 	_road_sky(st, "gun", 398, now)
 	_road_city(st, "gun", 398, scroll)
 	# Fort Omega ahead, its floodlights searching: nearer every second.
@@ -135,7 +138,7 @@ static func gunner(st: CineStage, t: float, ms: float, now: float) -> void:
 	var fs := lerpf(0.36, 0.52, near)
 	var fx := lerpf(800, 712, near)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
-		var f := v * Transform2D(0.0, Vector2(-fs, fs), 0.0, Vector2(fx + 162.0 * fs, 408.0 - 400.0 * fs))
+		var f := v * Transform2D(0.0, Vector2(fs, fs), 0.0, Vector2(fx, 408.0 - 400.0 * fs))
 		ci.draw_set_transform_matrix(f)
 		Scenery.light(ci, Vector2(80, 300), 330, 240, Color(1.0, 0.72, 0.40, 0.30))
 		ci.draw_texture_rect(Base.texture(0), Base.BOX, false)
@@ -143,7 +146,8 @@ static func gunner(st: CineStage, t: float, ms: float, now: float) -> void:
 			var a := -0.5 - i * 0.35 + 0.25 * sin(now / 1300.0 + i * 2.0)
 			CineAir.beam(ci, Vector2(30 + i * 50, 214), a, 0.07, 620, Color(1.0, 0.94, 0.78, 0.40), 5.0)
 			Scenery.light(ci, Vector2(30 + i * 50, 214), 34, 34, Color(1.0, 0.95, 0.8, 0.9)), 0.3)
-	st.plate("gun|road", Rect2(-200, 120, 3000, 450), _highway, 0.72, 0.7, Vector2(-scroll, 0))
+	st.near()
+	st.plate("gun|road", Rect2(-60, 120, 2260, 450), _highway, 0.72, 0.65, Vector2(-scroll, 0))
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 9, 1080, -200, 420, 500, 66, 1700, Color(0.34, 0.27, 0.24, 0.42)), 0.9)
 	var lk := CineCast.look("veteran", 9, "gunner", {eyewear = null, scarf = Color("#7a6a48"), mask = null, headgear = Humanoid.helmet(Color("#4a5234"), false, true, 2), browShade = true, pack = null})
@@ -242,6 +246,7 @@ static func _roof_frame() -> SpriteCache.Frame:
 static func aiming(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.camera(Vector2(lerpf(424, 486, CineAir.ease(t)), lerpf(270, 250, CineAir.ease(t))), lerpf(1.02, 1.16, CineAir.ease(t)))
 	st.handheld(now, 0.5)
+	st.far("aim")
 	st.plate("aim|sky", Rect2(-40, -40, 980, 520), func(p: Scenery.Pen) -> void:
 		CineSets.sky(p, Rect2(-40, -40, 980, 520), [Color("#050914"), Color("#0c1730"), Color("#223250"), Color("#5a4a56")])
 		CineSets.stars(p, Rect2(-40, -40, 980, 360), 240, 31)
@@ -266,6 +271,7 @@ static func aiming(st: CineStage, t: float, ms: float, now: float) -> void:
 			var a := maxf(0.0, sin(now / 700.0 + i * 1.7)) * 0.9
 			ci.draw_rect(Rect2(ex, ey, 1.7, 1.2), Color(1.0 * a, 0.20 * a, 0.10 * a, 0.0))
 			ci.draw_rect(Rect2(ex + 3.4, ey, 1.7, 1.2), Color(1.0 * a, 0.20 * a, 0.10 * a, 0.0)), 0.4)
+	st.near()
 	# He settles behind the scope: head down, breath held, finger on it.
 	var set_in := CineAir.ease((ms - 700.0) / 900.0)
 	var hold := CineAir.ease((ms - 2500.0) / 500.0)
@@ -334,8 +340,7 @@ const TEAM := [
 static func fort(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.camera(Vector2(lerpf(386, 450, CineAir.ease(t * 1.3)), lerpf(300, 262, CineAir.ease(t * 1.3))), lerpf(1.24, 1.02, CineAir.ease(t * 1.3)))
 	st.handheld(now, 0.8)
-	st.back(func(ci: CanvasItem, v: Transform2D) -> void: Background.d_bg(ci, v, 0.0, now))
-	st.back(func(ci: CanvasItem, v: Transform2D) -> void: Base.d_base(ci, v, 200.0, 200.0, now))
+	st.siege("fort", now, 1.0)
 	var lights := Lighting.siege_lights({cameraX = 0.0, baseHp = 200.0, baseMaxHp = 200.0, soldiers = [], turrets = [], humans = [], bullets = [], effects = []}, now)
 	var guns: Array = []
 	for i in TEAM.size():

@@ -51,8 +51,12 @@ func _process(_d: float) -> bool:
 			print("%s: %d frames, mean %.1f ms, over 100 ms: %s" % [_opts["name"], _n, _sum / _n * 1000.0, " ".join(PackedStringArray(_slow))])
 			quit()
 		return false
-	# Capture the frame drawn on the previous tick, then step on.
-	if _f > 2 and _f % 2 == 0:
+	# Scenery painted in a frame shows in the next one, and in the
+	# distance (CineStage.far) one later: draw the moment again.
+	if _f > 2 and _f % 4 != 0:
+		_cine.call("step", 0.0)
+	# Capture it, then step on.
+	if _f > 2 and _f % 4 == 0:
 		var img := root.get_texture().get_image()
 		if _t >= float(_opts["from"]):
 			img.save_png("%s/%s_%05d.png" % [_opts["out"], _opts["name"], int(_t)])

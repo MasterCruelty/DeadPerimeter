@@ -327,6 +327,7 @@ static func street(st: CineStage, t: float, ms: float, now: float) -> void:
 	if ms > 2500.0:
 		var u := ms - 2500.0
 		pw = 0.12 if u < 90.0 or (u > 190.0 and u < 300.0) else 0.9 if u < 480.0 else 0.30 + 0.05 * sin(now / 40.0)
+	st.far("st")
 	st.plate("st|sky", Rect2(-30, -30, 960, 420), func(p: Scenery.Pen) -> void:
 		CineSets.sky(p, Rect2(-30, -30, 960, 420), [Color("#060a16"), Color("#0e1830"), Color("#26304c"), Color("#5a4648")])
 		CineSets.stars(p, Rect2(-30, -30, 960, 260), 150, 3)
@@ -335,6 +336,7 @@ static func street(st: CineStage, t: float, ms: float, now: float) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.bank(ci, Rect2(-30, 30, 960, 150), now, 700, 8, Color(0.30, 0.34, 0.48), 0.75, Scenery.CLOUDS), 0.08)
 	CineSets.night_city(st, "st", 392, Color(0.42, 0.34, 0.36), 0.34)
+	st.near()
 	st.plate("st|street", Rect2(-60, 60, 1380, 510), _street, 1.0)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)

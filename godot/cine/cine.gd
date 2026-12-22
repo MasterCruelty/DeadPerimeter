@@ -191,10 +191,10 @@ func _render() -> void:
 	last_frame_ok = false
 	var st := _view.stage
 	var ctx := st.hud
-	st.opening = _opening
 	st.begin()
 	ctx.begin_frame()
-	_scene(st, _state, now)
+	if not _opening:
+		_scene(st, _state, now)
 	if _name == "extraction":
 		_speak_script(_state.get("script", []), now)
 	elif _name == "transmission":
@@ -203,8 +203,6 @@ func _render() -> void:
 		CineTitles.black(ctx, 1.0)
 	elif now - _open_at < OPEN_FADE:
 		CineTitles.black(ctx, 1.0 - (now - _open_at) / OPEN_FADE)
-	if _opening or now - _open_at < OPEN_FADE:
-		CineTitles.skip_button(ctx, {})
 	st.end(now)
 	ctx.end_frame()
 	last_frame_ok = true
@@ -244,6 +242,8 @@ const LOOK_SHARE := 0.2
 const OPEN_BUDGET_MS := 60.0
 ## The black of the opening lasts at most this long, then lifts in FADE.
 const OPEN_MAX := 1500.0
+## What it waits for: the pictures of the first moments (ms).
+const OPEN_SHOWN := 360.0
 const OPEN_FADE := 500.0
 
 ## True while the scene code runs for a later moment: it must not speak.
@@ -269,12 +269,9 @@ func _drop_ahead() -> void:
 	_ahead = {}
 	_opening = false
 	_sprite_jobs.clear()
-	Canvas2D.drop_jobs()
 	SpriteCache.forget_asked()
 	if _ahead_stage != null:
 		_ahead_stage.forget_asked()
-	if _view != null and _view.stage != null:
-		_view.stage.forget_asked()
 
 
 ## Called while the hidden item draws: the scene's layers draw on it when
@@ -290,21 +287,24 @@ func _look_ahead() -> void:
 	var t0 := Time.get_ticks_usec()
 	var at := elapsed()
 	var budget := OPEN_BUDGET_MS if _opening else clampf(_frame_ms * LOOK_SHARE, LOOK_BUDGET_MS, 40.0)
-	if _ahead_t < at:
+	if _ahead_t < at and not _opening:
 		_ahead_t = at + LOOK_STEP
-	var lists: Array = [_view.stage.jobs, _ahead_stage.jobs, Canvas2D.jobs, _sprite_jobs]
+	var lists: Array = [_ahead_stage.jobs, _sprite_jobs]
 	while (Time.get_ticks_usec() - t0) / 1000.0 < budget:
 		var job := Callable()
-		for l: Array in lists:
-			if not l.is_empty():
-				job = l.pop_front()
+		var scenery := false
+		for i in lists.size():
+			if not (lists[i] as Array).is_empty():
+				job = (lists[i] as Array).pop_front()
+				scenery = i == 0
 				break
 		if job.is_valid():
 			job.call()
-		elif _opening:
-			# Everything the picture asked for so far is there.
-			if at > 60.0:
-				_lift()
+			if scenery:
+				# The GPU paints it with this frame: one is enough.
+				return
+		elif _opening and _ahead_t > OPEN_SHOWN:
+			_lift()
 			return
 		elif _ahead_t < minf(at + LOOK_AHEAD, duration()):
 			_rehearse(_ahead_t)

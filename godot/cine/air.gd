@@ -31,6 +31,8 @@ static func pre(c: Color, a: float) -> Color:
 ## A bank of mist or smoke drifting across r. `kind`: Scenery.MIST or
 ## CLOUDS; `w` = the width one repeat covers; speed in units per second.
 static func bank(ci: CanvasItem, r: Rect2, now: float, w: float, speed: float, col: Color, a: float, kind: int = Scenery.MIST) -> void:
+	if Gfx.level == Gfx.LOW and kind == Scenery.MIST:
+		return
 	var size: Vector2i = Scenery.LIVE_SIZE[kind]
 	var u := fposmod(now * speed / 1000.0 / w, 1.0) * size.x
 	ci.draw_texture_rect_region(Scenery.live_tex(kind), r, Rect2(u, 0, r.size.x / w * size.x, size.y), pre(col, a))

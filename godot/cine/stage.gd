@@ -10,6 +10,7 @@ extends RefCounted
 ##   st.back(cb, par)    live scenery: premultiplied colours, alpha 0 adds light
 ##   st.act(cb, par, closeup)    figures and lit props (LivePaint)
 ##   st.plain(cb, par)   straight colours, no light on them
+##   st.far(key) ... st.near()    the layers between are the distance (below)
 ##   st.light(p, r, k, col, par) / st.cone(...) / st.grade({...})
 ##   st.hud              a Canvas2D over everything, for text and fades
 ##
@@ -18,6 +19,11 @@ extends RefCounted
 ## lights and the shadows are worked out in screen units). `par` is the
 ## layer's depth: 1 moves with the subject, 0 does not move at all, above
 ## 1 is nearer than the subject.
+##
+## The distance (sky, clouds, far rows, the fires behind them) is composed
+## into one texture a few times a second, at the resolution of the view:
+## every frame then draws one opaque layer instead of six or eight, moved
+## with the camera, and it sits a little softer than the subject.
 ##
 ## They run when the canvas items draw, at the end of the frame, so they
 ## must capture values, not read the clock.
@@ -36,28 +42,36 @@ class Layer:
 	var cb: Callable
 	var view: Transform2D
 	var closeup: float = 0.0
-	## Frames not painted yet are left out instead of holding the picture.
-	var later: Variant = null
 
 	func _draw() -> void:
 		if not cb.is_valid():
 			return
 		SpriteCache.closeup = closeup
-		SpriteCache.later = later
 		cb.call(self, view)
 		SpriteCache.closeup = 0.0
-		SpriteCache.later = null
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 var hud: Canvas2D
 var dry: bool = false
-## Jobs a dry (or opening) stage collects.
+## Scenery a dry stage found missing.
 var jobs: Array[Callable] = []
-## True while the first shot is still being painted behind black.
-var opening: bool = false
 
 var _root: Node2D
+var _main: Node2D
+var _back_vp: SubViewport
+var _back_root: Node2D
+var _back_layers: Array[Layer] = []
+var _back_used: int = 0
+var _back_key: String = ""
+var _back_view: Transform2D
+var _back_ms: int = 0
+var _back_frame: int = 0
+var _in_far: bool = false
+var _far_par: float = FAR_PAR
+var _far_sharp: bool = false
+var _painted: int = 0
+var _skip: bool = false
 var _post: ColorRect
 var _layers: Array[Layer] = []
 var _used: int = 0
@@ -73,12 +87,23 @@ static var _seen: Dictionary[String, int] = {}
 
 func _init(root: Node2D = null, post: ColorRect = null) -> void:
 	_root = root
+	_main = root
 	_post = post
 	dry = root == null
+	if dry:
+		return
+	_back_vp = SubViewport.new()
+	_back_vp.disable_3d = true
+	_back_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_back_root = Node2D.new()
+	_back_vp.add_child(_back_root)
+	root.add_child(_back_vp)
 
 
 func begin() -> void:
 	_used = 0
+	_in_far = false
+	_skip = false
 	_calls.clear()
 	camera()
 	_shake = Vector2.ZERO
@@ -106,7 +131,11 @@ func clear() -> void:
 	for l in _layers:
 		l.cb = Callable()
 		l.visible = false
+	for l in _back_layers:
+		l.cb = Callable()
+		l.visible = false
 	_used = 0
+	_back_key = ""
 	_seen.clear()
 	Scenery.release("cine|")
 
@@ -140,6 +169,83 @@ func view(par: float = 1.0) -> Transform2D:
 	return Transform2D(_roll, Vector2(z, z), 0.0, CENTRE + _shake * par) * Transform2D(0.0, -c)
 
 
+# ── Distance ───────────────────────────────────────────────────────
+
+## Room around the view, so the picture can follow the camera until it is
+## painted again.
+const PAD := 26.0
+const FAR_PAR := 0.25
+
+
+## The layers from here to near() are the distance of the shot `key`.
+## `par`: the depth it follows the camera at. `sharp`: at the screen's
+## own resolution (a distance that is most of the picture).
+func far(key: String, par: float = FAR_PAR, sharp: bool = false) -> void:
+	_in_far = true
+	_far_par = par
+	_far_sharp = sharp
+	_painted = Scenery.painted
+	if dry:
+		return
+	var t := Time.get_ticks_msec()
+	var f := Engine.get_frames_drawn()
+	var every := 62 if Gfx.level == Gfx.HIGH else 100 if Gfx.level == Gfx.MEDIUM else 150
+	_skip = key == _back_key and (t - _back_ms < every or f - _back_frame < 4) and not Cine.manual_clock
+	if _skip:
+		return
+	_back_key = key
+	_back_ms = t
+	_back_frame = f
+	_back_view = view(par)
+	_back_used = 0
+
+
+func near() -> void:
+	_in_far = false
+	if dry:
+		return
+	if not _skip:
+		for i in range(_back_used, _back_layers.size()):
+			_back_layers[i].visible = false
+		var k := minf(SpriteCache.screen_scale(), (Scenery.max_k() if _far_sharp else 1.25 if Gfx.level == Gfx.HIGH else 1.0))
+		var size := Vector2i(((Vector2(World.CW, World.CH) + Vector2(PAD, PAD) * 2.0) * k).ceil())
+		if _back_vp.size != size:
+			_back_vp.size = size
+		_back_root.transform = Transform2D(0.0, Vector2(k, k), 0.0, Vector2(PAD, PAD) * k)
+		_back_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if Scenery.painted != _painted:
+			# Scenery painted this very frame is not in the picture yet.
+			_back_key = ""
+	_skip = false
+	var follow := view(_far_par) * _back_view.affine_inverse()
+	var tex := _back_vp.get_texture()
+	_layer(BACK, func(ci: CanvasItem, v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(v)
+		ci.draw_texture_rect(tex, Rect2(-PAD, -PAD, World.CW + PAD * 2.0, World.CH + PAD * 2.0), false), follow, 0.0)
+
+
+## The siege's own backdrop and fort (Background, Base) as the distance
+## of a shot. hp 0..1, mod: a wave condition or null.
+func siege(key: String, now: float, hp: float, mod: Variant = null, extra: Callable = Callable()) -> void:
+	if dry:
+		if not _asked.has("siege"):
+			_asked["siege"] = true
+			for i in Background.LAYERS.size():
+				jobs.append(func() -> void: Background.warm_step(mod))
+		var stage := Base.stage_of(hp)
+		if not _asked.has("fort%d" % stage):
+			_asked["fort%d" % stage] = true
+			jobs.append(func() -> void: Base.texture(stage))
+		return
+	far(key, 1.0, true)
+	back(func(ci: CanvasItem, v: Transform2D) -> void:
+		Background.d_bg(ci, v, 0.0, now, mod)
+		Base.d_base(ci, v, hp * 200.0, 200.0, now, 0.0 if mod == "night" else 1.0))
+	if extra.is_valid():
+		back(extra)
+	near()
+
+
 # ── Layers ─────────────────────────────────────────────────────────
 
 func back(cb: Callable, par: float = 1.0) -> void:
@@ -159,22 +265,32 @@ func _layer(kind: int, cb: Callable, v: Transform2D, closeup: float) -> void:
 	if dry:
 		_calls.append([cb, v, closeup])
 		return
-	if _used >= _layers.size():
-		var n := Layer.new()
-		_root.add_child(n)
-		_layers.append(n)
-	var l := _layers[_used]
-	_used += 1
+	if _skip:
+		return
+	var l: Layer
+	if _in_far:
+		l = _next(_back_layers, _back_used, _back_root)
+		_back_used += 1
+	else:
+		l = _next(_layers, _used, _main)
+		_used += 1
 	l.cb = cb
 	l.view = v
 	l.closeup = closeup
-	l.later = jobs if opening else null
 	var mat: Material = Scenery.premult() if kind == BACK else LivePaint.shader_material() if kind == ACT else null
 	if l.material != mat:
 		l.material = mat
 	l.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED if kind == BACK else CanvasItem.TEXTURE_REPEAT_DISABLED
 	l.visible = true
 	l.queue_redraw()
+
+
+static func _next(pool: Array[Layer], i: int, parent: Node2D) -> Layer:
+	if i >= pool.size():
+		var n := Layer.new()
+		parent.add_child(n)
+		pool.append(n)
+	return pool[i]
 
 
 ## The layers a dry stage met, run on a canvas item nobody sees.
@@ -205,7 +321,7 @@ func texture(key: String, rect: Rect2, painter: Callable, fine: float = 1.0) -> 
 	key = "cine|%s|%.2f" % [key, sc]
 	var k := minf(sc * fine, Scenery.max_k() * maxf(1.0, fine))
 	if not Scenery.has(key):
-		if dry or opening:
+		if dry:
 			if not _asked.has(key):
 				_asked[key] = true
 				jobs.append(func() -> void: Scenery.bake(key, rect, k, painter))

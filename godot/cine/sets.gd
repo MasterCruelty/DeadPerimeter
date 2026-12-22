@@ -172,6 +172,7 @@ static func night_city(st: CineStage, key: String, base: float, haze: Color, lit
 ## fires: [[x, height, half width], ...] behind the near row, which they
 ## outline.
 static func burning_city(st: CineStage, key: String, base: float, now: float, fires: Array, scroll: float = 0.0, smoke: float = 1.0) -> void:
+	st.far(key)
 	st.plate(key + "|sky", Rect2(-40, -30, 980, base + 40), func(p: Scenery.Pen) -> void:
 		sky(p, Rect2(-40, -30, 980, base + 40), [c(13, 8, 12), c(38, 14, 16), c(92, 30, 20), c(190, 74, 30)])
 		for i in 7:
@@ -184,6 +185,7 @@ static func burning_city(st: CineStage, key: String, base: float, now: float, fi
 	st.plate(key + "|near", Rect2(-80, base - 250, 1500, 252), func(p: Scenery.Pen) -> void:
 		burning_row(p, 61, -90, 1420, base, c(36, 24, 26), 90, 220)
 		p.vgrad(-80, base - 100, 1500, 102, c(110, 40, 22, 0), c(120, 44, 24, 0.55)), 0.45, 0.9, Vector2(-scroll * 0.45, 0))
+	st.near()
 
 
 ## Smoke clouds across a burning sky and columns over the roofs.
