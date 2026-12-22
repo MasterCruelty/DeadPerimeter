@@ -29,8 +29,10 @@ static func run(budget_ms: float) -> void:
 			break
 
 
-## Everything the next wave of `gs` will draw.
+## Everything the next wave of `gs` will draw. Replaces what an earlier
+## screen still had waiting: queues used to pile up over a run.
 static func queue_siege(gs: Dictionary) -> void:
+	_jobs.clear()
 	for id: String in ["sky", "far", "mid", "ground"]:
 		_jobs.append(Background.layer.bind(id))
 	for st in 3:

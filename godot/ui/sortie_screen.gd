@@ -308,6 +308,9 @@ func toggle_pause() -> void:
 ## The frames this street will draw, rasterised over the first frames
 ## (and idle time after): its dead, the squad, survivors, guns, props.
 func _queue_prewarm() -> void:
+	# The next wave's frames, still waiting from the command center, would
+	# go first and use up the pause this street gets.
+	Prewarm.clear()
 	var seen := {}
 	for z: Dictionary in m["zombies"]:
 		var look := Zombies.zombie_look(z["type"], z)

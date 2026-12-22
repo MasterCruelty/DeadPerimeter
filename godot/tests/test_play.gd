@@ -342,3 +342,13 @@ func test_old_react_saves() -> void:
 		Game.state["phase"] = "management"
 		check(Game.save_game() and Game.load_game(), "%s: saves again" % c[0])
 	ReactImport.fake_storage = null
+
+
+## The queue of frames to paint holds one screen's needs, not the run's.
+func test_prewarm_queue_does_not_pile_up() -> void:
+	Game.new_game()
+	Prewarm.queue_siege(Game.state)
+	var n := Prewarm.pending()
+	Prewarm.queue_siege(Game.state)
+	eq(Prewarm.pending(), n, "queued twice, kept once")
+	Prewarm.clear()
