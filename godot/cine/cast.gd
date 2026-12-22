@@ -215,13 +215,24 @@ static var _looks: Dictionary[String, Dictionary] = {}
 
 # ── Blood ──────────────────────────────────────────────────────────
 
-## A spurt from p along `ang`: `age` ms since the wound.
+## A spurt from p along `ang`: `age` ms since the wound. Drops thrown out
+## in a fan, each a streak along its own fall, thinning as they go.
 static func spurt(ci: CanvasItem, v: Transform2D, p: Vector2, ang: float, k: float, age: float, i: int) -> void:
-	if age < 0.0 or age > 420.0:
+	if age < 0.0 or age > 520.0:
 		return
-	var t := age / 420.0
-	var s := k * (0.35 + 0.9 * CineAir.ease_out(t))
-	var f := Fx.splat_frame(i % 4)
-	ci.draw_set_transform_matrix(v * Transform2D(ang, Vector2(s, s), 0.0, p + Vector2(cos(ang), sin(ang)) * 6.0 * k * t + Vector2(0, 16.0 * k * t * t)))
-	ci.draw_texture_rect(f.tex, f.rect(), false, Color(1, 1, 1, minf(1.0, (1.0 - t) * 2.0)))
 	ci.draw_set_transform_matrix(v)
+	var fade := minf(1.0, (520.0 - age) / 170.0)
+	for j in 11:
+		var t := (age - j * 9.0) / 1000.0
+		if t <= 0.0:
+			continue
+		var r := CineAir.rnd(i * 17 + j, 5)
+		var a := ang + (CineAir.rnd(i * 17 + j, 6) - 0.5) * 0.85
+		var vel := Vector2(cos(a), sin(a)) * (46.0 + 96.0 * r) * k
+		var g := Vector2(0, 250.0 * k)
+		var q := p + vel * t + g * t * t * 0.5
+		var u := (vel + g * t).normalized()
+		var n := Vector2(-u.y, u.x) * (0.55 + 0.75 * CineAir.rnd(i * 17 + j, 7)) * k * (1.0 - 0.9 * t)
+		var tail := q - u * (3.0 + 7.0 * r) * k * (1.0 - t)
+		ci.draw_colored_polygon(PackedVector2Array([tail, q - n, q + u * n.length() * 1.1, q + n]), Color(0.42, 0.03, 0.03, fade))
+		ci.draw_colored_polygon(PackedVector2Array([tail.lerp(q, 0.4), q - n * 0.5, q + u * n.length() * 0.5, q + n * 0.25]), Color(0.72, 0.12, 0.09, fade))

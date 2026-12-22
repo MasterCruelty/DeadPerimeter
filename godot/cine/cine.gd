@@ -192,7 +192,7 @@ func _render() -> void:
 	var ctx := st.hud
 	st.begin()
 	ctx.begin_frame()
-	if not _opening:
+	if not _opening or _warming > 0:
 		_scene(st, _state, now)
 	if _name == "extraction":
 		_speak_script(_state.get("script", []), now)
@@ -246,6 +246,7 @@ const OPEN_MAX := 1500.0
 ## What it waits for: the pictures of the first moments (ms).
 const OPEN_SHOWN := 360.0
 const OPEN_FADE := 500.0
+const WARM_FRAMES := 3
 
 ## True while the scene code runs for a later moment: it must not speak.
 var rehearsing: bool = false
@@ -255,6 +256,7 @@ var _ahead_t: float = 0.0
 var _sprite_jobs: Array[Callable] = []
 var _opening: bool = false
 var _open_at: float = 0.0
+var _warming: int = 0
 var _frame_ms: float = 16.0
 
 
@@ -269,6 +271,7 @@ func _start_ahead() -> void:
 func _drop_ahead() -> void:
 	_ahead = {}
 	_opening = false
+	_warming = 0
 	_sprite_jobs.clear()
 	SpriteCache.forget_asked()
 	if _ahead_stage != null:
@@ -318,8 +321,14 @@ func _look_ahead() -> void:
 		_lift()
 
 
+## The picture is drawn under the black for a few frames first: what a
+## texture or a shader costs on its first use is paid where nobody sees it.
 func _lift() -> void:
+	_warming += 1
+	if _warming <= WARM_FRAMES:
+		return
 	_opening = false
+	_warming = 0
 	_open_at = _now_ms()
 
 

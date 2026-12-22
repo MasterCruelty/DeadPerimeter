@@ -353,11 +353,11 @@ static func fort(st: CineStage, t: float, ms: float, now: float) -> void:
 			for i in 39:
 				if i % 3 != lane:
 					continue
-				var type := "tank" if i % 9 == 0 else "runner" if i % 4 == 0 else "walker"
+				var type := "tank" if i == 4 or i == 20 else "runner" if i % 4 == 0 else "walker"
 				var x := World.CW - 40.0 + (i % 7) * 22.0 + int(i / 7.0) * 46.0 - t * 250.0 * (0.7 + fmod(i * 0.13, 0.6))
 				if x > World.CW + 60.0:
 					continue
-				CineCast.zombie(ci, v, CineCast.crowd(i), type, maxf(x, WALL_X + 470.0 + i * 2.0), y, sc, now, {walkPhase = (i) * 0.7, facing = -1.0})
+				CineCast.zombie(ci, v, CineCast.crowd(i + int(i / 15.0)), type, maxf(x, WALL_X + 430.0 + CineAir.rnd(i, 5) * 250.0), y, sc, now, {walkPhase = (i) * 0.7, facing = -1.0})
 			for i in TEAM.size():
 				var d: Dictionary = TEAM[i]
 				if int(d["lane"]) != lane:

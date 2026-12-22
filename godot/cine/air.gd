@@ -121,7 +121,12 @@ static func fire_row(ci: CanvasItem, x0: float, x1: float, y: float, h: float, n
 		var t := (i + 0.5) / n
 		var hh := h * (0.62 + 0.5 * rnd(i, int(seed) + 3)) * (0.9 + 0.1 * sin(now / 130.0 + i * 2.0))
 		var w := (x1 - x0) / n * 1.9
-		Scenery.flames(ci, Vector2(lerpf(x0, x1, t), y + 2.0), w, hh, now, seed + i * 0.61)
+		Scenery.flames(ci, Vector2(lerpf(x0, x1, t), y + 2.0 + h * 0.10 * rnd(i, int(seed) + 7)), w, hh, now, seed + i * 0.61)
+	# The bed it burns on: the feet of the flames melt into it.
+	var m := Vector2((x0 + x1) / 2.0, y + h * 0.03)
+	var f := flick(now, seed)
+	Scenery.light(ci, m, (x1 - x0) * 0.72, h * 0.30, Color(1.0, 0.40, 0.10, 0.55 * f))
+	Scenery.light(ci, m, (x1 - x0) * 0.56, h * 0.11, Color(1.0, 0.78, 0.34, 0.80 * f))
 
 
 ## The warmth of a fire around it, breathing.

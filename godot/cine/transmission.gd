@@ -216,6 +216,10 @@ static func _console(st: CineStage, t: Dictionary, off: float, now: float) -> vo
 	if data.get("dropAt") != null and off > float(data["dropAt"]) - 1.0:
 		var landed := off > (float(data["landAt"]) if data.get("landAt") != null else float(data["dropAt"]) + 4000.0)
 		var blink := 1.0 if landed or fposmod(off, 700.0) < 460.0 else 0.45
+		g.fill_style = Color(0.02, 0.04, 0.03, 0.72)
+		g.fill_rect(24.0, 181.0, 236.0, 22.0)
+		g.fill_style = Color("#8df0a0") if landed else Color("#ffd05c")
+		g.fill_rect(24.0, 181.0, 2.0, 22.0)
 		CineTitles.text(g, I18n.t("◆ CRATE ON THE GROUND") if landed else I18n.t("◇ SUPPLY DROP INBOUND"), 38.0, 196.0, 11.0, Color("#8df0a0") if landed else Color("#ffd05c"), blink, "left", 1.0)
 	if not line.is_empty():
 		CineTitles.radio_line(g, "◯ " + I18n.t(line["speaker"]).to_upper(), I18n.t(line["text"]), Color("#ff9a70"), since, minf(1.0, since / 160.0), CH - 62.0)
