@@ -62,6 +62,10 @@ func close() -> void:
 	await tree.process_frame
 
 
+func sprites() -> int:
+	return SpriteCache.count()
+
+
 func screen() -> Control:
 	return main.get("screen") as Control
 

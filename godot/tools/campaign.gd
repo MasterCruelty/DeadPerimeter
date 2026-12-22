@@ -85,7 +85,7 @@ func _run() -> void:
 			line["objects"] = Performance.get_monitor(Performance.OBJECT_COUNT)
 			line["resources"] = Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
 			line["mem"] = roundi(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
-			line["frames"] = SpriteCache.count()
+			line["frames"] = c.sprites()
 			out.append(line)
 			failed += (c.problems as PackedStringArray).size()
 			print("%s #%s: %s at wave %s, %d kills, %d lost, story %d, %.0f s | nodes %d orphans %d objects %d res %d mem %d MB sprites %d" % [style, sd, res, line["wave"], line["kills"], line["lost"], line["story"], line["sec"], line["nodes"], line["orphans"], line["objects"], line["resources"], line["mem"], line["frames"]])
