@@ -140,7 +140,7 @@ func quad_to(cx: float, cy: float, x: float, y: float) -> void:
 		move_to(cx, cy)
 	var c := _ctm * Vector2(cx, cy)
 	var p := _ctm * Vector2(x, y)
-	_path.append("Q%.1f %.1f %.1f %.1f" % [c.x, c.y, p.x, p.y])
+	_path.append("Q%.2f %.2f %.2f %.2f" % [c.x, c.y, p.x, p.y])
 	_joined = ""
 
 
@@ -384,7 +384,7 @@ func rasterize(width: int, height: int) -> Image:
 # ── Internals ──────────────────────────────────────────────────────
 
 func _line(p: Vector2) -> void:
-	_path.append("L%.1f %.1f" % [p.x, p.y])
+	_path.append("L%.2f %.2f" % [p.x, p.y])
 	_joined = ""
 
 
@@ -397,14 +397,14 @@ func _d() -> String:
 
 
 func _dev_move(p: Vector2) -> void:
-	_path.append("M%.1f %.1f" % [p.x, p.y])
+	_path.append("M%.2f %.2f" % [p.x, p.y])
 	_joined = ""
 	_has_cur = true
 	_start = p
 
 
 func _dev_cubic(c1: Vector2, c2: Vector2, p: Vector2) -> void:
-	_path.append("C%.1f %.1f %.1f %.1f %.1f %.1f" % [c1.x, c1.y, c2.x, c2.y, p.x, p.y])
+	_path.append("C%.2f %.2f %.2f %.2f %.2f %.2f" % [c1.x, c1.y, c2.x, c2.y, p.x, p.y])
 	_joined = ""
 
 
