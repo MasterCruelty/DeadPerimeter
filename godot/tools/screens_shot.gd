@@ -127,4 +127,8 @@ func _join() -> void:
 func _save(img: Image) -> void:
 	print(error_string(img.save_png(_opts["out"])), " ", _opts["out"], " ", img.get_size())
 	(root.get_node("Game") as Node).call("clear_save")
+	for f: String in ["shot_settings_%s.cfg", "shot_save_%s.json"]:
+		var p: String = "user://tests/" + f % OS.get_process_id()
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
 	quit()
