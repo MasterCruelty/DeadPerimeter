@@ -764,3 +764,7 @@ static func d_defeat_scene(ctx: Canvas2D, defeat: Dictionary, now: float) -> voi
 	CineRadio.d_radio_subtitle(ctx, defeat, now)
 	ctx.restore()
 
+
+
+static func draw(st: CineStage, state: Dictionary, now: float) -> void:
+	d_defeat_scene(st.hud, state, now)

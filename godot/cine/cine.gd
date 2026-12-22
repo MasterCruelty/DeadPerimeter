@@ -7,11 +7,12 @@ extends Node
 ## the intro, the defeat and the evac; a click anywhere for the
 ## transmission and the extraction, as in the React build).
 ##
-## The cinematic draws on its own canvas layer above everything, through
-## Canvas2D (cine/canvas2d.gd), the scene code being a line-by-line port
-## of src/render/{intro,defeat,evac,extraction,transmission}.js. Sounds
-## go to Audio.play with the React soundQ events, radio lines to
-## Audio.speak.
+## The cinematic draws on its own canvas layer above everything, on a
+## CineStage (cine/stage.gd): layers of scenery and figures under one
+## camera, the light and grading of the game, the lettering on top. The
+## stories, timings, texts and sounds are those of the React build
+## (src/render/{intro,defeat,evac,extraction,transmission}.js). Sounds go
+## to Audio.play with the React soundQ events, radio lines to Audio.speak.
 ##
 ## params per cinematic (what the React build passed in):
 ##   intro        {}
@@ -154,12 +155,15 @@ func _now_ms() -> float:
 
 func _process(delta: float) -> void:
 	if is_playing() and not manual_clock:
+		_frame_ms = delta * 1000.0
+		if elapsed() > 2500.0:
+			Gfx.adapt(_frame_ms)
 		_tick()
 	if _dev_fps:
 		_dev_t += delta
 		if _dev_t >= 0.5:
 			_dev_t = 0.0
-			JavaScriptBridge.eval("window.dpCine = {fps: %d, t: %d, name: '%s', calls: %d, cpu: %.1f}" % [Engine.get_frames_per_second(), int(elapsed()), _name, _view.ctx.calls if _view.ctx != null else 0, _dev_render_ms])
+			JavaScriptBridge.eval("window.dpCine = {fps: %d, t: %d, name: '%s', level: %d, cpu: %.1f}" % [Engine.get_frames_per_second(), int(elapsed()), _name, Gfx.level, _dev_render_ms])
 
 
 func _tick() -> void:
@@ -171,7 +175,7 @@ func _tick() -> void:
 	if elapsed >= duration():
 		_finish(false)
 	elif not manual_clock:
-		_look_ahead()
+		_view.ahead.queue_redraw()
 
 
 func elapsed() -> float:
@@ -185,17 +189,23 @@ func _render() -> void:
 	var u0 := Time.get_ticks_usec()
 	var now := _now_ms()
 	last_frame_ok = false
-	var ctx := _view.ctx
+	var st := _view.stage
+	var ctx := st.hud
+	st.opening = _opening
+	st.begin()
 	ctx.begin_frame()
-	ctx.fill_style = Color.BLACK
-	ctx.fill_rect(0, 0, World.CW, World.CH)
-	_scene(ctx, _state, now)
+	_scene(st, _state, now)
 	if _name == "extraction":
 		_speak_script(_state.get("script", []), now)
 	elif _name == "transmission":
 		_speak_transmission(now)
-	if _name == "evac":
-		_evac_skip(ctx)
+	if _opening:
+		CineTitles.black(ctx, 1.0)
+	elif now - _open_at < OPEN_FADE:
+		CineTitles.black(ctx, 1.0 - (now - _open_at) / OPEN_FADE)
+	if _opening or now - _open_at < OPEN_FADE:
+		CineTitles.skip_button(ctx, {})
+	st.end(now)
 	ctx.end_frame()
 	last_frame_ok = true
 	var q: Array = _state.get("soundQ", [])
@@ -206,78 +216,117 @@ func _render() -> void:
 	_dev_render_ms = lerpf(_dev_render_ms, (Time.get_ticks_usec() - u0) / 1000.0, 0.2)
 
 
-func _scene(ctx: Canvas2D, state: Dictionary, now: float) -> void:
+func _scene(st: CineStage, state: Dictionary, now: float) -> void:
 	match _name:
-		"intro": CineIntro.d_intro_scene(ctx, state, now)
-		"defeat": CineDefeat.d_defeat_scene(ctx, state, now)
-		"evac": CineEvac.d_evac_scene(ctx, state, now)
-		"extraction": CineExtraction.d_extraction_scene(ctx, state, now)
-		"transmission": CineTransmission.d_transmission_scene(ctx, state, now)
+		"intro": CineIntro.draw(st, state, now)
+		"defeat": CineDefeat.draw(st, state, now)
+		"evac": CineEvac.draw(st, state, now)
+		"extraction": CineExtraction.draw(st, state, now)
+		"transmission": CineTransmission.draw(st, state, now)
 
 
-# ── Rehearsal ──────────────────────────────────────────────────────
+# ── Painting ahead ─────────────────────────────────────────────────
 #
-# A new shot brings characters and backdrops nobody has painted yet;
+# A new shot brings characters and scenery nobody has painted yet;
 # painting them all in its first frame held the picture for seconds. So
-# the scene is played ahead on a dry canvas (its own copy of the state,
-# no sound, nothing drawn), which lists what the coming seconds need,
-# and that is painted a few milliseconds per frame.
+# the scene is played ahead on a dry stage (its own copy of the state, no
+# sound, nothing drawn), which lists what the coming seconds need, and
+# that is painted a few milliseconds per frame. The first shot has nobody
+# ahead of it: it is painted the same way behind a black screen, which
+# lifts when it is complete.
 
-## How far ahead (ms), the step between the moments looked at, and the
-## time per frame to spend on it.
+## How far ahead (ms) and the step between the moments looked at.
 const LOOK_AHEAD := 6000.0
 const LOOK_STEP := 90.0
+## Time per frame to spend on it: this much, or a share of a slow frame.
 const LOOK_BUDGET_MS := 7.0
+const LOOK_SHARE := 0.2
+const OPEN_BUDGET_MS := 60.0
+## The black of the opening lasts at most this long, then lifts in FADE.
+const OPEN_MAX := 1500.0
+const OPEN_FADE := 500.0
 
 ## True while the scene code runs for a later moment: it must not speak.
 var rehearsing: bool = false
 var _ahead: Dictionary = {}
-var _ahead_ctx: Canvas2D
+var _ahead_stage: CineStage
 var _ahead_t: float = 0.0
 var _sprite_jobs: Array[Callable] = []
+var _opening: bool = false
+var _open_at: float = 0.0
+var _frame_ms: float = 16.0
 
 
 func _start_ahead() -> void:
 	_drop_ahead()
 	_ahead = _state.duplicate(true)
 	_ahead_t = 0.0
+	_opening = not manual_clock
+	_open_at = _start_ms - (OPEN_FADE if manual_clock else 0.0)
 
 
 func _drop_ahead() -> void:
 	_ahead = {}
+	_opening = false
 	_sprite_jobs.clear()
 	Canvas2D.drop_jobs()
 	SpriteCache.forget_asked()
+	if _ahead_stage != null:
+		_ahead_stage.forget_asked()
+	if _view != null and _view.stage != null:
+		_view.stage.forget_asked()
 
 
+## Called while the hidden item draws: the scene's layers draw on it when
+## they are rehearsed.
 func _look_ahead() -> void:
 	if _ahead.is_empty():
 		return
+	if _ahead_stage == null:
+		_ahead_stage = CineStage.new()
+		_ahead_stage.hud = Canvas2D.new()
+		_ahead_stage.hud.dry = true
+		_ahead_stage.hud._owner_groups = false
 	var t0 := Time.get_ticks_usec()
 	var at := elapsed()
+	var budget := OPEN_BUDGET_MS if _opening else clampf(_frame_ms * LOOK_SHARE, LOOK_BUDGET_MS, 40.0)
 	if _ahead_t < at:
 		_ahead_t = at + LOOK_STEP
-	while (Time.get_ticks_usec() - t0) / 1000.0 < LOOK_BUDGET_MS:
-		if not Canvas2D.jobs.is_empty():
-			(Canvas2D.jobs.pop_front() as Callable).call()
-		elif not _sprite_jobs.is_empty():
-			(_sprite_jobs.pop_front() as Callable).call()
+	var lists: Array = [_view.stage.jobs, _ahead_stage.jobs, Canvas2D.jobs, _sprite_jobs]
+	while (Time.get_ticks_usec() - t0) / 1000.0 < budget:
+		var job := Callable()
+		for l: Array in lists:
+			if not l.is_empty():
+				job = l.pop_front()
+				break
+		if job.is_valid():
+			job.call()
+		elif _opening:
+			# Everything the picture asked for so far is there.
+			if at > 60.0:
+				_lift()
+			return
 		elif _ahead_t < minf(at + LOOK_AHEAD, duration()):
 			_rehearse(_ahead_t)
 			_ahead_t += LOOK_STEP
 		else:
 			return
+	if _opening and at > OPEN_MAX:
+		_lift()
+
+
+func _lift() -> void:
+	_opening = false
+	_open_at = _now_ms()
 
 
 func _rehearse(at_ms: float) -> void:
-	if _ahead_ctx == null:
-		_ahead_ctx = Canvas2D.new()
-		_ahead_ctx.dry = true
-		_ahead_ctx._owner_groups = false
 	rehearsing = true
+	_ahead_stage.hud.begin_frame()
+	_ahead_stage.begin()
+	_scene(_ahead_stage, _ahead, _start_ms + at_ms)
 	SpriteCache.later = _sprite_jobs
-	_ahead_ctx.begin_frame()
-	_scene(_ahead_ctx, _ahead, _start_ms + at_ms)
+	_ahead_stage.run_dry(_view.ahead)
 	SpriteCache.later = null
 	rehearsing = false
 	(_ahead.get("soundQ", []) as Array).clear()
@@ -303,22 +352,6 @@ func _speak_script(script: Array, now: float) -> void:
 		Audio.speak(l["text"], {}, {pitch = l["pitch"], speaker = l["speaker"]})
 		i += 1
 	_state["lineIdx"] = i
-
-
-## The evac's SKIP (an HTML button under the canvas in React).
-func _evac_skip(ctx: Canvas2D) -> void:
-	var b := Rect2(World.CW - 96.0, World.CH - 30.0, 80.0, 22.0)
-	_state["_skipBtn"] = {x = b.position.x, y = b.position.y, w = b.size.x, h = b.size.y}
-	ctx.fill_style = Canvas2D.rgba(0, 0, 0, 0.5)
-	ctx.fill_rect(b.position.x, b.position.y, b.size.x, b.size.y)
-	ctx.stroke_style = C.uib
-	ctx.line_width = 1.0
-	ctx.stroke_rect(b.position.x, b.position.y, b.size.x, b.size.y)
-	ctx.fill_style = C.acc
-	ctx.font = "bold 11px monospace"
-	ctx.text_align = "center"
-	ctx.fill_text(I18n.t("SKIP →"), b.position.x + 40.0, b.position.y + 15.0)
-	ctx.text_align = "left"
 
 
 var _hidden_scene: CanvasItem
@@ -395,11 +428,15 @@ func _done_later(cine_name: String, cb: Callable, result: Dictionary) -> void:
 	finished.emit.call_deferred(cine_name)
 
 
-## The full-screen control the cinematic draws on and takes input from.
+## The full-screen control the cinematic draws on and takes input from:
+## the world, the light pass over it, the lettering.
 class CineView:
 	extends Control
 	var cine: Node
-	var ctx: Canvas2D
+	var stage: CineStage
+	## Never seen: what the rehearsal draws on (see _look_ahead).
+	var ahead: Node2D
+	var _hud: Control
 
 	func _init() -> void:
 		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -407,15 +444,44 @@ class CineView:
 		focus_mode = FOCUS_ALL
 
 	func begin() -> void:
-		if ctx == null:
-			ctx = Canvas2D.new(get_canvas_item())
+		if stage == null:
+			_build()
+		Gfx.settle()
+		stage.clear()
 		show()
 		grab_focus()
 
+	func _build() -> void:
+		var black := ColorRect.new()
+		black.color = Color.BLACK
+		_fill(black)
+		var world := Node2D.new()
+		add_child(world)
+		var post := ColorRect.new()
+		_fill(post)
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://render/postfx.gdshader")
+		post.material = mat
+		_hud = Control.new()
+		_fill(_hud)
+		ahead = Node2D.new()
+		add_child(ahead)
+		ahead.draw.connect(func() -> void:
+			cine.call("_look_ahead")
+			RenderingServer.canvas_item_clear(ahead.get_canvas_item()))
+		stage = CineStage.new(world, post)
+		stage.hud = Canvas2D.new(_hud.get_canvas_item())
+
+	func _fill(c: Control) -> void:
+		c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(c)
+
 	func end() -> void:
-		if ctx != null:
-			ctx.begin_frame()
-			ctx.end_frame()
+		if stage != null:
+			stage.hud.begin_frame()
+			stage.hud.end_frame()
+			stage.clear()
 		hide()
 
 	func _gui_input(e: InputEvent) -> void:

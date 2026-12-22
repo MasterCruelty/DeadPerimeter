@@ -56,6 +56,9 @@ var font: String = "10px monospace":
 		font = v
 		_parse_font(v)
 
+## Extra space between letters, in user units (measure_text and fill_text).
+var letter_spacing: float = 0.0
+
 ## Feathered fill edges (see _submit): on everything drawn into a
 ## retained group, and on curved shapes drawn every frame when the
 ## screen has under 1.75 pixels per logical pixel (above that the
@@ -880,7 +883,23 @@ func measure_text(text: String) -> float:
 		else:
 			# Measured at a large size for sub-pixel precision.
 			w += f.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * _font_px / 64.0
-	return w
+	return w + letter_spacing * maxi(0, text.length() - 1)
+
+
+## The font with its letters `px` pixels further apart.
+static var _spaced: Dictionary[int, FontVariation] = {}
+
+
+static func _spaced_font(bold: bool, px: int) -> Font:
+	if px == 0:
+		return _font(bold)
+	var key := px * 2 + int(bold)
+	var fv: FontVariation = _spaced.get(key)
+	if fv == null:
+		fv = (_font(bold) as FontVariation).duplicate()
+		fv.spacing_glyph = px
+		_spaced[key] = fv
+	return fv
 
 
 func fill_text(text: String, x: float, y: float) -> void:
@@ -901,6 +920,7 @@ func fill_text(text: String, x: float, y: float) -> void:
 	var k := _scale_of(_ctm) * SpriteCache.screen_scale()
 	var fs := maxi(1, roundi(_font_px * k))
 	var kk := float(fs) / _font_px    # actual texels per user unit
+	f = _spaced_font(_font_bold, roundi(letter_spacing * kk))
 	if text_baseline == "middle":
 		y += (f.get_ascent(fs) - f.get_descent(fs)) * 0.5 / kk
 	elif text_baseline == "top":
@@ -929,7 +949,7 @@ func fill_text(text: String, x: float, y: float) -> void:
 				sc.a *= global_alpha * 0.45 / steps
 				f.draw_string_outline(rid, pos, s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(rad * 2.0), sc)
 		f.draw_string(rid, pos, s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-		cx += f.get_string_size(s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * _font_px / 64.0
+		cx += _font(_font_bold).get_string_size(s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * _font_px / 64.0 + letter_spacing * s_txt.length()
 	RenderingServer.canvas_item_add_set_transform(rid, Transform2D.IDENTITY)
 
 

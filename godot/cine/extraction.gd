@@ -472,3 +472,7 @@ static func d_extraction_scene(ctx: Canvas2D, e: Dictionary, now: float) -> void
 	ctx.text_align = "left"
 	ctx.restore()
 
+
+
+static func draw(st: CineStage, state: Dictionary, now: float) -> void:
+	d_extraction_scene(st.hud, state, now)

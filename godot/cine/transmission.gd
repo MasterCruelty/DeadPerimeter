@@ -280,3 +280,7 @@ static func d_transmission_scene(ctx: Canvas2D, t: Dictionary, now: float) -> vo
 	ctx.fill_text(I18n.t("[SPACE / TAP] to skip"), CW / 2.0, CH - 12.0)
 	ctx.text_align = "left"
 
+
+
+static func draw(st: CineStage, state: Dictionary, now: float) -> void:
+	d_transmission_scene(st.hud, state, now)

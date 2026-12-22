@@ -73,6 +73,8 @@ static func has(key: String) -> bool:
 ## moves a little coarser for a moment instead of stalling the game.
 ## prefix + frame number = the cache key.
 static func ready_frame(prefix: String, f: int, n: int) -> int:
+	if closeup > 0.0 or later is Array:
+		return f
 	if _frames.has(prefix + str(f)):
 		return f
 	var tick := Engine.get_process_frames()
@@ -88,6 +90,12 @@ static func ready_frame(prefix: String, f: int, n: int) -> int:
 
 static var _paint_tick: int = -1
 
+## A cinematic shows figures several times their usual size: while this
+## is set (the scale they are drawn at), frames are painted at least that
+## fine, under keys of their own.
+static var closeup: float = 0.0
+const MAX_CLOSEUP_K := 9.0
+
 
 ## Returns the frame for `key`, drawing it with `draw` the first time.
 ## box: Rect2(-ox, -oy, w, h), the area the painter draws in, around the
@@ -96,6 +104,10 @@ static var _paint_tick: int = -1
 ## `box`, which saves memory and fill) and gets a normal map unless the
 ## graphics level is low.
 static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit: bool = false) -> Frame:
+	var near := closeup > res
+	if near:
+		key += "^%.1f" % closeup
+		res = closeup
 	var f: Frame = _frames.get(key)
 	if f != null:
 		_frames.erase(key)   # LRU touch: move to the back
@@ -106,9 +118,15 @@ static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit
 			_asked[key] = true
 			(later as Array).append(func() -> void:
 				_asked.erase(key)
-				frame(key, box, draw, res, lit))
+				if not _frames.has(key):
+					_paint(key, box, draw, res, lit, near))
 		return _blank()
-	var k := minf(res * _screen, MAX_K)
+	return _paint(key, box, draw, res, lit, near)
+
+
+static func _paint(key: String, box: Rect2, draw: Callable, res: float, lit: bool, near: bool) -> Frame:
+	var f: Frame
+	var k := minf(res * _screen, MAX_CLOSEUP_K if near else MAX_K)
 	if lit:
 		f = _lit_frame(box, draw, k)
 		_store(key, f)

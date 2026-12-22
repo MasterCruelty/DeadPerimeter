@@ -458,3 +458,7 @@ static func d_evac_scene(ctx: Canvas2D, evac: Dictionary, now: float) -> void:
 	CineRadio.d_radio_subtitle(ctx, evac, now)
 	ctx.restore()
 
+
+
+static func draw(st: CineStage, state: Dictionary, now: float) -> void:
+	d_evac_scene(st.hud, state, now)
