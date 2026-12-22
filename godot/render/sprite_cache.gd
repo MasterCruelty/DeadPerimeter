@@ -25,10 +25,16 @@ class Frame:
 	var ox: float
 	var oy: float
 	var k: float
+	## Has a normal map (tex is a CanvasTexture): the light pass shapes it.
+	var lit: bool = false
 
 	func rect() -> Rect2:
 		return Rect2(-ox, -oy, w, h)
 
+
+## Normal maps are kept at this fraction of the colour resolution: light
+## changes slowly over a body, and it costs an eighth of the colour.
+const NORMAL_K := 0.5
 
 static var _frames: Dictionary[String, Frame] = {}
 static var _screen: float = 1.0
@@ -59,14 +65,21 @@ static func count() -> int:
 
 ## Returns the frame for `key`, drawing it with `draw` the first time.
 ## box: Rect2(-ox, -oy, w, h), the area the painter draws in, around the
-## actor's origin.
-static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5) -> Frame:
+## actor's origin. `lit`: for actors and props standing in the light. The
+## frame is trimmed to what was painted (its rect() is then smaller than
+## `box`, which saves memory and fill) and gets a normal map unless the
+## graphics level is low.
+static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit: bool = false) -> Frame:
 	var f: Frame = _frames.get(key)
 	if f != null:
 		_frames.erase(key)   # LRU touch: move to the back
 		_frames[key] = f
 		return f
 	var k := minf(res * _screen, MAX_K)
+	if lit:
+		f = _lit_frame(box, draw, k)
+		_store(key, f)
+		return f
 	var img := render(box, draw, k)
 	f = Frame.new()
 	f.tex = ImageTexture.create_from_image(img)
@@ -75,11 +88,61 @@ static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5) -> 
 	f.ox = -box.position.x
 	f.oy = -box.position.y
 	f.k = k
+	_store(key, f)
+	return f
+
+
+static func _store(key: String, f: Frame) -> void:
 	_frames[key] = f
 	drawn += 1
 	if _frames.size() > MAX_FRAMES:
 		_frames.erase(_frames.keys()[0])
+
+
+static func _lit_frame(box: Rect2, draw: Callable, k: float) -> Frame:
+	var normals := Gfx.normal_maps()
+	var c := VecCanvas.new()
+	c.relief_on = normals
+	c.set_transform(k, 0.0, 0.0, k, -box.position.x * k, -box.position.y * k)
+	draw.call(c)
+	var size := Vector2i(ceili(box.size.x * k), ceili(box.size.y * k))
+	var img := c.rasterize(size.x, size.y)
+	# Trim to the painted area, on whole texels of the normal map.
+	var step := roundi(1.0 / NORMAL_K)
+	var used := img.get_used_rect()
+	if used.size.x <= 0 or used.size.y <= 0:
+		used = Rect2i(0, 0, step, step)
+	var a := Vector2i(used.position.x / step * step, used.position.y / step * step)
+	var b := used.end
+	b = Vector2i(ceili(float(b.x) / step) * step, ceili(float(b.y) / step) * step)
+	var r := Rect2i(a, b - a)
+	var f := Frame.new()
+	f.w = r.size.x / k
+	f.h = r.size.y / k
+	f.ox = -(box.position.x + a.x / k)
+	f.oy = -(box.position.y + a.y / k)
+	f.k = k
+	var col := ImageTexture.create_from_image(img.get_region(r))
+	f.tex = col
+	var nm := c.normal_map(size.x, size.y, k, NORMAL_K) if normals else null
+	if nm != null:
+		var ct := CanvasTexture.new()
+		ct.diffuse_texture = col
+		ct.normal_texture = ImageTexture.create_from_image(nm.get_region(Rect2i(a / step, r.size / step)))
+		f.tex = ct
+		f.lit = true
 	return f
+
+
+## Texture memory of the cached frames, in bytes (perf checks): RGBA8
+## colour plus the RG8 normal map.
+static func memory() -> int:
+	var sum := 0
+	for key: String in _frames:
+		var f := _frames[key]
+		var px := roundi(f.w * f.k) * roundi(f.h * f.k)
+		sum += px * 4 + (int(px * NORMAL_K * NORMAL_K) * 2 if f.lit else 0)
+	return sum
 
 
 ## Draws the painter into an image at k texels per logical unit.

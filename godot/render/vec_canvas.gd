@@ -29,11 +29,22 @@ class Grad:
 		return self
 
 
-## The pass this canvas records (see Paint): colour, or surface normals
-## for the lighting layer (later stage), and whether the sprite will be
-## drawn mirrored.
+## Kept for painters that test it: true only on a canvas that records no
+## colour. Surface normals come from the relief (below), not from a
+## second run of the painter.
 var normal: bool = false
 var flip: bool = false
+
+## Relief: while `relief_on`, the shaded primitives of Paint also record
+## a height map of the actor (white = towards the viewer, REL_UNITS
+## logical units deep), from which SpriteCache derives the normal map of
+## the light pass. `z` is the height the part being painted starts at,
+## in logical units: a painter raises it for parts lying over others.
+const REL_UNITS := 20.0
+var relief_on: bool = false
+var z: float = 0.0
+var _rel: PackedStringArray = PackedStringArray()
+var _rdefs: PackedStringArray = PackedStringArray()
 
 var fill_style: Variant = Color.BLACK
 var stroke_style: Variant = Color.BLACK
@@ -202,6 +213,63 @@ func stroke() -> void:
 	if _path.is_empty():
 		return
 	_body.append('<path d="%s" fill="none" %s/>' % ["".join(_path), _stroke_attrs()])
+
+
+## Records the current path in the relief as a volume `r` units deep:
+## round across the line a -> b (a limb), or a dome of radius `rad`
+## around a when b == a.
+func relief_volume(a: Vector2, b: Vector2, r: float, rad: float = 0.0) -> void:
+	if not relief_on or _path.is_empty():
+		return
+	var g := linear_gradient(a.x, a.y, b.x, b.y) if a != b else radial_gradient(a.x, a.y, 0.0, a.x, a.y, rad)
+	if a != b:
+		for i in 7:
+			var t := i / 6.0
+			g.add_stop(t, _height(r * sqrt(maxf(0.0, 1.0 - pow(2.0 * t - 1.0, 2.0)))))
+	else:
+		for i in 5:
+			var t := i / 4.0
+			g.add_stop(t, _height(r * sqrt(maxf(0.0, 1.0 - t * t))))
+	_relief_fill(g)
+
+
+## Records the current path in the relief as a flat step `h` units above
+## `z` (plates, straps, buckles).
+func relief_flat(h: float) -> void:
+	if relief_on and not _path.is_empty():
+		_relief_fill(_height(h))
+
+
+func _height(h: float) -> Color:
+	var v := clampf((z + h) / REL_UNITS, 0.0, 1.0)
+	return Color(v, v, v)
+
+
+func _relief_fill(style: Variant) -> void:
+	var keep := _defs
+	_defs = _rdefs
+	var alpha := global_alpha
+	global_alpha = 1.0
+	var paint := _paint("fill", style)
+	global_alpha = alpha
+	_rdefs = _defs
+	_defs = keep
+	_rel.append('<path d="%s" %s/>' % ["".join(_path), paint])
+
+
+## The relief at `scale` of the canvas resolution, as a normal map (red,
+## green: x right, y up), or null when nothing was recorded.
+func normal_map(width: int, height: int, k: float, scale_: float) -> Image:
+	if _rel.is_empty():
+		return null
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"><defs>%s</defs>%s</svg>' % [
+		width, height, width, height, "".join(_rdefs), "".join(_rel)]
+	var img := Image.new()
+	if img.load_svg_from_string(svg, scale_) != OK:
+		return null
+	img.bump_map_to_normal_map(REL_UNITS * k * scale_)
+	img.convert(Image.FORMAT_RG8)
+	return img
 
 
 ## Intersects the clip region with the current path until restore().

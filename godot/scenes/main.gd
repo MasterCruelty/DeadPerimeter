@@ -10,6 +10,10 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	get_tree().root.size_changed.connect(_update_scale)
 	_update_scale()
+	Gfx.choose(Settings.graphics)
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "graphics":
+			Gfx.choose(Settings.graphics))
 	# Web smoke test: open an end screen straight away (window.dpTest.screen).
 	var test_screen: Variant = WebHooks.test_option("screen")
 	if test_screen is String and ["briefing", "victory", "gameover"].has(test_screen):

@@ -102,8 +102,50 @@ static func zoom_lights(scene: Dictionary, z: float) -> Dictionary:
 	return scene
 
 
-## Hands a scene to the post-processing material.
+## The light map is drawn at a quarter of the view's resolution.
+const MAP_SIZE := Vector2i(226, 133)
+const SCREEN_SHADER := "res://render/postfx.gdshader"
+const LITE_SHADER := "res://render/postfx_lite.gdshader"
+## The moon of the siege backdrop, in view units: it stands behind the
+## street, so it rims the figures and throws their shadows at the viewer.
+const MOON_POS := Vector2(504.0, 112.0)
+
+static var _map: SubViewport
+static var _map_mat: ShaderMaterial
+## The strongest lights of the last scene, [x, y, r, intensity, colour] in
+## view units: what shapes the actors and casts their shadows.
+static var strong: Array = []
+
+
+static func _light_map() -> SubViewport:
+	if _map != null and is_instance_valid(_map):
+		return _map
+	_map = SubViewport.new()
+	_map.name = "LightMap"
+	_map.size = MAP_SIZE
+	_map.disable_3d = true
+	_map.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var r := ColorRect.new()
+	r.size = Vector2(MAP_SIZE)
+	_map_mat = ShaderMaterial.new()
+	_map_mat.shader = load("res://render/lightmap.gdshader")
+	r.material = _map_mat
+	_map.add_child(r)
+	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
+	return _map
+
+
+## Hands a scene to the screen pass material `mat` (its shader follows the
+## graphics level), the light map and the actors' material. Call it every
+## frame a world view shows, also with the pass off (mat = null): on the
+## low level the lights still brighten the actors.
 static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
+	var amb: Vector3 = (scene["tint"] as Vector3) * float(scene["ambient"])
+	_apply_actors(scene, amb)
+	if mat == null or not Gfx.screen_pass():
+		return
+	var vp := _light_map()
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var L := PackedVector4Array()
 	var LC := PackedVector3Array()
 	L.resize(MAX_LIGHTS)
@@ -127,15 +169,19 @@ static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
 		K[i] = Vector4(c[0], c[1], c[2], c[3])
 		KP[i] = Vector2(c[4], c[5])
 		KC[i] = c[6]
-	mat.set_shader_parameter("lights", L)
-	mat.set_shader_parameter("light_cols", LC)
-	mat.set_shader_parameter("n_lights", nl)
-	mat.set_shader_parameter("cones", K)
-	mat.set_shader_parameter("cone_cols", KC)
-	mat.set_shader_parameter("cone_ri", KP)
-	mat.set_shader_parameter("n_cones", nc)
-	mat.set_shader_parameter("ambient", scene["ambient"])
-	mat.set_shader_parameter("tint", scene["tint"])
+	_map_mat.set_shader_parameter("amb", amb)
+	_map_mat.set_shader_parameter("lights", L)
+	_map_mat.set_shader_parameter("light_cols", LC)
+	_map_mat.set_shader_parameter("n_lights", nl)
+	_map_mat.set_shader_parameter("cones", K)
+	_map_mat.set_shader_parameter("cone_cols", KC)
+	_map_mat.set_shader_parameter("cone_ri", KP)
+	_map_mat.set_shader_parameter("n_cones", nc)
+	var shader: Shader = load(SCREEN_SHADER if Gfx.level == Gfx.HIGH else LITE_SHADER)
+	if mat.shader != shader:
+		mat.shader = shader
+	mat.set_shader_parameter("light_tex", vp.get_texture())
+	mat.set_shader_parameter("amb", amb)
 	mat.set_shader_parameter("bloom", scene["bloom"])
 	mat.set_shader_parameter("threshold", scene["threshold"])
 	mat.set_shader_parameter("scatter_k", scene["scatter"])
@@ -144,3 +190,52 @@ static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
 	mat.set_shader_parameter("sat", scene["sat"])
 	mat.set_shader_parameter("flash", scene["flash"])
 	mat.set_shader_parameter("time", now / 1000.0)
+
+
+static func _apply_actors(scene: Dictionary, amb: Vector3) -> void:
+	strong = (scene["lights"] as Array).duplicate()
+	strong.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) * float(a[3]) > float(b[2]) * float(b[3]))
+	if strong.size() > Gfx.actor_lights():
+		strong.resize(maxi(4, Gfx.actor_lights()))
+	var mat := LivePaint.shader_material()
+	var n := mini(strong.size(), Gfx.actor_lights())
+	var L := PackedVector4Array()
+	var LC := PackedVector3Array()
+	L.resize(8)
+	LC.resize(8)
+	for i in n:
+		var l: Array = strong[i]
+		L[i] = Vector4(l[0], l[1], l[2], l[3])
+		LC[i] = l[4]
+	mat.set_shader_parameter("n_lights", n)
+	mat.set_shader_parameter("lights", L)
+	mat.set_shader_parameter("light_cols", LC)
+	mat.set_shader_parameter("amb", amb)
+	mat.set_shader_parameter("shape", 1.0 if Gfx.normal_maps() else 0.0)
+	mat.set_shader_parameter("cap", 0.62 if Gfx.screen_pass() else 1.0)
+	mat.set_shader_parameter("rim_col", scene.get("rim", RIM))
+
+
+const RIM := Vector3(0.30, 0.40, 0.58)
+
+
+## The light an object standing at `p` (view units) throws its shadow
+## from: {dir = -1..1 (which way the shadow falls), k = 0..1}, or k = 0
+## when no strong light is near.
+static func caster_at(p: Vector2) -> Dictionary:
+	var best := 0.0
+	var dir := 0.0
+	for l: Array in strong:
+		if float(l[3]) < 0.5:
+			continue
+		var dx := p.x - float(l[0])
+		if absf(dx) < 14.0:
+			continue
+		var a := 1.0 - Vector2(dx, p.y - 30.0 - float(l[1])).length() / float(l[2])
+		if a <= 0.0:
+			continue
+		a = a * float(l[3])
+		if a > best:
+			best = a
+			dir = clampf(dx / 70.0, -1.0, 1.0)
+	return {dir = dir, k = minf(1.0, best)}

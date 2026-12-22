@@ -3,13 +3,20 @@ class_name Paint
 ## primitives the rigs build characters from. Coordinates are actor-local:
 ## origin at the feet, +x = facing direction, y down.
 ##
-## A painter draws into a VecCanvas `T`. T.normal selects the surface
-## normal pass for the lighting layer; that pass is not ported yet, so
-## painters only record colour for now (the flag is kept so the port of
-## the lighting stage slots in without touching the rigs).
+## A painter draws into a VecCanvas `T`. The shaded primitives also record
+## the volume they stand for (VecCanvas relief), from which SpriteCache
+## makes the normal map of the light pass. The painted shading is soft
+## and matt: strong light and shade come from the lights of the scene.
+##
+## A figure reads as one body at play size when only its outer contour is
+## dark. So parts that belong together are drawn with tube() / group():
+## one outline around all of them, then the fills; lines inside a figure
+## use INNER, thinner and half transparent.
 
 const OUTLINE := Color(8.0 / 255.0, 8.0 / 255.0, 6.0 / 255.0, 0.92)
-const OUT_W := 1.0
+const OUT_W := 0.85
+const INNER := Color(8.0 / 255.0, 8.0 / 255.0, 6.0 / 255.0, 0.55)
+const INNER_W := 0.55
 
 
 ## Colour from Canvas rgba() numbers: Paint.rgba(0, 0, 0, 0.55).
@@ -56,14 +63,100 @@ static func limb(T: VecCanvas, x1: float, y1: float, r1: float, x2: float, y2: f
 	var w := maxf(r1, r2)
 	if T.normal:
 		return
+	T.relief_volume(Vector2(cx - px * w, cy - py * w), Vector2(cx + px * w, cy + py * w), w)
 	if outline:
 		T.stroke_style = OUTLINE
 		T.line_width = OUT_W * 2.0
 		T.line_join = "round"
 		T.stroke()
 	T.fill_style = T.linear_gradient(cx - px * w, cy - py * w, cx + px * w, cy + py * w) \
-		.add_stop(0.0, shade(col, 0.28)).add_stop(0.32, col) \
-		.add_stop(0.78, shade(col, -0.35)).add_stop(1.0, shade(col, -0.55))
+		.add_stop(0.0, shade(col, 0.16)).add_stop(0.3, shade(col, 0.04)) \
+		.add_stop(0.6, shade(col, -0.10)).add_stop(1.0, shade(col, -0.42))
+	T.fill()
+
+
+## A chain of joints Vector3(x, y, r) as one form: a single outline
+## around the whole chain, then the shaded segments. open_start leaves
+## the first end without outline (a forearm growing out of an upper arm).
+static func tube(T: VecCanvas, js: Array[Vector3], col: Color, open_start: bool = false, out_w: float = OUT_W) -> void:
+	if T.normal:
+		return
+	contour(T, js, open_start, out_w)
+	for i in js.size() - 1:
+		limb(T, js[i].x, js[i].y, js[i].z, js[i + 1].x, js[i + 1].y, js[i + 1].z, col, false)
+
+
+## The outline of a chain of joints (tube), without the fills.
+static func contour(T: VecCanvas, js: Array[Vector3], open_start: bool = false, out_w: float = OUT_W) -> void:
+	T.stroke_style = OUTLINE
+	T.line_width = out_w * 2.0
+	T.line_join = "round"
+	T.line_cap = "butt"
+	for i in js.size() - 1:
+		var a := js[i]
+		var b := js[i + 1]
+		var ang := atan2(b.y - a.y, b.x - a.x)
+		T.begin_path()
+		T.arc(b.x, b.y, b.z, ang - PI / 2.0, ang + PI / 2.0)
+		if open_start and i == 0:
+			var n := Vector2(-sin(ang), cos(ang))
+			var a2 := Vector2(a.x, a.y).lerp(Vector2(b.x, b.y), 0.25)
+			T.line_to(a2.x + n.x * a.z, a2.y + n.y * a.z)
+			T.move_to(b.x - n.x * b.z, b.y - n.y * b.z)
+			T.line_to(a2.x - n.x * a.z, a2.y - n.y * a.z)
+		else:
+			T.arc(a.x, a.y, a.z, ang + PI / 2.0, ang + PI * 1.5)
+			T.close_path()
+		T.stroke()
+
+
+## Cloth folds across a limb around the point p: short curved creases,
+## each with a lit lip. dir = along the limb, r = its half width.
+static func folds(T: VecCanvas, p: Vector2, dir: Vector2, r: float, col: Color, n: int = 3, gap: float = 1.7) -> void:
+	if T.normal:
+		return
+	var u := dir.normalized()
+	var v := Vector2(-u.y, u.x)
+	T.line_cap = "round"
+	for i in n:
+		var c := p + u * (i - (n - 1) / 2.0) * gap
+		var a := c - v * r * (0.75 - 0.25 * (i % 2))
+		var b := c + v * r * (0.35 + 0.3 * (i % 2))
+		var m := c + u * (0.9 if i % 2 else -0.8)
+		T.stroke_style = Color(shade(col, -0.5), 0.42)
+		T.line_width = 0.55
+		T.begin_path()
+		T.move_to(a.x, a.y)
+		T.quad_to(m.x, m.y, b.x, b.y)
+		T.stroke()
+		T.stroke_style = Color(shade(col, 0.3), 0.18)
+		T.line_width = 0.4
+		var o := u * 0.6
+		T.begin_path()
+		T.move_to(a.x + o.x, a.y + o.y)
+		T.quad_to(m.x + o.x, m.y + o.y, b.x + o.x, b.y + o.y)
+		T.stroke()
+
+
+## A flat piece of kit lying on the body (plate, pouch, strap): thin
+## inner line, a lit top edge, a small step in the relief.
+static func plate(T: VecCanvas, pts: Array, col: Color, h: float = 1.0, line_w: float = INNER_W) -> void:
+	if T.normal:
+		return
+	path(T, pts)
+	T.relief_flat(h)
+	T.stroke_style = Color(OUTLINE, 0.8)
+	T.line_width = line_w * 2.0
+	T.line_join = "round"
+	T.stroke()
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for p: Variant in pts:
+		var e: Vector2 = Vector2((p as Vector4).z, (p as Vector4).w) if p is Vector4 else p
+		lo = lo.min(e)
+		hi = hi.max(e)
+	T.fill_style = T.linear_gradient(hi.x, lo.y, lo.x, hi.y) \
+		.add_stop(0.0, shade(col, 0.16)).add_stop(0.35, col).add_stop(1.0, shade(col, -0.34))
 	T.fill()
 
 
@@ -106,6 +199,10 @@ static func path(T: VecCanvas, pts: Array) -> void:
 static func _fill_shape(T: VecCanvas, cx: float, cy: float, r: float, col: Color, flat: bool, outline: bool) -> void:
 	if T.normal:
 		return
+	if flat:
+		T.relief_flat(1.0)
+	else:
+		T.relief_volume(Vector2(cx, cy), Vector2(cx, cy), r * 0.8, r * 1.25)
 	if outline:
 		T.stroke_style = OUTLINE
 		T.line_width = OUT_W * 2.0
@@ -119,7 +216,7 @@ static func _fill_shape(T: VecCanvas, cx: float, cy: float, r: float, col: Color
 	var lx := cx + r * 0.25
 	var ly := cy - r * 0.45
 	T.fill_style = T.radial_gradient(lx, ly, r * 0.1, cx, cy, r * 1.25) \
-		.add_stop(0.0, shade(col, 0.22)).add_stop(0.45, col).add_stop(1.0, shade(col, -0.5))
+		.add_stop(0.0, shade(col, 0.16)).add_stop(0.45, col).add_stop(1.0, shade(col, -0.42))
 	T.fill()
 
 

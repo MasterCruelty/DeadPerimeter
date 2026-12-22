@@ -66,8 +66,12 @@ func _ready() -> void:
 	mat.shader = preload("res://render/postfx.gdshader")
 	_post.material = mat
 	add_child(_post)
-	if hd_off or WebHooks.test_option("nofx"):
-		_post.visible = false
+	var want: Variant = WebHooks.test_option("quality")
+	if want is String and want != "":
+		Gfx.choose(want)
+	elif not Gfx.settled:
+		Gfx.choose(Settings.graphics)
+	_post.visible = Gfx.screen_pass() and not WebHooks.test_option("nofx")
 	_hud = HudLayer.new()
 	_hud.screen = self
 	add_child(_hud)
@@ -152,9 +156,8 @@ func _process(delta: float) -> void:
 	_world.queue_redraw()
 	_hud.queue_redraw()
 	var now := view_now()
-	if _post.visible:
-		var scene := Lighting.siege_lights(_light_state(), now)
-		Lighting.apply(_post.material as ShaderMaterial, Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
+	var scene := Lighting.siege_lights(_light_state(), now)
+	Lighting.apply(_post.material as ShaderMaterial if _post.visible else null, Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
 	if _speed_btn != null:
 		var fast := int(gs.get("speed", 1)) > 1
 		_speed_btn.text = "▶▶ 2×" if fast else "▶ 1×"
@@ -171,21 +174,19 @@ func _process(delta: float) -> void:
 	Prewarm.run(maxi(2, 8 - (Time.get_ticks_usec() - t0) / 1000))
 
 
-## The HD light pass is the costly part on weak (software) GPUs: if the
-## frame time stays above ~30 fps for three seconds with it on, it goes
-## off for the rest of the session, as the React build dropped to its
-## classic renderer when WebGL was missing.
-static var hd_off: bool = false
-var _slow_ms: float = 0.0
+## The light pass off for the session (kept for the screens that ask it
+## directly; the level itself is Gfx.level).
+static var hd_off: bool:
+	get:
+		return not Gfx.screen_pass()
+	set(v):
+		if v:
+			Gfx.level = Gfx.LOW
 
 
 func _adapt(dt_ms: float) -> void:
-	if hd_off or not _post.visible:
-		return
-	_slow_ms = _slow_ms + dt_ms if dt_ms > 34.0 else maxf(0.0, _slow_ms - dt_ms)
-	if _slow_ms > 3000.0:
-		hd_off = true
-		_post.visible = false
+	if Gfx.adapt(dt_ms):
+		_post.visible = Gfx.screen_pass()
 
 
 ## The music this screen asks for (main.gd feeds Audio 4 times a
