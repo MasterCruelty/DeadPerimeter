@@ -335,8 +335,8 @@ func _tab(t: Array, narrow: bool) -> Button:
 		b.text = title
 		b.clip_text = true
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		if title.length() > 14:
-			b.size_flags_stretch_ratio = 1.7
+		# Room by the length of the name, so that none is cut.
+		b.size_flags_stretch_ratio = 27.0 + Style.regular().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	b.pressed.connect(jump.bind(str(t[0])))
 	if t[3]:
 		b.draw.connect(func() -> void: b.draw_circle(Vector2(b.size.x - 6, 6), 2.6, CUI.GOLD))
@@ -489,7 +489,10 @@ func _situation() -> void:
 	var mod: Variant = gs.get("nextWaveMod")
 	var intel := Siege.wave_intel(wave, mod)
 	var two := size.x >= 740
-	var line: Container = CUI.hbox(9) if two else CUI.vbox(0)
+	var rep: Variant = gs.get("lastWaveReport")
+	var reported := rep is Dictionary and int(rep["wave"]) == wave - 1
+	# Beside the report; without one, across the page.
+	var line: Container = CUI.hbox(9) if two and reported else CUI.vbox(0)
 	_box.add_child(line)
 	var left := CUI.vbox(0)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -522,8 +525,7 @@ func _situation() -> void:
 
 	var right := CUI.vbox(0)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rep: Variant = gs.get("lastWaveReport")
-	if rep is Dictionary and int(rep["wave"]) == wave - 1:
+	if reported:
 		var rb := CUI.section(right, "clipboard", I18n.t("WAVE {n} REPORT", {n = rep["wave"]}))
 		rb.add_child(CUI.report_card(rep, "", null, true))
 	var food: Variant = gs.get("lastFoodReport")
