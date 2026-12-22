@@ -187,7 +187,7 @@ static func reward_text(r: Variant, tr: bool = true) -> String:
 			var v: Variant = r[k]
 			if not v or k == "xp" or k == "gear":
 				continue
-			parts.append("+%s %s" % [str(v), I18n.t(k) if tr else k])
+			parts.append("+%s %s" % [Sortie.num(v), I18n.t(k) if tr else k])
 		if r.get("gear"):
 			parts.append(I18n.t("a weapon") if tr else "a weapon")
 	return ", ".join(parts)

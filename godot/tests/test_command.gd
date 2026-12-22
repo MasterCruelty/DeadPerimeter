@@ -281,6 +281,13 @@ func test_screen_flow() -> void:
 		e.dest_idx = 0
 		check(e.can_launch(), "can launch")
 		e.launch()
+		# The sortie plays on its own screen; bring the squad home.
+		var sortie: Variant = main.get("screen")
+		if check(sortie is SortieScreen, "launch → sortie"):
+			var sm: Dictionary = (sortie as SortieScreen).m
+			sm["state"] = "won"
+			sm["endedAt"] = float(sm.get("simNow", 10000.0))
+			(sortie as SortieScreen).finalize()
 		var after: Variant = main.get("screen")
 		check(after is ExpeditionScreen and not (after as ExpeditionScreen).result.is_empty(), "sortie → result panel")
 		eq(int(gs["expeditionsToday"]), int(e.dest()["slots"]), "slots spent")
@@ -321,12 +328,22 @@ func test_screen_flow() -> void:
 	_press(go, "TryAgain")
 	Cine.skip()
 	check(main.get("screen") is CommandScreen and int(Game.state["wave"]) == 1, "try again → new run")
-	# Wave 30 cleared → briefing → finale stand-in → extraction → victory.
+	# Wave 30 cleared → briefing → finale → extraction → victory.
 	Game.state["phase"] = "vaccine-briefing"
 	main.call("_on_siege_ended", "vaccine-briefing")
 	var br: Variant = main.get("screen")
 	check(br is EndScreen and (br as EndScreen).kind == "briefing", "briefing")
 	_press(br, "MoveOut")
+	# The three acts on the sortie screen, each won with the vial.
+	var fin: Variant = main.get("screen")
+	if check(fin is SortieScreen, "move out → finale"):
+		var fs := fin as SortieScreen
+		for act in 3:
+			fs.m["state"] = "won"
+			fs.m["_vaccineCollected"] = true
+			fs.m["_vaccineCarrierId"] = fs.m["soldier"]["id"]
+			fs.m["endedAt"] = float(fs.m.get("simNow", 10000.0))
+			fs.advance_or_finish()
 	Cine.skip()
 	var vic: Variant = main.get("screen")
 	check(vic is EndScreen and (vic as EndScreen).kind == "victory", "finale → victory")

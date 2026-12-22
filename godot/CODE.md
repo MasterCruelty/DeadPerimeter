@@ -7,7 +7,7 @@ extends this file.
 
 1. Layout · 2. Screen and resolution · 3. Core services · 4. Drawing
 5. Screens · 6. Tests and tools · 7. Web build · 8. Porting rules · 9. Stages
-10. Cinematics · 11. Audio · 12. Siege · 13. Command center
+10. Cinematics · 11. Audio · 12. Siege · 13. Command center · 14. Sortie
 
 ---
 
@@ -217,7 +217,7 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
    HUD, lighting; §12).
 3. ✅ Command center, expedition screen (city map), briefing, victory and
    game-over screens (§13).
-4. City map and sorties (depth band, rooms, floors / stairs, moves).
+4. ✅ City map and sorties (depth band, rooms, floors / stairs, moves; §14).
 5. Survivors, the Compact, quests, radio, cinematics, finale, reports.
 6. ✅ Audio (synthesized at build time into files, with variations;
    radio voices through `DisplayServer.tts_speak`, §10). Then parity,
@@ -583,3 +583,105 @@ as a React save for side-by-side shots). `tools/web-smoke.mjs` now walks
 the command center in both languages, an expedition and its result, and
 the three end screens (`window.dpTest.screen`), and logs the page build
 time.
+
+## 14. Sortie
+
+The side-scrolling missions and the finale acts, ported from
+`update/mission.js` (engine + render), `cityMission.js`, `rooms.js`,
+`depth.js`, `levels.js`, `moves.js`, `missionExtras.js`,
+`objectives.js`, `expedition/missionFinish.js`, `report.js` (sortie and
+campaign parts), `vaccineCampaign.js`, the render modules of the same
+names and the mission parts of DeadPerimeter.jsx.
+
+**Simulation** (`sim/sortie/`, React names kept): `Mission` (mk_mission,
+update_mission and its helpers, resolve_trade), `Depth` (the depth band,
+fork median, cover, `at_depth`), `Levels` (followers and rescued
+civilians on stairs and ladders), `Rooms`, `CityMission` (the seeded
+street, barricades, the van), `Assault` (the Compact garrison and
+armory), `MissionExtras` (conditions, cache / nest / SOS, car alarm),
+`Moves` (roll, grenades, reload, swap, melee on demand, hitstop / slow
+motion / shake), `Objectives`, `SortieReport` (stats, grade, records key,
+campaign report, report rows), `MissionFinish` (finishMission and the
+finalize chain: `DCity.apply_city_visit`, `Faction.assault_outcome`,
+`Quests.complete_after_sortie`, `Report.submit_record`),
+`VaccineCampaign` (acts, carrier, checkpoints and counted retries,
+act failure, tier), `SortieWorld` (MISSION_W). A mission is a Dictionary
+with the React fields; the screen steps it in fixed 1000/60 ms steps on
+`m.simNow` (bullets move once per step, as once per frame at 60 fps),
+scaled by `Moves.juice_step`. Objects are compared by identity
+(`is_same`) where the React code compares references (ladders,
+platforms). `Js.rnd` is Math.round (halves up). `Rng.seed_mulberry(s)`
+makes `Rng.rand()` the mulberry32 stream that the reference script puts
+in place of Math.random, so a seeded street lays out exactly as in React.
+
+**Drawing.** Three world layers over the camera: `MissionBack`
+(Canvas2D: the sky and the backdrop baked into 900 px textures per
+world, the street band drawn every frame because its seams fan out from
+the screen centre, the structure layer — props, buildings, room doors,
+stairs, floors — as one retained group per world and door state, then
+door lamps, barricade gates, the goal beam, hazards); `MissionActors`
+(a CanvasItem: corpses, then everything in the band sorted by depth;
+actors through the siege painters placed by `Depth.at_depth`, props as
+SpriteCache frames painted once by VecCanvas and keyed by what changes
+their look; live arms as in the siege); `MissionFront` (Canvas2D:
+effects including the grenade blast, bullets, grenades, prompts, the
+SOS timer, the van sign). Then the HD pass (`MissionLights` =
+missionLights, through `Lighting.apply`), the radio panel
+(`Hud.d_radio_subtitle` at y 122), `MissionHud` (Canvas2D: the HUD bar,
+route bar, objectives and toasts, moves panel, checkpoint banner, trade
+dialog, end overlay with the grade box, pause panel; the radio log is
+drawn over it while paused). Sortie emoji not covered by the other icon
+sets: `ui/icons_sortie.gd` (🚐 🚪 🚨 🤸 ⛓; ⌛ uses the hourglass).
+CineIcons falls back to the UI icons, so Canvas2D text shows every
+emoji the UI knows.
+
+**Screen** (`ui/sortie_screen.gd`). `SortieScreen.start(gs, party_ids,
+dest_id, mags, opts)` = playMission: the stash side is
+`Command.launch_sortie`; `dest_id` is a location id or `opts.dest` the
+`city_dests` entry; `opts.free` (dev) skips the day's slots and
+rations. It returns the screen or null, and emits `finished(result)`
+with `MissionFinish.finalize`'s result (outcome, reward, recruit,
+destName, discovered, compact, quests, report, record) after saving.
+`SortieScreen.start_vaccine(gs, mags)` (and `FinaleScreen.start(gs)`,
+what `SortieBridge.start_finale` calls) plays the three acts: the act
+end shows ADVANCE / COMPLETE EXTRACTION / END CAMPAIGN, a failed act
+(wiped, or the vial lost where it had to be kept) RETRY FROM
+CHECKPOINT / ACCEPT THE OUTCOME; at the end `finished(result)` carries
+finishVaccineCampaign's result + `report` + `party`, with gs.phase
+"victory" (main.gd clears the save and plays the extraction). Input:
+A/D, W/S, Space or mouse held (below the HUD bar), C, E, Shift, G, F,
+R, Q, Y/N in the trade dialog, Esc pause; touch: the thirds of the view
+(left / fire / right) and the button strip in the gutter under the
+street (▲ ▼ C 🚪 🤸 💣 🔪 R ⇄ ⏸ 🔊). Shake is off when the browser asks
+for reduced motion. Ambience: wind outdoors, room tone indoors.
+Music: `sortie` / `finale` with sortieHeat. The first frames after a
+start rasterise the street's frames (`Prewarm`), up to 1.5 s.
+
+**Dev entry.** `?sortie=<location id>` in the web build's address (or
+`compound`, `finale`) starts a new run straight into it with the first
+three soldiers (`window.dpTest = {wake: true}` wakes every zombie;
+`{hide: "back,actors,front,hud"}` hides layers for perf checks). The
+page publishes `window.dpSortie` (fps, worst frame, script ms, state,
+position, room, doors, ladders, grenades...). Natively:
+`tools/sortie_shot.gd` (`--dest`, `--case <fixture case>`, `--steps`
+JSON: hold keys for a time, teleport, wake, enter a room, go upstairs,
+end; `--fps N` counts frames).
+
+**Tests** (`tests/test_sortie.gd`): nine seeded setups (city streets of
+each size with night / horde / SOS, the Compact assault, pool
+destinations of each risk, the hospital and rooftop acts) against the
+React modules, every field of the layout, the dead, pickups,
+containers, rooms, hazards, survivors and the party
+(`fixtures/sortie_ref.json`, `node tools/compare/sortie-ref.mjs`), and
+the same scripted end through the report and the finalize chain
+(resources, soldiers, reserve, city, armory, Compact, jobs); then depth
+tolerances, cover, bites, roll i-frames, grenade fall-off, followers
+climbing up and down, rooms in and out, leaving by the van, and the
+finale's checkpoints, retries and vial rules. `tools/web-smoke.mjs`
+plays a sortie out and back to the van.
+
+**Numbers** (this container, software rendering): natively at
+1800×1060 a woken street runs at 26 fps and the Compact assault at 20
+(the wave-7 siege: 18) with 3.5–6 ms of script per frame; in Chromium
+with SwiftShader at 1280×754, 15–16 fps (the siege in the same run:
+13), 7 ms of script.

@@ -30,7 +30,7 @@ static func painter(id: String) -> Callable:
 		"runner": return _runner
 		"shield": return _shield
 		"tools": return _tools
-	return Callable()
+	return IconsSortie.painter(id)
 
 
 static func _gun(T: VecCanvas, w: float, h: float) -> void:

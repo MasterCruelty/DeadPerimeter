@@ -68,9 +68,25 @@ static func state(kind: String) -> Dictionary:
 	return gs
 
 
-## A fake sortie result as the expedition result panel reads it.
+## A sortie result as the expedition result panel reads it: a real
+## sortie, half its loot picked up, the squad back at the van.
 static func result(gs: Dictionary) -> Dictionary:
-	return SortieBridge.fake_result(gs, [0, 1], DCity.city_dests(gs)[0], 2)
+	var dest: Dictionary = DCity.city_dests(gs)[0]
+	var ids := [gs["soldiers"][0]["id"], gs["soldiers"][1]["id"]]
+	var sc := SortieScreen.start(gs, ids, dest["locId"], 2, {free = true, dest = dest})
+	var m := sc.m
+	var ps: Array = m["pickups"]
+	for i in ps.size():
+		if i % 2 == 0 and ps[i]["type"] != "quest" and ps[i]["type"] != "gear":
+			ps[i]["collected"] = true
+			m["collected"][ps[i]["type"]] = int(m["collected"].get(ps[i]["type"], 0)) + int(ps[i]["value"])
+	m["killedCount"] = 9
+	m["state"] = "won"
+	m["startedAt"] = 1000.0
+	m["endedAt"] = 241000.0
+	var r: Variant = MissionFinish.finalize(m, gs)
+	sc.free()
+	return r if r is Dictionary else {}
 
 
 static func screen(kind: String, gs: Dictionary, open: String = "") -> Control:

@@ -153,6 +153,20 @@ try {
     await click('Place_conv');
     await shot('expedition-picked.png');
     await click('Launch');
+    // The sortie: out past the first buildings and back to the van.
+    s = await waitFor(x => x.screen === 'Sortie', 'the sortie');
+    await sleep(2500);
+    await shot('sortie.png');
+    const sortie = () => page.evaluate(() => window.dpSortie || null);
+    const holdKey = async (k, ms) => { await page.keyboard.down(k); await sleep(ms); await page.keyboard.up(k); };
+    console.log(`sortie start: ${JSON.stringify(await sortie())}`);
+    for (let i = 0; i < 20 && ((await sortie()) || {}).x < 560; i++) await holdKey('d', 800);
+    for (let i = 0; i < 30 && ((await sortie()) || {}).state === 'active'; i++) await holdKey('a', 800);
+    const so = await sortie();
+    check(so && so.state !== 'active', `the sortie ends (${JSON.stringify(so && { state: so.state, x: so.x, fps: so.fps, scriptMs: so.scriptMs })})`);
+    await waitFor(x => x.buttons && x.buttons.ReturnBtn, 'RETURN TO BASE');
+    await shot('sortie-end.png');
+    await click('ReturnBtn');
     s = await waitFor(x => x.screen === 'Expedition' && !x.buttons.Launch, 'the sortie result');
     await shot('expedition-result.png');
     check(true, 'a sortie goes out and comes back with its result');

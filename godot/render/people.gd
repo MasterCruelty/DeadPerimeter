@@ -382,6 +382,9 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 	if s.get("state") == "dead":
 		_death(ci, look, float(s.get("deadAt", 0.0)), now, xf)
 		return {}
+	if float(s.get("rollT", 0.0)) > 0:
+		_roll(ci, s, look, now, xf)
+		return {}
 	var state: String = s.get("state", "idle")
 	var is_walk := state == "walk"
 	var is_shoot := state == "shoot"
@@ -477,6 +480,24 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 		LivePaint.blit(ci, melee_frame(DWeapons.melee_of(s)), xf * Transform2D(knife_ang, near_arm.hand))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 	return {anchor = anchor, tilt = tilt, rcl = rcl}
+
+
+## Dodge roll (sortie): the tucked body turns one full forward
+## somersault around its middle, arms hugging the shins; the gun is slung.
+static func _roll(ci: CanvasItem, s: Dictionary, look: Dictionary, now: float, xf: Transform2D) -> void:
+	var p := minf(1.0, 1.0 - float(s["rollT"]) / 320.0)
+	var G := Humanoid.rig(Humanoid.roll_pose())
+	var knee: Vector2 = G.leg_f.knee
+	var D := Humanoid.BODY
+	var hug := func(dx: float, dy: float) -> Humanoid.Arm: return Humanoid.ik(G.shoulder, knee + Vector2(dx, dy), D["upper"], D["fore"], -1.0)
+	var spin := xf * Transform2D(0.0, Vector2(0, -13 - 6 * sin(p * PI))) * Transform2D(p * TAU, Vector2.ZERO) * Transform2D(0.0, Vector2(-14, 11))
+	var hurt := minf(1.0, float(s["hurtTimer"]) / 200.0) if float(s.get("hurtTimer", 0.0)) > 0 else 0.0
+	ci.draw_set_transform_matrix(spin)
+	LivePaint.arm(ci, G, hug.call(-1.0, 2.0), look, true)
+	LivePaint.blit(ci, body_frame(look, "roll", 0), spin, hurt)
+	ci.draw_set_transform_matrix(spin)
+	LivePaint.arm(ci, G, hug.call(2.0, 4.0), look, false)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## drawHostileBody: knifemen, gunmen and Compact raiders.

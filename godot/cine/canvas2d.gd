@@ -813,7 +813,7 @@ static func _runs(text: String) -> Array:
 	var i := 0
 	while i < text.length():
 		var c := text.unicode_at(i)
-		if c >= 0x1F000 and c <= 0x1FAFF:
+		if Icons._is_emoji(c):
 			if buf != "":
 				out.append(["t", buf])
 				buf = ""
