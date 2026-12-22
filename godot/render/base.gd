@@ -230,7 +230,7 @@ static func _damage_2(p: Scenery.Pen, GY: float, WX: float, top: float) -> void:
 	for x: float in [42.0, 47.0, 53.0, 59.0, 124.0, 130.0, 137.0, 144.0, 150.0]:
 		p.path(PackedVector2Array([Vector2(x, top + 12), Vector2(x + StreetArt.rfn(r, 2), top + 2), Vector2(x + StreetArt.rfn(r, 6), top - 6 - r.randf() * 5)]), 0.9, _c(110, 66, 44))
 	_hole(p, 62, GY - 142, 16, 7)
-	_hole(p, WX - 26, GY - 56, 14, 11)
+	_hole(p, 98, GY - 22, 11, 11)
 	StreetArt.rubble(p, WX + 6, GY + 8, 0.72, 77, 60, Color(0.36, 0.35, 0.33))
 	StreetArt.rubble(p, 30, GY + 10, 0.55, 78, 50, Color(0.36, 0.35, 0.33))
 
@@ -243,14 +243,18 @@ static func _scorch(p: Scenery.Pen, x: float, y: float, r: float) -> void:
 ## A shell hole: spalled concrete, dark core, bent bars.
 static func _hole(p: Scenery.Pen, x: float, y: float, a: float, seed: int) -> void:
 	var r := Skyline.rng(seed)
-	for ring: Array in [[1.0, _c(120, 116, 106)], [0.78, _c(58, 54, 50)], [0.58, _c(10, 9, 9)]]:
+	p.glow(x, y, a * 1.9, a * 1.8, Color(0.02, 0.018, 0.018, 0.62), false)
+	for ring: Array in [[1.0, _c(98, 94, 86)], [0.84, _c(66, 62, 57)], [0.66, _c(32, 29, 27)], [0.5, _c(9, 8, 9)]]:
 		var pts := PackedVector2Array()
-		for i in 13:
-			var t := TAU * i / 13.0
-			pts.append(Vector2(x, y) + Vector2(cos(t), sin(t) * 0.86) * a * float(ring[0]) * (0.82 + r.randf() * 0.34))
+		for i in 24:
+			var t := TAU * i / 24.0
+			pts.append(Vector2(x, y + (1.0 - float(ring[0])) * 1.2) + Vector2(cos(t), sin(t) * 0.86) * a * float(ring[0]) * (0.74 + r.randf() * 0.36 + (0.16 if i % 5 == 0 else 0.0)))
 		p.poly(pts, ring[1])
+	for i in 5:
+		var t := r.randf() * TAU
+		p.path(PackedVector2Array([Vector2(x + cos(t) * a * 0.9, y + sin(t) * a * 0.8), Vector2(x + cos(t + 0.2) * a * 1.3, y + sin(t + 0.2) * a * 1.15), Vector2(x + cos(t) * a * 1.75, y + sin(t) * a * 1.5)]), 0.8, Color(0.02, 0.02, 0.02, 0.75))
 	for i in 3:
-		p.line(x - a * 0.6, y - a * 0.35 + i * a * 0.36, x + a * (0.2 + r.randf() * 0.5), y - a * 0.3 + i * a * 0.36 + StreetArt.rfn(r, 2), 0.9, _c(118, 74, 48))
+		p.path(PackedVector2Array([Vector2(x - a * 0.55, y - a * 0.35 + i * a * 0.34), Vector2(x - a * 0.1, y - a * 0.30 + i * a * 0.34), Vector2(x + a * (0.05 + r.randf() * 0.4), y - a * 0.35 + i * a * 0.36 + StreetArt.rfn(r, 3))]), 0.9, _c(118, 74, 48))
 
 
 ## Coping, sandbags, wire and floodlights along the top.

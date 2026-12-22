@@ -70,7 +70,7 @@ void fragment() {
 		vec2 uv = UV;
 		float n = pfbm(uv * vec2(4.0, 6.0) + 11.0, vec2(4.0, 64.0));
 		n += 0.35 * (pfbm(uv * vec2(8.0, 24.0), vec2(8.0, 64.0)) - 0.5);
-		float a = smoothstep(0.46, 0.78, n) * smoothstep(0.0, 0.25, uv.y) * smoothstep(1.0, 0.7, uv.y);
+		float a = smoothstep(0.41, 0.66, n) * smoothstep(0.0, 0.25, uv.y) * smoothstep(1.0, 0.7, uv.y);
 		float up = pfbm(uv * vec2(4.0, 6.0) + vec2(11.0, 11.35), vec2(4.0, 64.0));
 		float lit = clamp(0.62 + (n - up) * 2.6, 0.25, 1.25);
 		COLOR = vec4(vec3(lit) * a, a);

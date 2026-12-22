@@ -87,7 +87,7 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 		bloom = 0.62, threshold = 0.6, scatter = 0.26, vignette = 0.38, grain = 0.035, sat = 0.92,
 		flash = 0.04 if float(gs.get("shakeTimer", 0.0)) > 220 else 0.0}
 	match mod:
-		"night": scene.merge({moon = 0.35, ambient = 0.58, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
+		"night": scene.merge({moon = 0.5, ambient = 0.70, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
 		"fog": scene.merge({moon = 0.4, ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
 		"acid": scene.merge({tint = Vector3(0.78, 0.92, 0.72)}, true)
 	return scene
