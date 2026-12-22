@@ -22,7 +22,7 @@ static func _txt(ci: CanvasItem, xf: Transform2D, p: Vector2, s: String, size: i
 
 
 static func _frame(key: String, box: Rect2, paint: Callable) -> SpriteCache.Frame:
-	return SpriteCache.frame("mi|" + key, box, paint, 2.0)
+	return SpriteCache.frame("mi|" + key, box, paint, 2.0, true)
 
 
 ## Draw `f` (painted around the origin = the item's foot at x, MGY) with
@@ -179,9 +179,9 @@ static func _d_vial(ci: CanvasItem, xf: Transform2D, x: float, now: float) -> vo
 static func _d_obstacle_item(ci: CanvasItem, xf: Transform2D, o: Dictionary, now: float) -> void:
 	var x := float(o["x"])
 	var type: String = o["type"]
-	var sw := 28.0 if type == "car" else 30.0 if type == "container" else 16.0
+	var sw := 46.0 if type == "car" else 38.0 if type == "container" else 30.0 if type in ["desk", "cubicle", "workbench", "stretcher"] else 21.0
 	ci.draw_set_transform_matrix(xf)
-	_ellipse_fill(ci, Vector2(x, MGY + 1), sw, 3.5, Color(0, 0, 0, 0.28))
+	_ground_shadow(ci, x, sw)
 	var searched: bool = o.get("searched", false)
 	_blit(ci, obstacle_frame(type), xf, x, 0.55 if searched else 1.0)
 	_obstacle_text(ci, xf, type, x, 0.55 if searched else 1.0)
@@ -197,6 +197,11 @@ static func _d_obstacle_item(ci: CanvasItem, xf: Transform2D, o: Dictionary, now
 			ci.draw_rect(Rect2(x - 17, MGY - 49, 34 * p, 2), Color("#88ee99"))
 
 
+## A soft shadow under a thing `sw` wide each side.
+static func _ground_shadow(ci: CanvasItem, x: float, sw: float) -> void:
+	Fx.glow_ellipse(ci, Vector2(x, MGY + 0.5), sw * 1.15, 6.5, [[0.0, Color(0, 0, 0, 0.80)], [0.6, Color(0, 0, 0, 0.42)], [1.0, Color(0, 0, 0, 0)]])
+
+
 static func _ellipse_fill(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
 	var pts := PackedVector2Array()
 	for i in 24:
@@ -206,8 +211,8 @@ static func _ellipse_fill(ci: CanvasItem, c: Vector2, rx: float, ry: float, col:
 
 
 const OBSTACLE_TEXT := {
-	"ammo-crate": ["AMMO", 7, "#cc9900", -8.0], "container": ["FORT-OMEGA", 6, "#cc9900", -18.0],
-	"sign": ["STOP", 7, "#ffffff", -28.0], "evidence-box": ["EVIDENCE", 6, "#cc8800", -6.0],
+	"ammo-crate": ["AMMO", 7, "#cc9900", -8.0], "container": ["FORT-OMEGA", 5, "#cc9900", -17.5],
+	"sign": ["STOP", 8, "#ffffff", -29.0], "evidence-box": ["EVIDENCE", 5, "#5a3010", -5.6],
 }
 
 
@@ -240,196 +245,28 @@ static func _e(g: VecCanvas, col: String, x: float, y: float, rx: float, ry: flo
 
 ## dObstacle, at the origin (x = 0, MGY = 0).
 static func obstacle_frame(type: String) -> SpriteCache.Frame:
-	return _frame("ob|" + type, BOX, func(g: VecCanvas) -> void: paint_obstacle(g, type))
-
-
-static func paint_obstacle(g: VecCanvas, type: String) -> void:
-	match type:
-		"car":
-			_r(g, "#3a2a1a", -22, -22, 44, 18)
-			_r(g, "#1a1410", -18, -32, 32, 12)
-			_c(g, "#101010", -14, -2, 5)
-			_c(g, "#101010", 14, -2, 5)
-			_c(g, "rgba(255,140,40,0.15)", 0, -26, 18)
-		"crate":
-			_r(g, "#5a3e18", -12, -18, 24, 18)
-			_r(g, "#3e2810", -12, -12, 24, 2)
-			_r(g, "#3e2810", -12, -6, 24, 2)
-		"sandbag":
-			_e(g, "#584030", -8, -4, 10, 5)
-			_e(g, "#4a3228", 6, -4, 11, 5, 0.2)
-			_e(g, "#503a2e", -2, -11, 11, 5, -0.1)
-			_e(g, "#604030", 4, -17, 9, 5, 0.1)
-		"ammo-crate":
-			_r(g, "#36321e", -14, -20, 28, 20)
-			_r(g, "#1a1814", -14, -20, 28, 3)
-			_r(g, "#1a1814", -14, -4, 28, 2)
-		"container":
-			_r(g, "#3a4628", -26, -38, 52, 38)
-			_r(g, "#2a3220", -26, -38, 52, 4)
-			for cx in range(-22, 19, 8):
-				_r(g, "#1a2018", cx, -34, 2, 32)
-		"stretcher":
-			_r(g, "#9aa0a8", -18, -18, 36, 4)
-			_r(g, "#3a3838", -16, -14, 4, 14)
-			_r(g, "#3a3838", 12, -14, 4, 14)
-			_c(g, "#202020", -14, -1, 3)
-			_c(g, "#202020", 14, -1, 3)
-			_r(g, "rgba(180,30,30,0.6)", -8, -17, 6, 2)
-		"iv":
-			_r(g, "#888", -1, -38, 2, 38)
-			_c(g, "#aaa", 0, -40, 3)
-			_r(g, "#cce6ff", -4, -36, 8, 12)
-			_c(g, "#888", 0, 0, 5)
-		"wheelchair":
-			_r(g, "#2a3038", -8, -22, 16, 4)
-			_r(g, "#1a2028", -6, -22, 12, 12)
-			_c(g, "#101010", -8, -4, 7)
-			_c(g, "#101010", 8, -4, 7)
-		"medkit":
-			_r(g, "#dddddd", -8, -12, 16, 12)
-			_r(g, "#cc1818", -2, -11, 4, 10)
-			_r(g, "#cc1818", -7, -7, 14, 2)
-		"trash-bin":
-			_r(g, "#1a1816", -9, -22, 18, 22)
-			_r(g, "#2a2824", -10, -23, 20, 3)
-			_r(g, "#3a3028", -6, -18, 12, 8)
-		"traffic-cone":
-			g.fill_style = Css.c("#cc4400")
-			g.begin_path()
-			g.move_to(0, -18)
-			g.line_to(-6, 0)
-			g.line_to(6, 0)
-			g.close_path()
-			g.fill()
-			_r(g, "#fff", -4, -12, 8, 1.5)
-			_r(g, "#fff", -5, -6, 10, 1.5)
-		"sign":
-			_r(g, "#2a2824", -1.5, -38, 3, 38)
-			_r(g, "#cc1818", -14, -38, 28, 14)
-		"desk":
-			_r(g, "#3a2a18", -22, -20, 44, 20)
-			_r(g, "#2a1c10", -22, -20, 44, 3)
-			_r(g, "#1a1612", -20, -6, 4, 6)
-			_r(g, "#1a1612", 16, -6, 4, 6)
-			_r(g, "#181818", -8, -36, 16, 14)
-			_r(g, "#2a4a5a", -7, -35, 14, 12)
-			_r(g, "#1a1410", -3, -22, 6, 4)
-			_r(g, "#dcd8c8", 10, -22, 8, 3)
-		"locker":
-			_r(g, "#3a4a55", -13, -44, 26, 44)
-			_r(g, "#2a3640", -13, -44, 26, 3)
-			_r(g, "#1a2228", -1, -42, 2, 40)
-			_r(g, "#cccccc", -9, -24, 3, 3)
-			_r(g, "#cccccc", 6, -24, 3, 3)
-			_r(g, "#1a2228", -10, -40, 8, 4)
-			_r(g, "#1a2228", 2, -40, 8, 4)
-		"filing-cabinet":
-			_r(g, "#48402a", -12, -28, 24, 28)
-			_r(g, "#2a2418", -12, -28, 24, 2)
-			for dy in 3:
-				var y := -25.0 + dy * 8
-				_r(g, "#2a2418", -12, y, 24, 1)
-				_r(g, "#1a1410", -3, y + 3, 6, 1.5)
-		"evidence-box":
-			_r(g, "#7a6a48", -14, -16, 28, 16)
-			_r(g, "#5a4a30", -14, -16, 28, 3)
-		"gun-rack":
-			_r(g, "#3a2818", -16, -42, 32, 42)
-			_r(g, "#2a1c10", -16, -42, 32, 2)
-			for dy in 3:
-				var y := -36.0 + dy * 12
-				_r(g, "#1a1410", -14, y, 28, 1.5)
-				_r(g, "#0a0a08", -12, y - 3, 22, 2)
-				_r(g, "#0a0a08", 8, y - 6, 4, 4)
-		"glass-case":
-			_r(g, "#2a2620", -18, -14, 36, 14)
-			_r(g, "rgba(180,200,220,0.20)", -17, -26, 34, 14)
-			g.stroke_style = Css.c("#9a9088")
-			g.line_width = 1
-			g.stroke_rect(-17, -26, 34, 14)
-			_r(g, "#1a1410", -8, -19, 12, 3)
-			_r(g, "#1a1410", -4, -16, 4, 4)
-			_r(g, "rgba(255,255,255,0.10)", -15, -25, 6, 12)
-		"workbench":
-			_r(g, "#4a3220", -24, -18, 48, 18)
-			_r(g, "#2a1c10", -24, -18, 48, 3)
-			_r(g, "#1a1410", -22, -6, 3, 6)
-			_r(g, "#1a1410", 19, -6, 3, 6)
-			_r(g, "#5a5048", 4, -24, 10, 8)
-			_r(g, "#1a1410", 7, -28, 4, 4)
-			_r(g, "#8a8480", -18, -22, 12, 2)
-			_r(g, "#3a2818", -14, -26, 3, 6)
-		"cubicle":
-			_r(g, "#5a6878", -24, -40, 48, 40)
-			_r(g, "#3a4858", -24, -40, 48, 3)
-			_r(g, "#2a3848", -24, -18, 48, 2)
-			_r(g, "#3a2a18", -18, -16, 36, 8)
-			_r(g, "#181818", -6, -28, 12, 12)
-			_r(g, "#1a3a4a", -5, -27, 10, 10)
-		"photocopier":
-			_r(g, "#bcbcbc", -16, -30, 32, 30)
-			_r(g, "#888888", -16, -30, 32, 4)
-			_r(g, "#1a1a1a", -14, -24, 28, 6)
-			_r(g, "#888888", -18, -14, 4, 6)
-			_r(g, "#f8f4e8", -19, -12, 6, 3)
-			_r(g, "#22cc44", 8, -28, 4, 2)
-		"water-cooler":
-			_r(g, "#cfd6dc", -8, -22, 16, 22)
-			_r(g, "#3a4858", -9, -24, 18, 4)
-			_e(g, "rgba(120,180,220,0.55)", 0, -36, 9, 14)
-			_r(g, "#1a2228", -4, -50, 8, 4)
-			_r(g, "#1a1410", -1, -14, 2, 4)
-		"office-chair":
-			_r(g, "#1a1812", -8, -30, 16, 14)
-			_r(g, "#1a1812", -8, -14, 16, 4)
-			_r(g, "#3a3a3a", -1, -10, 2, 6)
-			for dx in range(-10, 11, 5):
-				_c(g, "#1a1410", dx, -2, 2)
-		_:
-			_r(g, "#5a3e18", -12, -18, 24, 18)
+	return _frame("ob|" + type, BOX, func(g: VecCanvas) -> void: Props.obstacle(g, type))
 
 
 # ── Side objectives, van, barricades (missionExtras.js, cityMission.js) ──
 
 static func _d_alarm_car(ci: CanvasItem, xf: Transform2D, al: Dictionary, now: float) -> void:
 	var x := float(al["x"])
+	ci.draw_set_transform_matrix(xf)
+	_ground_shadow(ci, x, 48.0)
 	var blink: bool = al.get("triggered", false) and now - float(al.get("at", 0.0)) < 9000 and int(floor(now / 220.0)) % 2 == 0
-	_blit(ci, _frame("alarm|%s" % blink, BOX, func(g: VecCanvas) -> void: _paint_alarm(g, blink)), xf, x)
+	_blit(ci, _frame("alarm|%s" % blink, BOX, func(g: VecCanvas) -> void: Props.alarm_car(g, blink)), xf, x)
 	if blink:
 		ci.draw_set_transform_matrix(xf)
 		Fx.glow(ci, Vector2(x, MGY - 16), 80, [[0.0, Color(1, 170 / 255.0, 40 / 255.0, 0.35)], [1.0, Color(1, 140 / 255.0, 30 / 255.0, 0)]])
 
 
-static func _paint_alarm(g: VecCanvas, blink: bool) -> void:
-	_e(g, "rgba(0,0,0,0.35)", 0, 2, 46, 5)
-	g.fill_style = g.linear_gradient(0, -30, 0, 0).add_stop(0, Css.c("#6a2a24")).add_stop(1, Css.c("#2a100c"))
-	g.stroke_style = Css.c("#0a0606")
-	g.line_width = 1.5
-	g.begin_path()
-	g.move_to(-44, -6)
-	g.line_to(-42, -18)
-	g.line_to(-22, -20)
-	g.line_to(-12, -32)
-	g.line_to(16, -32)
-	g.line_to(28, -20)
-	g.line_to(44, -17)
-	g.line_to(45, -6)
-	g.close_path()
-	g.fill()
-	g.stroke()
-	_r(g, "rgba(120,150,170,0.35)", -9, -29, 22, 9)
-	_c(g, "#0a0a0a", -26, -5, 7)
-	_c(g, "#0a0a0a", 28, -5, 7)
-	var lc := "#ffb030" if blink else "#5a3a10"
-	_r(g, lc, 40, -16, 4, 4)
-	_r(g, lc, -44, -16, 4, 4)
-
-
 static func _d_cache(ci: CanvasItem, xf: Transform2D, sd: Dictionary, now: float) -> void:
 	var x := float(sd["x"])
+	ci.draw_set_transform_matrix(xf)
+	_ground_shadow(ci, x, 38.0)
 	var open: bool = sd["state"] == "done"
-	_blit(ci, _frame("cache|%s" % open, BOX, func(g: VecCanvas) -> void: _paint_cache(g, open)), xf, x)
+	_blit(ci, _frame("cache|%s" % open, BOX, func(g: VecCanvas) -> void: Props.cache(g, open)), xf, x)
 	_txt(ci, xf, Vector2(x, MGY - 8), "★ U.S. ★", 7, Color("#d8c070"))
 	if sd["state"] == "active":
 		ci.draw_set_transform_matrix(xf)
@@ -443,26 +280,6 @@ static func _label(ci: CanvasItem, xf: Transform2D, x: float, y: float, text: St
 	var b := sin(now / 200.0) * 2
 	_txt(ci, xf, Vector2(x + 1, y + b + 1), text, 9, Color(0, 0, 0, 0.6))
 	_txt(ci, xf, Vector2(x, y + b), text, 9, col)
-
-
-static func _paint_cache(g: VecCanvas, open: bool) -> void:
-	_e(g, "rgba(0,0,0,0.35)", 0, 2, 30, 5)
-	_r(g, "#0c0e08", -27, -31, 54, 31)
-	g.fill_style = g.linear_gradient(0, -30, 0, 0).add_stop(0, Css.c("#5a6440")).add_stop(1, Css.c("#2a3020"))
-	g.fill_rect(-26, -30, 52, 29)
-	_r(g, "rgba(0,0,0,0.3)", -26, -18, 52, 2)
-	g.save()
-	g.translate(-27, -31)
-	g.rotate(-0.9 if open else 0.0)
-	_r(g, "#4a5434", 0, -6, 54, 7)
-	g.restore()
-	if not open:
-		_r(g, "#c8a040", -4, -28, 8, 7)
-		g.stroke_style = Css.c("#c8a040")
-		g.line_width = 1.5
-		g.begin_path()
-		g.arc(0, -28, 3, PI, TAU)
-		g.stroke()
 
 
 const NEST_STEPS := 12
@@ -519,85 +336,14 @@ static func _paint_nest(g: VecCanvas, step: int, hurt: bool) -> void:
 
 static func _d_van(ci: CanvasItem, xf: Transform2D, now: float) -> void:
 	var beacon := int(floor(now / 500.0)) % 2 == 1
-	_blit(ci, _frame("van|%s" % beacon, BOX, func(g: VecCanvas) -> void: _paint_van(g, beacon)), xf, CityMission.VAN_X)
-
-
-static func _paint_van(g: VecCanvas, beacon: bool) -> void:
-	_e(g, "rgba(0,0,0,0.4)", 0, 2, 56, 6)
-	g.fill_style = g.linear_gradient(0, -46, 0, 0).add_stop(0, Css.c("#6c7058")).add_stop(0.5, Css.c("#4a4e3a")).add_stop(1, Css.c("#262a1c"))
-	g.stroke_style = Css.c("#0a0b08")
-	g.line_width = 1.5
-	g.begin_path()
-	g.move_to(-54, -8)
-	g.line_to(-54, -44)
-	g.line_to(24, -44)
-	g.line_to(40, -28)
-	g.line_to(56, -24)
-	g.line_to(56, -8)
-	g.close_path()
-	g.fill()
-	g.stroke()
-	g.fill_style = Css.c("rgba(140,170,190,0.45)")
-	g.begin_path()
-	g.move_to(24, -41)
-	g.line_to(36, -29)
-	g.line_to(24, -29)
-	g.close_path()
-	g.fill()
-	g.fill_rect(4, -40, 16, 10)
-	g.stroke_style = Color(0, 0, 0, 0.5)
-	g.begin_path()
-	g.move_to(-2, -42)
-	g.line_to(-2, -10)
-	g.stroke()
-	_r(g, "#e8e4d8", -36, -34, 18, 18)
-	_r(g, "#b02020", -30, -32, 6, 14)
-	_r(g, "#b02020", -34, -28, 14, 6)
-	for wx: int in [-34, 34]:
-		_c(g, "#0a0a0a", wx, -6, 9)
-	for wx: int in [-34, 34]:
-		_c(g, "#5a5a5a", wx, -6, 3)
-	_r(g, "#fff4c8", 52, -22, 4, 5)
-	_r(g, "#ffb030" if beacon else "#6a4a10", -10, -48, 8, 4)
+	ci.draw_set_transform_matrix(xf)
+	_ground_shadow(ci, CityMission.VAN_X, 70.0)
+	_blit(ci, _frame("van|%s" % beacon, BOX, func(g: VecCanvas) -> void: Props.van(g, beacon)), xf, CityMission.VAN_X)
 
 
 static func _d_barricade_stack(ci: CanvasItem, xf: Transform2D, x: float, k: int) -> void:
-	var f := _frame("bstack|%d" % k, BOX, func(g: VecCanvas) -> void: _paint_stack(g, k))
+	var f := _frame("bstack|%d" % k, BOX, func(g: VecCanvas) -> void: Props.stack(g, k))
 	LivePaint.blit(ci, f, xf * Transform2D(0.0, Vector2(x, MGY)))
-
-
-static func _paint_stack(g: VecCanvas, k: int) -> void:
-	_e(g, "rgba(0,0,0,0.3)", 0, 1, 24, 4)
-	g.fill_style = Css.c("#7a6a48")
-	for r in 3:
-		for j in 2 - (1 if r == 2 else 0):
-			g.begin_path()
-			g.ellipse(-9 + j * 18 + (9 if r == 2 else 0), -6 - r * 10, 11, 6.5, 0, 0, TAU)
-			g.fill()
-	g.stroke_style = Color(0, 0, 0, 0.35)
-	g.line_width = 1
-	g.begin_path()
-	g.move_to(-20, -6)
-	g.line_to(20, -6)
-	g.move_to(-18, -16)
-	g.line_to(18, -16)
-	g.stroke()
-	_r(g, "#3a2a18", -3, -54 - (k % 2) * 8, 6, 54 + (k % 2) * 8)
-	g.save()
-	g.translate(0, -38)
-	g.rotate(0.22 if k % 2 else -0.18)
-	_r(g, "#6a4c2c", -22, -3, 44, 6)
-	g.restore()
-	g.stroke_style = Css.c("#8a8a80")
-	g.begin_path()
-	for i in 6:
-		var px := -16 + i * 6.5
-		var py := -58 - (k % 2) * 8 + sin(i * 1.7 + k) * 3
-		if i == 0:
-			g.move_to(px, py)
-		else:
-			g.line_to(px, py)
-	g.stroke()
 
 
 # ── Fork median and the defend emplacement ─────────────────────────
@@ -605,7 +351,7 @@ static func _paint_stack(g: VecCanvas, k: int) -> void:
 static func _d_fork_median(ci: CanvasItem, view: Transform2D, m: Dictionary) -> void:
 	var f: Dictionary = m["fork"]
 	var d := Depth.fork_mid()
-	var block := _frame("median", BOX, _paint_median)
+	var block := _frame("median", BOX, Props.median)
 	var x := float(f["startX"]) + 21
 	while x < float(f["endX"]):
 		LivePaint.blit(ci, block, Depth.at_depth(view, x, d) * Transform2D(0.0, Vector2(x, MGY)))
@@ -619,46 +365,8 @@ static func _d_fork_median(ci: CanvasItem, view: Transform2D, m: Dictionary) -> 
 	_txt(ci, xf, Vector2(sx, MGY - 54), "↑W ↓S", 7, Color.WHITE)
 
 
-static func _paint_median(g: VecCanvas) -> void:
-	_r(g, "rgba(0,0,0,0.3)", -21, -1, 42, 4)
-	g.fill_style = Css.c("#6a6a62")
-	g.begin_path()
-	g.move_to(-21, 0)
-	g.line_to(-17, -9)
-	g.line_to(-14, -18)
-	g.line_to(14, -18)
-	g.line_to(17, -9)
-	g.line_to(21, 0)
-	g.close_path()
-	g.fill()
-	_r(g, "#8a8a80", -14, -18, 28, 2)
-	_r(g, "rgba(200,150,40,0.55)", -12, -12, 24, 2)
-
-
 static func _bag(g: VecCanvas, bx: float, by: float) -> void:
-	var w := 11.0
-	var h := 7.0
-	var r := 2.5
-	g.fill_style = Css.c("#7a5a32")
-	g.begin_path()
-	g.move_to(bx - w / 2 + r, by)
-	g.line_to(bx + w / 2 - r, by)
-	g.quad_to(bx + w / 2, by, bx + w / 2, by + r)
-	g.line_to(bx + w / 2, by + h - r)
-	g.quad_to(bx + w / 2, by + h, bx + w / 2 - r, by + h)
-	g.line_to(bx - w / 2 + r, by + h)
-	g.quad_to(bx - w / 2, by + h, bx - w / 2, by + h - r)
-	g.line_to(bx - w / 2, by + r)
-	g.quad_to(bx - w / 2, by, bx - w / 2 + r, by)
-	g.close_path()
-	g.fill()
-	_r(g, "#a07b48", bx - 4, by + 0.5, 8, 1.5)
-	g.stroke_style = Css.c("#4a3820")
-	g.line_width = 0.6
-	g.begin_path()
-	g.move_to(bx - 4, by + 4)
-	g.line_to(bx + 4, by + 4)
-	g.stroke()
+	Props.bag(g, bx, by + 3.6, 6.6, 3.9, 0.03 * sin(bx), Color("#7a6848") if int(bx + by) % 2 == 0 else Color("#6e5c40"))
 
 
 static func _defend_drawables(m: Dictionary, now: float, add: Callable) -> void:
@@ -721,7 +429,7 @@ static func _d_apc(ci: CanvasItem, xf: Transform2D, e: Dictionary, now: float) -
 	var x := float(e["x"])
 	var boarding: bool = e["phase"] == "boarding"
 	var bob := sin(now / 110.0) * 0.5 if boarding else 0.0
-	var f := _frame("apc|%s" % boarding, Rect2(-70, -70, 160, 80), func(g: VecCanvas) -> void: _paint_apc(g, boarding))
+	var f := _frame("apc|%s" % boarding, Rect2(-70, -70, 160, 80), func(g: VecCanvas) -> void: Props.apc(g, boarding))
 	LivePaint.blit(ci, f, xf * Transform2D(0.0, Vector2(x, MGY + bob)))
 	_txt(ci, xf, Vector2(x + 30, MGY - 14 + bob + 5), "★", 14, Color("#c4a838"))
 	ci.draw_set_transform_matrix(xf)
@@ -734,34 +442,3 @@ static func _d_apc(ci: CanvasItem, xf: Transform2D, e: Dictionary, now: float) -
 		ci.draw_rect(Rect2(lx - (0.0 if dir > 0 else 2.0), y - 12, 3, 2), Color("#fff5cc"))
 	if boarding:
 		_txt(ci, xf, Vector2(x + 10, MGY - 64 + bob), I18n.t("◀ BOARD UP"), 11, Color("#88ee99"))
-
-
-static func _paint_apc(g: VecCanvas, boarding: bool) -> void:
-	_r(g, "#2a3424", -36, -32, 92, 30)
-	g.fill_style = Css.c("#1f281a")
-	g.begin_path()
-	g.move_to(56, -32)
-	g.line_to(72, -24)
-	g.line_to(72, -2)
-	g.line_to(56, -2)
-	g.close_path()
-	g.fill()
-	_r(g, "#5a6044", -30, -44, 50, 14)
-	_r(g, "#1a2a30", -26, -41, 42, 8)
-	_r(g, "#1a2014", 6, -50, 16, 8)
-	_r(g, "#2a3424", 14, -54, 22, 4)
-	if boarding:
-		_r(g, "#0a0e08", -36, -30, 4, 28)
-		_r(g, "#1a2014", -56, -30, 20, 28)
-		_r(g, "#0a0e08", -32, -28, 26, 24)
-	else:
-		_r(g, "#0a0e08", -30, -28, 22, 24)
-	g.fill_style = Css.c("#1a2014")
-	var rx := -32
-	while rx < 50:
-		g.fill_rect(rx, -18, 2, 2)
-		rx += 12
-	for wx: int in [-22, 14, 46]:
-		_c(g, "#080a06", wx, -1, 8)
-	for wx: int in [-22, 14, 46]:
-		_c(g, "#3a3a3a", wx, -1, 3)

@@ -280,6 +280,8 @@ func toggle_pause() -> void:
 ## The frames this street will draw, rasterised over the first frames
 ## (and idle time after): its dead, the squad, survivors, guns, props.
 func _queue_prewarm() -> void:
+	for job: Callable in MissionBack.prewarm_jobs(m, _key()):
+		Prewarm.add(job)
 	var seen := {}
 	for z: Dictionary in m["zombies"]:
 		var look := Zombies.zombie_look(z["type"], z)
