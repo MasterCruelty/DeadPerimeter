@@ -52,6 +52,7 @@ static func queue_siege(gs: Dictionary) -> void:
 	_jobs.append(Decals._texture)
 	for v in 4:
 		_jobs.append(Fx.puff_frame.bind(v))
+	_jobs.append(Fx.fire_frame.bind(3))
 	for v in 3:
 		for fr: Callable in [Fx.splat_frame, Fx.fire_frame, Fx.smoke_frame]:
 			_jobs.append(fr.bind(v))

@@ -355,62 +355,125 @@ static func d_fx(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float, g
 			_d_blast(ci, view, e, now, x, y)
 
 
-## An explosion: one white frame, a fireball that tears into lobes and
-## sinks into its own smoke, a shock ring along the ground, thrown earth
-## and sparks, then the column rolling up.
+## The colours of a fire from its cooling rim to its heart: [how much of a
+## mass the layer covers, colour, the age (0..1 of the fire) it dies at].
+const FIRE_LAYERS := [[1.0, Color(0.42, 0.09, 0.03, 0.9), 1.0], [0.84, Color(0.86, 0.25, 0.05, 0.95), 0.86], [0.66, Color(1.0, 0.53, 0.12, 1.0), 0.7], [0.46, Color(1.0, 0.83, 0.38, 1.0), 0.5], [0.28, Color(1.0, 0.98, 0.86, 1.0), 0.34]]
+const FIRE_SHARE := 0.56   # of the blast's life
+
+
+## The masses of a blast: one that carries most of the fire and climbs,
+## some small ones thrown low to the sides, one or two torn off above.
+## Each [direction, distance, size, climb, when it bursts, frame, turn].
+static func _blast_masses(e: Dictionary) -> Array:
+	var side := -1.0 if _r(e, 0, 11) < 0.5 else 1.0
+	var out := [[Vector2(0.14 * side, 0.0), 0.0, 0.5 + 0.1 * _r(e, 1, 11), 0.62, 0.0, 0, 0.0]]
+	out.append([Vector2(-side, -0.2), 0.3 + 0.2 * _r(e, 2, 11), 0.3 + 0.1 * _r(e, 3, 11), 0.2, 0.03, 1, 0.5])
+	out.append([Vector2(side, -0.05), 0.42 + 0.22 * _r(e, 4, 11), 0.2 + 0.09 * _r(e, 5, 11), 0.1, 0.07, 2, -0.7])
+	out.append([Vector2(0.45 * side, -0.9).normalized(), 0.3 + 0.26 * _r(e, 6, 11), 0.18 + 0.1 * _r(e, 7, 11), 0.84, 0.05, 3, 0.3])
+	if _r(e, 8, 11) > 0.35:
+		out.append([Vector2(-0.75 * side, -0.66), 0.5 + 0.2 * _r(e, 9, 11), 0.11 + 0.06 * _r(e, 10, 11), 0.6, 0.1, 2, 1.2])
+	return out
+
+
+## An explosion: a white flash, then one fire of unequal masses that bursts
+## out, climbs and cools from the rim inwards, while its smoke folds over
+## it from the top and the sides; a ring of dust runs along the ground,
+## earth and sparks fly. Everything is a function of the age and of the
+## effect's own numbers.
 static func _d_blast(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float, x: float, y: float) -> void:
 	var base := view * Transform2D(0.0, Vector2(x, y))
 	var age := now - float(e["at"])
 	var t := age / float(e["dur"])
 	var R := float(e.get("r", 90.0)) * 0.55
 	var s := age / 1000.0
-	# Dust running outwards.
-	var ring := minf(1.0, t * 1.8)
+	var ground := Vector2(0, -4.0)
+	var masses := _blast_masses(e)
+	# Dust running outwards, low and broken.
+	var ring := minf(1.0, t * 1.7)
 	if ring < 1.0:
 		var rk := 1.0 - (1.0 - ring) * (1.0 - ring)
-		Fx.glow_ellipse(ci, Vector2(0, 2), R * (0.5 + 1.6 * rk), R * 0.2 * (0.6 + rk), DUST_RING, Color(1, 1, 1, 1.0 - ring))
-	# Smoke, the lower billows still lit by the fire.
-	var n := ceili(9 * Gfx.particles())
-	var heat := maxf(0.0, 1.0 - t * 1.7)
-	for i in n:
-		var k := smoothstep(0.0, 1.0, t)
-		var h := (i + 0.5) / n
-		var a := i * 2.4 + _r(e, i, 1)
-		var c := Vector2(cos(a) * R * (0.2 + 0.42 * sqrt(t)) * (1.15 - 0.6 * h), -8.0 - R * h * (0.3 + 1.15 * k) + sin(a) * 4.0)
-		var dark := 0.34 + 0.2 * _r(e, i, 3)
-		var warm := heat * (1.0 - h * 0.6)
-		Fx.stamp(ci, Fx.smoke_frame(i % 3), base, c, R * (0.26 + 0.36 * sqrt(t)) * (0.85 + 0.3 * _r(e, i, 2)), a + t * (0.9 if i % 2 else -0.9),
-			Color(dark + 0.55 * warm, dark * 0.95 + 0.2 * warm, dark * 0.9, 0.9 * (1.0 - t * t) * minf(1.0, t * 7.0)))
-	# Fire.
-	var f := 1.0 - minf(1.0, t * 1.75)
-	if f > 0.0:
-		var grow := 1.0 - f * f
+		Fx.glow_ellipse(ci, Vector2(0, 2), R * (0.5 + 1.5 * rk), R * 0.16 * (0.6 + rk), DUST_RING, Color(1, 1, 1, 0.7 * (1.0 - ring)))
+	for i in ceili(8 * Gfx.particles()):
+		var dir := 1.0 if i % 2 else -1.0
+		var far := (0.45 + 0.95 * _r(e, i, 12)) * (1.0 - pow(1.0 - minf(1.0, t * 1.3), 3.0))
+		var a := 0.5 * minf(1.0, t * 12.0) * maxf(0.0, 1.0 - t * 1.25)
+		if a > 0.0:
+			Fx.stamp(ci, Fx.smoke_frame(i % 3), base, Vector2(dir * R * far, -1.0 - R * 0.1 * _r(e, i, 13) * (1.0 + t)), R * (0.1 + 0.16 * sqrt(t)) * (0.7 + 0.7 * _r(e, i, 14)), dir * t * 2.0 + i, Color(0.62, 0.54, 0.43, a))
+	var f := t / FIRE_SHARE
+	# The smoke behind: a dark column already standing when the fire goes.
+	_blast_smoke(ci, e, base, masses, t, R, false)
+	if f < 1.0:
 		ci.draw_set_transform_matrix(base)
-		Fx.glow(ci, Vector2(0, -12), R * (1.1 + 0.5 * grow), BLAST_CORE, Color(1, 1, 1, f * f * 0.75))
-		for i in 5:
-			var a := i / 5.0 * TAU + _r(e, i, 4) * 1.4
-			var c := Vector2(cos(a) * R * 0.44 * grow, -12.0 + sin(a) * R * 0.24 * grow - 20.0 * grow * (0.5 + _r(e, i, 7)))
-			var left := clampf(f * 2.2 - 0.3 * _r(e, i, 6), 0.0, 1.0)
-			Fx.stamp(ci, Fx.fire_frame(i % 3), base, c, R * (0.3 + 0.3 * grow) * (0.6 + 0.4 * left), a + 1.4 * grow, Color(1.0, 0.5 + 0.5 * f, 0.4 + 0.6 * f, left))
-		ci.draw_set_transform_matrix(base)
-		if t < 0.09:
-			# The flash itself.
-			Fx.glow(ci, Vector2(0, -10), R * 0.95, BLAST_CORE)
-			Fx.glow_ellipse(ci, Vector2(0, -10), R * 1.25, R * 0.14, BLAST_CORE)
+		Fx.glow(ci, Vector2(0, -R * (0.25 + 0.4 * f)), R * (1.25 + 0.4 * f), BLAST_CORE, Color(1.0, 0.8, 0.6, 0.55 * (1.0 - f) * (1.0 - f)))
+		for l: Array in FIRE_LAYERS:
+			for i in masses.size():
+				var m: Array = masses[i]
+				# Small masses burn out before the big one.
+				var u := (f - float(m[4])) / (0.62 + 0.7 * float(m[2]))
+				var left := 1.0 - u / float(l[2])
+				if u <= 0.0 or left <= 0.0:
+					continue
+				var burst := 1.0 - pow(1.0 - minf(1.0, u * 1.5), 3.0)
+				var c := _mass_at(m, burst, u, R, ground)
+				# The heart sits low in the mass and shrinks fastest.
+				var heart := 1.0 - float(l[0])
+				var size := R * float(m[2]) * (0.35 + 0.75 * burst) * float(l[0]) * (0.45 + 0.55 * sqrt(left)) * 1.55
+				var turn := float(m[6]) * (0.4 + u) * (1.0 - heart * 0.5)
+				var col: Color = l[1]
+				Fx.stamp(ci, Fx.fire_frame((int(m[5]) + int(_r(e, 9, 15) * 4.0)) % 4), base, c + Vector2(0.0, size * heart * 0.5), size, turn, Color(col, col.a * minf(1.0, left * 3.0)))
+	_blast_smoke(ci, e, base, masses, t, R, true)
 	ci.draw_set_transform_matrix(base)
-	# Clods and sparks on their arcs.
-	for i in ceili(18 * Gfx.particles()):
-		var a := -PI * (0.1 + 0.8 * _r(e, i, 5))
-		var v := 80.0 + 150.0 * _r(e, i, 6)
+	if t < 0.08:
+		Fx.glow(ci, Vector2(0, -10), R * 0.95, BLAST_CORE)
+		Fx.glow_ellipse(ci, Vector2(0, -8), R * 1.2, R * 0.14, BLAST_CORE)
+	# Clods, tumbling, and sparks with their tails.
+	for i in ceili(20 * Gfx.particles()):
+		var a := -PI * (0.08 + 0.84 * _r(e, i, 5))
+		var v := 70.0 + 170.0 * _r(e, i, 6) * _r(e, i, 16)
 		var p := Vector2(cos(a) * v * s, -8.0 + sin(a) * v * s + 250.0 * s * s)
 		if p.y > 3.0:
 			continue
 		var vel := Vector2(cos(a) * v, sin(a) * v + 500.0 * s)
 		if i % 3:
-			ci.draw_line(p, p - vel * 0.045 * (1.0 - t * 0.6), Color(1.0, 0.78 - 0.5 * t, 0.34 * (1.0 - t), 1.0 - t), 1.3 - 0.6 * t, true)
-		else:
-			var q := vel.normalized() * (1.2 + 1.6 * _r(e, i, 8))
-			ci.draw_line(p - q, p + q, Color(0.1, 0.08, 0.06, 1.0 - t * t), 2.0 + 1.4 * _r(e, i, 9))
+			ci.draw_line(p, p - vel * 0.045 * (1.0 - t * 0.6), Color(1.0, 0.8 - 0.5 * t, 0.36 * (1.0 - t), 1.0 - t), 1.2 - 0.6 * t, true)
+		elif t > 0.12:
+			var q := Vector2.from_angle(a + s * 14.0 * (_r(e, i, 17) - 0.5)) * (0.9 + 1.5 * _r(e, i, 8))
+			ci.draw_line(p - q, p + q, Color(0.1, 0.08, 0.06, 1.0 - t * t), 1.4 + 1.2 * _r(e, i, 9))
+
+
+## Where a mass is: thrown out by the burst, then climbing, the big one
+## the most.
+static func _mass_at(m: Array, burst: float, u: float, R: float, ground: Vector2) -> Vector2:
+	var out := (m[0] as Vector2) * float(m[1]) * R * burst
+	return ground + out + Vector2(0.0, -R * (0.28 * burst * float(m[2]) * 1.6 + float(m[3]) * 0.62 * smoothstep(0.0, 1.5, u)))
+
+
+## Smoke of a blast. Behind (front = false) it fills the column; in front
+## it rolls over the fire from above and from the sides as that cools.
+static func _blast_smoke(ci: CanvasItem, e: Dictionary, base: Transform2D, masses: Array, t: float, R: float, front: bool) -> void:
+	var n := ceili((9 if front else 6) * Gfx.particles())
+	var heat := maxf(0.0, 1.0 - t / FIRE_SHARE)
+	for i in n:
+		var k := i + (20 if front else 0)
+		var m: Array = masses[0 if i % 2 == 0 else i % masses.size()]
+		var u := t / FIRE_SHARE
+		var c := _mass_at(m, 1.0 - pow(1.0 - minf(1.0, u * 1.5), 3.0), u, R, Vector2(0, -4.0))
+		var a := -PI * (0.02 + 0.96 * _r(e, k, 1))
+		# In front it comes in from the rim, never up through the middle.
+		var reach := R * float(m[2]) * ((0.85 if front else 0.4) + 0.5 * _r(e, k, 2)) * (0.6 + 0.8 * sqrt(t))
+		c += Vector2(cos(a) * reach * 1.15, sin(a) * reach) + Vector2(0.0, -R * 0.42 * t * t)
+		if not front and i % 3 == 2:
+			# The stem left standing over the crater.
+			c = Vector2(c.x * 0.4, c.y * (0.3 + 0.12 * i))
+		var born := (0.12 + 0.2 * _r(e, k, 3) + 0.16 * (1.0 + sin(a))) if front else 0.02 + 0.08 * _r(e, k, 3)
+		var al := smoothstep(born, born + 0.16, t) * (1.0 - smoothstep(0.62, 1.0, t))
+		if al <= 0.0:
+			continue
+		var size := R * (0.17 + 0.2 * _r(e, k, 4)) * (0.7 + 0.75 * sqrt(t)) * (1.0 + 0.5 * float(m[2]))
+		var dark := (0.26 if front else 0.2) + 0.16 * _r(e, k, 18) + 0.14 * t
+		# Lit from below while there is fire under it.
+		var warm := heat * (0.4 if front else 0.55) * clampf(1.0 + c.y / (R * 1.5), 0.0, 1.0)
+		Fx.stamp(ci, Fx.smoke_frame(k % 3), base, c, size, _r(e, k, 19) * 1.4 - 0.7 + t * (0.8 if i % 2 else -0.8), Color(dark + 0.7 * warm, dark * 0.94 + 0.26 * warm, dark * 0.88 + 0.04 * warm, 0.94 * al))
 
 
 const DUST_RING := [[0.0, Color(0.6, 0.5, 0.36, 0.0)], [0.66, Color(0.6, 0.5, 0.36, 0.3)], [0.86, Color(0.78, 0.68, 0.5, 0.6)], [1.0, Color(0.5, 0.42, 0.3, 0.0)]]
