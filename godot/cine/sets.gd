@@ -205,13 +205,7 @@ static func smoke_sky(st: CineStage, now: float, base: float, k: float = 1.0) ->
 static func roof_fires(st: CineStage, now: float, base: float, fires: Array, scroll: float = 0.0) -> void:
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
-		var pts := PackedVector2Array()
-		var cols := PackedColorArray()
-		var uvs := PackedVector2Array()
-		var idx := PackedInt32Array()
-		var tex := Scenery.live_tex(Scenery.FIRE)
-		var full := Color(1, 1, 1, 1)
-		var none := Color(0, 0, 0, 0)
+		var bed := Scenery.FlameBed.new()
 		for i in fires.size():
 			var q: Array = fires[i]
 			var x: float = float(q[0]) - scroll * 0.45
@@ -220,19 +214,10 @@ static func roof_fires(st: CineStage, now: float, base: float, fires: Array, scr
 			var y := base - float(q[1]) + 52.0
 			var w: float = float(q[2]) * 1.5
 			CineAir.fire_glow(ci, Vector2(x, y - 30), 170, 130, now + i * 400, 0.62)
+			# Tongues of every size, tallest somewhere off the middle.
+			var peak := 0.25 + 0.5 * CineAir.rnd(i, 90)
 			for j in 5:
-				var k := 1.0 - absf(j - 2.0) / 3.4
-				var hh := (70.0 + 62.0 * CineAir.rnd(i, j)) * k
-				# The feet fade: through a gap between houses they show.
-				var src := Scenery.fire_src(now, i * 1.7 + j * 0.61)
-				var fw := w * (0.7 + 0.3 * k)
-				var r := Rect2(x + (j - 2) * w * 0.42 - fw / 2.0, y + 8.0 * CineAir.rnd(j, i) + 8.0 - hh, fw, hh)
-				var n := pts.size()
-				for row: Array in [[0.0, full], [0.62, full], [1.0, none]]:
-					for side in 2:
-						pts.append(r.position + r.size * Vector2(side, row[0]))
-						uvs.append((src.position + src.size * Vector2(side, row[0])) / tex.get_size())
-						cols.append(row[1])
-				idx.append_array([n, n + 1, n + 3, n, n + 3, n + 2, n + 2, n + 3, n + 5, n + 2, n + 5, n + 4])
-		if not idx.is_empty():
-			RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols, uvs, PackedInt32Array(), PackedFloat32Array(), tex.get_rid()), 0.45)
+				var r := CineAir.rnd(i, j)
+				var k := 1.0 - 0.9 * absf(j / 4.0 - peak)
+				bed.add(Vector2(x + (j - 2 + 0.5 * (r - 0.5)) * w * 0.42, y + 8.0 + 8.0 * CineAir.rnd(j, i)), w * (0.6 + 0.4 * k), (64.0 + 72.0 * r) * k, now, i * 1.7 + j * 0.61)
+		bed.draw(ci), 0.45)

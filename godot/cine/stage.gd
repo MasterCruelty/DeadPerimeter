@@ -263,30 +263,13 @@ func siege(key: String, now: float, hp: float, mod: Variant = null, extra: Calla
 	far(key, 1.0, true)
 	back(func(ci: CanvasItem, v: Transform2D) -> void:
 		# How far right the camera is, for the parallax of the skyline.
-		_backdrop(ci, v, maxf(0.0, -v.origin.x / v.x.length()), now, mod)
+		# This layer is a cache already: none inside it.
+		Background.d_bg(ci, v, maxf(0.0, -v.origin.x / v.x.length()), now, mod, false)
+		ci.draw_set_transform_matrix(v)
 		Base.d_base(ci, v, hp * 200.0, 200.0, now, 0.0 if mod == "night" else 1.0))
 	if extra.is_valid():
 		back(extra)
 	near()
-
-
-## Background.d_bg without its own cache of the skyline: this layer is
-## one already, and a cache inside a cache shows a camera move late.
-static func _backdrop(ci: CanvasItem, v: Transform2D, cam_x: float, now: float, mod: Variant) -> void:
-	Background._draw_skyline(ci, v, cam_x, now, mod)
-	ci.draw_set_transform_matrix(v * Transform2D(0.0, Vector2(cam_x * (1.0 - Background.CITY_FIRE_PARALLAX), 0)))
-	Background.d_plumes(ci, now, cam_x * Background.CITY_FIRE_PARALLAX)
-	ci.draw_set_transform_matrix(v)
-	var hy := float(Background.HORIZON)
-	if Gfx.level == Gfx.HIGH:
-		Background.d_mist(ci, now, cam_x, hy - 34.0, 46.0, Color(0.42, 0.40, 0.46, 0.42))
-	Background._d_ground(ci, cam_x, v)
-	Background.d_street_fires(ci, now, cam_x)
-	Background.d_lamps(ci, now, cam_x)
-	if Gfx.level == Gfx.HIGH or mod == "fog":
-		Background.d_mist(ci, now * 1.3 + 9e4, cam_x, hy - 4.0, 34.0, Color(0.50, 0.54, 0.62, 0.42 if mod == "fog" else 0.20))
-	if Gfx.level == Gfx.HIGH:
-		Background.d_embers(ci, v, now, cam_x)
 
 
 # ── Layers ─────────────────────────────────────────────────────────

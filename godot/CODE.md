@@ -604,9 +604,8 @@ or 4.5 times their size in play (`SpriteCache.closeup`), so a face that
 fills the screen is sharp; a negative value fixes it for a shot that
 moves in.
 
-`stage.siege` draws the parts of `Background.d_bg` itself: the cache that
-one keeps of the skyline, inside the stage's own, would show a camera
-move one refresh late. A new part of `d_bg` goes in `_backdrop` too.
+`stage.siege` calls `Background.d_bg` with `cached = false`: its cache of
+the skyline, inside the stage's own, would show a camera move late.
 
 | file | content |
 | --- | --- |
