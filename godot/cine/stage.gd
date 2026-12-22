@@ -419,7 +419,7 @@ func grade(o: Dictionary) -> void:
 ## lamps: one dark sheet and a soft spot per strong light.
 func _low_light() -> void:
 	var amb: Vector3 = (_scene["tint"] as Vector3) * float(_scene["ambient"])
-	var keep := clampf(amb.dot(Vector3(0.299, 0.587, 0.114)) * 1.35, 0.25, 1.0)
+	var keep := clampf(amb.dot(Vector3(0.299, 0.587, 0.114)) * 1.65, 0.36, 1.0)
 	var ls: Array = (_scene["lights"] as Array).duplicate()
 	ls.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) * float(a[3]) > float(b[2]) * float(b[3]))
 	ls = ls.slice(0, 3)
