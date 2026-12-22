@@ -23,6 +23,9 @@ class Grad:
 	## linear: x0, y0, x1, y1; radial: x0, y0, r0, x1, y1, r1
 	var p: PackedFloat64Array
 	var stops: Array[Array] = []
+	## Stops already written out (VecCanvas.stops_svg), shared by the many
+	## parts painted in the same colour.
+	var written: String = ""
 
 	func add_stop(offset: float, color: Color) -> Grad:
 		stops.append([offset, color])
@@ -301,6 +304,58 @@ func radial_gradient(x0: float, y0: float, r0: float, x1: float, y1: float, r1: 
 	return g
 
 
+# ── Stamps ─────────────────────────────────────────────────────────
+
+## A recorded piece of drawing (a head, a forearm) that many frames use
+## unchanged but for its place: recording takes longer than rasterising,
+## so it is done once.
+class Stamp:
+	extends RefCounted
+	var body: String
+	var defs: String
+	var rel: String
+	var rdefs: String
+	var k: float
+
+
+## Stamps kept: enough for the few looks being painted at a time.
+const MAX_STAMPS := 96
+static var _stamps: Dictionary[String, Stamp] = {}
+static var _stamp_ids: int = 1000000
+
+
+## Draws what `painter` paints, in its own space, at the current
+## transform; `key` names the painting.
+func stamp(key: String, painter: Callable) -> void:
+	var k := sqrt(absf(_ctm.determinant()))
+	var full := "%s|%.3f|%d" % [key, k, int(relief_on)]
+	var st: Stamp = _stamps.get(full)
+	if st == null:
+		var c := VecCanvas.new()
+		c.relief_on = relief_on
+		# Ids no other canvas or stamp uses.
+		c._ids = _stamp_ids
+		c.set_transform(k, 0.0, 0.0, k, 0.0, 0.0)
+		painter.call(c)
+		_stamp_ids = c._ids + 1
+		st = Stamp.new()
+		st.k = k
+		st.body = "".join(c._body)
+		st.defs = "".join(c._defs)
+		st.rel = "".join(c._rel)
+		st.rdefs = "".join(c._rdefs)
+		if _stamps.size() >= MAX_STAMPS:
+			_stamps.erase(_stamps.keys()[0])
+		_stamps[full] = st
+	var m := _ctm
+	var open := '<g transform="matrix(%.4f %.4f %.4f %.4f %.2f %.2f)">' % [m.x.x / k, m.x.y / k, m.y.x / k, m.y.y / k, m.origin.x, m.origin.y]
+	_defs.append(st.defs)
+	_body.append(open + st.body + "</g>")
+	if relief_on:
+		_rdefs.append(st.rdefs)
+		_rel.append(open + st.rel + "</g>")
+
+
 # ── Output ─────────────────────────────────────────────────────────
 
 func is_empty() -> bool:
@@ -354,7 +409,11 @@ func _dev_cubic(c1: Vector2, c2: Vector2, p: Vector2) -> void:
 
 
 func _stroke_attrs() -> String:
-	var w := line_width * sqrt(absf(_ctm.determinant()))
+	if _ctm.x != _det_x or _ctm.y != _det_y:
+		_det_x = _ctm.x
+		_det_y = _ctm.y
+		_det_k = sqrt(absf(_ctm.determinant()))
+	var w := line_width * _det_k
 	return '%s stroke-width="%s" stroke-linecap="%s" stroke-linejoin="%s" stroke-miterlimit="10"' % [
 		_paint("stroke", stroke_style), _n(w), line_cap, line_join]
 
@@ -367,9 +426,32 @@ func _paint(kind: String, style: Variant) -> String:
 		return '%s="url(#g%d)"' % [kind, id]
 	var c: Color = style if style is Color else Color.BLACK
 	var a := c.a * global_alpha
-	if a >= 1.0:
-		return '%s="#%s"' % [kind, c.to_html(false)]
-	return '%s="#%s" %s-opacity="%.3f"' % [kind, c.to_html(false), kind, a]
+	var key := c if global_alpha == 1.0 else Color(c, a)
+	var memo := _fills if kind == "fill" else _strokes
+	var known: String = memo.get(key, "")
+	if known != "":
+		return known
+	var out := '%s="#%s"' % [kind, c.to_html(false)] if a >= 1.0 else '%s="#%s" %s-opacity="%.3f"' % [kind, c.to_html(false), kind, a]
+	if memo.size() > 4000:
+		memo.clear()
+	memo[key] = out
+	return out
+
+
+static var _fills: Dictionary[Color, String] = {}
+static var _strokes: Dictionary[Color, String] = {}
+
+
+## The current path's data, and a way to paint it again without building
+## it again (a limb is outlined first and filled later).
+func path_data() -> String:
+	return _d()
+
+
+func use_path(d: String) -> void:
+	_path = PackedStringArray([d])
+	_joined = d
+	_has_cur = true
 
 
 func _gradient(g: Grad) -> int:
@@ -384,13 +466,27 @@ func _gradient(g: Grad) -> int:
 	else:
 		head = '<linearGradient id="g%d" %s x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f">' % [
 			_ids, xf, g.p[0], g.p[1], g.p[2], g.p[3]]
+	var end := "</radialGradient>" if g.radial else "</linearGradient>"
+	if g.written != "":
+		_defs.append(head + g.written + end)
+		return _ids
+	_defs.append(head + stops_svg(g.stops) + end)
+	return _ids
+
+
+## Gradient stops [[offset, Color], ...] as SVG, for Grad.written.
+static func stops_svg(list: Array) -> String:
 	var stops := PackedStringArray()
-	for s in g.stops:
+	for s: Array in list:
 		var c: Color = s[1]
 		stops.append('<stop offset="%.3f" stop-color="#%s" stop-opacity="%.3f"/>' % [
 			clampf(s[0], 0.0, 1.0), c.to_html(false), c.a] if c.a < 1.0 else '<stop offset="%.3f" stop-color="#%s"/>' % [clampf(s[0], 0.0, 1.0), c.to_html(false)])
-	_defs.append(head + "".join(stops) + ("</radialGradient>" if g.radial else "</linearGradient>"))
-	return _ids
+	return "".join(stops)
+
+
+var _det_x: Vector2 = Vector2.ZERO
+var _det_y: Vector2 = Vector2.ZERO
+var _det_k: float = 0.0
 
 
 static func _n(v: float) -> String:

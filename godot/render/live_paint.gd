@@ -90,10 +90,12 @@ static func ellipse(ci: CanvasItem, cx: float, cy: float, rx: float, ry: float, 
 ## placed on the joints. Pass `xf`, the actor's transform, so the light
 ## pass knows how the arm lies; without it the arm is drawn under the
 ## item's current transform (looks the same, lit as if level).
-static func arm(ci: CanvasItem, G: Humanoid.Rig, a: Humanoid.Arm, look: Dictionary, back: bool, xf: Variant = null) -> void:
-	var s := G.shoulder
+## hand: see Humanoid.paint_hand; "none" when the hand is drawn apart, on
+## what it holds.
+static func arm(ci: CanvasItem, G: Humanoid.Rig, a: Humanoid.Arm, look: Dictionary, back: bool, xf: Variant = null, hand: String = "fist") -> void:
+	var s := a.from(G)
 	_bone(ci, People.upper_frame(look, back), s, a.elbow - s, xf)
-	_bone(ci, People.fore_frame(look, back), a.elbow, a.hand - a.elbow, xf)
+	_bone(ci, People.fore_frame(look, back, hand), a.elbow, a.hand - a.elbow, xf)
 	if xf is Transform2D:
 		ci.draw_set_transform_matrix(xf)
 

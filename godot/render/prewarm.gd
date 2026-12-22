@@ -38,6 +38,10 @@ static func queue_siege(gs: Dictionary) -> void:
 		_jobs.append(SiegeFx.barricade_frame.bind(st))
 	for w: String in Weapons.WSCALE:
 		_jobs.append(People.weapon_frame.bind(w))
+		for mag: bool in [true, false]:
+			_jobs.append(People.gun_frame.bind(w, mag))
+		_jobs.append(People.gun_part_frame.bind(w))
+		_jobs.append(People.mag_frame.bind(w))
 	for m: String in ["knife", "bat", "machete", "axe"]:
 		_jobs.append(People.melee_frame.bind(m))
 	_jobs.append(People.bags_frame)
@@ -48,6 +52,9 @@ static func queue_siege(gs: Dictionary) -> void:
 	_jobs.append(Decals._texture)
 	for v in 4:
 		_jobs.append(Fx.puff_frame.bind(v))
+	for v in 3:
+		for fr: Callable in [Fx.splat_frame, Fx.fire_frame, Fx.smoke_frame]:
+			_jobs.append(fr.bind(v))
 	for k: String in ["star", "ball", "cone", "plume"]:
 		for v in 3:
 			_jobs.append(Fx.flash_frame.bind(k, v))
@@ -55,13 +62,7 @@ static func queue_siege(gs: Dictionary) -> void:
 		if s["state"] == "dead":
 			continue
 		var look := People.soldier_look(s)
-		var anims := [["kneel", People.IDLE_FRAMES]] if s.get("onRoof", false) else [["idle", People.IDLE_FRAMES], ["aim", People.IDLE_FRAMES], ["walk", People.WALK_FRAMES]]
-		for a: Array in anims:
-			for f in int(a[1]):
-				_jobs.append(People.body_frame.bind(look, a[0], f))
-		for back: bool in [true, false]:
-			_jobs.append(People.upper_frame.bind(look, back))
-			_jobs.append(People.fore_frame.bind(look, back))
+		_jobs.append_array(People.soldier_jobs(look, s["weapon"], s.get("onRoof", false)))
 		for f in People.FALL_FRAMES:
 			_jobs.append(People.fall_frame.bind(look, f))
 		_jobs.append(People.corpse_frame.bind(look))

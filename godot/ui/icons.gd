@@ -248,9 +248,9 @@ static func _zombie(T: VecCanvas, w: float, h: float) -> void:
 	var shirt := Color("#8a8678")
 	var look := {
 		skin = skin, hair = Color("#2a2418"), shirt = shirt, sleeve = shirt, sleeves = "short", pants = Color("#3a4a66"),
-		boots = Color("#1d1712"), face = Zombies.face(), skullShape = Vector2(7.4 * 0.98, 7.4 * 1.06),
+		boots = Color("#1d1712"), face = Zombies.face(), dead = true, jawDrop = 0.08, skullShape = Vector2(7.4 * 0.98, 7.4 * 1.06),
 		torsoDetail = Zombies.rags({skin = skin, tears = [[3, 8, 3.5, 2.6], [-3, 15, 2.6, 3]], ribs = true}),
-		headgear = Humanoid.hair_cut(Color("#2a2418"), "short"),
+		headgear = Zombies.hair_for(Color("#2a2418"), "short"),
 	}
 	# Frame rig space x -16..34, y -68..-18 (head, chest, reaching hands).
 	T.scale(w / 50.0, h / 50.0)

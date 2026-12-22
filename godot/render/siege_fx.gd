@@ -285,20 +285,33 @@ static func d_fx(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float, g
 	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(x, y)))
 	match e["type"]:
 		"blood":
-			# A mist at the wound, drops drawn out along their flight.
-			var mist := minf(1.0, life * 2.4)
-			if mist < 1.0:
-				Fx.puff(ci, int(x), Vector2(0, -2), 5.0 + 9.0 * mist, Color(0.42, 0.03, 0.03, 0.75 * (1.0 - mist)))
-			var fall := life * life * 22
+			# A burst torn open along the shot, a mist that hangs, then drops
+			# drawn out along their flight.
+			var base := view * Transform2D(0.0, Vector2(x, y))
+			var dir0 := Vector2.ZERO
 			for d: Dictionary in e["drops"]:
-				var v := Vector2(float(d["vx"]) * 18, float(d["vy"]) * 14)
+				dir0 += Vector2(float(d["vx"]), float(d["vy"]) * 0.8)
+			var mist := minf(1.0, life * 2.0)
+			if mist < 1.0:
+				Fx.puff(ci, int(x), Vector2(signf(dir0.x) * 7.0 * mist, -2.0 + 3.0 * mist), 5.0 + 9.0 * mist, Color(0.46, 0.05, 0.04, 0.62 * (1.0 - mist)))
+			var burst := life * 3.2
+			if burst < 1.0:
+				var k := 0.35 + 0.55 * sqrt(burst)
+				ci.draw_set_transform_matrix(base * Transform2D(dir0.angle() + 0.5 * burst * signf(dir0.x), Vector2(k, k * (1.0 - 0.25 * burst)), 0.0, Vector2.ZERO))
+				var f := Fx.splat_frame(int(_r(e, 3, 1) * 3.0))
+				ci.draw_texture_rect(f.tex, f.rect(), false, Color(1, 1, 1, minf(1.0, (1.0 - burst) * 2.0)))
+				ci.draw_set_transform_matrix(base)
+			var fall := life * life * 30
+			for d: Dictionary in e["drops"]:
+				var v := Vector2(float(d["vx"]) * 24, float(d["vy"]) * 17)
 				var p := Vector2(float(d["x"]), float(d["y"])) + v * life + Vector2(0, fall)
 				if y + p.y > ground + 3.0:
 					continue
-				var dir := (v + Vector2(0, life * 44)).limit_length(26.0) * 0.16
-				var r := float(d["r"]) * (0.95 - life * 0.45)
-				ci.draw_line(p - dir, p + dir * 0.4, Color(0.44, 0.03, 0.03, minf(1.0, a * 1.6)), r * 1.3, true)
-				ci.draw_circle(p, r * 0.8, Color(0.56, 0.05, 0.04, minf(1.0, a * 1.6)))
+				var dir := (v + Vector2(0, life * 60)).limit_length(30.0) * 0.13
+				var r := 0.5 + float(d["r"]) * (0.42 - life * 0.2)
+				var al := minf(1.0, a * 1.7)
+				ci.draw_line(p - dir, p + dir * 0.5, Color(0.36, 0.02, 0.02, al), r * 1.7, true)
+				ci.draw_line(p - dir * 0.2, p + dir * 0.35, Color(0.7, 0.1, 0.07, al), r * 0.8, true)
 		"shell":
 			var q := _casing_at(e, life * float(e["dur"]) / 1000.0, ground)
 			ci.draw_set_transform_matrix(view * Transform2D(q.z, Vector2(q.x, q.y)))
@@ -332,9 +345,9 @@ static func d_fx(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float, g
 			for i in 6:
 				var t := _r(e, i, 8) * TAU
 				var u := Vector2(cos(t), sin(t) * 0.8 - 0.25)
-				var l := 6.0 + 12.0 * _r(e, i, 9)
+				var l := 7.0 + 17.0 * _r(e, i, 9) * _r(e, i, 9)
 				var o := u * l * (1.0 - a * a) + Vector2(0, 9.0 * life * life)
-				ci.draw_line(o, o + u * 4.5 * a, Color(1.0, 0.78 - 0.3 * life, 0.36 * a, a), 0.9, true)
+				ci.draw_line(o, o + u * (3.0 + l * 0.3) * a, Color(1.0, 0.78 - 0.3 * life, 0.36 * a, a), 0.9, true)
 			if a > 0.5:
 				ci.draw_circle(Vector2.ZERO, 2.6 * a, Color(1, 0.96, 0.85, a))
 			Fx.puff(ci, int(y), Vector2(0, -6.0 * life), 4.0 + 6.0 * life, Color(0.55, 0.53, 0.5, 0.3 * a))
@@ -342,42 +355,65 @@ static func d_fx(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float, g
 			_d_blast(ci, view, e, now, x, y)
 
 
-## An explosion in three layers: flash and fireball, thrown earth and
-## sparks, then smoke that rolls up and hangs.
-static func _d_blast(ci: CanvasItem, _view: Transform2D, e: Dictionary, now: float, _x: float, _y: float) -> void:
+## An explosion: one white frame, a fireball that tears into lobes and
+## sinks into its own smoke, a shock ring along the ground, thrown earth
+## and sparks, then the column rolling up.
+static func _d_blast(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float, x: float, y: float) -> void:
+	var base := view * Transform2D(0.0, Vector2(x, y))
 	var age := now - float(e["at"])
 	var t := age / float(e["dur"])
 	var R := float(e.get("r", 90.0)) * 0.55
+	var s := age / 1000.0
+	# Dust running outwards.
+	var ring := minf(1.0, t * 1.8)
+	if ring < 1.0:
+		var rk := 1.0 - (1.0 - ring) * (1.0 - ring)
+		Fx.glow_ellipse(ci, Vector2(0, 2), R * (0.5 + 1.6 * rk), R * 0.2 * (0.6 + rk), DUST_RING, Color(1, 1, 1, 1.0 - ring))
+	# Smoke, the lower billows still lit by the fire.
 	var n := ceili(9 * Gfx.particles())
+	var heat := maxf(0.0, 1.0 - t * 1.7)
 	for i in n:
-		var a := i / float(n) * TAU + _r(e, i, 1)
 		var k := smoothstep(0.0, 1.0, t)
-		var c := Vector2(cos(a) * R * (0.25 + 0.55 * sqrt(t)), -12.0 + sin(a) * R * 0.34 - 46.0 * k * (0.5 + _r(e, i, 2)))
-		var dark := 0.13 + 0.12 * _r(e, i, 3)
-		Fx.puff(ci, i, c, R * (0.34 + 0.5 * sqrt(t)), Color(dark, dark * 0.93, dark * 0.86, 0.85 * (1.0 - t) * minf(1.0, t * 9.0)))
-	var f := 1.0 - minf(1.0, t * 2.3)
+		var h := (i + 0.5) / n
+		var a := i * 2.4 + _r(e, i, 1)
+		var c := Vector2(cos(a) * R * (0.2 + 0.42 * sqrt(t)) * (1.15 - 0.6 * h), -8.0 - R * h * (0.3 + 1.15 * k) + sin(a) * 4.0)
+		var dark := 0.34 + 0.2 * _r(e, i, 3)
+		var warm := heat * (1.0 - h * 0.6)
+		Fx.stamp(ci, Fx.smoke_frame(i % 3), base, c, R * (0.26 + 0.36 * sqrt(t)) * (0.85 + 0.3 * _r(e, i, 2)), a + t * (0.9 if i % 2 else -0.9),
+			Color(dark + 0.55 * warm, dark * 0.95 + 0.2 * warm, dark * 0.9, 0.9 * (1.0 - t * t) * minf(1.0, t * 7.0)))
+	# Fire.
+	var f := 1.0 - minf(1.0, t * 1.75)
 	if f > 0.0:
 		var grow := 1.0 - f * f
+		ci.draw_set_transform_matrix(base)
+		Fx.glow(ci, Vector2(0, -12), R * (1.1 + 0.5 * grow), BLAST_CORE, Color(1, 1, 1, f * f * 0.75))
 		for i in 5:
-			var a := i / 5.0 * TAU + _r(e, i, 4) * 2.0
-			var c := Vector2(cos(a) * R * 0.42 * grow, -12.0 + sin(a) * R * 0.26 * grow - 16.0 * grow)
-			Fx.glow(ci, c, R * (0.34 + 0.34 * grow), BLAST_CORE, Color(1.0, 0.75 + 0.25 * f, 0.6 + 0.4 * f, f))
-		Fx.glow(ci, Vector2(0, -12), R * (0.8 + 0.5 * grow), BLAST_CORE, Color(1, 1, 1, f * f))
-	# Dust ring along the ground.
-	var ring := minf(1.0, t * 1.6)
-	if ring < 1.0:
-		Fx.glow_ellipse(ci, Vector2(0, 2), R * (0.6 + 1.3 * ring), R * 0.22 * (0.6 + ring), [[0.0, Color(0.6, 0.5, 0.36, 0.0)], [0.7, Color(0.6, 0.5, 0.36, 0.45)], [1.0, Color(0.5, 0.42, 0.3, 0.0)]], Color(1, 1, 1, 1.0 - ring))
-	for i in 14:
-		var a := -PI * (0.12 + 0.76 * _r(e, i, 5))
-		var v := 70.0 + 130.0 * _r(e, i, 6)
-		var s := age / 1000.0
-		var p := Vector2(cos(a) * v * s, -8.0 + sin(a) * v * s + 230.0 * s * s)
+			var a := i / 5.0 * TAU + _r(e, i, 4) * 1.4
+			var c := Vector2(cos(a) * R * 0.44 * grow, -12.0 + sin(a) * R * 0.24 * grow - 20.0 * grow * (0.5 + _r(e, i, 7)))
+			var left := clampf(f * 2.2 - 0.3 * _r(e, i, 6), 0.0, 1.0)
+			Fx.stamp(ci, Fx.fire_frame(i % 3), base, c, R * (0.3 + 0.3 * grow) * (0.6 + 0.4 * left), a + 1.4 * grow, Color(1.0, 0.5 + 0.5 * f, 0.4 + 0.6 * f, left))
+		ci.draw_set_transform_matrix(base)
+		if t < 0.09:
+			# The flash itself.
+			Fx.glow(ci, Vector2(0, -10), R * 0.95, BLAST_CORE)
+			Fx.glow_ellipse(ci, Vector2(0, -10), R * 1.25, R * 0.14, BLAST_CORE)
+	ci.draw_set_transform_matrix(base)
+	# Clods and sparks on their arcs.
+	for i in ceili(18 * Gfx.particles()):
+		var a := -PI * (0.1 + 0.8 * _r(e, i, 5))
+		var v := 80.0 + 150.0 * _r(e, i, 6)
+		var p := Vector2(cos(a) * v * s, -8.0 + sin(a) * v * s + 250.0 * s * s)
 		if p.y > 3.0:
 			continue
-		if i % 2:
-			ci.draw_line(p, p - Vector2(cos(a) * v, sin(a) * v + 460.0 * s) * 0.03, Color(1.0, 0.7 - 0.4 * t, 0.25 * (1.0 - t), 1.0 - t), 1.1, true)
+		var vel := Vector2(cos(a) * v, sin(a) * v + 500.0 * s)
+		if i % 3:
+			ci.draw_line(p, p - vel * 0.045 * (1.0 - t * 0.6), Color(1.0, 0.78 - 0.5 * t, 0.34 * (1.0 - t), 1.0 - t), 1.3 - 0.6 * t, true)
 		else:
-			ci.draw_rect(Rect2(p.x - 1.2, p.y - 1.2, 2.4, 2.4), Color(0.13, 0.1, 0.07, 1.0 - t * t))
+			var q := vel.normalized() * (1.2 + 1.6 * _r(e, i, 8))
+			ci.draw_line(p - q, p + q, Color(0.1, 0.08, 0.06, 1.0 - t * t), 2.0 + 1.4 * _r(e, i, 9))
+
+
+const DUST_RING := [[0.0, Color(0.6, 0.5, 0.36, 0.0)], [0.66, Color(0.6, 0.5, 0.36, 0.3)], [0.86, Color(0.78, 0.68, 0.5, 0.6)], [1.0, Color(0.5, 0.42, 0.3, 0.0)]]
 
 
 ## Embers from the burning city drifting over the street, and ash.

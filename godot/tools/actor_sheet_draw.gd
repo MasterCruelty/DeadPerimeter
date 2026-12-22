@@ -107,7 +107,8 @@ func _build() -> void:
 					_zombie({id = 5, type = t, state = "walk", walkPhase = 0.0}, (f + 0.5) / 10.0 * TAU * sp)
 		"bosses":
 			_cols = 5
-			_cw = 90.0
+			_cw = 96.0
+			_ox = 44.0
 			for a: String in ["walk", "attack", "dead"]:
 				for b: String in ["THE BUTCHER", "GOLIATH", "THE WARDEN", "MOTHER", "THE OX"]:
 					_zombie({id = 5, type = "brute", boss = true, bossName = b, state = a, walkPhase = 0.0, deadAt = 1.0}, now)
@@ -119,13 +120,68 @@ func _build() -> void:
 			for t: String in ["walker", "runner", "tank"]:
 				for f in 8:
 					_zombie({id = 5, type = t, state = "dead", walkPhase = 0.0, deadAt = now - 70.0 * (f + 0.5)}, now)
+		"heads":
+			# Every mood of eight soldiers, then of the other kinds.
+			_cw = 32.0
+			_ch = 36.0
+			_ox = 15.0
+			_cols = 15
+			for i in 24:
+				var l := People.soldier_look(_sol(i, {civilian = true} if i > 15 else {veteran = true} if i > 12 else {compact = true} if i > 10 else {bandit = true} if i > 8 else {}))
+				for m: String in Humanoid.MOODS:
+					_add(func(xf: Transform2D) -> void: LivePaint.blit(self, People.head_frame(l, m), xf * Transform2D(0.0, Vector2(0, 6))))
+		"portraits":
+			_cw = 56.0
+			_ch = 56.0
+			_ox = 0.0
+			for who: Dictionary in [{npc = "reyes"}, {npc = "hale"}, {npc = "jun"}, {npc = "voss"}, {npc = "command"}, {npc = "unknown"}]:
+				_add(func(xf: Transform2D) -> void: _portrait(who, xf, 52.0))
+			for i in 18:
+				var w2 := {soldier = _sol(i, {civilian = true} if i > 13 else {veteran = true} if i > 11 else {})}
+				_add(func(xf: Transform2D) -> void: _portrait(w2, xf, 52.0 if i < 10 else 30.0))
+		"life":
+			# One soldier idle for eight seconds; a grenade throw; a hit.
+			for f in 16:
+				_human(_sol(int(o.get("who", "0"))), now + f * 500.0)
+			for f in 8:
+				_human(_sol(2, {throwAt = now - 48.0 * f}), now)
+			for t: float in [200.0, 140.0, 80.0]:
+				_human(_sol(4, {hurtTimer = t}), now)
+			for m: String in ["bat", "axe", "machete"]:
+				_human(_sol(5, {state = "knife", shootAt = now - 60.0, melee = {type = m, dur = 9}}), now)
+			_human(_sol(6, {kneel = true, weapon = "sniper"}), now)
+		"effects":
+			# Film strips: blood, spark, blast, flashes, casing.
+			_cols = 9
+			_cw = 110.0
+			_ch = 90.0
+			_ox = 50.0
+			var drops := []
+			for d in 7:
+				drops.append({x = 0.0, y = 0.0, vx = 1.0 + sin(d * 2.1) * 1.6, vy = -1.2 + cos(d * 1.7) * 1.3, r = 1.2 + d % 3})
+			for e: Dictionary in [{type = "blood", dur = 680.0, drops = drops}, {type = "hit", dur = 200.0}, {type = "blast", r = 90.0, dur = 720.0}]:
+				for f in 9:
+					var fx := e.merged({x = 0.0, y = -30.0 if e["type"] != "blast" else -6.0, at = 5000.0})
+					var t := 5000.0 + float(e["dur"]) * (f + 0.4) / 9.0
+					_add(func(xf: Transform2D) -> void: SiegeFx.d_fx(self, xf, fx, t, 0.0))
+			for g: String in ["rifle", "pistol", "shotgun", "sniper"]:
+				for f in 4 if g != "sniper" else 6:
+					_add(func(xf: Transform2D) -> void:
+						draw_set_transform_matrix(xf)
+						Fx.muzzle_flash(self, 0.0, -30.0, 15.0, 1.0 - (f + 0.3) / 6.0, g, 7.0))
 		"guns":
 			_cols = 3
 			_cw = 48.0
 			_ch = 24.0
 			_ox = 14.0
 			for w: String in guns:
-				_add(func(xf: Transform2D) -> void: LivePaint.blit(self, People.weapon_frame(w), xf * Transform2D(0.0, Vector2(0, 8.0))))
+				_add(func(xf: Transform2D) -> void: LivePaint.blit(self, People.weapon_frame(w), xf * Transform2D(0.0, Vector2(0, 0.0))))
+
+
+func _portrait(who: Dictionary, xf: Transform2D, size: float) -> void:
+	var f := Portrait.frame(who, size)
+	draw_set_transform_matrix(xf)
+	draw_texture_rect(f.tex, Rect2(2, 14 - _ch, size, size), false)
 
 
 func _draw() -> void:
