@@ -821,7 +821,7 @@ static func paint_zombie(T: VecCanvas, look: Dictionary, P: Dictionary) -> void:
 	if wound == "gut":
 		_guts(T, G, w)
 	_extra_body(T, G, look, w)
-	Humanoid.paint_head(T, G, look, {open = P["open"], dead = P.get("dead", false)})
+	Humanoid.paint_head(T, G, look, {open = snappedf(P["open"], 0.1), dead = P.get("dead", false)})
 	if look.get("nojaw", false):
 		_tongue(T, G, w)
 	if look.get("gorget", false):
@@ -1247,10 +1247,15 @@ static func prewarm_jobs(day: int) -> Array[Callable]:
 				jobs.append(frame_sprite.bind("walker", look, anim, f))
 		jobs.append(frame_sprite.bind("walker", look, "idle", 0))
 		jobs.append(corpse.bind("walker", look))
+	# One of each runner (three looks), then the single looks.
 	for t: String in ["runner", "tank", "spitter", "brute"]:
-		var look2 := zombie_look(t, {id = 0})
-		for anim: String in ["walk", "attack", "fall"]:
-			for f in int(FR[anim]):
-				jobs.append(frame_sprite.bind(t, look2, anim, f))
-		jobs.append(corpse.bind(t, look2))
+		for id in (12 if t == "runner" else 1):
+			var look2 := zombie_look(t, {id = id})
+			if seen.has(look2["key"]):
+				continue
+			seen[look2["key"]] = true
+			for anim: String in ["walk", "attack", "fall"]:
+				for f in int(FR[anim]):
+					jobs.append(frame_sprite.bind(t, look2, anim, f))
+			jobs.append(corpse.bind(t, look2))
 	return jobs

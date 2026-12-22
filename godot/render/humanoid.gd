@@ -145,10 +145,10 @@ static func paint_leg(T: VecCanvas, G: Rig, L: Leg, look: Dictionary, back: bool
 	var shin: Array[Vector3] = [Vector3(L.knee.x, L.knee.y, 3.0 * k), Vector3(calf.x, calf.y, 3.05 * k), Vector3(L.ankle.x, L.ankle.y, 2.2 * k if k < 1.1 else 1.2 + k)]
 	if not boots:
 		_foot(T, L, look, back, skin)
-	Paint.contour(T, thigh)
-	Paint.contour(T, shin)
+	var dt := Paint.contour(T, thigh)
+	var ds := Paint.contour(T, shin)
 	for i in 2:
-		Paint.limb(T, shin[i].x, shin[i].y, shin[i].z, shin[i + 1].x, shin[i + 1].y, shin[i + 1].z, skin if bare or (i == 1 and not boots and look.get("ripPants", false)) else pants, false)
+		Paint.limb(T, shin[i].x, shin[i].y, shin[i].z, shin[i + 1].x, shin[i + 1].y, shin[i + 1].z, skin if bare or (i == 1 and not boots and look.get("ripPants", false)) else pants, false, ds[i])
 	if bare:
 		# Shorts end above the knee with a loose hem.
 		var hem := hip.lerp(L.knee, 0.8)
@@ -156,7 +156,7 @@ static func paint_leg(T: VecCanvas, G: Rig, L: Leg, look: Dictionary, back: bool
 		Paint.limb(T, hip.x, hip.y, 4.5 * k, hem.x, hem.y, 4.1 * k, pants, false)
 	else:
 		for i in 2:
-			Paint.limb(T, thigh[i].x, thigh[i].y, thigh[i].z, thigh[i + 1].x, thigh[i + 1].y, thigh[i + 1].z, pants, false)
+			Paint.limb(T, thigh[i].x, thigh[i].y, thigh[i].z, thigh[i + 1].x, thigh[i + 1].y, thigh[i + 1].z, pants, false, dt[i])
 		# The more the knee bends, the deeper the creases behind it.
 		var bend := clampf(absf(th.angle_to(sh)) / 1.2, 0.0, 1.0)
 		Paint.folds(T, hip.lerp(L.knee, 0.26), th, 3.6 * k, pants, 2, 1.8)
@@ -596,7 +596,17 @@ static func _head_pts(L: Callable, R: float, look: Dictionary) -> Array:
 ## Head: neck, profile, face, then headgear from the look.
 static func paint_head(T: VecCanvas, G: Rig, look: Dictionary, expr: Dictionary = {}) -> void:
 	paint_neck(T, G, look)
-	paint_skull(T, G, look, expr)
+	if not look.has("key"):
+		paint_skull(T, G, look, expr)
+		return
+	T.save()
+	T.translate(G.head_c.x, G.head_c.y)
+	T.rotate(G.head_ang)
+	T.stamp("skull|%s|%s|%s" % [look["key"], look.get("nojaw", false), expr], func(g: VecCanvas) -> void:
+		var H := Rig.new()
+		H.d = G.d
+		paint_skull(g, H, look, expr))
+	T.restore()
 
 
 static func paint_neck(T: VecCanvas, G: Rig, look: Dictionary) -> void:
@@ -1116,6 +1126,15 @@ static func _paint_claw(T: VecCanvas, c: Vector2, col: Color, k: float, look: Di
 			_curve(g, c + Vector2(-1.4, y * 0.6) * k, c + Vector2(0.0, y) * k, c + Vector2(1.6, y * 1.2) * k, Color(Paint.shade(col, -0.55), 0.5), 0.45))
 
 
+## An arm's bone: the same drawing in every pose, so it is stamped when
+## the look has a name to know it by.
+static func _bone(T: VecCanvas, part: String, look: Dictionary, back: bool, l: float, painter: Callable) -> void:
+	if look.has("key"):
+		T.stamp("%s|%s|%d|%.1f|%.2f" % [part, look["key"], int(back), l, look.get("limbK", 1.0)], painter)
+	else:
+		painter.call(T)
+
+
 static func paint_arm(T: VecCanvas, G: Rig, arm: Arm, look: Dictionary, back: bool, claw: bool = false, hand: String = "fist") -> void:
 	var s := arm.from(G)
 	var u := arm.elbow - s
@@ -1123,12 +1142,12 @@ static func paint_arm(T: VecCanvas, G: Rig, arm: Arm, look: Dictionary, back: bo
 	T.save()
 	T.translate(s.x, s.y)
 	T.rotate(u.angle())
-	paint_upper(T, look, back, u.length())
+	_bone(T, "au", look, back, u.length(), func(g: VecCanvas) -> void: paint_upper(g, look, back, u.length()))
 	T.restore()
 	T.save()
 	T.translate(arm.elbow.x, arm.elbow.y)
 	T.rotate(f.angle())
-	paint_fore(T, look, back, claw, f.length(), hand)
+	_bone(T, "af%d%s" % [int(claw), hand], look, back, f.length(), func(g: VecCanvas) -> void: paint_fore(g, look, back, claw, f.length(), hand))
 	T.restore()
 
 
