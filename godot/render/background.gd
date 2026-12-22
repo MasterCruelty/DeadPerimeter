@@ -277,7 +277,7 @@ static func _ground(p: Scenery.Pen) -> void:
 	# The names of the lanes, stencilled on the road.
 	for l in 3:
 		p.save()
-		p.at(World.WX + 6, World.lane_y(l) + 12, 1, 1)
+		p.at(World.WX + 24, World.lane_y(l) + 12, 1, 1)
 		p.text(0, 0, I18n.t(["FRONT", "MID", "BACK"][l]), 8, Color(0.80, 0.78, 0.66, 0.30), -1, false)
 		p.restore()
 
