@@ -8,8 +8,8 @@ extends Control
 ## a line of about 11 px on such a phone. The radio has the lowest part.
 
 ## Least height the panel is shown at, most it makes use of.
-const LEAST := 440.0
-const MOST := 640.0
+const LEAST := 600.0
+const MOST := 660.0
 const RADIO_H := 158.0
 const PAD := 16.0
 const PERIOD := 0.05
@@ -151,6 +151,15 @@ func _sortie(m: Dictionary, now: float, r: Rect2) -> void:
 	# What is asked, line by line; then the others and the haul.
 	var rows := Objectives.mission_objectives(m, now)
 	var foot := r.end.y - 38
+	var cd: Variant = DMissionExtras.MISSION_CONDS.get(m["cond"]) if m.get("cond") != null else null
+	var tag := "%s %s" % [cd["icon"], I18n.t(cd["name"])] if cd != null else ""
+	if int(m.get("keys", 0)) > 0:
+		tag += ("  " if tag != "" else "") + "✂ ×%d" % int(m["keys"])
+	var tw := HudKit.width(tag, 26, true) + 14 if tag != "" else 0.0
+	HudKit.squeezed(self, x, y + 26, MissionHud.goal_text(m).trim_prefix("· "), 26, w - tw, HudKit.TXT)
+	if tag != "":
+		HudKit.text(self, r.end.x, y + 26, tag, 26, Style.ink(Color(cd["color"])) if cd != null else HudKit.WARN, true, 1)
+	y += 36
 	for o: Dictionary in rows:
 		if y + 34 > foot:
 			break
@@ -172,8 +181,8 @@ func _sortie(m: Dictionary, now: float, r: Rect2) -> void:
 		var fp := maxf(0.0, float(f["hp"]) / Sortie.f(f, "maxHp", 100.0))
 		var dry: bool = int(f["ammo"]) <= 0 and int(f.get("magsLeft", 0)) <= 0
 		var rounds := "🔪" if dry else "%d+%dm" % [int(f["ammo"]), int(f.get("magsLeft", 0))]
-		var tw := HudKit.width(rounds, 26, true)
-		HudKit.squeezed(self, px, foot + 24, str(f["name"]), 26, pw - tw - 34, HudKit.TXT, true)
+		var nw := HudKit.width(rounds, 26, true)
+		HudKit.squeezed(self, px, foot + 24, str(f["name"]), 26, pw - nw - 34, HudKit.TXT, true)
 		HudKit.text(self, px + pw - 20, foot + 24, rounds, 26, HudKit.BAD if dry else HudKit.TXT, true, 1)
 		HudKit.bar(self, Rect2(px, foot + 31, pw - 20, 8), fp, HudKit.level_col(fp))
 	if loot != "":

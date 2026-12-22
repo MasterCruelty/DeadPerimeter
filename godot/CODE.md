@@ -35,7 +35,7 @@ godot/
 │                        icons*.gd, rich*.gd, hud.gd, hud_kit.gd, mission_hud.gd,
 │                        scene_page.gd, title_scene.gd, logo.gd, title_screen.gd,
 │                        siege_screen.gd, command_screen.gd, expedition_screen.gd,
-│                        end_screen.gd, city_map.gd, touch_pad.gd, … (§5, §12-15)
+│                        end_screen.gd, city_map.gd, touch_pad.gd, phone_hud.gd, … (§5, §12-15)
 ├── scenes/              main.tscn / main.gd (screen switcher, wave flow)
 ├── sim/                 siege.gd, siege_events.gd, entities.gd, radio.gd, report.gd,
 │                        command.gd, quests.gd, faction.gd, volunteers.gd
@@ -79,7 +79,11 @@ here. Stretch mode **`canvas_items`**, aspect **`keep`**:
 | `Game` | `core/game.gd` | `state` (the React `gs` durable fields), `new_game/save_game/load_game/peek_save/clear_save` |
 
 `user://` is a folder on desktop and IndexedDB in the browser (the
-engine syncs it after each file is closed).
+engine syncs it some frames after a file is closed: a page closed within
+half a second of a change lost it). So whoever writes settings, run or
+records also calls `WebStore.keep(path)` (`core/web_store.gd`), a copy in
+localStorage that is there before the call returns, and `drop(path)` when
+the file goes; `restore(path)` brings the file up to its copy at start.
 
 **i18n.** Same rules as `src/i18n/index.js`: English text is the key;
 missing translation → English; `{name}` placeholders (unknown ones stay
@@ -365,7 +369,10 @@ under the heading when the view is narrower than 600 px. `TitleScene` is
 staged: soldiers, zombies and shots follow a script in a `gs` of its own,
 drawn by the siege painters, with its own random generator; it touches
 neither the run nor `Rng`. Modes: `hold` (title), `quiet` (briefing,
-victory), `fallen` (game over). It lives in a `SubViewport` redrawn about
+a run that lost the vaccine), `dawn` (gold and silver: weather `dawn` of
+`Background` and `Lighting`, the sun up and the floodlights off), `fallen`
+(game over). Headings stay above the watchtower: `EndScreen.two_lines`
+finds the size at which a title takes two lines. It lives in a `SubViewport` redrawn about
 30 times a second, whatever the page does; frames are painted a few per
 frame before it fades in. A machine that is slow already with the menu
 alone, or that asks for less motion, gets one held picture. `Logo` draws
@@ -378,8 +385,10 @@ so pop-up blockers allow it), the system browser elsewhere.
 
 - `tests/runner.gd` — in-house runner (no addon). `TestCase` gives
   `check`, `eq`, `before_each`, `after_each`; files `tests/test_*.gd`,
-  methods `test_*`. Tests write only to `user://tests/` and point the
-  `Settings` autoload there.
+  methods `test_*`. Tests write only to `TestCase.DIR`
+  (`user://tests/<process id>/`, removed at the end, so runners can work
+  side by side), where the runner also points the settings, the run and
+  the records.
 - `godot/tools/render_actor.gd` — renders an actor to PNG headless.
 - `godot/tools/render_icons.gd` — all icons on one sheet, at the sizes
   they are used at.
@@ -814,7 +823,9 @@ draw list: roads, the way to the chosen place, the fort, places with risk
 ring and pips, infestation halo, loot bar, visits, job markers. Names look
 for a free spot around their place (`_label`, `labels`). Below 560 px the
 map is almost square, so that the places stay a finger apart; a click
-emits `picked(i)` (index into `city_dests`).
+emits `picked(i)` (index into `city_dests`). The result of a sortie shows
+the stretch around the place in `MapBand`, as high as the report leaves
+room for.
 
 **Flow** (`scenes/main.gd`): command → EXPEDITION → `ExpeditionScreen`
 → LAUNCH → `SortieBridge.start` → result panel → BACK; DEPLOY on either
@@ -971,6 +982,15 @@ canvas leaves free, and `TouchPad` (`ui/touch_pad.gd`) puts the screen's
 `touch_buttons()` there: under it in portrait, on both sides in
 landscape. Every finger counts (walk with one, fire or press with
 another). Without that room the bar inside the view stays.
+
+Upright the picture is too small for its own HUD, so `TouchPad.panel`
+gives `PhoneHud` (`ui/phone_hud.gd`) the room under it, 600 units or
+more, when the buttons still get theirs (4 to 6 a row): wave, wall, ammo,
+boss; place, road, health, rounds, objectives, party; the radio. The
+screen is told with `hud_outside(on)` and leaves the band out of the
+picture; banners in it are then drawn twice as large. Both views take
+their texts from `Hud` and `MissionHud` (`night_text`, `radio_line`,
+`route_at`, `ammo_text`, `objective_line`, ...).
 
 On a small page the print is larger (`CUI.fs`) and buttons are at least a
 finger high (`CUI.touch_h`). The key hints of the sortie are left out next

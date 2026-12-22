@@ -53,6 +53,20 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true, b
 		_trade(ci, m)
 
 
+## What to do in this place.
+static func goal_text(m: Dictionary) -> String:
+	var obj: String
+	if m["objective"] == "defend":
+		obj = I18n.t("· HOLD THE FLAG")
+	elif m.get("room") != null:
+		obj = I18n.t("· {room} · E AT THE EXIT", {room = I18n.t(Rooms.room_kind(m["room"]["door"])["name"]).to_upper()})
+	elif m["objective"] == "explore":
+		obj = I18n.t("· EXPLORE · BACK TO VAN TO LEAVE")
+	else:
+		obj = I18n.t("· REACH THE EXIT")
+	return obj
+
+
 ## Where: the place, its risk, what to do there.
 static func _place(ci: CanvasItem, m: Dictionary) -> void:
 	var dest: Dictionary = m["dest"]
@@ -68,16 +82,7 @@ static func _place(ci: CanvasItem, m: Dictionary) -> void:
 	var rk := I18n.t(risk)
 	HudKit.text(ci, 10, 33, rk, 9, rc, true)
 	var sx := 16.0 + HudKit.width(rk, 9, true)
-	var obj: String
-	if m["objective"] == "defend":
-		obj = I18n.t("· HOLD THE FLAG")
-	elif m.get("room") != null:
-		obj = I18n.t("· {room} · E AT THE EXIT", {room = I18n.t(Rooms.room_kind(m["room"]["door"])["name"]).to_upper()})
-	elif m["objective"] == "explore":
-		obj = I18n.t("· EXPLORE · BACK TO VAN TO LEAVE")
-	else:
-		obj = I18n.t("· REACH THE EXIT")
-	HudKit.squeezed(ci, sx, 33, obj, 9, 230 - sx, HudKit.TXT)
+	HudKit.squeezed(ci, sx, 33, goal_text(m), 9, 230 - sx, HudKit.TXT)
 	if m["objective"] == "explore" and int(m.get("keys", 0)) > 0:
 		HudKit.plate(ci, Rect2(8, 128, 44, 17), HudKit.WARN)
 		HudKit.text(ci, 30, 140, "✂ ×%d" % int(m["keys"]), 10, HudKit.WARN, true, 0)
