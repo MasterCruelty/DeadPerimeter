@@ -32,17 +32,23 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 	var cones := []
 	for k in Background.CITY_FIRES.size():
 		var f: Dictionary = Background.CITY_FIRES[k]
-		var sx: float = float(f["x"]) - cam * Background.CITY_FIRE_PARALLAX - 20
+		var sx: float = float(f["x"]) - cam * Background.CITY_FIRE_PARALLAX
 		if sx > -260 and sx < World.CW + 260:
 			lights.append([sx, f["y"], 230.0 * float(f["s"]), 0.55 * flick(now, k), FIRE])
 	var mod: Variant = gs.get("waveMod")
 	if mod != "night":
 		lights.append([World.CW * 0.56, 112.0, 560.0, 0.08 if mod == "fog" else 0.16, MOON])
-	_push(lights, World.WX - 22, World.GY - 228, 110, 0.55, WARM, cam)
-	for li in 3:
-		var lx := 30.0 + li * 50 - cam
-		if lx > -40 and lx < World.CW + 600:
-			cones.append([lx, World.GY - 185.0, 0.62, 0.34, 520.0, 0.55, FLOOD])
+	_push(lights, Base.TOWER_X, World.GY - 228, 110, 0.55, WARM, cam)
+	_push(lights, World.WX / 2.0 + 49, World.GY - 84, 90, 0.45, WARM, cam)
+	if mod != "night":
+		_push(lights, 754.0, World.GY - 150, 150, 0.7 * Background.lamp_level(now), WARM, cam)
+		for li in Base.LAMPS.size():
+			var lx: float = Base.LAMPS[li] - cam
+			if lx > -600 and lx < World.CW + 40:
+				cones.append([lx, Base.LAMP_Y, Base.beam_angle(li, now), Base.BEAM_HALF, 560.0, 0.62, FLOOD])
+	for i in Background.STREET_FIRES.size():
+		var sf: Dictionary = Background.STREET_FIRES[i]
+		_push(lights, sf["x"], float(sf["y"]) - 8, 190.0 if sf["wreck"] else 130.0, (0.85 if sf["wreck"] else 0.6) * flick(now, i + 3), FIRE, cam)
 	var wp := float(gs["baseHp"]) / maxf(1.0, float(gs["baseMaxHp"]))
 	if wp < 0.25 and float(gs["baseHp"]) > 0:
 		_push(lights, World.WX - 30, World.GY - 165, 150, 0.9 * flick(now, 1), FIRE, cam)
@@ -81,7 +87,7 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 		bloom = 0.62, threshold = 0.6, scatter = 0.26, vignette = 0.38, grain = 0.035, sat = 0.92,
 		flash = 0.04 if float(gs.get("shakeTimer", 0.0)) > 220 else 0.0}
 	match mod:
-		"night": scene.merge({moon = 0.35, ambient = 0.58, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
+		"night": scene.merge({moon = 0.75, ambient = 0.84, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
 		"fog": scene.merge({moon = 0.4, ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
 		"acid": scene.merge({tint = Vector3(0.78, 0.92, 0.72)}, true)
 	return scene

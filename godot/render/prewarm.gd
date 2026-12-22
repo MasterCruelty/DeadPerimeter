@@ -33,10 +33,11 @@ static func run(budget_ms: float) -> void:
 ## screen still had waiting: queues used to pile up over a run.
 static func queue_siege(gs: Dictionary) -> void:
 	_jobs.clear()
-	for id: String in ["sky", "far", "mid", "ground"]:
-		_jobs.append(Background.layer.bind(id))
+	var mod: Variant = gs.get("waveMod") if gs.get("phase") == "siege" else gs.get("nextWaveMod")
+	for id: String in Background.LAYERS:
+		_jobs.append(Background.layer.bind(id, mod))
 	for st in 3:
-		_jobs.append(Base.frame.bind(st))
+		_jobs.append(Base.texture.bind(st))
 		_jobs.append(SiegeFx.barricade_frame.bind(st))
 	for w: String in Weapons.WSCALE:
 		_jobs.append(People.weapon_frame.bind(w))

@@ -58,9 +58,17 @@ vec3 lit(vec3 c, vec3 n) {
 		num += light_cols[i] * a * (0.10 + 1.9 * max(dot(n, l), 0.0));
 		den += light_cols[i] * a * (0.4 + 0.95 * l.z);
 	}
-	// Moonlight catching the edge turned to it.
-	float edge = smoothstep(0.45, 1.0, dot(n.xy, normalize(moon_dir.xy)));
-	vec3 o = c * num * gain / mix(den, vec3(1.0), direct) + rim_col * edge * (0.42 + 0.9 * c);
+	// Close to a flash the light is several times the night's: a shoulder
+	// above daylight and less of the lamp's tint keep cloth and skin
+	// readable, the lit side still far brighter than the shaded one.
+	float t = dot(num, vec3(0.299, 0.587, 0.114));
+	float over = max(t - 0.95, 0.0);
+	num = mix(num, vec3(t), 0.45 * smoothstep(0.0, 1.1, over)) * ((t - over + over / (1.0 + 1.9 * over)) / max(t, 0.001));
+	// Moonlight catching the edge turned to it: nearly as strong on dark
+	// hide as on pale cloth, so big dark bodies stand off the street;
+	// the drawn outline stays dark.
+	float edge = smoothstep(0.38, 1.0, dot(n.xy, normalize(moon_dir.xy)));
+	vec3 o = c * num * gain / mix(den, vec3(1.0), direct) + rim_col * edge * (0.80 + 0.7 * c) * smoothstep(0.05, 0.16, dot(c, vec3(0.333)));
 	// Pale cloth and skin stay under the brightness the screen pass takes
 	// for a lamp; saturated bright colours (eyes) glow on purpose.
 	float mx = max(max(c.r, c.g), c.b);

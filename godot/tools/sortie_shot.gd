@@ -18,8 +18,10 @@ extends SceneTree
 ##   {"state": "won"}                           end the sortie
 ##   {"defendAgo": 46000}                       the hold started that long ago
 ##   {"kill": 1}                                every zombie down
+##   {"cond": "night"}                          the sortie's condition
+##   {"side": "nest"}                           a side objective by the lead
 
-var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0"}
+var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0", quality = "high"}
 var _f := 0
 var _t0 := 0
 var _scr: Control
@@ -41,6 +43,7 @@ func _process(_d: float) -> bool:
 	if _f == 1:
 		change_scene_to_file("res://scenes/main.tscn")
 	elif _f == 4:
+		(load("res://render/gfx.gd") as GDScript).call("choose", _o["quality"])
 		if _o["lang"] != "":
 			(root.get_node("I18n") as Node).call("set_lang", _o["lang"])
 		var game: Node = root.get_node("Game")
@@ -97,7 +100,7 @@ func _process(_d: float) -> bool:
 			_scr.call("toggle_pause")
 		_t0 = Time.get_ticks_usec()
 	elif _o["fps"] != "0" and _f == 6 + int(_o["fps"]):
-		print("fps %.1f script %.1f ms zombies %d" % [float(_o["fps"]) / ((Time.get_ticks_usec() - _t0) / 1e6), _scr.get("script_ms"), (_scr.get("m")["zombies"] as Array).size()])
+		print("fps %.1f script %.1f ms zombies %d textures %.0f MB" % [float(_o["fps"]) / ((Time.get_ticks_usec() - _t0) / 1e6), _scr.get("script_ms"), (_scr.get("m")["zombies"] as Array).size(), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
 	elif _f == (6 + int(_o["fps"]) + 2 if _o["fps"] != "0" else 6 + 20):
 		var img := root.get_texture().get_image()
 		print(error_string(img.save_png(_o["out"])), " ", _o["out"], " ", img.get_size())
@@ -117,6 +120,10 @@ func _run_steps(m: Dictionary, gs: Dictionary, steps: Variant) -> void:
 			for f: Dictionary in m["followers"]:
 				f["x"] = float(st["tp"]) - 36 * i
 				i += 1
+		if st.has("cond"):
+			m["cond"] = st["cond"]
+		if st.has("side"):
+			m["side"] = {type = st["side"], x = float(m["soldier"]["x"]) + 130.0, depth = 26.0, hp = 60.0, maxHp = 100.0, nextSpawn = 1e12, spawned = 0, progress = 0.0, state = "active"}
 		if st.has("wake"):
 			for z: Dictionary in m["zombies"]:
 				z["activated"] = true

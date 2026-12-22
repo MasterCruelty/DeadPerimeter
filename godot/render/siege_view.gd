@@ -9,8 +9,9 @@ class_name SiegeView
 ## screen, and the plain shader is cheaper on them than the actors'.
 static func draw_back(ci: CanvasItem, gs: Dictionary, now: float, view: Transform2D, mode: String, place: Dictionary) -> void:
 	var cam := float(gs.get("cameraX", 0.0)) if mode == "siege" else float(place.get("cameraX", 0.0))
-	Background.d_bg(ci, view, cam, now)
-	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now)
+	var mod: Variant = gs.get("waveMod") if mode == "siege" else null
+	Background.d_bg(ci, view, cam, now, mod)
+	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now, 0.0 if mod == "night" else 1.0)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -90,6 +91,10 @@ static func d_zombie(ci: CanvasItem, view: Transform2D, z: Dictionary, now: floa
 	if boss and not dead:
 		var a := 0.13 + 0.06 * sin(now / 180.0)
 		Fx.glow(ci, Vector2(x, ly - 50 * sc), 70 * sc, [[0.0, Color(1, 60 / 255.0, 30 / 255.0, 1)], [1.0, Color(1, 40 / 255.0, 20 / 255.0, 0)]], Color(1, 1, 1, a))
+	if not dead and (boss or type == "brute" or type == "tank"):
+		# Pale air behind the big ones: their hide is as dark as the street.
+		var big := sc * bulk
+		Fx.glow_ellipse(ci, Vector2(x, ly - 34 * big), 44 * big, 48 * big, [[0.0, Color(0.62, 0.70, 0.88, 0.34)], [0.55, Color(0.62, 0.70, 0.88, 0.20)], [1.0, Color(0.62, 0.70, 0.88, 0)]])
 	Fx.contact_shadow(ci, x, ly + 1, sc * bulk, 26.0 if dead else 15.0)
 	var walking: bool = z["state"] == "walk"
 	if walking and type in ["brute", "tank", "runner"]:

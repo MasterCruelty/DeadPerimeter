@@ -25,35 +25,39 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 	var lights: Array = []
 	var cones: Array = []
 	var push := func(x: float, y: float, r: float, i: float, c: Vector3) -> void: Lighting._push(lights, x, y, r, i, c, cam)
-	var biome := MissionBack.biome_of(m.get("biomeKey"))
-	var indoor_biome: Variant = DBiomes.BIOMES.get(m["indoorBiomeKey"]) if m.get("indoorBiomeKey") != null else null
-	var fully_indoor: bool = biome.get("indoor", false)
-	var ceiling := func(b: Dictionary, from_x: float, to_x: float, origin: float) -> void:
-		var ls: float = float(b["lightSpacing"]) if b.get("lightSpacing") else 220.0
-		var col := _rgb(b.get("lightColor"), Lighting.WARM)
-		var lx := origin + ls / 2
-		while lx < to_x:
-			if lx >= from_x:
-				var sx := lx - cam
-				if sx >= -200 and sx <= 1100:
-					if cones.size() < 4:
-						_cone(cones, sx, 14, PI / 2, 0.62, 420, 0.55 * Lighting.flick(now, lx), col)
-					push.call(lx, 14, 120, 0.5, col)
-			lx += ls
-	if fully_indoor:
-		ceiling.call(biome, 0.0, W, 0.0)
-	elif indoor_biome != null and float(m.get("entranceX", 0)) > 0:
-		ceiling.call(indoor_biome, float(m["entranceX"]), W, 0.0)
-	for sg: Dictionary in m.get("segs", []) if m.get("segs") is Array else []:
-		ceiling.call(DBiomes.BIOMES.get(sg["biomeKey"], biome), float(sg["x0"]), float(sg["x1"]), float(sg["x0"]))
+	var plan := Places.plan_of(m)
+	var roof: bool = plan["kind"] == "rooftop"
+	var fully_indoor: bool = plan["kind"] == "room"
+	# The hanging lamps, where the scenery has them.
+	for l: Dictionary in plan["lamps"]:
+		var lx := float(l["x"])
+		if lx < cam - 220 or lx > cam + World.CW + 220:
+			continue
+		var on := Places.lamp_now(l, now)
+		if on <= 0.02:
+			continue
+		var c: Color = l["col"] if not fully_indoor else Color(Places.INTERIORS[plan["interior"]]["lamp"])
+		var col := Vector3(c.r, c.g, c.b)
+		var drop := float(l["drop"])
+		push.call(lx, float(l["y"]) + 4, drop * 2.0, 0.44 * on, col)
+		if (fully_indoor or roof) and cones.size() < 4:
+			_cone(cones, lx - cam, float(l["y"]), PI / 2, 0.66, drop * 2.0, 0.60 * on, col)
+	for f: Dictionary in plan["fires"]:
+		push.call(float(f["x"]), MGY - 28, 170, 0.85 * Lighting.flick(now, float(f["x"])), Lighting.FIRE)
 	for p: Dictionary in m.get("props", []):
 		var x := float(p["x"])
 		match p["type"]:
-			"lamppost-hospital": push.call(x, MGY - 53, 130, 0.6, Vector3(0.7, 0.86, 1.0))
-			"streetlamp-broken": push.call(x + 18, MGY - 60, 90, 0.5 * Lighting.flick(now, x), Lighting.FIRE)
-			"exit-sign": push.call(x, MGY - 173, 90, 0.6, Vector3(1.0, 0.25, 0.18))
+			"lamppost-hospital": push.call(x + 4, MGY - 118, 190, 0.75, Vector3(0.7, 0.88, 1.0))
+			"streetlamp-broken": push.call(x + 4, MGY - 110, 170, 0.70 * MissionBack.lamp_flicker(x, now), Lighting.FIRE)
+			"exit-sign": push.call(Places.hung_x(plan, x), MGY - 180, 90, 0.5, Vector3(1.0, 0.25, 0.18))
+	for b: Dictionary in plan["buildings"]:
+		for ex: float in [float(b["x0"]), float(b["x1"])]:
+			push.call(ex, MGY - 40, 110, 0.55, Vector3(1.0, 0.78, 0.48))
+		if str(b["sign"]) != "" and str(plan["theme"]["neon"]) != "":
+			var nc := Color(plan["theme"]["neon"])
+			push.call((float(b["x0"]) + float(b["x1"])) / 2, Places.CUT_Y - 30, 210, 0.28, Vector3(nc.r, nc.g, nc.b))
 	for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
-		push.call(float(d["x"]), MGY - 74, 80, 0.5, Vector3(1.0, 0.85, 0.6))
+		push.call(float(d["x"]), MGY - 66, 96, 0.36, Vector3(1.0, 0.85, 0.6))
 	if m.get("room") != null:
 		push.call(Rooms.ROOM_EXIT_X, MGY - 80, 70, 0.6, Vector3(0.35, 1.0, 0.5))
 	for p: Variant in [m["soldier"]] + (m.get("followers", []) as Array):
@@ -67,7 +71,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 		var lead_in := CityMission.is_indoor_at(m, float(lead["x"]))
 		var y := MGY - 30 + Depth.dep(lead) + Depth.sy(lead) + Depth.jy(lead)
 		var f := Sortie.f(lead, "facing", 1.0)
-		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.36, 380.0 if lead_in else 300.0, 0.75 if lead_in else 0.45, Vector3(1.0, 0.96, 0.85))
+		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.31, 540.0, 0.82 if lead_in or m.get("cond") == "night" else 0.74, Vector3(1.0, 0.96, 0.85))
 		push.call(float(lead["x"]), y, 70, 0.25, Vector3(1.0, 0.95, 0.85))
 	for h: Dictionary in m.get("humans", []):
 		if h["state"] != "dead" and now - Sortie.f(h, "lastShot", -1e9) < 75:
@@ -117,11 +121,14 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 	var sd: Variant = m.get("side")
 	if sd is Dictionary and sd["type"] == "nest" and sd["state"] == "active":
 		push.call(float(sd["x"]), MGY - 24 + Depth.dep(sd), 90, 0.4, Vector3(1.0, 0.3, 0.4))
-	var base := {lights = lights, cones = cones, flash = 0.0, moon = 0.0 if fully_indoor else 0.35 if m.get("cond") == "night" else 0.8}
+	var base := {lights = lights, cones = cones, flash = 0.0, moon = 0.0 if fully_indoor else 0.35 if m.get("cond") == "night" else 0.9}
+	# Each kind of street has its own night: warm and dirty downtown, cold
+	# and clean on the medical side, sodium yellow around the yards.
+	var tint: Vector3 = {town = Vector3(0.86, 0.82, 1.0), medical = Vector3(0.74, 0.92, 1.0), yard = Vector3(0.95, 0.94, 0.82), highway = Vector3(0.90, 0.80, 1.0), rooftop = Vector3(0.74, 0.84, 1.08)}[plan["street"]]
 	if m.get("cond") == "night" and not fully_indoor:
-		base.merge({ambient = 0.5, tint = Vector3(0.6, 0.7, 1.0), bloom = 0.62, threshold = 0.58, scatter = 0.3, vignette = 0.5, grain = 0.04, sat = 0.85})
+		base.merge({ambient = 0.56, tint = tint * Vector3(0.82, 0.88, 1.05), bloom = 0.66, threshold = 0.58, scatter = 0.32, vignette = 0.48, grain = 0.035, sat = 1.0})
 	elif fully_indoor:
-		base.merge({ambient = 0.6, tint = Vector3(0.82, 0.84, 0.92), bloom = 0.55, threshold = 0.62, scatter = 0.3, vignette = 0.42, grain = 0.04, sat = 0.9})
+		base.merge({ambient = 0.66, tint = Vector3(0.90, 0.90, 0.98), bloom = 0.6, threshold = 0.6, scatter = 0.30, vignette = 0.40, grain = 0.03, sat = 1.16})
 	else:
-		base.merge({ambient = 0.68, tint = Vector3(0.72, 0.8, 1.0), bloom = 0.6, threshold = 0.6, scatter = 0.26, vignette = 0.38, grain = 0.035, sat = 0.92})
+		base.merge({ambient = 0.68, tint = tint, bloom = 0.64, threshold = 0.6, scatter = 0.28, vignette = 0.36, grain = 0.03, sat = 1.16})
 	return base

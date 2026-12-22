@@ -4,9 +4,9 @@ extends SceneTree
 ##
 ##   xvfb-run -s "-screen 0 1920x1080x24" godot --path godot -s res://tools/siege_shot.gd -- \
 ##     --wave 7 --ms 30000 --seed 3 --out /tmp/siege.png [--zoom 1.5] [--cam 300] [--mod fog] [--pause 1] [--place barricade]
-##     [--quality high|medium|low] [--fight 1]   (a staged firefight: every gun firing, hits, blood, a blast)
+##     [--quality high|medium|low] [--fight 1] [--wall 0.4]   (a staged firefight: every gun firing, hits, blood, a blast)
 
-var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", fight = "0"}
+var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", fight = "0", wall = "1"}
 var _t0 := 0
 var _f := 0
 
@@ -55,6 +55,7 @@ func _process(_d: float) -> bool:
 				_lineup(gs, JSON.parse_string(FileAccess.get_file_as_string(_o["lineup"])))
 			if _o["fight"] != "0":
 				_fight(gs, float(gs["simNow"]))
+			gs["baseHp"] = float(gs["baseMaxHp"]) * float(_o["wall"])
 			S.call("set_zoom", gs, float(_o["zoom"]), 450.0)
 			if float(_o["cam"]) >= 0:
 				gs["cameraX"] = S.call("clamp_cam", gs, float(_o["cam"]))
@@ -75,7 +76,7 @@ func _process(_d: float) -> bool:
 		_t0 = Time.get_ticks_usec()
 	elif _o["fps"] != "0" and _f == 6 + int(_o["fps"]):
 		var p2: Node = current_scene.get("screen")
-		print("fps %.1f script %.1f ms" % [float(_o["fps"]) / ((Time.get_ticks_usec() - _t0) / 1e6), p2.get("script_ms")])
+		print("fps %.1f script %.1f ms textures %.0f MB" % [float(_o["fps"]) / ((Time.get_ticks_usec() - _t0) / 1e6), p2.get("script_ms"), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
 	elif _f == (6 + int(_o["fps"]) + 2 if _o["fps"] != "0" else 4 + 26):
 		var img := root.get_texture().get_image()
 		print(error_string(img.save_png(_o["out"])), " ", _o["out"], " ", img.get_size())
