@@ -160,20 +160,21 @@ static func contact_shadow(ci: CanvasItem, x: float, y: float, sc: float = 1.0, 
 ## from the moon behind the street, and away from the strongest lamp or
 ## gun flash near it (Lighting.caster_at). `xf` is the actor's transform
 ## (feet at its origin); needs the actors' material.
-static func cast_shadow(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D) -> void:
+## `local` places a part (a head) in the actor's space; k = its strength.
+static func cast_shadow(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, local: Transform2D = Transform2D.IDENTITY, k: float = 1.0) -> void:
 	var p := xf.origin
 	var side := signf(xf.x.x) if xf.x.x != 0.0 else 1.0
 	if Lighting.moon > 0.0:
 		var lean := clampf((p.x - Lighting.MOON_POS.x) / 520.0, -0.9, 0.9)
-		_shadow_quad(ci, f, xf, lean * side, 0.34, 0.6 * Lighting.moon)
+		_shadow_quad(ci, f, xf, lean * side, 0.34, 0.6 * Lighting.moon * k, local)
 	if Gfx.level == Gfx.LOW:
 		return
 	var c := Lighting.caster_at(p)
 	if float(c["k"]) > 0.08:
-		_shadow_quad(ci, f, xf, float(c["dir"]) * 1.25 * side, 0.13, 0.7 * float(c["k"]))
+		_shadow_quad(ci, f, xf, float(c["dir"]) * 1.25 * side, 0.13, 0.7 * float(c["k"]) * k, local)
 
 
-static func _shadow_quad(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, lean: float, squash: float, a: float) -> void:
-	ci.draw_set_transform_matrix(xf * Transform2D(Vector2(1, 0), Vector2(-lean, -squash), Vector2.ZERO))
+static func _shadow_quad(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, lean: float, squash: float, a: float, local: Transform2D) -> void:
+	ci.draw_set_transform_matrix(xf * Transform2D(Vector2(1, 0), Vector2(-lean, -squash), Vector2.ZERO) * local)
 	var ts := f.tex.get_size()
 	ci.draw_texture_rect_region(f.tex, f.rect(), Rect2(ts.x * 6.0, 0.0, ts.x, ts.y), Color(0.0, 0.0, 0.02, a), false, false)
