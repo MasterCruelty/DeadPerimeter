@@ -53,39 +53,14 @@ func _ready() -> void:
 	var p := CUI.page(self, 846)
 	_scroll = p[0]
 	_page = p[1]
-	_top = _strip_panel("Top", true)
-	_foot = _strip_panel("Foot", false)
+	var st := CUI.strips(self, _scroll)
+	_top = st[0]
+	_foot = st[1]
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: rebuild())
 	Settings.changed.connect(func(_k: String) -> void: rebuild())
 	get_viewport().size_changed.connect(rebuild)
 	Prewarm.queue_siege(gs)
-
-
-## The two strips that stay: the stash above, the orders below.
-func _strip_panel(id: String, top: bool) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.name = id
-	p.set_anchors_and_offsets_preset(PRESET_TOP_WIDE if top else PRESET_BOTTOM_WIDE)
-	var s := Style.box(Color("#0c130a"), Color("#3d6030"), 0, 10, 5)
-	if top:
-		s.border_width_bottom = 1
-	else:
-		s.border_width_top = 1
-		p.grow_vertical = GROW_DIRECTION_BEGIN
-	s.shadow_color = Color(0, 0, 0, 0.6)
-	s.shadow_size = 6
-	p.add_theme_stylebox_override("panel", s)
-	p.mouse_filter = MOUSE_FILTER_STOP
-	add_child(p)
-	p.resized.connect(_fit_scroll)
-	return p
-
-
-func _fit_scroll() -> void:
-	if _top != null and _foot != null:
-		_scroll.offset_top = _top.size.y
-		_scroll.offset_bottom = -_foot.size.y
 
 
 func music() -> Array:
@@ -252,9 +227,7 @@ func _build_top() -> void:
 	if int(_top.get_meta("sig", 0)) != sig:
 		_top.set_meta("sig", sig)
 		_counters.clear()
-		for c in _top.get_children():
-			_top.remove_child(c)
-			c.queue_free()
+		CUI.clear(_top)
 		var narrow := size.x < 600
 		var all := CUI.vbox(4)
 		_top.add_child(all)
@@ -408,9 +381,7 @@ func _build_foot() -> void:
 	if int(_foot.get_meta("sig", 0)) == sig:
 		return
 	_foot.set_meta("sig", sig)
-	for c in _foot.get_children():
-		_foot.remove_child(c)
-		c.queue_free()
+	CUI.clear(_foot)
 	var narrow := size.x < 600
 	var say := CUI.vbox(1)
 	say.size_flags_horizontal = Control.SIZE_EXPAND_FILL

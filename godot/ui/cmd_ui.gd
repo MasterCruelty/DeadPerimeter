@@ -658,6 +658,41 @@ static func page(host: Control, max_w: float, framed: bool = false) -> Array:
 	return [scroll, content, center]
 
 
+## The two strips of a page that do not scroll: [top, foot]. The page
+## in `scroll` keeps the room between them.
+static func strips(host: Control, scroll: ScrollContainer) -> Array:
+	var out := []
+	for top: bool in [true, false]:
+		var p := PanelContainer.new()
+		p.name = "Top" if top else "Foot"
+		p.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+		var s := Style.box(Color("#0c130a"), Color("#3d6030"), 0, 10, 5)
+		if top:
+			s.border_width_bottom = 1
+		else:
+			s.border_width_top = 1
+			p.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		s.shadow_color = Color(0, 0, 0, 0.6)
+		s.shadow_size = 6
+		p.add_theme_stylebox_override("panel", s)
+		p.mouse_filter = Control.MOUSE_FILTER_STOP
+		host.add_child(p)
+		p.resized.connect(func() -> void:
+			if top:
+				scroll.offset_top = p.size.y
+			else:
+				scroll.offset_bottom = -p.size.y)
+		out.append(p)
+	return out
+
+
+## Empties a strip (its parts are rebuilt).
+static func clear(c: Control) -> void:
+	for n in c.get_children():
+		c.remove_child(n)
+		n.queue_free()
+
+
 ## The scroll bar of the pages.
 static func scroll_look(scroll: ScrollContainer) -> void:
 	var sbar := scroll.get_v_scroll_bar()
