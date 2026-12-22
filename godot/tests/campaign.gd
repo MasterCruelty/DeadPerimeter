@@ -69,8 +69,13 @@ func close() -> void:
 	await tree.process_frame
 
 
+## Sprites in the cache; it is emptied, so the memory read next is what
+## the run left behind.
 func sprites() -> int:
-	return SpriteCache.count()
+	var n := SpriteCache.count()
+	SpriteCache.clear()
+	Canvas2D.clear_groups()
+	return n
 
 
 func screen() -> Control:
