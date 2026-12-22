@@ -123,13 +123,13 @@ func build() -> void:
 	v.add_child(Style.gap(2))
 	v.add_child(Style.hr())
 	v.add_child(_intro())
-	v.add_child(Style.gap(16))
+	v.add_child(Style.gap(10))
 	v.add_child(_actions())
 	if show_help:
 		v.add_child(_manual())
-	v.add_child(Style.gap(14))
+	v.add_child(Style.gap(8))
 	v.add_child(_bottom_row())
-	v.add_child(Style.gap(10))
+	v.add_child(Style.gap(6))
 	v.add_child(_icon_label("🔊 click once to enable audio · auto-saves between waves", 9, Color("#4a5a40"), 0.05))
 	if _confirm != null and is_instance_valid(_confirm):
 		_confirm.queue_free()
@@ -276,7 +276,7 @@ func _bottom_row() -> Control:
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("h_separation", 8)
-	row.add_theme_constant_override("v_separation", 8)
+	row.add_theme_constant_override("v_separation", 6)
 	row.add_child(lang_select())
 	_music = Button.new()
 	_music.name = "Music"

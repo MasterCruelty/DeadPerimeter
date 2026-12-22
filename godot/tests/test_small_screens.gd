@@ -98,3 +98,26 @@ func test_touch_pad() -> void:
 			for j in i:
 				check(not boxes[i].intersects(boxes[j]), "%s over %s" % [specs[i]["id"], specs[j]["id"]])
 	s.free()
+
+
+## The title with a saved run fits the canvas without scrolling.
+func test_title_fits_the_canvas() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var path := Game.save_path
+	Game.save_path = "user://tests/title.json"
+	Game.new_game()
+	Game.save_game()
+	for lang: String in ["en", "it"]:
+		I18n.set_lang(lang)
+		var host := Control.new()
+		host.size = Vector2(900, 530)
+		tree.root.add_child(host)
+		var t := TitleScreen.new()
+		host.add_child(t)
+		for i in 4:
+			await tree.process_frame
+		var h := (t.get("_center") as Control).get_combined_minimum_size().y
+		check(h <= 530, "%s: %d px of 530" % [lang, int(h)])
+		host.queue_free()
+	Game.clear_save()
+	Game.save_path = path
