@@ -325,10 +325,13 @@ func _queue_prewarm() -> void:
 	var people: Array = [m["soldier"]] + (m.get("followers", []) as Array)
 	for p: Dictionary in people:
 		var look := People.soldier_look(p)
-		for a: Array in [["idle", People.IDLE_FRAMES], ["aim", People.IDLE_FRAMES], ["walk", People.WALK_FRAMES], ["roll", 1]]:
-			for f in int(a[1]):
-				Prewarm.add(People.body_frame.bind(look, a[0], f))
-		Prewarm.add(People.weapon_frame.bind(p["weapon"]))
+		for j in People.soldier_jobs(look, p["weapon"]):
+			Prewarm.add(j)
+		Prewarm.add(People.body_frame.bind(look, "roll", 0))
+		for f in 2:
+			Prewarm.add(People.trunk_frame.bind(look, "throw", f))
+		Prewarm.add(People.gun_frame.bind(p["weapon"]))
+		Prewarm.add(People.gun_part_frame.bind(p["weapon"]))
 		Prewarm.add(People.melee_frame.bind(DWeapons.melee_of(p)))
 	for o: Dictionary in m["obstacles"]:
 		Prewarm.add(MissionActors.obstacle_frame.bind(o["type"]))

@@ -144,6 +144,51 @@ painted fall (`People.fall_rig`, `FR.fall`) that ends in one of three
 lying poses. `SpriteCache.ready_frame` lets one unprepared zombie frame
 be painted per tick and reuses the nearest painted one for the rest.
 
+**A soldier in the field** is assembled from cached pieces placed live:
+trunk (`People.trunk_frame`: legs, torso, neck, one per pose), head
+(`head_frame`: one per look and mood, `Humanoid.MOODS` = calm, aim, shout,
+shut, blink), arms, hands (`hand_frame`), and the gun in up to three pieces
+(`gun_frame`, `gun_part_frame` = slide, bolt or pump, `mag_frame`). So the
+head turns, the action cycles and the chest breathes without new frames.
+`People.armed_pose(s, now)` works out everything (pose, joints, where the
+gun is, what each hand holds) without drawing, and is what the tests check;
+`draw_soldier_body` draws it. Hands are painted in the space of what they
+hold (`Humanoid.paint_hand`: palm, wrap, fore, cup, fist, open), not at the
+end of the forearm. `Humanoid.Arm.root` is where an arm starts when that is
+not the rig's shoulder. `body_frame` is still the whole body in one frame
+(roll, fall).
+
+Poses: `idle` in one of four `STANCES` (look `stance`), with `idle_life`
+(looking over the weapon, looking around, shifting weight, blinking) seeded
+per person; `aim` is the same for everybody, so shots leave from one place;
+`melee`, `brace` (reload), `throw`, `hurt` bring the whole body in.
+
+**Faces.** `human_look` draws a third hash of the seed for the face: eye
+colour, brow, age, beard style, scar, paint, plaster, grime, hair cut
+(`Humanoid.HAIR`: outline and locks), plus kit, squad patch and rank. The
+radio portraits build the look with the same call, so they show the same
+person; at 32 px and below they crop closer (`Portrait.CROP_SMALL`).
+
+**Guns** (`Weapons`): `paint` draws the gun without its moving part,
+`paint_moving` that part, `paint_mag` the magazine; `action(w, since_shot)`
+is how far back it is, `BOLT` / `bolt_reach` send the hand to the bolt of
+the rifles worked by hand. `WPOINTS.fore` must stay within reach of a bent
+arm (`test_hands_stay_on_the_gun`).
+
+**The dead.** `Zombies.BODIES` gives eight builds (thin and tall, fat,
+hunchback, broken neck...) by variant number, so any day's pool of eight
+has each of them once; `BOSS_BODIES` does it for the bosses. `Zombies.face(eye, o)` paints over the skull outline
+of looks with `dead = true`; `o` picks what makes a face its own (scream,
+tusk, acid, mask, nojaw, skull...). Marks of a type are look keys read by
+`paint_zombie`: `spine`, `boils`, `sac`, `gorget`, `flayed`, `extra` (what a
+boss carries).
+
+**Painting time.** Recording a frame costs more than rasterising it. Paths
+already outlined are filled again with `VecCanvas.use_path`, the shades of a
+colour are written once (`Paint._tones`), and pieces that do not change
+between frames (skull, bones of an arm) are recorded once and placed with
+`VecCanvas.stamp(key, painter)`; a look needs its `key` for that.
+
 **Relief → normal maps.** While a painter runs, the shaded primitives
 also record a height map (`VecCanvas.relief_volume / relief_flat`, part
 height `T.z` in logical units). `SpriteCache.frame(..., lit = true)`
@@ -171,7 +216,8 @@ for every actor, in sorties too.
 no particle nodes, so they pause and replay with the clock.
 `SiegeFx.d_fx(ci, view, e, now, ground)` draws blood, casings, sparks,
 slashes and blasts for the siege and the sorties
-(`MissionFront.draw_shared`); `leave_mark` hands blood and casings to
+(`MissionFront.draw_shared`), from painted frames where shape matters
+(`Fx.splat_frame`, `fire_frame`, `smoke_frame`, `flash_frame`); `leave_mark` hands blood and casings to
 `Decals`, a ring of ground marks drawn as one batch (`Decals.reset()`
 when a world view or a room starts).
 
@@ -186,7 +232,7 @@ shows its pass while `Gfx.screen_pass()`. New effects scale their count
 with `Gfx.particles()`.
 
 Judging the painting: `godot/tools/actor_sheet.gd` (large sheets drawn by
-the live calls), `siege_shot.gd --fight 200 --quality high`,
+the live calls; `heads`, `portraits`, `life`, `effects` for the new parts), `siege_shot.gd --fight 200 --quality high`,
 `tools/web-smoke.mjs --perf 20 --only perf --quality medium --port 8791`.
 
 ## 5. Screens

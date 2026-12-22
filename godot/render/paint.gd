@@ -40,17 +40,17 @@ static func mix(a: Color, b: Color, t: float) -> Color:
 # ── Primitives ─────────────────────────────────────────────────────
 
 ## Tapered limb from (x1,y1,r1) to (x2,y2,r2) with rounded ends.
-static func limb(T: VecCanvas, x1: float, y1: float, r1: float, x2: float, y2: float, r2: float, col: Color, outline: bool = true) -> void:
+## `d`: the path when contour() has built it already.
+static func limb(T: VecCanvas, x1: float, y1: float, r1: float, x2: float, y2: float, r2: float, col: Color, outline: bool = true, d: String = "") -> void:
 	var dx := x2 - x1
 	var dy := y2 - y1
 	var l := maxf(sqrt(dx * dx + dy * dy), 0.001)
 	var ux := dx / l
 	var uy := dy / l
-	var a := atan2(uy, ux)
-	T.begin_path()
-	T.arc(x2, y2, r2, a - PI / 2.0, a + PI / 2.0)
-	T.arc(x1, y1, r1, a + PI / 2.0, a + PI * 1.5)
-	T.close_path()
+	if d != "":
+		T.use_path(d)
+	else:
+		_capsule(T, x1, y1, r1, x2, y2, r2, atan2(uy, ux))
 	# Perpendicular pointing "up-ish" so the lit side is consistent.
 	var px := -uy
 	var py := ux
@@ -68,10 +68,36 @@ static func limb(T: VecCanvas, x1: float, y1: float, r1: float, x2: float, y2: f
 		T.line_width = OUT_W * 2.0
 		T.line_join = "round"
 		T.stroke()
-	T.fill_style = T.linear_gradient(cx - px * w, cy - py * w, cx + px * w, cy + py * w) \
-		.add_stop(0.0, shade(col, 0.16)).add_stop(0.3, shade(col, 0.04)) \
-		.add_stop(0.6, shade(col, -0.10)).add_stop(1.0, shade(col, -0.42))
+	var g := T.linear_gradient(cx - px * w, cy - py * w, cx + px * w, cy + py * w)
+	g.written = _tones(col, LIMB_TONES)
+	T.fill_style = g
 	T.fill()
+
+
+const LIMB_TONES := [[0.0, 0.16], [0.3, 0.04], [0.6, -0.10], [1.0, -0.42]]
+const PLATE_TONES := [[0.0, 0.16], [0.35, 0.0], [1.0, -0.34]]
+const SHAPE_TONES := [[0.0, 0.16], [0.45, 0.0], [1.0, -0.42]]
+static var _tone_memo: Dictionary[String, String] = {}
+
+
+## The shades of `col` a primitive is filled with, as gradient stops. A
+## frame paints dozens of parts in a handful of colours.
+static func _tones(col: Color, tones: Array) -> String:
+	var key := "%x|%d" % [col.to_rgba32(), tones.hash()]
+	var out: String = _tone_memo.get(key, "")
+	if out == "":
+		if _tone_memo.size() > 3000:
+			_tone_memo.clear()
+		out = VecCanvas.stops_svg(tones.map(func(t: Array) -> Array: return [t[0], shade(col, t[1]) if t[1] != 0.0 else col]))
+		_tone_memo[key] = out
+	return out
+
+
+static func _capsule(T: VecCanvas, x1: float, y1: float, r1: float, x2: float, y2: float, r2: float, a: float) -> void:
+	T.begin_path()
+	T.arc(x2, y2, r2, a - PI / 2.0, a + PI / 2.0)
+	T.arc(x1, y1, r1, a + PI / 2.0, a + PI * 1.5)
+	T.close_path()
 
 
 ## A chain of joints Vector3(x, y, r) as one form: a single outline
@@ -80,13 +106,15 @@ static func limb(T: VecCanvas, x1: float, y1: float, r1: float, x2: float, y2: f
 static func tube(T: VecCanvas, js: Array[Vector3], col: Color, open_start: bool = false, out_w: float = OUT_W) -> void:
 	if T.normal:
 		return
-	contour(T, js, open_start, out_w)
+	var ds := contour(T, js, open_start, out_w)
 	for i in js.size() - 1:
-		limb(T, js[i].x, js[i].y, js[i].z, js[i + 1].x, js[i + 1].y, js[i + 1].z, col, false)
+		limb(T, js[i].x, js[i].y, js[i].z, js[i + 1].x, js[i + 1].y, js[i + 1].z, col, false, ds[i])
 
 
-## The outline of a chain of joints (tube), without the fills.
-static func contour(T: VecCanvas, js: Array[Vector3], open_start: bool = false, out_w: float = OUT_W) -> void:
+## The outline of a chain of joints (tube), without the fills. Returns
+## the paths of its segments, for limb() ("" where they differ).
+static func contour(T: VecCanvas, js: Array[Vector3], open_start: bool = false, out_w: float = OUT_W) -> PackedStringArray:
+	var ds := PackedStringArray()
 	T.stroke_style = OUTLINE
 	T.line_width = out_w * 2.0
 	T.line_join = "round"
@@ -95,18 +123,20 @@ static func contour(T: VecCanvas, js: Array[Vector3], open_start: bool = false, 
 		var a := js[i]
 		var b := js[i + 1]
 		var ang := atan2(b.y - a.y, b.x - a.x)
-		T.begin_path()
-		T.arc(b.x, b.y, b.z, ang - PI / 2.0, ang + PI / 2.0)
 		if open_start and i == 0:
+			T.begin_path()
+			T.arc(b.x, b.y, b.z, ang - PI / 2.0, ang + PI / 2.0)
 			var n := Vector2(-sin(ang), cos(ang))
 			var a2 := Vector2(a.x, a.y).lerp(Vector2(b.x, b.y), 0.25)
 			T.line_to(a2.x + n.x * a.z, a2.y + n.y * a.z)
 			T.move_to(b.x - n.x * b.z, b.y - n.y * b.z)
 			T.line_to(a2.x - n.x * a.z, a2.y - n.y * a.z)
+			ds.append("")
 		else:
-			T.arc(a.x, a.y, a.z, ang + PI / 2.0, ang + PI * 1.5)
-			T.close_path()
+			_capsule(T, a.x, a.y, a.z, b.x, b.y, b.z, ang)
+			ds.append(T.path_data())
 		T.stroke()
+	return ds
 
 
 ## Cloth folds across a limb around the point p: short curved creases,
@@ -154,8 +184,9 @@ static func plate(T: VecCanvas, pts: Array, col: Color, h: float = 1.0, line_w: 
 		var e: Vector2 = Vector2((p as Vector4).z, (p as Vector4).w) if p is Vector4 else p
 		lo = lo.min(e)
 		hi = hi.max(e)
-	T.fill_style = T.linear_gradient(hi.x, lo.y, lo.x, hi.y) \
-		.add_stop(0.0, shade(col, 0.16)).add_stop(0.35, col).add_stop(1.0, shade(col, -0.34))
+	var g := T.linear_gradient(hi.x, lo.y, lo.x, hi.y)
+	g.written = _tones(col, PLATE_TONES)
+	T.fill_style = g
 	T.fill()
 
 
@@ -214,8 +245,9 @@ static func _fill_shape(T: VecCanvas, cx: float, cy: float, r: float, col: Color
 	# Soft volume: light from above-front, core shadow low-back.
 	var lx := cx + r * 0.25
 	var ly := cy - r * 0.45
-	T.fill_style = T.radial_gradient(lx, ly, r * 0.1, cx, cy, r * 1.25) \
-		.add_stop(0.0, shade(col, 0.16)).add_stop(0.45, col).add_stop(1.0, shade(col, -0.42))
+	var g := T.radial_gradient(lx, ly, r * 0.1, cx, cy, r * 1.25)
+	g.written = _tones(col, SHAPE_TONES)
+	T.fill_style = g
 	T.fill()
 
 

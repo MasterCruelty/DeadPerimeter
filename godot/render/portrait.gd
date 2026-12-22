@@ -11,60 +11,37 @@ const CROP := Rect2(-12.5, -66.5, 29, 29)
 const WASH := Color(214 / 255.0, 232 / 255.0, 204 / 255.0)
 
 
-## Face of the women on the net: lashes, a finer brow, lips.
-static func fem_face(lip: Color) -> Callable:
-	return func(g: VecCanvas, R: float, _expr: Dictionary) -> void:
-		g.fill_style = Color("#f0e8dc")
-		g.begin_path()
-		g.ellipse(R * 0.52, -1.6, 1.45, 1.1, 0, 0, TAU)
-		g.fill()
-		g.fill_style = Color("#1a1410")
-		g.begin_path()
-		g.arc(R * 0.63, -1.5, 0.75, 0, TAU)
-		g.fill()
-		g.stroke_style = Color("#120c08")
-		g.line_width = 0.7
-		g.begin_path()
-		g.move_to(R * 0.3, -2.6)
-		g.quad_to(R * 0.6, -3.1, R * 0.82, -2.4)
-		g.line_to(R * 0.95, -2.9)
-		g.stroke()
-		g.stroke_style = Paint.rgba(30, 18, 10, 0.85)
-		g.line_width = 0.75
-		g.begin_path()
-		g.move_to(R * 0.25, -4)
-		g.quad_to(R * 0.55, -4.7, R * 0.88, -3.7)
-		g.stroke()
-		g.fill_style = lip
-		g.begin_path()
-		g.ellipse(R * 0.8, 3.5, 1.35, 0.7, -0.1, 0, TAU)
-		g.fill()
+## The small portraits (radio log) crop closer, so the face still reads.
+const CROP_SMALL := Rect2(-9.5, -65.0, 23.5, 23.5)
 
 
 ## Headset with a boom mic, for the voices on the fort's radio.
 static func headset(T: VecCanvas, _G: Humanoid.Rig, hx: float, hy: float, R: float, a: float) -> void:
+	var L := Humanoid._head_space(hx, hy, a)
+	var P := func(x: float, y: float) -> Vector2: return L.call(x * R, y * R)
 	Paint.detail(T, func(g: VecCanvas) -> void:
-		g.translate(hx, hy)
-		g.rotate(a)
-		g.stroke_style = Color("#1a1a1c")
-		g.line_width = 1.3
-		g.begin_path()
-		g.arc(-1, -0.5, R + 1.2, -PI * 0.95, -PI * 0.35)
-		g.stroke()
-		g.fill_style = Color("#26282a")
-		g.begin_path()
-		g.ellipse(-1.5, 0.5, 2.4, 3.1, 0, 0, TAU)
-		g.fill()
-		g.stroke_style = Color("#2e3032")
-		g.line_width = 0.9
-		g.begin_path()
-		g.move_to(-0.5, 2)
-		g.quad_to(R * 0.4, 5.5, R * 0.9, 4.4)
-		g.stroke()
-		g.fill_style = Color("#111111")
-		g.begin_path()
-		g.arc(R * 0.92, 4.3, 0.9, 0, TAU)
-		g.fill())
+		for q: Array in [[Paint.OUTLINE, 2.0], [Color("#34383a"), 1.1]]:
+			Humanoid._curve(g, P.call(-0.22, -0.2), P.call(-0.46, -0.9), P.call(-0.3, -1.44), q[0], q[1])
+		for q: Array in [[Paint.OUTLINE, 1.5], [Color("#4a4e50"), 0.7]]:
+			Humanoid._curve(g, P.call(-0.1, 0.4), P.call(0.36, 0.98), P.call(0.98, 0.78), q[0], q[1]))
+	Paint.plate(T, [P.call(-0.56, -0.24), Humanoid._q(P.call(-0.2, -0.5), P.call(0.1, -0.26)), P.call(0.1, 0.36), Humanoid._q(P.call(-0.2, 0.6), P.call(-0.56, 0.36))], Color("#1c1e1f"), 8.0, 0.6)
+	Paint.plate(T, [P.call(-0.42, -0.14), P.call(-0.04, -0.16), P.call(-0.04, 0.26), P.call(-0.42, 0.28)], Color("#3c4244"), 8.6, 0.35)
+	Paint.blob(T, (P.call(1.0, 0.76) as Vector2).x, (P.call(1.0, 0.76) as Vector2).y, 1.0, 0.8, a, Color("#1a1a1a"))
+	Paint.detail(T, func(g: VecCanvas) -> void:
+		g.fill_style = Color("#7ad060")
+		var c: Vector2 = P.call(-0.12, -0.06)
+		g.fill_rect(c.x, c.y, 0.6, 0.6))
+
+
+## Jun's welding goggles, pushed up on the beanie.
+static func goggles_up(T: VecCanvas, _G: Humanoid.Rig, hx: float, hy: float, R: float, a: float) -> void:
+	var L := Humanoid._head_space(hx, hy, a)
+	var P := func(x: float, y: float) -> Vector2: return L.call(x * R, y * R)
+	Paint.line(T, [P.call(-1.14, -0.6), P.call(-0.1, -0.92), P.call(0.6, -1.0)] as Array[Vector2], Paint.OUTLINE, 1.9)
+	Paint.line(T, [P.call(-1.14, -0.6), P.call(-0.1, -0.92), P.call(0.6, -1.0)] as Array[Vector2], Color("#4a3826"), 1.1)
+	Paint.shape(T, [P.call(0.36, -1.24), P.call(0.98, -1.18), Humanoid._q(P.call(1.32, -0.9), P.call(1.1, -0.68)), P.call(0.46, -0.72)], Color("#5a4a34"))
+	Paint.plate(T, [P.call(0.74, -1.1), Humanoid._q(P.call(1.18, -1.04), P.call(1.06, -0.76)), P.call(0.74, -0.8)], Color("#2e6a5a"), 9.0, 0.4)
+	Paint.line(T, [P.call(0.82, -1.02), P.call(0.8, -0.88)] as Array[Vector2], Paint.rgba(200, 255, 230, 0.8), 0.6)
 
 
 static func both(a: Callable, b: Callable) -> Callable:
@@ -73,58 +50,72 @@ static func both(a: Callable, b: Callable) -> Callable:
 		b.call(T, G, hx, hy, R, ang)
 
 
+## Reyes: white coat over scrubs, stethoscope, pens.
 static func _coat(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
-	g.stroke_style = Paint.rgba(0, 0, 0, 0.3)
-	g.line_width = 0.8
-	Humanoid._seg(g, P.call(5.0, 4.0), P.call(1.0, 21.0))
-	g.fill_style = Color("#4a8a8a")
-	var n: Vector2 = P.call(2.0, 21.0)
+	Humanoid._fill(g, [P.call(1.6, 22.4), P.call(6.0, 21.0), P.call(8.4, 12.0), P.call(5.0, 12.6)], Color("#3c7c7e"))
+	Humanoid._fill(g, [P.call(-0.4, 22.0), P.call(1.8, 22.4), P.call(5.6, 12.0), P.call(2.8, 15.4)], Color("#c4c8c2"))
+	Humanoid._curve(g, P.call(5.4, 12.6), P.call(6.0, 6.0), P.call(5.0, 0.0), Paint.rgba(40, 44, 44, 0.55), 0.6)
+	for q: Array in [[Color("#101214"), 1.5], [Color("#4a5056"), 0.7]]:
+		Humanoid._curve(g, P.call(-2.6, 21.6), P.call(1.4, 12.0), P.call(4.2, 12.4), q[0], q[1])
+		Humanoid._curve(g, P.call(4.2, 12.4), P.call(7.4, 14.0), P.call(5.0, 20.6), q[0], q[1])
+	var d: Vector2 = P.call(4.4, 11.6)
+	g.fill_style = Color("#14161a")
 	g.begin_path()
-	g.move_to(n.x - 2, n.y)
-	g.line_to(n.x + 4, n.y)
-	g.line_to(n.x + 1, n.y + 5)
+	g.arc(d.x, d.y, 1.5, 0.0, TAU)
 	g.fill()
-	g.stroke_style = Color("#2a2a30")
-	g.line_width = 0.9
-	var s1: Vector2 = P.call(-2.0, 20.0)
-	var s2: Vector2 = P.call(4.0, 12.0)
-	var s3: Vector2 = P.call(6.0, 19.0)
+	g.fill_style = Color("#b4bac0")
 	g.begin_path()
-	g.move_to(s1.x, s1.y)
-	g.quad_to(s2.x, s2.y, s3.x, s3.y)
-	g.stroke()
-	g.fill_style = Color("#9aa0a8")
-	g.begin_path()
-	g.arc(s2.x + 1, s2.y + 1, 1, 0, TAU)
+	g.arc(d.x, d.y, 1.0, 0.0, TAU)
 	g.fill()
+	g.line_width = 0.7
+	for i in 2:
+		g.stroke_style = Color("#2a4a8a") if i else Color("#a03028")
+		Humanoid._seg(g, P.call(-1.0 + i * 1.0, 11.0), P.call(-1.0 + i * 1.0, 14.0))
 
 
+## Jun: patched dungarees, oil, a wrench in the bib.
 static func _overalls(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
 	g.fill_style = Color("#2e4a6a")
-	Humanoid._rect_pp(g, P.call(-7.0, 0.0), P.call(9.0, 14.0))
-	g.stroke_style = Color("#2e4a6a")
-	g.line_width = 1.6
-	Humanoid._seg(g, P.call(-3.0, 21.0), P.call(-2.0, 13.0))
-	Humanoid._seg(g, P.call(5.0, 21.0), P.call(6.0, 13.0))
-	g.fill_style = Color("#c8b040")
-	for p: Vector2 in [P.call(-2.0, 13.5), P.call(6.0, 13.5)]:
-		g.fill_rect(p.x - 0.8, p.y - 0.8, 1.6, 1.6)
-	g.fill_style = Paint.rgba(10, 8, 6, 0.35)
-	var o: Vector2 = P.call(3.0, 9.0)
+	Humanoid._patch(g, P, -8.0, 0.0, 10.0, 8.0)
+	Humanoid._patch(g, P, -1.0, 8.0, 10.0, 15.0)
+	for q: Array in [[Color("#16243a"), 2.6], [Color("#38587c"), 1.7]]:
+		Humanoid._curve(g, P.call(0.4, 14.6), P.call(-0.6, 18.0), P.call(-3.4, 22.4), q[0], q[1])
+	Humanoid._curve(g, P.call(-0.8, 14.4), P.call(4.0, 13.8), P.call(9.0, 14.4), Color("#7a92ac", 0.6), 0.5)
+	g.fill_style = Color("#d0a848")
+	var b: Vector2 = P.call(0.5, 14.2)
 	g.begin_path()
-	g.ellipse(o.x, o.y, 2.4, 1.4, 0.4, 0, TAU)
+	g.arc(b.x, b.y, 0.9, 0.0, TAU)
 	g.fill()
+	g.stroke_style = Color("#8a9096")
+	g.line_width = 1.0
+	Humanoid._seg(g, P.call(3.6, 11.0), P.call(4.2, 17.4))
+	Humanoid._fill(g, [P.call(3.4, 17.0), P.call(3.0, 18.8), P.call(4.0, 18.2), P.call(5.0, 19.0), P.call(5.0, 17.2)], Color("#8a9096"))
+	Humanoid._fill(g, [P.call(1.4, 9.4), Humanoid._q(P.call(4.6, 11.6), P.call(6.4, 8.6)), Humanoid._q(P.call(4.0, 6.4), P.call(1.4, 9.4))], Paint.rgba(12, 10, 8, 0.45))
 
 
+## Command: dress uniform, shoulder board, ribbons, tie.
 static func _uniform(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
-	g.fill_style = Color("#d8c070")
-	for p: Vector2 in [P.call(-7.0, 20.0), P.call(6.0, 20.0)]:
-		g.fill_rect(p.x - 2, p.y - 0.8, 4, 1.6)
-	var r: Vector2 = P.call(4.0, 15.0)
-	g.fill_style = Color("#b02a20")
-	g.fill_rect(r.x - 1.5, r.y - 1, 3, 1)
-	g.fill_style = Color("#3a6ab0")
-	g.fill_rect(r.x - 1.5, r.y, 3, 1)
+	Humanoid._fill(g, [P.call(2.0, 22.0), P.call(6.0, 21.0), P.call(8.0, 13.0), P.call(6.0, 12.0)], Color("#c8ccd0"))
+	Humanoid._fill(g, [P.call(4.4, 21.0), P.call(5.8, 20.6), P.call(7.4, 13.0), P.call(6.2, 12.4)], Color("#14161c"))
+	Humanoid._fill(g, [P.call(0.0, 22.2), P.call(2.2, 22.0), P.call(6.4, 12.0), P.call(3.0, 15.6)], Color("#1a2438"))
+	Humanoid._fill(g, [P.call(-6.4, 21.2), P.call(-1.0, 22.6), P.call(-1.0, 21.0), P.call(-6.6, 19.4)], Color("#d0b060"))
+	var cols := ["#b02a20", "#d8c070", "#3a6ab0", "#5a8a4a", "#d8d2c0", "#b02a20"]
+	for i in 6:
+		g.fill_style = Color(cols[i])
+		Humanoid._patch(g, P, -1.6 + (i % 3) * 1.5, 12.6 + (i / 3) * 1.4, -0.2 + (i % 3) * 1.5, 13.7 + (i / 3) * 1.4)
+
+
+## Voss: the Compact's long coat, red tabs on a high collar, a strap.
+static func _greatcoat(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
+	Humanoid._fill(g, [P.call(1.4, 22.4), P.call(4.6, 21.6), P.call(6.2, 17.0), P.call(3.2, 16.6)], Color("#8a2620"))
+	Humanoid._curve(g, P.call(-6.0, 20.0), P.call(1.0, 13.0), P.call(8.0, 7.0), Color("#1c140c"), 2.2)
+	Humanoid._curve(g, P.call(-6.0, 20.4), P.call(1.0, 13.6), P.call(8.0, 7.6), Color("#6a4c2c"), 0.6)
+	g.fill_style = Color("#d0a850")
+	for u: float in [15.6, 11.6, 7.6]:
+		var c: Vector2 = P.call(6.4, u)
+		g.begin_path()
+		g.arc(c.x, c.y, 0.65, 0.0, TAU)
+		g.fill()
 
 
 static func _over(base: Dictionary, o: Dictionary) -> Dictionary:
@@ -137,20 +128,21 @@ static func _over(base: Dictionary, o: Dictionary) -> Dictionary:
 static func npc_look(id: String) -> Dictionary:
 	match id:
 		"reyes":
-			return _over(Humanoid.human_look("civilian", 11), {skin = Color("#c48b6a"), hair = Color("#1e140c"), beard = null, shirt = Color("#e4e6e2"), sleeve = Color("#e4e6e2"), sleeves = "long", vest = null,
-				torsoDetail = _coat, eyewear = "glasses", face = fem_face(Color("#8a4a46")), headgear = Humanoid.hair_cut(Color("#1e140c"), "long")})
+			return _over(Humanoid.human_look("civilian", 11), {skin = Color("#c48b6a"), hair = Color("#2a1a12"), beard = null, stubble = false, shirt = Color("#d8dcd8"), sleeve = Color("#d8dcd8"), sleeves = "long", vest = null, placket = false,
+				torsoDetail = _coat, eyewear = "glasses", headgear = Humanoid.hair_cut(Color("#2a1a12"), "long"), browShade = false, soft = true, jaw = 0.86, nose = 0.78, age = 1, lip = Color("#9a4a42"), eyeCol = Color("#5a3a1c"), scarKind = 0, plaster = false, grime = 0, pack = null})
 		"hale":
-			return _over(Humanoid.human_look("veteran", 4), {skin = Color("#a8724f"), hair = Color("#6a665e"), beard = Color("#8a867c"), eyewear = null,
+			return _over(Humanoid.human_look("veteran", 4), {skin = Color("#a8724f"), hair = Color("#6a665e"), beard = Color("#8f8b81"), beardStyle = 0, eyewear = null, age = 2, scarKind = 1, browK = 1.3, paint = "", plaster = false, grime = 0, eyeCol = Color("#4a6a7a"), nose = 1.15, pack = null,
 				headgear = both(Humanoid.cap(Color("#3c4430"), Color("#1e2218"), true), headset)})
 		"jun":
-			return _over(Humanoid.human_look("civilian", 2), {skin = Color("#e0b296"), hair = Color("#141414"), beard = null, shirt = Color("#5a6a7a"), sleeve = Color("#5a6a7a"), sleeves = "short", vest = null,
-				torsoDetail = _overalls, eyewear = null, headgear = Humanoid.beanie(Color("#a04020"))})
+			return _over(Humanoid.human_look("civilian", 2), {skin = Color("#e0b296"), hair = Color("#141414"), beard = null, stubble = false, shirt = Color("#5a6a7a"), sleeve = Color("#5a6a7a"), sleeves = "short", vest = null, placket = false,
+				torsoDetail = _overalls, eyewear = null, headgear = both(Humanoid.beanie(Color("#a04020")), goggles_up), nape = true, age = 0, scarKind = 0, plaster = true, grime = 1, jaw = 0.9, nose = 0.72, browK = 0.9, eyeCol = Color("#3a2412"), pack = null})
 		"voss":
-			return _over(Humanoid.human_look("guard", 1, {officer = true}), {skin = Color("#6e4630"), hair = Color("#141010"), beard = null, mask = null, eyewear = null,
-				face = fem_face(Color("#5a2a26")), headgear = both(Humanoid.hair_cut(Color("#141010"), "long"), Humanoid.cap(Color("#4a4430"), Color("#1a1a14"), true))})
+			return _over(Humanoid.human_look("guard", 1, {officer = true}), {skin = Color("#6e4630"), hair = Color("#141010"), beard = null, stubble = false, mask = null, eyewear = null, vest = null, armband = Color("#8a2620"), pack = null,
+				shirt = Color("#5e5136"), sleeve = Color("#5e5136"), torsoDetail = _greatcoat, soft = true, age = 1, scarKind = 2, plaster = false, grime = 0, browK = 1.4, jaw = 0.95, nose = 0.95, lip = Color("#6a2620"), eyeCol = Color("#8a6a2a"),
+				headgear = both(Humanoid.hair_cut(Color("#141010"), "bun"), Humanoid.peaked(Color("#4a4430"), Color("#8a2620")))})
 		"command":
-			return _over(Humanoid.human_look("police", 3), {skin = Color("#d6a283"), hair = Color("#9a968c"), beard = null, shirt = Color("#24304a"), sleeve = Color("#24304a"), patch = Color("#d8c070"),
-				torsoDetail = _uniform, headgear = both(Humanoid.cap(Color("#1a2236"), Color("#0a0a0a"), true), headset)})
+			return _over(Humanoid.human_look("police", 3), {skin = Color("#d6a283"), hair = Color("#9a968c"), beard = Color("#a09c92"), beardStyle = 2, stubble = false, shirt = Color("#24304a"), sleeve = Color("#24304a"), patch = Color("#8a6c2c"), placket = false, handset = false, age = 2, scarKind = 0, plaster = false, grime = 0, browK = 1.3, eyeCol = Color("#4a6a7a"), pack = null,
+				torsoDetail = _uniform, headgear = both(Humanoid.peaked(Color("#1e2840"), Color("#0e1424")), headset)})
 	return _over(Humanoid.human_look("recruit", 7), {mask = null, eyewear = null, headgear = both(Humanoid.helmet(Color("#3a4628")), headset)})
 
 
@@ -170,19 +162,20 @@ static func look_for(who: Variant) -> Array:
 static func frame(who: Variant, size: float) -> SpriteCache.Frame:
 	var lf := look_for(who)
 	var mk: Callable = lf[1]
-	var k := size / CROP.size.x
+	var crop := CROP_SMALL if size <= 32.0 else CROP
+	var k := size / crop.size.x
 	return SpriteCache.frame("p|%s|%d" % [lf[0], roundi(size)], Rect2(0, 0, size, size), func(g: VecCanvas) -> void:
 		g.fill_style = g.radial_gradient(size * 0.55, size * 0.35, size * 0.1, size * 0.5, size * 0.5, size * 0.75) \
 			.add_stop(0, Color("#1c2c18")).add_stop(1, Color("#060a06"))
 		g.fill_rect(0, 0, size, size)
 		g.scale(k, k)
-		g.translate(-CROP.position.x, -CROP.position.y)
+		g.translate(-crop.position.x, -crop.position.y)
 		var look: Dictionary = mk.call()
 		var G := Humanoid.rig(Humanoid.stand_pose(0.0, {lean = 0.03, head = -0.03}))
 		Humanoid.paint_arm(g, G, Humanoid.fk_arm(G, -0.12, 0.2), look, true)
 		Humanoid.paint_torso(g, G, look)
 		Humanoid.paint_head(g, G, look)
-		Humanoid.paint_arm(g, G, Humanoid.fk_arm(G, 0.08, 0.25), look, false), 1.0)
+		Humanoid.paint_arm(g, G, Humanoid.fk_arm(G, 0.08, 0.25), look, false), 1.4)
 
 
 ## dPortrait: the portrait with live static (scanlines, snow, and a
