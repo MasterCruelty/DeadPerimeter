@@ -39,7 +39,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 		var c: Color = l["col"] if not fully_indoor else Color(Places.INTERIORS[plan["interior"]]["lamp"])
 		var col := Vector3(c.r, c.g, c.b)
 		var drop := float(l["drop"])
-		push.call(lx, float(l["y"]) + 4, drop * 2.0, 0.66 * on, col)
+		push.call(lx, float(l["y"]) + 4, drop * 2.0, 0.44 * on, col)
 		if (fully_indoor or roof) and cones.size() < 4:
 			_cone(cones, lx - cam, float(l["y"]), PI / 2, 0.66, drop * 2.0, 0.60 * on, col)
 	for f: Dictionary in plan["fires"]:
@@ -57,7 +57,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 			var nc := Color(plan["theme"]["neon"])
 			push.call((float(b["x0"]) + float(b["x1"])) / 2, Places.CUT_Y - 30, 210, 0.28, Vector3(nc.r, nc.g, nc.b))
 	for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
-		push.call(float(d["x"]), MGY - 66, 96, 0.6, Vector3(1.0, 0.85, 0.6))
+		push.call(float(d["x"]), MGY - 66, 96, 0.36, Vector3(1.0, 0.85, 0.6))
 	if m.get("room") != null:
 		push.call(Rooms.ROOM_EXIT_X, MGY - 80, 70, 0.6, Vector3(0.35, 1.0, 0.5))
 	for p: Variant in [m["soldier"]] + (m.get("followers", []) as Array):

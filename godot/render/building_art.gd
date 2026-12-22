@@ -159,7 +159,7 @@ static func light_pool(p: Scenery.Pen, l: Dictionary) -> void:
 	var d := float(l["drop"])
 	var col: Color = l["col"]
 	var k := 0.10 if l["flick"] else 0.17
-	p.glow(x, y + d * 0.42, d * 1.0, d * 0.86, Color(col.r, col.g, col.b, k * 1.5))
+	p.glow(x, y + d * 0.42, d * 1.0, d * 0.86, Color(col.r, col.g, col.b, k * 1.05))
 	p.shade(PackedVector2Array([Vector2(x - 5, y + 3), Vector2(x + 5, y + 3), Vector2(x + d * 0.62, y + d), Vector2(x - d * 0.62, y + d)]),
 		PackedColorArray([dim(col, k * 1.3), dim(col, k * 1.3), Color(0, 0, 0), Color(0, 0, 0)]), true)
 
@@ -254,7 +254,7 @@ static func room_door(p: Scenery.Pen, d: Dictionary) -> void:
 	var top := y - h
 	var col := Color(K["door"])
 	# Lamp light on the wall around it: the door reads before the shelves.
-	p.glow(x, top + 18, 46, 46, _c(255, 206, 130, 0.34))
+	p.glow(x, top + 18, 46, 46, _c(255, 206, 130, 0.24))
 	p.rect(x - w / 2 - 5.4, top - 5.4, w + 10.8, h + 5.4, INK)
 	p.surf(Scenery.STEEL, x - w / 2 - 4, top - 4, w + 8, h + 4, _c(150, 136, 112), Vector2(x, 0))
 	p.rect(x - w / 2 - 4, top - 4, w + 8, 1.0, _c(255, 236, 196, 0.7))
@@ -300,8 +300,8 @@ static func room_door(p: Scenery.Pen, d: Dictionary) -> void:
 	var t := plaque(d)
 	var pw := p.text_w(t, 7.0) + 9
 	p.rect(x - pw / 2 - 1, top - 6 - 24, pw + 2, 11.4, INK)
-	p.rect(x - pw / 2, top - 6 - 23, pw, 9.4, _c(214, 206, 180))
-	p.text(x, top - 6 - 15.6, t, 7.0, _c(26, 24, 20))
+	p.rect(x - pw / 2, top - 6 - 23, pw, 9.4, _c(150, 143, 122))
+	p.text(x, top - 6 - 15.6, t, 7.0, _c(12, 11, 10))
 
 
 # ── The front ──────────────────────────────────────────────────────

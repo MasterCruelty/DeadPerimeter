@@ -487,7 +487,7 @@ static func _live(g: Canvas2D, m: Dictionary, plan: Dictionary, now: float, cam:
 		if on <= 0.02:
 			continue
 		var col: Color = l["col"] if plan["kind"] != "room" else Color(Places.INTERIORS[plan["interior"]]["lamp"])
-		_light(g, x, float(l["y"]) + 3, 26, 20, Color(col, 0.62 * on))
+		_light(g, x, float(l["y"]) + 3, 24, 18, Color(col, 0.50 * on))
 		if l["flick"]:
 			_light(g, x, float(l["y"]) + float(l["drop"]) * 0.45, float(l["drop"]) * 0.9, float(l["drop"]) * 0.7, Color(col, 0.16 * on))
 		# Dust turning in the light.
@@ -521,7 +521,7 @@ static func _door_lamp(g: Canvas2D, d: Dictionary, now: float) -> void:
 	var x := float(d["x"])
 	var top := MGY - 60
 	var on := 0.85 + 0.15 * sin(now / 900.0 + x)
-	_light(g, x, top - 11, 26, 22, Color(1, 214 / 255.0, 140 / 255.0, 0.62 * on))
+	_light(g, x, top - 11, 26, 22, Color(1, 214 / 255.0, 140 / 255.0, 0.42 * on))
 	_rect(g, Color(1, 226 / 255.0, 160 / 255.0, on), x - 4, top - 13, 8, 3)
 
 

@@ -409,16 +409,26 @@ static func smoke(ci: CanvasItem, from: Vector2, to: Vector2, w0: float, w1: flo
 		var w := lerpf(w0, w1, pow(t, 0.8)) / 2
 		L.append(c - Vector2(w, 0))
 		R.append(c + Vector2(w, 0))
-	for i in n:
-		var t0 := i / float(n)
-		var t1 := (i + 1) / float(n)
-		var c0 := _smoke_col(foot, top, t0)
-		var c1 := _smoke_col(foot, top, t1)
-		var v0 := scroll - t0 * len / 300.0
-		var v1 := scroll - t1 * len / 300.0
-		var u := fposmod(seed * 0.5, 1.0)
-		ci.draw_primitive(PackedVector2Array([L[i], R[i], R[i + 1], L[i + 1]]), PackedColorArray([c0, c0, c1, c1]),
-			PackedVector2Array([Vector2(0, v0 + u), Vector2(1, v0 + u), Vector2(1, v1 + u), Vector2(0, v1 + u)]), tex)
+	# One mesh a plume: a draw call each is what a browser feels most.
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var u := fposmod(seed * 0.5, 1.0)
+	for i in n + 1:
+		var t := i / float(n)
+		var c := _smoke_col(foot, top, t)
+		var v := scroll - t * len / 300.0 + u
+		pts.append(L[i])
+		pts.append(R[i])
+		cols.append(c)
+		cols.append(c)
+		uvs.append(Vector2(0, v))
+		uvs.append(Vector2(1, v))
+		if i < n:
+			var k := i * 2
+			idx.append_array([k, k + 1, k + 3, k, k + 3, k + 2])
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols, uvs, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
 
 
 static func _smoke_col(foot: Color, top: Color, t: float) -> Color:

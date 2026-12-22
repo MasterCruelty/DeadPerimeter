@@ -277,7 +277,7 @@ static func _ground(p: Scenery.Pen) -> void:
 	# The names of the lanes, stencilled on the road.
 	for l in 3:
 		p.save()
-		p.at(World.WX + 6, World.lane_y(l) + 12, 1, 1)
+		p.at(World.WX + 24, World.lane_y(l) + 12, 1, 1)
 		p.text(0, 0, I18n.t(["FRONT", "MID", "BACK"][l]), 8, Color(0.80, 0.78, 0.66, 0.30), -1, false)
 		p.restore()
 
@@ -578,48 +578,62 @@ static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mo
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## Smoke, flames and glow of the city fires. `off` = how far the layer
-## has moved (what is off screen is not drawn).
+## Smoke, flames and glow of the city fires, kind by kind so that each
+## kind is one draw call. `off` = how far the layer has moved (what is
+## off screen is not drawn).
 static func d_plumes(ci: CanvasItem, now: float, off: float) -> void:
+	var seen: Array[int] = []
 	for k in CITY_FIRES.size():
-		var f: Dictionary = CITY_FIRES[k]
-		var x: float = f["x"]
-		var y: float = f["y"]
-		var s: float = f["s"]
-		if x - off < -190 or x - off > World.CW + 120:
-			continue
-		var fl := 0.82 + 0.18 * sin(now / 90 + k * 2) * sin(now / 53 + k)
+		var x: float = CITY_FIRES[k]["x"]
+		if x - off > -190 and x - off < World.CW + 120:
+			seen.append(k)
+	for k in seen:
+		var x: float = CITY_FIRES[k]["x"]
+		var y: float = CITY_FIRES[k]["y"]
+		var s: float = CITY_FIRES[k]["s"]
 		var climb := 250.0 * s if Gfx.level == Gfx.HIGH else 170.0 * s
 		Scenery.smoke(ci, Vector2(x, y + 2), Vector2(x + 10, y - climb), 46 * s, 0.6 * climb, 0.36 * climb, now, k * 1.7 + 0.4, Color(0.44, 0.20, 0.10, 0.85), Color(0.10, 0.11, 0.15, 0.80))
-		Scenery.light(ci, Vector2(x, y - 10 * s), 110 * s, 84 * s, Color(1.0, 0.38, 0.10, 0.42 * fl))
+	for k in seen:
+		var s: float = CITY_FIRES[k]["s"]
+		var fl := 0.82 + 0.18 * sin(now / 90 + k * 2) * sin(now / 53 + k)
+		Scenery.light(ci, Vector2(CITY_FIRES[k]["x"], float(CITY_FIRES[k]["y"]) - 10 * s), 110 * s, 84 * s, Color(1.0, 0.38, 0.10, 0.42 * fl))
+	for k in seen:
+		var s: float = CITY_FIRES[k]["s"]
 		for j in 5:
 			var hh := (25.0 + 11.0 * sin(j * 2.4 + k)) * s
-			Scenery.flames(ci, Vector2(x + (j - 2) * 14.5 * s, y + 8 * s), 27 * s, hh * 1.35, now, j * 0.61 + k * 0.3)
+			Scenery.flames(ci, Vector2(float(CITY_FIRES[k]["x"]) + (j - 2) * 14.5 * s, float(CITY_FIRES[k]["y"]) + 8 * s), 27 * s, hh * 1.35, now, j * 0.61 + k * 0.3)
 
 
 ## Burning wrecks and barrels behind the last lane.
 static func d_street_fires(ci: CanvasItem, now: float, cam_x: float) -> void:
+	var seen: Array[int] = []
 	for i in STREET_FIRES.size():
+		var x: float = STREET_FIRES[i]["x"]
+		if x > cam_x - 120 and x < cam_x + World.CW + 120:
+			seen.append(i)
+	if Gfx.level == Gfx.HIGH:
+		for i in seen:
+			if STREET_FIRES[i]["wreck"]:
+				var q := Vector2(STREET_FIRES[i]["x"], STREET_FIRES[i]["y"])
+				Scenery.smoke(ci, q + Vector2(0, -8), q + Vector2(18, -150), 20, 74, 44, now, i * 0.9, Color(0.34, 0.17, 0.10, 0.62), Color(0.11, 0.12, 0.15, 0.55))
+	for i in seen:
 		var f: Dictionary = STREET_FIRES[i]
-		var x: float = f["x"]
-		if x < cam_x - 120 or x > cam_x + World.CW + 120:
-			continue
-		var y: float = f["y"]
+		var q := Vector2(f["x"], f["y"])
 		var w: float = f["w"]
 		var h: float = f["h"]
-		var fl := 0.80 + 0.20 * sin(now / 83 + i * 2) * sin(now / 47 + i)
 		if f["wreck"]:
-			if Gfx.level == Gfx.HIGH:
-				Scenery.smoke(ci, Vector2(x, y - 8), Vector2(x + 18, y - 150), 20, 74, 44, now, i * 0.9, Color(0.34, 0.17, 0.10, 0.62), Color(0.11, 0.12, 0.15, 0.55))
-			Scenery.flames(ci, Vector2(x - 8, y - 2), w * 0.7, h, now, i * 0.4)
-			Scenery.flames(ci, Vector2(x + 7, y), w * 0.6, h * 0.72, now, i * 0.4 + 0.45)
+			Scenery.flames(ci, q + Vector2(-8, -2), w * 0.7, h, now, i * 0.4)
+			Scenery.flames(ci, q + Vector2(7, 0), w * 0.6, h * 0.72, now, i * 0.4 + 0.45)
 		else:
-			Scenery.flames(ci, Vector2(x, y - 1), w * 1.25, h * 1.1, now, i * 0.7)
-		Scenery.light(ci, Vector2(x, y - 8), w * 2.6, w * 2.2, Color(1.0, 0.42, 0.12, 0.40 * fl))
-		if Gfx.level < Gfx.HIGH:
-			continue
-		# In the wet asphalt below.
-		Scenery.light(ci, Vector2(x, y + 34), w * 1.5, 18, Color(1.0, 0.40, 0.12, 0.16 * fl))
+			Scenery.flames(ci, q + Vector2(0, -1), w * 1.25, h * 1.1, now, i * 0.7)
+	for i in seen:
+		var q := Vector2(STREET_FIRES[i]["x"], STREET_FIRES[i]["y"])
+		var w: float = STREET_FIRES[i]["w"]
+		var fl := 0.80 + 0.20 * sin(now / 83 + i * 2) * sin(now / 47 + i)
+		Scenery.light(ci, q + Vector2(0, -8), w * 2.6, w * 2.2, Color(1.0, 0.42, 0.12, 0.40 * fl))
+		if Gfx.level == Gfx.HIGH:
+			# In the wet asphalt below.
+			Scenery.light(ci, q + Vector2(0, 34), w * 1.5, 18, Color(1.0, 0.40, 0.12, 0.16 * fl))
 
 
 ## The street lamp that still works, on and off.
