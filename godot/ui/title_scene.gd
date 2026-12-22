@@ -6,6 +6,10 @@ extends Control
 ## simulated: it shares no state with a run (no saves, sounds, radio or
 ## random numbers of the game).
 ##
+## Modes: "hold" (the title), "quiet" (the wall after the last night:
+## the men standing down among the fallen dead), "fallen" (the wall
+## breached and burning, the dead walking past it).
+##
 ## Its frames are painted over idle frame time before it shows; until
 ## then the plain backdrop stands. It redraws at half rate, and less
 ## (then not at all) on a machine that cannot keep up.
@@ -20,6 +24,7 @@ const DEAD := [["walker", 352.0, 0], ["walker", 392.0, 1], ["runner", 470.0, 0],
 const SPEED := {walker = 14.0, runner = 26.0, tank = 7.0}
 const BULLET := 0.95   # px per ms
 
+var mode: String = "hold"
 var gs: Dictionary
 var now: float = 100000.0
 var _jobs: Array[Callable] = []
@@ -35,7 +40,8 @@ var _slow: float = 0.0
 var _held: float = 0.0
 
 
-func _init() -> void:
+func _init(m: String = "hold") -> void:
+	mode = m
 	name = "Scene"
 	size = Vector2(World.CW, World.CH)
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -55,9 +61,21 @@ func _stage() -> void:
 	var zs := []
 	for i in DEAD.size():
 		zs.append(_zombie(DEAD[i][0], DEAD[i][1], DEAD[i][2], 20 + i * 7))
+	if mode == "fallen":
+		men = []
+		for i in zs.size():
+			# Everywhere, the fort's own ground included.
+			(zs[i] as Dictionary)["x"] = 40.0 + i * 61.0
+			(zs[i] as Dictionary)["lane"] = [0, 1, 2, 1, 0, 1, 2, 0, 2][i % 9]
+	elif mode == "quiet":
+		for i in zs.size():
+			var z: Dictionary = zs[i]
+			z["x"] = 270.0 + i * 44.0
+			z["state"] = "dead"
+			z["deadAt"] = now - 20000.0
 	gs = {soldiers = men, zombies = zs, humans = [], effects = [], bullets = [], barricades = [], spawnQueue = [],
-		turrets = [{id = 9100, x = 190.0, y = 350.0, lane = 0, lastShot = 0.0}],
-		baseHp = 300.0, baseMaxHp = 300.0, cameraX = 0.0, waveMod = null, shakeTimer = 0.0, waveEvent = null, squadTarget = null}
+		turrets = [{id = 9100, x = 190.0, y = 350.0, lane = 0, lastShot = 0.0}] if mode != "fallen" else [],
+		baseHp = 40.0 if mode == "fallen" else 300.0, baseMaxHp = 300.0, cameraX = 0.0, waveMod = null, shakeTimer = 0.0, waveEvent = null, squadTarget = null}
 
 
 func _zombie(type: String, x: float, lane: int, id: int) -> Dictionary:
@@ -90,7 +108,7 @@ func queue() -> void:
 	_jobs.clear()
 	for id: String in Background.LAYERS:
 		_jobs.append(Background.layer.bind(id, null))
-	_jobs.append(Base.texture.bind(0))
+	_jobs.append(Base.texture.bind(Base.stage_of(float(gs["baseHp"]) / 300.0)))
 	_jobs.append(People.bags_frame)
 	for gun: bool in [true, false]:
 		_jobs.append(SiegeFx.turret_frame.bind(gun))
@@ -166,7 +184,14 @@ func _watch(ms: float) -> void:
 func step(ms: float) -> void:
 	now += ms
 	gs["cameraX"] = 14.0 - 14.0 * cos(now / 21000.0)
+	if mode == "quiet":
+		return
 	for z: Dictionary in gs["zombies"]:
+		if mode == "fallen":
+			z["x"] = float(z["x"]) - float(SPEED[z["type"]]) * ms / 1000.0
+			if float(z["x"]) < -50.0:
+				z["x"] = 560.0 + _rnd.randf() * 90.0
+			continue
 		if z["state"] == "dead":
 			if now - float(z["deadAt"]) > 6500.0:
 				z.merge(_zombie(z["type"], 440.0 + _rnd.randf() * 170.0, _rnd.randi() % 3, z["id"]), true)
@@ -262,4 +287,4 @@ class Layer:
 			SiegeView.draw_world(self, scene.gs, scene.now, view, "siege", {})
 			return
 		Background.d_bg(self, view, float(scene.gs["cameraX"]), scene.now, null)
-		Base.d_base(self, view, 300.0, 300.0, scene.now, 1.0, false)
+		Base.d_base(self, view, float(scene.gs["baseHp"]), 300.0, scene.now, 1.0, false)

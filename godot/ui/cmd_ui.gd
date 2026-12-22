@@ -565,21 +565,6 @@ static func donate() -> Button:
 	return d
 
 
-## A stat cell of the end screens: label over a big value.
-static func stat(label: String, value: String, size: int = 20) -> Control:
-	var c := card()
-	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var v := vbox(0)
-	c.add_child(v)
-	var l := Rich.make(9, Color(C.txt, 0.6), false, false, 0.04).add(I18n.t(label))
-	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(pad(l, 0, 0, 0, 2))
-	var x := val(value, C.acc, size)
-	x.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(x)
-	return c
-
-
 ## Narrow windows (a phone: the page is laid out in CSS pixels): lines
 ## that would not fit wrap, as they did in the browser.
 static func reflow(box: Control, page_w: float) -> void:
@@ -606,7 +591,7 @@ static func reflow(box: Control, page_w: float) -> void:
 ## The scrolling page every management screen sits on (wrap + panel):
 ## returns [scroll, panel content box]. The panel is `max_w` wide at
 ## most (94% of the view) plus the panel padding, centred.
-static func page(host: Control, max_w: float, framed: bool = false) -> Array:
+static func page(host: Control, max_w: float) -> Array:
 	var bg := ColorRect.new()
 	bg.color = Color("#070b06")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -637,14 +622,8 @@ static func page(host: Control, max_w: float, framed: bool = false) -> Array:
 	var fit := func() -> void:
 		# The width is the content's, the padding comes on top.
 		var narrow := host.size.x < 560
-		var px := (12.0 if narrow else 28.0) if framed else (7.0 if narrow else 14.0)
-		if framed:
-			var sb := Style.panel_box(px)
-			sb.content_margin_top = 14.0 if narrow else 22.0
-			sb.content_margin_bottom = sb.content_margin_top
-			panel.add_theme_stylebox_override("panel", sb)
-		else:
-			panel.add_theme_stylebox_override("panel", sbox(Color.TRANSPARENT, Color.TRANSPARENT, 0, px, 10.0))
+		var px := 7.0 if narrow else 14.0
+		panel.add_theme_stylebox_override("panel", sbox(Color.TRANSPARENT, Color.TRANSPARENT, 0, px, 10.0))
 		var w := minf(max_w, host.size.x - px * 2 - 8.0)
 		panel.custom_minimum_size = Vector2(w + px * 2, 0)
 		content.custom_minimum_size = Vector2(w, 0)
@@ -653,7 +632,6 @@ static func page(host: Control, max_w: float, framed: bool = false) -> Array:
 			mat.set_shader_parameter("size", host.size)
 			mat.set_shader_parameter("px", SpriteCache.screen_scale())
 	host.resized.connect(fit)
-	scroll.resized.connect(func() -> void: center.custom_minimum_size = Vector2(0, scroll.size.y) if framed else Vector2.ZERO)
 	fit.call()
 	return [scroll, content, center]
 

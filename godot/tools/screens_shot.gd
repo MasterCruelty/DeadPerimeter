@@ -42,7 +42,7 @@ func _process(_d: float) -> bool:
 			_scroll.scroll_vertical = int(_opts["scroll"])
 	if _frame < int(_opts["frames"]):
 		return false
-	if _opts["full"] == "0" or _scroll == null:
+	if _opts["full"] == "0" or _scroll == null or _screen.find_child("Stage", true, false) != null and _scroll.get_v_scroll_bar().max_value <= _scroll.get_v_scroll_bar().page:
 		_save(root.get_texture().get_image())
 		return true
 	# The whole page: one view at a time, then the pieces together.

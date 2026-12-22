@@ -12,50 +12,20 @@ signal continue_requested
 
 var show_help: bool = false
 var _confirm: Control
-var _scroll: ScrollContainer
+var _page: ScenePage
 var _center: MarginContainer
 var _pulse: Control
 var _title: Logo
-var _scene: TitleScene
-var _stage: Control
-var _shade: TextureRect
 var _music: Button
 var _graphics: Button
-var _bg: ColorRect
 var _t: float = 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_bg = ColorRect.new()
-	_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_bg.mouse_filter = MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://ui/crt.gdshader")
-	_bg.material = mat
-	add_child(_bg)
-	_stage = Control.new()
-	_stage.name = "Stage"
-	_stage.clip_contents = true
-	_stage.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_stage)
-	_scene = TitleScene.new()
-	_stage.add_child(_scene)
-	_shade = TextureRect.new()
-	_shade.mouse_filter = MOUSE_FILTER_IGNORE
-	_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	add_child(_shade)
-	_scroll = ScrollContainer.new()
-	_scroll.name = "Scroll"
-	_scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.scroll_deadzone = 8
-	CUI.scroll_look(_scroll)
-	add_child(_scroll)
-	_center = MarginContainer.new()
-	_center.size_flags_horizontal = SIZE_EXPAND_FILL
-	_center.mouse_filter = MOUSE_FILTER_PASS
-	_scroll.add_child(_center)
+	_page = ScenePage.new()
+	add_child(_page)
+	_center = _page.center
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: build())
 	Settings.changed.connect(_on_setting)
@@ -64,44 +34,10 @@ func _ready() -> void:
 	_on_resize()
 
 
-## Taller than wide: a phone held upright.
-func upright() -> bool:
-	return size.x < 600.0
-
-
 func _on_resize() -> void:
-	_center.custom_minimum_size = Vector2(0, size.y)
-	var mat := _bg.material as ShaderMaterial
-	mat.set_shader_parameter("size", size)
-	mat.set_shader_parameter("px", maxf(1.0, roundf(SpriteCache.screen_scale())))
-	# The scene covers the view; upright, its upper part.
-	var room := Vector2(size.x, size.y * 0.60) if upright() else size
-	var k := maxf(room.x / World.CW, room.y / World.CH) * (1.0 if upright() else 1.2)
-	_stage.position = Vector2.ZERO
-	_stage.size = room
-	_scene.scale = Vector2(k, k)
-	# The street in front of the lanes is what falls out of the view.
-	_scene.position = Vector2(-14.0 * k, room.y - World.CH * k) if upright() else Vector2(0, -4)
-	_shade.size = room + Vector2(0, 1)
-	_shade.texture = _shadow(upright())
 	# Icons are textures at screen resolution: fetch them again.
 	if is_inside_tree():
 		build.call_deferred()
-
-
-## The dark the texts stand on: from the right, or rising from below.
-static func _shadow(up: bool) -> GradientTexture2D:
-	var g := Gradient.new()
-	var ink := Color(0.012, 0.022, 0.012)
-	g.offsets = PackedFloat32Array([0.0, 0.42, 0.62, 1.0] if not up else [0.0, 0.3, 0.72, 1.0])
-	g.colors = PackedColorArray([Color(ink, 0.10), Color(ink, 0.12), Color(ink, 0.5), Color(ink, 0.82)] if not up else [Color(ink, 0.45), Color(ink, 0.10), Color(ink, 0.35), Color(ink, 1.0)])
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.width = 8 if up else 128
-	t.height = 128 if up else 8
-	t.fill_from = Vector2.ZERO
-	t.fill_to = Vector2(0, 1) if up else Vector2(1, 0)
-	return t
 
 
 func _on_setting(key: String) -> void:
@@ -134,19 +70,10 @@ static func flicker(p: float) -> float:
 
 ## Rebuilds every control (language change, window scale change).
 func build() -> void:
-	for c in _center.get_children():
-		_center.remove_child(c)
-		c.queue_free()
-	var up := upright()
+	var up := _page.upright()
 	var low := size.y < 480.0
-	for q: Array in [["left", 26 if not up else 6], ["right", 14 if not up else 6], ["top", 8 if not up else 14], ["bottom", 8]]:
-		_center.add_theme_constant_override("margin_" + str(q[0]), int(q[1]))
-	var lay: BoxContainer = CUI.vbox(0) if up else CUI.hbox(18)
-	_center.add_child(lay)
-
 	# The logo with its line, over the sky.
 	var head := CUI.vbox(0)
-	head.size_flags_horizontal = SIZE_EXPAND_FILL
 	_title = Logo.new()
 	_title.fit(minf(size.x - 60.0, 330.0) if up else 300.0 if low else 384.0)
 	_title.size_flags_horizontal = SIZE_SHRINK_CENTER if up else SIZE_SHRINK_BEGIN
@@ -154,26 +81,9 @@ func build() -> void:
 		head.add_child(Style.gap(2 if low else 14))
 	head.add_child(_title)
 	head.add_child(Style.gap(8))
-	var tag := Style.label(I18n.t("FORT OMEGA · 30 WAVES · ONE WALL"), 11, Color("#dcebcc"), true, 0.12, HORIZONTAL_ALIGNMENT_CENTER if up else HORIZONTAL_ALIGNMENT_LEFT)
-	tag.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.01, 0.8))
-	tag.add_theme_constant_override("outline_size", 6)
-	head.add_child(tag)
-	lay.add_child(head)
-	if up:
-		var air := Style.gap(maxf(24.0, size.y * 0.50 - 250.0))
-		air.size_flags_vertical = SIZE_EXPAND_FILL
-		lay.add_child(air)
-
-	var panel := PanelContainer.new()
-	panel.name = "Panel"
-	panel.add_theme_stylebox_override("panel", Style.panel_box(14 if up else 18))
-	panel.custom_minimum_size = Vector2(0 if up else 396, 0)
-	panel.size_flags_vertical = SIZE_SHRINK_CENTER
-	panel.mouse_filter = MOUSE_FILTER_PASS
-	lay.add_child(panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	panel.add_child(v)
+	head.add_child(ScenePage.over(Style.label(I18n.t("FORT OMEGA · 30 WAVES · ONE WALL"), 11, Color("#dcebcc"), true, 0.12, HORIZONTAL_ALIGNMENT_CENTER if up else HORIZONTAL_ALIGNMENT_LEFT)))
+	var v := _page.compose(head, 396)
+	var panel := v.get_parent()
 
 	_pulse = Style.label(I18n.t("● PRIORITY CHANNEL — CENTRAL COMMAND"), 10, CUI.BAD, true, 0.1)
 	_pulse.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
@@ -252,7 +162,7 @@ func _actions() -> Control:
 			if not is_instance_valid(b):
 				return
 			var m := inner.get_combined_minimum_size()
-			b.custom_minimum_size = Vector2(minf(maxf(300.0, m.x + 28.0), size.x - 40.0), m.y + 18.0)
+			b.custom_minimum_size = Vector2(minf(maxf(300.0, m.x + 28.0), size.x - 48.0), m.y + 18.0)
 		inner.minimum_size_changed.connect(fit)
 		fit.call_deferred()
 		b.pressed.connect(func() -> void: continue_requested.emit())
