@@ -549,12 +549,18 @@ static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: flo
 # ── Drawing ────────────────────────────────────────────────────────
 
 ## dBg: the whole backdrop in world space. view = world -> canvas item.
-static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mod: Variant = null) -> void:
+## cached = false paints the skyline straight into `ci`: for a caller that
+## keeps the whole backdrop in a texture of its own, where a cache inside
+## the cache would show a camera move late.
+static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mod: Variant = null, cached: bool = true) -> void:
 	if ci.material == null:
 		ci.material = Scenery.premult()
 		ci.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	MissionBack.forget()
-	_d_skyline(ci, view, cam_x, now, mod)
+	if cached:
+		_d_skyline(ci, view, cam_x, now, mod)
+	else:
+		_draw_skyline(ci, view, cam_x, now, mod)
 	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(cam_x * (1 - CITY_FIRE_PARALLAX), 0)))
 	d_plumes(ci, now, cam_x * CITY_FIRE_PARALLAX)
 	ci.draw_set_transform_matrix(view)
@@ -589,11 +595,25 @@ static func d_plumes(ci: CanvasItem, now: float, off: float) -> void:
 		var s: float = CITY_FIRES[k]["s"]
 		var fl := 0.82 + 0.18 * sin(now / 90 + k * 2) * sin(now / 53 + k)
 		Scenery.light(ci, Vector2(CITY_FIRES[k]["x"], float(CITY_FIRES[k]["y"]) - 10 * s), 110 * s, 84 * s, Color(1.0, 0.38, 0.10, 0.42 * fl))
+	var bed := Scenery.FlameBed.new()
 	for k in seen:
 		var s: float = CITY_FIRES[k]["s"]
-		for j in 5:
-			var hh := (25.0 + 11.0 * sin(j * 2.4 + k)) * s
-			Scenery.flames(ci, Vector2(float(CITY_FIRES[k]["x"]) + (j - 2) * 14.5 * s, float(CITY_FIRES[k]["y"]) + 8 * s), 27 * s, hh * 1.35, now, j * 0.61 + k * 0.3)
+		var x: float = float(CITY_FIRES[k]["x"]) - 34.0 * s
+		var y: float = float(CITY_FIRES[k]["y"]) + 9.0 * s
+		# Tongues of every size, close together or with a gap, tallest
+		# somewhere off the middle.
+		var peak := 0.25 + 0.5 * _rnd(k, 90)
+		for j in 6:
+			var r := _rnd(k, j)
+			var t := j / 5.0
+			var big := (0.45 + 0.75 * r) * (1.0 - 0.55 * absf(t - peak))
+			bed.add(Vector2(x, y + 5.0 * s * _rnd(k, j + 40)), (17.0 + 24.0 * big) * s, (16.0 + 52.0 * big) * s, now, k * 1.7 + j * 0.61)
+			x += (7.0 + 15.0 * _rnd(k, j + 20)) * s
+	bed.draw(ci)
+
+
+static func _rnd(a: int, b: int) -> float:
+	return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
 
 ## Burning wrecks and barrels behind the last lane.

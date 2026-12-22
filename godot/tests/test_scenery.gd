@@ -135,6 +135,35 @@ func test_near_things_stay_off_the_street() -> void:
 		check(float(f["y"]) < World.lane_y(2), "siege fires burn behind the last lane")
 
 
+func test_backdrop_without_its_own_cache() -> void:
+	var ci := Node2D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ci)
+	var drawn := [0]
+	ci.draw.connect(func() -> void:
+		drawn[0] += 1
+		Background.d_bg(ci, Transform2D.IDENTITY, 300.0, 5000.0, null, drawn[0] > 1))
+	Background._sky_key = "untouched"
+	ci.queue_redraw()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	eq(drawn[0], 1, "drawn once")
+	eq(Background._sky_key, "untouched", "cached = false leaves the cache alone")
+	ci.queue_redraw()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	check(Background._sky_key != "untouched", "the siege uses it")
+	ci.queue_free()
+
+
+func test_roof_flames_are_uneven_with_soft_feet() -> void:
+	var bed := Scenery.FlameBed.new()
+	bed.add(Vector2(50, 100), 20.0, 40.0, 0.0, 0.0)
+	eq(bed._pts[0], Vector2(40, 60), "top left")
+	eq(bed._pts[5], Vector2(60, 100), "foot right")
+	eq(bed._cols[5].a, 0.0, "the foot fades out")
+	eq(bed._cols[0].a, 1.0)
+
+
 func test_scenery_budgets() -> void:
 	for id: String in Background.LAYERS:
 		Background.layer(id)

@@ -384,6 +384,32 @@ static func flames(ci: CanvasItem, base: Vector2, w: float, h: float, now: float
 	ci.draw_texture_rect_region(live_tex(FIRE), Rect2(base.x - w / 2, base.y - h, w, h), fire_src(now, seed), Color(a, a, a, a))
 
 
+## Flames whose feet fade into what they stand on, all in one mesh
+## (premult item).
+class FlameBed:
+	var _pts := PackedVector2Array()
+	var _cols := PackedColorArray()
+	var _uvs := PackedVector2Array()
+	var _idx := PackedInt32Array()
+
+	func add(base: Vector2, w: float, h: float, now: float, seed: float) -> void:
+		var size: Vector2 = LIVE_SIZE[FIRE]
+		var src := Scenery.fire_src(now, seed).grow(-1.0)
+		var n := _pts.size()
+		for row in 3:
+			var t: float = [0.0, 0.58, 1.0][row]
+			var a := 0.0 if row == 2 else 1.0
+			for side in 2:
+				_pts.append(Vector2(base.x + (side - 0.5) * w, base.y - h * (1.0 - t)))
+				_uvs.append((src.position + src.size * Vector2(side, t)) / size)
+				_cols.append(Color(a, a, a, a))
+		_idx.append_array([n, n + 1, n + 3, n, n + 3, n + 2, n + 2, n + 3, n + 5, n + 2, n + 5, n + 4])
+
+	func draw(ci: CanvasItem) -> void:
+		if not _idx.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), _idx, _pts, _cols, _uvs, PackedInt32Array(), PackedFloat32Array(), Scenery.live_tex(FIRE).get_rid())
+
+
 ## White soft spot with premultiplied falloff.
 static func soft() -> Texture2D:
 	return Fx.radial([[0.0, Color(1, 1, 1, 1)], [0.35, Color(0.52, 0.52, 0.52, 0.52)], [0.7, Color(0.13, 0.13, 0.13, 0.13)], [1.0, Color(0, 0, 0, 0)]])
