@@ -504,7 +504,7 @@ static func _death(ci: CanvasItem, look: Dictionary, dead_at: float, now: float,
 	if w != "":
 		# The gun leaves the hands, turns once and lies by the feet.
 		var t := minf(1.0, dp * 1.25)
-		var at := Vector2(lerpf(8.0, 13.0, t), lerpf(-40.0, -1.5, t * t) - 5.0 * sin(t * PI))
+		var at := Vector2(lerpf(8.0, 13.0, t), lerpf(-36.0, -1.5, t * t) - 5.0 * sin(t * PI))
 		LivePaint.blit(ci, weapon_frame(w), xf * Transform2D(lerpf(0.3, 0.06, t) - 1.1 * sin(t * PI), at))
 
 

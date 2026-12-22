@@ -142,13 +142,13 @@ static func paint_leg(T: VecCanvas, G: Rig, L: Leg, look: Dictionary, back: bool
 	var calf := L.knee.lerp(L.ankle, 0.36) - sf * 0.8 * k
 	var boots: bool = not look.get("barefoot", false)
 	var thigh: Array[Vector3] = [Vector3(hip.x, hip.y, 4.5 * k), Vector3(mid.x, mid.y, 4.2 * k), Vector3(L.knee.x, L.knee.y, 3.1 * k)]
-	var shin: Array[Vector3] = [Vector3(L.knee.x, L.knee.y, 3.0 * k), Vector3(calf.x, calf.y, 3.05 * k), Vector3(L.ankle.x, L.ankle.y, 2.2 * k)]
+	var shin: Array[Vector3] = [Vector3(L.knee.x, L.knee.y, 3.0 * k), Vector3(calf.x, calf.y, 3.05 * k), Vector3(L.ankle.x, L.ankle.y, 2.2 * k if k < 1.1 else 1.2 + k)]
 	if not boots:
 		_foot(T, L, look, back, skin)
 	Paint.contour(T, thigh)
 	Paint.contour(T, shin)
 	for i in 2:
-		Paint.limb(T, shin[i].x, shin[i].y, shin[i].z, shin[i + 1].x, shin[i + 1].y, shin[i + 1].z, skin if bare else pants, false)
+		Paint.limb(T, shin[i].x, shin[i].y, shin[i].z, shin[i + 1].x, shin[i + 1].y, shin[i + 1].z, skin if bare or (i == 1 and not boots and look.get("ripPants", false)) else pants, false)
 	if bare:
 		# Shorts end above the knee with a loose hem.
 		var hem := hip.lerp(L.knee, 0.8)
@@ -225,19 +225,19 @@ static func _leg_cloth(T: VecCanvas, hip: Vector2, L: Leg, look: Dictionary, pan
 static func _foot(T: VecCanvas, L: Leg, look: Dictionary, back: bool, skin: Color) -> void:
 	var fa := L.shin if L.foot == INF else L.foot
 	var lk: float = look.get("limbK", 1.0)
-	var k := 0.5 + 0.5 * lk
+	# Boots grow less than the leg in them; bare feet keep up with it.
+	var k := lk * 0.98 if look.get("barefoot", false) and lk > 1.3 else 0.5 + 0.5 * lk
 	var f := Vector2(cos(fa), -sin(fa)) * k
 	var a := L.ankle
 	var n := Vector2(-f.y, f.x)   # sole normal (down)
 	if look.get("barefoot", false):
-		Paint.shape(T, [a - f * 2.6 - n * 0.6, a - n * 2.2 - f * 1.4, a - n * 2.0 + f * 1.4, _q(a + f * 4.0 - n * 0.6, a + f * 7.2 + n * 0.7),
-			a + f * 7.2 + n * 1.9, a + f * 2.0 + n * 1.5, a - f * 2.6 + n * 1.9], Paint.shade(skin, -0.12))
-		Paint.detail(T, func(g: VecCanvas) -> void:
-			g.stroke_style = Paint.INNER
-			g.line_width = 0.45
-			for i in 3:
-				var t := a + f * (5.4 + i * 0.7) + n * (0.3 + i * 0.25)
-				_seg(g, t, t + f * 1.0 + n * 0.9))
+		# Heel, arch, ball, and the toes one behind the other.
+		Paint.shape(T, [a - f * 1.6 - n * 2.2, a - n * 2.4 + f * 1.3, _q(a + f * 3.0 - n * 1.0, a + f * 5.4 - n * 0.1),
+			_q(a + f * 6.6 + n * 0.4, a + f * 6.2 + n * 1.8), a + f * 4.0 + n * 1.9, _q(a + f * 1.6 + n * 1.0, a - f * 0.4 + n * 1.8), a - f * 2.4 + n * 1.9, _q(a - f * 3.6 + n * 0.4, a - f * 1.6 - n * 2.2)], Paint.shade(skin, -0.1))
+		for i in 3:
+			var t := a + f * (6.4 - i * 0.75) + n * (1.2 - i * 0.55)
+			Paint.blob(T, t.x, t.y, 0.85 * k, 0.7 * k, 0.0, Paint.shade(skin, -0.04 - i * 0.08), false, i == 0)
+			Paint.line(T, [t + f * 0.35 - n * 0.2, t + f * 0.75] as Array[Vector2], Color("#2a2018"), 0.5 * k)
 		return
 	var boot := Paint.shade(_c(look, "boots"), -0.25) if back else _c(look, "boots")
 	var sh := Vector2(sin(L.shin), cos(L.shin))
@@ -357,6 +357,12 @@ static func _paint_pack(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 					g.begin_path()
 					g.arc(c.x, c.y, 0.55, 0.0, TAU)
 					g.fill())
+		"tank":
+			# Firefighter's air bottle on its frame.
+			Paint.shape(T, [P.call(-6.6, 3.6), Vector4((P.call(-6.6, 21.0) as Vector2).x, (P.call(-6.6, 21.0) as Vector2).y, (P.call(-9.4, 21.4) as Vector2).x, (P.call(-9.4, 21.4) as Vector2).y), _q(P.call(-12.6, 21.0), P.call(-12.6, 17.0)), P.call(-12.4, 5.0), _q(P.call(-10.0, 2.4), P.call(-6.6, 3.6))], col)
+			for u: float in [8.0, 15.0]:
+				Paint.line(T, [P.call(-6.4, u), P.call(-12.6, u)] as Array[Vector2], Color("#1a1a16"), 1.3)
+			Paint.line(T, [P.call(-9.4, 21.2), P.call(-9.6, 23.4)] as Array[Vector2], Color("#5a5e62"), 1.6)
 		"roll":
 			var a: Vector2 = P.call(-8.6, 5.6)
 			Paint.shape(T, [P.call(-6.0, 8.0), P.call(-6.0, 18.6), _q(P.call(-12.4, 19.0), P.call(-12.0, 12.0)), P.call(-11.0, 7.6)], col)
@@ -571,6 +577,14 @@ static func _head_pts(L: Callable, R: float, look: Dictionary) -> Array:
 	var jaw: float = look.get("jaw", 1.0)
 	var drop: float = look.get("jawDrop", 0.0)
 	var p := func(x: float, y: float) -> Vector2: return L.call(x * sx, y * sy)
+	if look.get("dead", false):
+		# A skull with skin on it: brow over a pit, no nose, bared gums, the
+		# cheek gone behind them. Without its jaw it ends at the upper teeth.
+		var top := [p.call(-0.56, 0.52), _q(p.call(-1.14, 0.36), p.call(-1.06, -0.24)), _q(p.call(-1.0, -1.08), p.call(0.0, -1.1)),
+			_q(p.call(0.84, -1.08), p.call(0.98, -0.46)), _q(p.call(1.04, -0.32), p.call(0.86, -0.22)), _q(p.call(0.82, 0.02), p.call(1.0, 0.14)), p.call(0.88, 0.3), _q(p.call(1.06, 0.36), p.call(1.06, 0.56))]
+		if look.get("nojaw", false):
+			return top + [p.call(0.6, 0.66), _q(p.call(0.3, 0.6), p.call(0.1, 0.84)), p.call(-0.26, 0.8)]
+		return top + [p.call(0.94, 0.6), p.call(1.0 - drop * 0.35, 0.72 + drop), _q(p.call(1.02 * jaw - drop * 0.5, 1.06 + drop), p.call(0.66 - drop * 0.4, 1.1 + drop)), _q(p.call(0.3, 1.06 + drop * 0.7), p.call(-0.14, 0.62 + drop * 0.2))]
 	return [
 		p.call(-0.5, 0.86), _q(p.call(-1.12, 0.5), p.call(-1.02, -0.18)), _q(p.call(-0.98, -1.04), p.call(0.02, -1.07)),
 		_q(p.call(0.78, -1.04), p.call(0.9, -0.42)), _q(p.call(0.98, -0.3), p.call(0.88, -0.08)),
@@ -609,6 +623,8 @@ static func paint_skull(T: VecCanvas, G: Rig, look: Dictionary, expr: Dictionary
 	var skin := _c(look, "skin")
 	if expr.get("mood", "") == "shout":
 		look = look.merged({jawDrop = float(look.get("jawDrop", 0.0)) + 0.12}, true)
+	elif look.get("dead", false):
+		look = look.merged({jawDrop = float(look.get("jawDrop", 0.0)) + 0.32 * float(expr.get("open", 0.3))}, true)
 	T.z = 5.0
 	var L := _head_space(h.x, h.y, a)
 	Paint.shape(T, _head_pts(L, R, look), skin)
@@ -907,7 +923,7 @@ static func paint_upper(T: VecCanvas, look: Dictionary, back: bool, bone: float 
 		# Bare shoulder: the seam of the vest and the muscle under the skin.
 		Paint.line(T, [Vector2(bone * 0.3, 1.6 * k), Vector2(bone * 0.6, 1.0 * k)] as Array[Vector2], Color(Paint.shade(skin, -0.5), 0.6), 0.6)
 	elif kind == "short":
-		Paint.shape(T, [Vector2(-1.0, -3.4 * k), Vector2(bone * 0.62, -3.5 * k), Vector2(bone * 0.66, 3.3 * k), Vector2(-1.0, 3.3 * k), _q(Vector2(-6.4 * k, 0.0), Vector2(-1.0, -3.5 * k))], sleeve, false, false)
+		Paint.shape(T, [Vector2(-1.0, -3.4 * k), Vector2(bone * 0.62, -3.5 * k), Vector2(bone * 0.66, 3.3 * k), Vector2(-1.0, 3.3 * k), _q(Vector2(-3.7 * k, 3.7 * k), Vector2(-3.8 * k, 0.0)), _q(Vector2(-3.7 * k, -3.8 * k), Vector2(-1.0, -3.6 * k))], sleeve, false, false)
 		Paint.line(T, [Vector2(bone * 0.62, -3.5 * k), Vector2(bone * 0.66, 3.3 * k)] as Array[Vector2], Paint.OUTLINE, 0.7)
 		Paint.folds(T, Vector2(bone * 0.34, 0.4), Vector2.RIGHT, 2.8 * k, sleeve, 2, 2.2)
 	else:
@@ -1077,16 +1093,27 @@ static func paint_hand(T: VecCanvas, look: Dictionary, kind: String, back: bool 
 ## Splayed, clawed hand of the dead.
 static func _paint_claw(T: VecCanvas, c: Vector2, col: Color, k: float, look: Dictionary) -> void:
 	var nail: Color = look.get("nail", Color("#2a2018"))
-	var tone := Paint.shade(col, -0.08)
+	var tone := Paint.shade(col, -0.06)
+	var fk := minf(k, 1.0 + (k - 1.0) * 0.72)
 	for i: int in [-1, 0, 1, 2]:
-		var fa := -0.62 + (i + 1) * 0.42
-		var b := c + Vector2(cos(fa), sin(fa)) * 1.4 * k
-		var m := b + Vector2(cos(fa), sin(fa)) * 2.3 * k
-		var tip := m + Vector2(cos(fa + 0.55), sin(fa + 0.55)) * 2.5 * k
-		Paint.line(T, [b, m, tip] as Array[Vector2], Paint.OUTLINE, 1.5 * k + 0.95)
-		Paint.line(T, [m, tip, tip + Vector2(cos(fa + 0.9), sin(fa + 0.9)) * 0.9 * k] as Array[Vector2], nail, 0.8)
-		Paint.line(T, [b, m, tip] as Array[Vector2], tone, 1.35 * k)
-	Paint.blob(T, c.x, c.y, 2.3 * k, 1.9 * k, 0.0, col, false, false)
+		# Two bones thinning to a hooked nail, each finger its own length.
+		var fa := -0.7 + (i + 1) * 0.36
+		var l: float = [2.2, 2.9, 2.8, 2.3][i + 1]
+		var b := c + Vector2(cos(fa) * 1.5, sin(fa) * 2.0) * k
+		var m := b + Vector2(cos(fa), sin(fa)) * l * 0.95 * k
+		var tip := m + Vector2(cos(fa + 0.75), sin(fa + 0.75)) * l * 0.85 * k
+		var claw := tip + Vector2(cos(fa + 1.25), sin(fa + 1.25)) * 1.7 * fk
+		Paint.line(T, [b, m] as Array[Vector2], Paint.OUTLINE, 1.45 * fk + 0.9)
+		Paint.line(T, [m, tip] as Array[Vector2], Paint.OUTLINE, 1.05 * fk + 0.9)
+		Paint.line(T, [tip, claw] as Array[Vector2], nail, 0.8 * fk)
+		Paint.line(T, [m, tip] as Array[Vector2], Paint.shade(tone, -0.22), 1.05 * fk)
+		Paint.line(T, [b, m] as Array[Vector2], tone, 1.45 * fk)
+		Paint.line(T, [m - Vector2(0.2, 0.3) * fk, m + Vector2(0.2, -0.2) * fk] as Array[Vector2], Color(Paint.shade(col, 0.35), 0.6), 0.6 * fk)
+	Paint.shape(T, [c + Vector2(-2.2, -1.5) * k, _q(c + Vector2(0.4, -2.4) * k, c + Vector2(1.8, -1.4) * k), _q(c + Vector2(2.5, 0.6) * k, c + Vector2(1.6, 2.1) * k), _q(c + Vector2(-0.4, 2.3) * k, c + Vector2(-2.2, 1.4) * k)], col, false, false)
+	Paint.detail(T, func(g: VecCanvas) -> void:
+		for i in 3:
+			var y := -1.0 + i * 0.95
+			_curve(g, c + Vector2(-1.4, y * 0.6) * k, c + Vector2(0.0, y) * k, c + Vector2(1.6, y * 1.2) * k, Color(Paint.shade(col, -0.55), 0.5), 0.45))
 
 
 static func paint_arm(T: VecCanvas, G: Rig, arm: Arm, look: Dictionary, back: bool, claw: bool = false, hand: String = "fist") -> void:

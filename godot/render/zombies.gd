@@ -9,81 +9,114 @@ class_name Zombies
 ## frames; the fall is painted too (FR.fall), not a turned sprite.
 
 
-## Sunken glowing eyes, rotted nose, slack jaw with teeth, blood.
-## o: {skin} shades the sockets, {bone = true} lays the cheek open.
+## The face of the dead over Humanoid's skull outline ("dead" looks): a lit
+## brow and cheekbone over black hollows, a small burning eye deep in its
+## pit, gums drawn back from long teeth. o picks what makes it its own:
+## bone (cheek torn open), nojaw, skull (scalp gone), bloat (swollen, small
+## eyes), scream (mouth split to the ear), acid (green, melted), tusk
+## (underbite), mask (a stitched hide over the face).
 static func face(eye: Color = Color("#ff3a1c"), o: Dictionary = {}) -> Callable:
 	return func(g: VecCanvas, R: float, expr: Dictionary) -> void:
 		var open: float = expr.get("open", 0.4)
-		# Skin blotches and a scabbed scalp.
-		g.fill_style = Paint.rgba(34, 26, 16, 0.32)
-		for b: Array in [[-0.4, -0.55, 0.36, 0.2, 0.5], [0.24, 0.32, 0.2, 0.15, 0.0], [-0.7, 0.05, 0.2, 0.3, 0.2]]:
-			g.begin_path()
-			g.ellipse(float(b[0]) * R, float(b[1]) * R, float(b[2]) * R, float(b[3]) * R, b[4], 0.0, TAU)
-			g.fill()
-		# Socket: a dark pit, wider than the eye.
-		g.fill_style = g.radial_gradient(R * 0.62, -R * 0.16, 0.0, R * 0.6, -R * 0.16, R * 0.44).add_stop(0.0, Paint.rgba(16, 4, 4, 1.0)).add_stop(0.6, Paint.rgba(20, 6, 6, 0.85)).add_stop(1.0, Paint.rgba(20, 8, 6, 0.0))
-		g.fill_rect(R * 0.14, -R * 0.62, R * 0.94, R * 0.9)
-		# The glow goes out when the thing is dead for good.
 		var out: bool = expr.get("dead", false)
-		g.fill_style = Color("#8c8672") if out else eye
+		var p := func(x: float, y: float) -> Vector2: return Vector2(x * R, y * R)
+		var q := func(cx: float, cy: float, x: float, y: float) -> Vector4: return Vector4(cx * R, cy * R, x * R, y * R)
+		var wide: bool = o.get("scream", false)
+		# Livid patches, veins at the temple.
+		Humanoid._fill(g, [p.call(-0.9, -0.5), q.call(-0.4, -1.0, -0.1, -0.6), q.call(-0.3, -0.2, -0.9, -0.5)], Paint.rgba(48, 30, 44, 0.32))
+		Humanoid._fill(g, [p.call(-0.9, 0.1), q.call(-0.5, 0.0, -0.4, 0.4), q.call(-0.7, 0.5, -0.9, 0.1)], Paint.rgba(34, 40, 20, 0.4))
+		var vein := Paint.rgba(40, 30, 50, 0.5)
+		Humanoid._curve(g, p.call(0.06, -0.5), p.call(0.2, -0.72), p.call(0.14, -0.94), vein, R * 0.05)
+		Humanoid._curve(g, p.call(0.14, -0.7), p.call(0.3, -0.76), p.call(0.4, -0.92), vein, R * 0.04)
+		if o.get("skull", false):
+			# Scalp split to the bone, a crack in it.
+			Humanoid._fill(g, [p.call(-0.5, -0.98), q.call(0.0, -1.16, 0.42, -0.96), p.call(0.3, -0.72), p.call(0.08, -0.8), p.call(-0.1, -0.62), p.call(-0.3, -0.78)], Color("#5a1512"))
+			Humanoid._fill(g, [p.call(-0.36, -0.98), q.call(0.0, -1.1, 0.32, -0.94), p.call(0.22, -0.8), p.call(0.06, -0.88), p.call(-0.1, -0.74), p.call(-0.24, -0.86)], Color("#cbbf9c"))
+			Humanoid._curve(g, p.call(-0.1, -1.02), p.call(0.06, -0.94), p.call(0.0, -0.8), Paint.rgba(30, 14, 8, 0.9), R * 0.05)
+		# Hollow cheek behind the teeth, lit cheekbone above it.
+		Humanoid._fill(g, [p.call(-0.02, 0.2), q.call(0.36, 0.2, 0.56, 0.44), q.call(0.5, 0.8, 0.16, 0.9), q.call(-0.06, 0.6, -0.02, 0.2)], Paint.rgba(14, 10, 8, 0.16 if o.get("bloat", false) else 0.5))
+		Humanoid._curve(g, p.call(0.0, 0.14), p.call(0.4, 0.06), p.call(0.8, 0.26), Paint.rgba(236, 232, 200, 0.34), R * 0.13)
+		# The pit of the eye under a hard brow.
+		Humanoid._fill(g, [p.call(0.28, -0.34), q.call(0.6, -0.5, 1.0, -0.3), p.call(0.88, -0.02), q.call(0.62, 0.16, 0.36, 0.0)], Color("#0c0504"))
+		Humanoid._curve(g, p.call(0.24, -0.42), p.call(0.62, -0.6), p.call(1.0, -0.32), Paint.rgba(236, 232, 200, 0.3), R * 0.12)
+		Humanoid._curve(g, p.call(0.28, -0.3), p.call(0.62, -0.44), p.call(0.96, -0.2), Paint.rgba(0, 0, 0, 0.8), R * 0.13)
+		if out:
+			Humanoid._fill(g, [p.call(0.52, -0.1), q.call(0.66, -0.24, 0.8, -0.1), q.call(0.66, 0.02, 0.52, -0.1)], Color("#8c8672"))
+		else:
+			var c: Vector2 = p.call(0.68, -0.13)
+			g.fill_style = g.radial_gradient(c.x, c.y, 0.0, c.x, c.y, R * 0.42).add_stop(0.0, Color(eye, 0.75)).add_stop(0.4, Color(eye, 0.25)).add_stop(1.0, Color(eye, 0.0))
+			g.fill_rect(c.x - R * 0.42, c.y - R * 0.42, R * 0.84, R * 0.84)
+			var ew := 0.12 if o.get("bloat", false) else 0.16
+			Humanoid._fill(g, [p.call(0.68 - ew, -0.16), q.call(0.68, -0.3, 0.68 + ew, -0.08), q.call(0.68, 0.02, 0.68 - ew, -0.16)], eye)
+			Humanoid._fill(g, [p.call(0.66, -0.16), q.call(0.7, -0.22, 0.76, -0.12), q.call(0.7, -0.08, 0.66, -0.16)], Paint.rgba(255, 244, 210, 1.0))
+		# Nose rotted to a hole.
+		Humanoid._fill(g, [p.call(0.84, 0.08), p.call(1.0, 0.14), p.call(0.92, 0.32), p.call(0.8, 0.28)], Color("#120605"))
+		if o.get("mask", false):
+			_hide_mask(g, R, eye, out)
+		var y0 := 0.46
+		if o.get("nojaw", false):
+			# Nothing under the upper teeth but the throat.
+			Humanoid._fill(g, [p.call(0.06, 0.4), p.call(1.06, 0.44), p.call(1.02, 0.6), p.call(0.5, 0.68), p.call(0.1, 0.86), p.call(-0.16, 0.7)], Color("#4a100e"))
+			Humanoid._fill(g, [p.call(0.1, 0.56), p.call(0.5, 0.58), p.call(0.1, 0.8), p.call(-0.04, 0.7)], Color("#150303"))
+			_teeth(g, R, 0.24, 1.02, y0, 7, 0.2, 1.0)
+			return
+		var y1 := 0.68 + open * 0.52
+		var x0 := -0.06 if wide or o.get("bone", false) else 0.22
+		# Lips gone: dark mouth, gums, teeth above and below.
+		Humanoid._fill(g, [p.call(x0, y0 + 0.1), q.call(0.6, y0 - 0.16, 1.08, y0 - 0.06), p.call(1.02, y0 + 0.14), p.call(0.98 - open * 0.12, y1 + 0.08), q.call(0.5, y1 + 0.12, x0, y0 + 0.1)], Color("#5c1a16"))
+		Humanoid._fill(g, [p.call(x0 + 0.08, y0 + 0.12), q.call(0.6, y0 - 0.02, 1.02, y0 + 0.06), p.call(0.94 - open * 0.12, y1 - 0.02), q.call(0.5, y1, x0 + 0.08, y0 + 0.12)], Color("#140303"))
+		_teeth(g, R, x0 + 0.12, 1.03, y0, 6 if x0 > 0.0 else 8, 0.19, 1.0)
+		_teeth(g, R, x0 + 0.24, 0.96 - open * 0.12, y1 + 0.04, 5 if x0 > 0.0 else 6, 0.16, -1.0)
+		if o.get("tusk", false):
+			for x: float in [0.62, 0.88]:
+				Humanoid._fill(g, [p.call(x, y1 + 0.1), q.call(x + 0.02, y0 + 0.1, x + 0.12, y0 - 0.12), q.call(x + 0.18, y0 + 0.2, x + 0.16, y1 + 0.1)], Color("#d8cca4"))
+				Humanoid._curve(g, p.call(x, y1 + 0.1), p.call(x + 0.02, y0 + 0.1), p.call(x + 0.12, y0 - 0.12), Paint.rgba(20, 8, 4, 0.8), R * 0.05)
+		# Skin still bridging the open cheek.
+		if open > 0.3:
+			for x: float in [x0 + 0.1, x0 + 0.22]:
+				Humanoid._curve(g, p.call(x, y0 + 0.06), p.call(x - 0.04, (y0 + y1) / 2.0), p.call(x + 0.06, y1), Color("#6e201a"), R * 0.07)
+		# What ran down the chin: blood, or acid that glows.
+		var run := Paint.rgba(150, 230, 60, 0.9) if o.get("acid", false) else Paint.rgba(112, 10, 8, 0.92)
+		Humanoid._fill(g, [p.call(0.5, y1 + 0.02), p.call(0.96 - open * 0.12, y1), p.call(0.9, y1 + 0.46), p.call(0.82, y1 + 0.2), p.call(0.74, y1 + 0.56), p.call(0.66, y1 + 0.16), p.call(0.58, y1 + 0.3)], run)
+		Humanoid._curve(g, p.call(0.72, y1 + 0.06), p.call(0.72, y1 + 0.2), p.call(0.74, y1 + 0.4), Color(1, 0.8, 0.7, 0.4), R * 0.05)
+
+
+## A row of uneven teeth from x0 to x1 (units of R) hanging from y (dir 1)
+## or standing on it (dir -1).
+static func _teeth(g: VecCanvas, R: float, x0: float, x1: float, y: float, n: int, l: float, dir: float) -> void:
+	var step := (x1 - x0) / n
+	for i in n:
+		var x := x0 + i * step
+		var k: float = l * [1.0, 0.72, 1.25, 0.9, 1.1, 0.6, 1.2, 0.8][(i * 3 + (0 if dir > 0.0 else 1)) % 8]
+		Humanoid._fill(g, [Vector2(x, y) * R, Vector2(x + step * 0.84, y - 0.02) * R, Vector2(x + step * 0.62, y + k * dir) * R, Vector2(x + step * 0.3, y + k * dir * 0.94) * R], Color("#ddcfa4") if i % 3 else Color("#b8a474"))
+
+
+## THE BUTCHER's face: someone else's skin, sewn on.
+static func _hide_mask(g: VecCanvas, R: float, eye: Color, out: bool) -> void:
+	var p := func(x: float, y: float) -> Vector2: return Vector2(x * R, y * R)
+	var q := func(cx: float, cy: float, x: float, y: float) -> Vector4: return Vector4(cx * R, cy * R, x * R, y * R)
+	Humanoid._fill(g, [p.call(0.02, -0.98), q.call(0.8, -1.02, 0.98, -0.4), p.call(0.9, -0.1), p.call(1.02, 0.18), p.call(0.92, 0.4), q.call(0.5, 0.34, 0.16, 0.5), q.call(-0.06, 0.0, 0.02, -0.98)], Color("#b08a68"))
+	Humanoid._fill(g, [p.call(0.44, -0.24), q.call(0.68, -0.4, 0.92, -0.2), q.call(0.7, 0.08, 0.44, -0.24)], Color("#0c0504"))
+	if not out:
+		g.fill_style = eye
 		g.begin_path()
-		g.arc(R * 0.68, -R * 0.15, R * (0.11 if out else 0.15), 0.0, TAU)
+		g.arc(R * 0.7, -R * 0.15, R * 0.11, 0.0, TAU)
 		g.fill()
-		g.fill_style = Paint.rgba(30, 24, 18, 1.0) if out else Paint.rgba(255, 240, 200, 0.95)
+		g.fill_style = Color("#fff0d0")
 		g.begin_path()
-		g.arc(R * 0.71, -R * 0.18, R * 0.05, 0.0, TAU)
+		g.arc(R * 0.73, -R * 0.17, R * 0.045, 0.0, TAU)
 		g.fill()
-		# Rotted nose.
-		g.fill_style = Color("#160806")
-		g.begin_path()
-		g.move_to(R * 0.94, R * 0.08)
-		g.line_to(R * 1.16, R * 0.3)
-		g.line_to(R * 0.9, R * 0.38)
-		g.fill()
-		# Mouth torn back along the cheek; the jaw hangs.
-		var y0 := R * 0.5
-		var y1 := R * (0.66 + open * 0.62)
-		g.fill_style = Color("#180505")
-		g.begin_path()
-		g.move_to(R * 0.2, y0 + R * 0.06)
-		g.quad_to(R * 0.6, y0 - R * 0.1, R * 1.02, y0)
-		g.line_to(R * 0.9, y1)
-		g.quad_to(R * 0.5, y1 + R * 0.06, R * 0.2, y0 + R * 0.06)
-		g.fill()
-		g.fill_style = Color("#cfc09a")
-		for i in 5:
-			var x := R * (0.4 + i * 0.12)
-			var l := R * (0.17 if i % 2 else 0.12)
-			g.begin_path()
-			g.move_to(x, y0 - R * 0.03)
-			g.line_to(x + R * 0.09, y0 - R * 0.04)
-			g.line_to(x + R * 0.05, y0 + l)
-			g.fill()
-		for i in 3:
-			var x := R * (0.44 + i * 0.15)
-			g.begin_path()
-			g.move_to(x, y1 - R * 0.02)
-			g.line_to(x + R * 0.09, y1 - R * 0.02)
-			g.line_to(x + R * 0.04, y1 - R * 0.15)
-			g.fill()
-		if o.get("bone", false):
-			# Cheek gone: jawbone and back teeth.
-			g.fill_style = Color("#5a1410")
-			g.begin_path()
-			g.ellipse(R * 0.16, R * 0.5, R * 0.34, R * 0.26, 0.3, 0.0, TAU)
-			g.fill()
-			g.fill_style = Color("#c8ba94")
-			for i in 3:
-				g.fill_rect(R * (0.02 + i * 0.13), R * 0.42, R * 0.09, R * 0.18)
-		# Blood down the chin.
-		g.fill_style = Paint.rgba(104, 8, 8, 0.85)
-		g.begin_path()
-		g.move_to(R * 0.5, y1 - R * 0.04)
-		g.line_to(R * 0.94, y1 - R * 0.06)
-		g.line_to(R * 0.84, y1 + R * 0.5)
-		g.line_to(R * 0.74, y1 + R * 0.12)
-		g.line_to(R * 0.64, y1 + R * 0.34)
-		g.fill()
+	var thread := Color("#1a0e08")
+	Humanoid._curve(g, p.call(0.02, -0.9), p.call(0.0, 0.1), p.call(0.16, 0.5), thread, R * 0.05)
+	Humanoid._curve(g, p.call(0.5, -1.0), p.call(0.44, -0.7), p.call(0.6, -0.36), thread, R * 0.05)
+	g.stroke_style = thread
+	g.line_width = R * 0.055
+	for i in 6:
+		var y := -0.76 + i * 0.22
+		Humanoid._seg(g, p.call(-0.1, y), p.call(0.14, y + 0.05))
+	for i in 3:
+		Humanoid._seg(g, p.call(0.38, -0.88 + i * 0.16), p.call(0.58, -0.84 + i * 0.16))
+	Humanoid._curve(g, p.call(0.3, 0.1), p.call(0.5, 0.2), p.call(0.8, 0.12), Paint.rgba(60, 30, 20, 0.6), R * 0.06)
 
 
 ## A rip in the cloth: an irregular slit along `dir`, skin inside with a
@@ -108,12 +141,20 @@ static func _rip(g: VecCanvas, c: Vector2, dir: Vector2, l: float, w: float, ski
 		g.line_to(q.x, q.y)
 	g.close_path()
 	g.fill()
-	g.stroke_style = Paint.rgba(10, 6, 4, 0.7)
-	g.line_width = 0.7
+	# Bruised skin inside, the cloth's shadow on it, threads across.
+	var m := c + v * w * 0.1
+	Humanoid._fill(g, [m - u * l * 0.3, Humanoid._q(m - v * w * 0.3, m + u * l * 0.26), Humanoid._q(m + v * w * 0.45, m - u * l * 0.3)], Paint.rgba(70, 26, 48, 0.4))
+	g.stroke_style = Paint.rgba(10, 6, 4, 0.75)
+	g.line_width = 0.8
 	g.begin_path()
 	for q in up:
 		g.line_to(q.x, q.y)
 	g.stroke()
+	g.stroke_style = Paint.rgba(190, 180, 160, 0.4)
+	g.line_width = 0.3
+	for i in 2:
+		var t := c + u * l * (-0.16 + 0.3 * i)
+		Humanoid._seg(g, t - v * w * 0.5, t + v * w * 0.4 + u * 0.5)
 
 
 static func _stain(g: VecCanvas, c: Vector2, r: float, a: float = 0.8) -> void:
@@ -200,22 +241,26 @@ static func rags(o: Dictionary) -> Callable:
 
 # ── Headgear ───────────────────────────────────────────────────────
 
-## Bull horns (THE OX) over a bald scalp.
+## Bull horns (THE OX), rooted at the temples and sweeping forward; the
+## ring torn through the nose.
 static func horns() -> Callable:
 	return func(T: VecCanvas, _G: Humanoid.Rig, hx: float, hy: float, R: float, a: float) -> void:
 		var L := Humanoid._head_space(hx, hy, a)
-		Paint.shape(T, [L.call(-R * 0.55, -R * 0.55), Humanoid._q(L.call(-R - 2.5, -R * 0.7), L.call(-R - 3.2, -R - 2.6)), L.call(-R - 1.8, -R - 2.2),
-			Humanoid._q(L.call(-R - 1.2, -R * 0.9), L.call(-R * 0.2, -R * 0.85))], Color("#d8ccae"))
-		Paint.shape(T, [L.call(R * 0.15, -R * 0.75), Humanoid._q(L.call(R + 1.2, -R * 0.95), L.call(R + 2.4, -R - 2.8)), L.call(R + 1.1, -R - 2.4),
-			Humanoid._q(L.call(R * 0.7, -R * 1.05), L.call(R * 0.45, -R * 0.95))], Color("#c8bc9e"))
+		var P := func(x: float, y: float) -> Vector2: return L.call(x * R, y * R)
+		var q := func(cx: float, cy: float, x: float, y: float) -> Vector4: return Humanoid._q(P.call(cx, cy), P.call(x, y))
+		Paint.shape(T, [P.call(0.4, -0.86), q.call(1.0, -1.1, 1.28, -1.9), q.call(1.5, -1.0, 0.72, -0.52)], Color("#8a7c5e"))
+		Paint.shape(T, [P.call(-0.42, -0.62), q.call(-1.0, -1.0, -0.7, -1.62), q.call(-0.4, -2.2, 0.66, -2.34), q.call(-0.12, -1.86, -0.06, -1.4), q.call(-0.04, -1.0, 0.22, -0.72)], Color("#d2c49c"))
+		Paint.shape(T, [P.call(-0.54, -0.72), q.call(-0.2, -0.98, 0.3, -0.8), q.call(0.34, -0.5, 0.2, -0.44), q.call(-0.2, -0.6, -0.5, -0.4)], Color("#4a3a2a"))
 		Paint.detail(T, func(g: VecCanvas) -> void:
-			g.translate(hx, hy)
-			g.rotate(a)
-			g.stroke_style = Color("#c8a040")
-			g.line_width = 0.9
-			g.begin_path()
-			g.arc(R + 1.0, 2.4, 1.5, 0.0, TAU)
-			g.stroke())
+			for i in 4:
+				Humanoid._curve(g, P.call(-0.62 - 0.05 * i + 0.1 * maxi(0, i - 2), -0.94 - i * 0.24), P.call(-0.4, -1.0 - i * 0.24), P.call(-0.08, -0.92 - i * 0.22), Paint.rgba(60, 40, 20, 0.6), 0.5)
+			var c: Vector2 = P.call(1.0, 0.46)
+			for e: Array in [[Paint.OUTLINE, 1.7], [Color("#d0a840"), 0.8]]:
+				g.stroke_style = e[0]
+				g.line_width = e[1]
+				g.begin_path()
+				g.arc(c.x, c.y, R * 0.3, 0.0, TAU)
+				g.stroke())
 
 
 ## Riot helmet with a cracked visor (THE WARDEN).
@@ -239,9 +284,12 @@ static func riot_helmet(col: Color) -> Callable:
 
 
 static func hair_for(col: Color, style: String) -> Callable:
-	return func(T: VecCanvas, _G: Humanoid.Rig, hx: float, hy: float, R: float, a: float) -> void:
+	return func(T: VecCanvas, G: Humanoid.Rig, hx: float, hy: float, R: float, a: float) -> void:
 		var L := Humanoid._head_space(hx, hy, a)
 		var P := func(x: float, y: float) -> Vector2: return L.call(x * R, y * R)
+		if style == "veil":
+			_veil(T, G, P, R, col)
+			return
 		var q := func(c: Vector2, p: Vector2) -> Vector4: return Humanoid._q(P.call(c.x, c.y), P.call(p.x, p.y))
 		if style == "bald":
 			# A few strands left on a split scalp.
@@ -273,9 +321,31 @@ static func hair_for(col: Color, style: String) -> Callable:
 				Humanoid._seg(g, P.call(-0.1 - i * 0.24, -1.0 + i * 0.12), P.call(-0.3 - i * 0.22, -0.4 + i * 0.16)))
 
 
+## MOTHER's hair: a curtain to the breast, parted just enough for one eye.
+static func _veil(T: VecCanvas, _G: Humanoid.Rig, P: Callable, R: float, col: Color) -> void:
+	var q := func(cx: float, cy: float, x: float, y: float) -> Vector4: return Humanoid._q(P.call(cx, cy), P.call(x, y))
+	Paint.shape(T, [P.call(-0.2, 2.6), P.call(-0.5, 2.0), P.call(-0.8, 3.0), P.call(-1.1, 2.1), P.call(-1.5, 2.6), q.call(-1.6, 0.6, -1.24, -0.3), q.call(-1.1, -1.34, 0.1, -1.3), q.call(1.02, -1.26, 1.12, -0.5),
+		P.call(1.04, 0.0), P.call(0.96, -0.3), P.call(0.8, -0.5), P.call(0.5, -0.36), P.call(0.36, 0.3), P.call(0.42, 1.3), P.call(0.2, 0.9), P.call(0.1, 2.2)], col)
+	Paint.detail(T, func(g: VecCanvas) -> void:
+		for i in 7:
+			var t := i / 6.0
+			Humanoid._curve(g, P.call(0.3 - t * 0.9, -1.16 + t * 0.2), P.call(-0.3 - t * 0.9, -0.2), P.call(0.16 - t * 1.4, 1.5 + 0.6 * (i % 2)), Color(Paint.shade(col, -0.55 if i % 2 else 0.4), 0.6), R * 0.07)
+		# A withered crown of flowers.
+		for i in 5:
+			var c: Vector2 = P.call(-0.8 + i * 0.4, -0.98 - 0.26 * sin(i * 0.8))
+			g.fill_style = [Color("#7a2a3a"), Color("#4a4a2a"), Color("#8a6a4a")][i % 3]
+			g.begin_path()
+			g.arc(c.x, c.y, R * 0.19, 0.0, TAU)
+			g.fill()
+			g.fill_style = Color("#1c0e10")
+			g.begin_path()
+			g.arc(c.x, c.y, R * 0.07, 0.0, TAU)
+			g.fill())
+
+
 # ── Looks ──────────────────────────────────────────────────────────
 
-const BOX := Rect2(-40, -76, 98, 83)
+const BOX := Rect2(-44, -80, 106, 94)
 const BOX_DEAD := Rect2(-94, -42, 130, 56)
 const FR := {walk = 16, attack = 9, idle = 4, fall = 6}
 const FALL_MS := 480.0
@@ -289,8 +359,21 @@ const WALKER_VARIANTS := 24
 ## Each day uses a pool of 8 of the 24 walker variants (rotating), so a
 ## wave paints about as many frames while the days look different.
 const POOL := 8
+## Builds: eight neighbours in the variant list are eight different
+## bodies, so a day's pool always has one of each. WOUNDS pairs up with
+## them in the same order. dims: bone lengths; pose: how it carries itself.
+const BODIES := [
+	{limbK = 0.96, bulk = 0.0, hunch = 1.6, pose = {lean = 0.2, head = 0.2, arm = 1.35}},
+	{limbK = 0.7, bulk = -2.3, hunch = 0.8, neckK = 0.62, skullShape = Vector2(5.7, 7.5), dims = {thigh = 13.2, shin = 13.2, torso = 20.0, upper = 12.0, fore = 12.0, neck = 4.4}, pose = {lean = 0.1, head = 0.34, arm = 0.3, gait = "limp"}},
+	{limbK = 1.16, bulk = 2.8, belly = 6.6, chestOut = 1.2, hunch = 1.4, neckK = 1.3, skullShape = Vector2(6.9, 6.9), dims = {thigh = 11.2, shin = 11.4}, pose = {lean = 0.02, head = 0.16, arm = 0.75, gait = "waddle"}},
+	{limbK = 0.88, bulk = -0.2, hunch = 6.0, neckK = 0.8, dims = {upper = 11.4, fore = 11.6}, pose = {lean = 0.7, head = -0.52, arm = 0.62, gait = "drag"}},
+	{limbK = 1.14, bulk = 2.0, chestOut = 1.8, hunch = 2.6, neckK = 1.15, pose = {lean = 0.24, head = 0.06, arm = 1.15, gait = "lurch"}},
+	{limbK = 0.84, bulk = -1.4, hunch = 2.4, neckK = 0.72, dims = {thigh = 10.8, shin = 10.8, torso = 17.4}, pose = {lean = 0.32, head = -0.16, arm = 1.6, gait = "shuffle"}},
+	{limbK = 0.94, bulk = 0.4, hunch = 2.0, neckK = 0.7, pose = {lean = 0.16, head = 0.95, arm = 0.24, gait = "lurch"}},
+	{limbK = 0.76, bulk = -1.8, hunch = 1.0, neckK = 0.66, dims = {torso = 19.6}, pose = {lean = -0.08, head = 0.5, arm = 1.0, gait = "drag"}},
+]
 const HAIR_COLS := ["#2a1c10", "#5a3a1a", "#141414", "#7a6040", "#8a8a80", "#3a2410"]
-const ZSKINS := ["#a39a80", "#5f7350", "#86907c", "#6e6a78", "#94805c", "#55624c"]
+const ZSKINS := ["#aba288", "#5c7549", "#8f9a92", "#756a86", "#a08256", "#4c5c4a"]
 const ARCHETYPES := [
 	{shirts = ["#b8b2a0", "#8a8678", "#a89a7a"], pants = ["#3a4a66", "#2a3448"], tears = [[3, 8, 3.5, 2.6], [-3, 15, 2.6, 3]], ribs = true},
 	{shirts = ["#7a2a24", "#2a4a7a", "#4a5a2a"], pants = ["#4a3a28", "#33333a"], stripes = "rgba(20,10,10,0.45)"},
@@ -312,12 +395,24 @@ static func set_walker_pool(day: int) -> void:
 	pool_offset = (maxi(1, day) * 5) % WALKER_VARIANTS
 
 
+## Headgear that went through it all: grime, a split, dried blood.
+static func _worn(hat: Callable) -> Callable:
+	return func(T: VecCanvas, G: Humanoid.Rig, hx: float, hy: float, R: float, a: float) -> void:
+		hat.call(T, G, hx, hy, R, a)
+		Paint.detail(T, func(g: VecCanvas) -> void:
+			g.translate(hx, hy)
+			g.rotate(a)
+			Humanoid._fill(g, [Vector2(-1.1, -0.3) * R, Humanoid._q(Vector2(-0.9, -1.1) * R, Vector2(-0.2, -1.2) * R), Humanoid._q(Vector2(-0.6, -0.8) * R, Vector2(-0.5, -0.24) * R)], Paint.rgba(20, 14, 8, 0.5))
+			Humanoid._fill(g, [Vector2(0.1, -1.24) * R, Vector2(0.46, -1.16) * R, Vector2(0.5, -0.8) * R, Vector2(0.4, -0.86) * R, Vector2(0.36, -0.5) * R, Vector2(0.26, -0.8) * R, Vector2(0.16, -0.66) * R], Color("#5a0c0a", 0.9))
+			Humanoid._curve(g, Vector2(-0.3, -1.2) * R, Vector2(-0.16, -0.9) * R, Vector2(-0.34, -0.66) * R, Color(0, 0, 0, 0.7), 0.5))
+
+
 static func _hat(id: String) -> Callable:
 	match id:
-		"cop": return Humanoid.cap(Color("#121a2a"), Color("#050505"), true)
-		"construction": return Humanoid.helmet(Color("#d8b020"))
-		"soldier": return Humanoid.helmet(Color("#3a4628"))
-		_: return Humanoid.helmet(Color("#a0281a"))
+		"cop": return _worn(Humanoid.cap(Color("#1a2438"), Color("#050505"), true))
+		"construction": return _worn(Humanoid.helmet(Color("#b08a26")))
+		"soldier": return _worn(Humanoid.helmet(Color("#3a4628"), false, false, 4))
+		_: return _worn(Humanoid.helmet(Color("#74221a")))
 
 
 static func walker_variant(v: int) -> Dictionary:
@@ -386,7 +481,7 @@ static func _rect_torso(skin: Color, a: Vector2, b: Vector2) -> Callable:
 static func boss_look(name: String, skin: Color) -> Dictionary:
 	match name:
 		"THE BUTCHER":
-			return {skin = Paint.mix(skin, Color("#9a8a7a"), 0.35), shirt = Color("#d8d0c0"), sleeves = "none", pants = Color("#2a2420"), eye = Color("#ff2a10"), hair = [Color.BLACK, "bald"], prop = "cleaver",
+			return {skin = Paint.mix(skin, Color("#9a8a7a"), 0.35), shirt = Color("#d8d0c0"), sleeves = "none", pants = Color("#2a2420"), belt = Color("#3a2214"), eye = Color("#ff2a10"), hair = [Color.BLACK, "bald"], prop = "cleaver", faceO = {mask = true}, extra = "hook",
 				torso = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
 					# Rubber apron with its straps, soaked down the front.
 					g.fill_style = Color("#4e3220")
@@ -400,7 +495,7 @@ static func boss_look(name: String, skin: Color) -> Dictionary:
 						_stain(g, P.call(float(e[0]), float(e[1])), float(e[2]), 0.95)}
 		"GOLIATH":
 			var sk := Paint.mix(skin, Color("#6a7a5a"), 0.2)
-			return {skin = sk, shirt = Color("#3a4a66"), sleeves = "none", pants = Color("#3a4a66"), eye = Color("#ffcc22"), hair = [Color("#3a2410"), "long"], prop = "chain",
+			return {skin = sk, shirt = Color("#3a4a66"), sleeves = "none", pants = Color("#3a4a66"), belt = Color("#2a3850"), eye = Color("#ffcc22"), hair = [Color("#3a2410"), "long"], prop = "chain", faceO = {tusk = true}, extra = "shackle",
 				torso = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
 					# Dungarees over a bare chest.
 					g.fill_style = sk
@@ -415,8 +510,8 @@ static func boss_look(name: String, skin: Color) -> Dictionary:
 						var c: Vector2 = P.call(vu.x, vu.y)
 						g.fill_rect(c.x - 1.0, c.y - 1.0, 2.0, 2.0)}
 		"THE WARDEN":
-			return {skin = Paint.mix(skin, Color("#7a7a6a"), 0.3), shirt = Color("#2a3448"), sleeves = "long", pants = Color("#22262e"), eye = Color("#ff3a1c"),
-				hat = riot_helmet(Color("#1a1e26")), prop = "baton",
+			return {skin = Paint.mix(skin, Color("#7a7a6a"), 0.3), shirt = Color("#2a3448"), sleeves = "long", pants = Color("#22262e"), belt = Color("#0e0f12"), eye = Color("#ff3a1c"),
+				hat = riot_helmet(Color("#262c38")), prop = "baton", vest = Color("#1c2230"), extra = "pads",
 				torso = func(g: VecCanvas, P: Callable, G: Humanoid.Rig) -> void:
 					rags({skin = skin, tears = [[5, 8, 3, 3], [-4, 15, 3, 3]]}).call(g, P, G)
 					var c: Vector2 = P.call(4.0, 16.0)
@@ -430,7 +525,7 @@ static func boss_look(name: String, skin: Color) -> Dictionary:
 						g.ellipse(a.x, a.y, 1.2, 0.8, 0.0, 0.0, TAU)
 						g.stroke()}
 		"MOTHER":
-			return {skin = Paint.mix(skin, Color("#b0b0a0"), 0.4), shirt = Color("#5a2a3a"), sleeves = "short", pants = Color("#5a2a3a"), barefoot = true, skirt = Color("#5a2a3a"), eye = Color("#c8ff40"), hair = [Color("#9a9a90"), "long"],
+			return {skin = Paint.mix(skin, Color("#b0b0a0"), 0.4), shirt = Color("#5a2a3a"), sleeves = "short", pants = Paint.mix(skin, Color("#b0b0a0"), 0.3), barefoot = true, skirt = Color("#5a2a3a"), eye = Color("#c8ff40"), hair = [Color("#9a9a90"), "veil"], faceO = {scream = true}, extra = "womb",
 				torso = func(g: VecCanvas, P: Callable, G: Humanoid.Rig) -> void:
 					rags({skin = skin, tears = [[2, 6, 4, 3], [-5, 16, 2, 4]]}).call(g, P, G)
 					g.stroke_style = Paint.rgba(240, 220, 230, 0.4)
@@ -440,7 +535,7 @@ static func boss_look(name: String, skin: Color) -> Dictionary:
 						Humanoid._seg(g, P.call(-8.0, u), P.call(9.0, u + 1.0))
 						u += 5.0}
 		_:
-			return {skin = Paint.mix(skin, Color("#5a4a3a"), 0.35), shirt = Color("#4a3a26"), sleeves = "none", pants = Color("#4a3a26"), eye = Color("#ff6a10"), hair = [Color.BLACK, "bald"], horns = true,
+			return {skin = Paint.mix(skin, Color("#5a4a3a"), 0.35), shirt = Color("#4a3a26"), sleeves = "none", pants = Color("#4a3a26"), belt = Color("#1e140a"), eye = Color("#ff6a10"), hair = [Color.BLACK, "bald"], horns = true, faceO = {tusk = true, bloat = true}, extra = "ring",
 				torso = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
 					g.fill_style = Paint.mix(skin, Color("#5a4a3a"), 0.35)
 					Humanoid._patch(g, P, -18.0, 8.0, 18.0, 30.0)
@@ -472,52 +567,74 @@ static func zombie_look(type: String, z: Dictionary) -> Dictionary:
 	match type:
 		"walker":
 			var W := walker_variant(v)
-			var skin := Paint.mix(base, Color(ZSKINS[W["tint"]]), 0.6)
+			var skin := Paint.mix(base, Color(ZSKINS[(v * 5 + v / 8) % 6]), 0.84)
 			var h2 := Humanoid.hash_of("zbuild%d" % v)
 			var wound: String = WOUNDS[(v * 3 + 1) % WOUNDS.size()]
-			W["ribs"] = wound == "ribs"
+			var B: Dictionary = BODIES[v % BODIES.size()]
+			W["ribs"] = wound == "ribs" or v % 8 == 7
+			var shirt := Color(W["shirt"])
 			var head: Callable
 			if W.get("hat"):
 				head = _hat(W["hat"])
 			elif W.get("hood", false):
-				head = Humanoid.beanie(Paint.mix(Color(W["shirt"]), Color.BLACK, 0.2))
+				head = Humanoid.hood(Paint.mix(shirt, Color.BLACK, 0.25))
 			else:
 				head = hair_for(Color(W["hair"][0]), W["hair"][1])
-			l = {skin = skin, shirt = Color(W["shirt"]), sleeves = "long" if W.get("suit") or W.get("coat") or W.get("badge") or W.get("hood") else "short",
+			l = {skin = skin, shirt = shirt, sleeves = "long" if W.get("suit") or W.get("coat") or W.get("badge") or W.get("hood") else "short",
 				pants = Color(W["pants"]), boots = Color(["#2a2018", "#1a1a1c", "#463626", "#3a3a3e"][(h2 >> 14) % 4]), barefoot = bool(W.get("barefoot", false)), ripPants = true,
-				torsoDetail = archetype_detail(W, skin), headgear = head, face = face(Color("#ff3a1c"), {bone = wound == "bone"}), belt = null, collar = false, ragged = true, browShade = W.has("hat") or bool(W.get("hood", false)),
-				limbK = [0.86, 0.94, 1.04][h2 % 3], bulk = [-1.2, -0.4, 0.9][(h2 >> 2) % 3], belly = [0.0, 0.0, 2.6, 0.0][(h2 >> 4) % 4], hunch = [0.6, 1.8, 3.0][(h2 >> 6) % 3], neckK = 0.8, jawDrop = 0.3 if wound == "jaw" else 0.1, nose = 0.35,
-				wound = wound, rag = Color(W["shirt"]),
-				pose = {lean = [0.14, 0.24, 0.34][(h2 >> 8) % 3], head = [0.18, 0.4, -0.12][(h2 >> 10) % 3], arm = [1.35, 1.1, 0.7, 1.5, 0.35][(h2 >> 16) % 5], reach = v % 2 == 0, gait = GAITS[(h2 >> 12) % 4]}}
+				torsoDetail = archetype_detail(W, skin), headgear = head, belt = null, collar = bool(W.get("suit", false)) or bool(W.get("coat", false)), ragged = true, browShade = W.has("hat") or bool(W.get("hood", false)),
+				jawDrop = 0.1, nose = 0.35, dead = true, nojaw = wound == "jaw",
+				face = face(Color("#ff3a1c"), {bone = wound == "bone", nojaw = wound == "jaw", skull = (h2 >> 18) % 3 == 0 and not W.has("hat") and not W.get("hood", false), bloat = v % 8 == 2}),
+				wound = wound, rag = shirt}
+			l.merge(B, true)
+			var pz: Dictionary = {gait = GAITS[(h2 >> 12) % 4], reach = v % 3 == 0}
+			pz.merge(B["pose"], true)
+			l["pose"] = pz
+			# What is left of who it was.
+			if W.get("camo", false):
+				l.merge({vest = Color("#3a3d2a"), belt = Color("#1c1810"), kneePad = Color("#22261a"), kit = "mags"}, true)
+			elif W.get("badge", false):
+				l.merge({belt = Color("#0e0e10"), handset = true, beltKit = true, packCol = Color("#1a1a20")}, true)
+			elif W.get("coat", false):
+				l.merge({pack = "tank", packCol = Color("#a08a30")}, true)
+			elif W.get("hivis", false):
+				l.merge({belt = Color("#5a4028"), beltKit = true, packCol = Color("#6a4c2c"), gloves = null}, true)
+			elif W.get("hood", false):
+				l.merge({pack = "assault", packCol = Color(["#4a2a2a", "#2a3a4a", "#3a3a2a"][(h2 >> 20) % 3])}, true)
 		"runner":
+			# Starved sprinter: arms too long, chest open, jaw unhinged.
 			var skin2 := Paint.mix(base, Color("#c0b080"), 0.15)
 			var R: Dictionary = [
-				{shirt = "#8a8a7a", pants = "#3a3a44", shorts = true, sleeves = "none", hair = ["#1a1208", "short"]},
-				{shirt = "#c83a3a", pants = "#22242a", shorts = true, sleeves = "short", hair = ["#5a3a1a", "long"]},
-				{shirt = "#3a4a5a", pants = "#2a2a30", shorts = false, sleeves = "long", hair = ["#141414", "bald"]},
+				{shirt = "#8a8a7a", pants = "#3a3a44", shorts = true, sleeves = "none", hair = ["#1a1208", "short"], shoes = "#7a8a2a"},
+				{shirt = "#c83a3a", pants = "#22242a", shorts = true, sleeves = "short", hair = ["#5a3a1a", "long"], shoes = "#2a6a7a"},
+				{shirt = "#3a4a5a", pants = "#2a2a30", shorts = false, sleeves = "long", hair = ["#141414", "bald"], shoes = "#7a3a2a"},
 			][v]
-			l = {skin = skin2, shirt = Color(R["shirt"]), sleeves = R["sleeves"], pants = Color(R["pants"]), shorts = R["shorts"], boots = Color("#2a2a2a"), ripPants = false,
-				torsoDetail = rags({skin = skin2, tears = [[4, 12, 3, 4]], ribs = v == 0}), headgear = hair_for(Color(R["hair"][0]), R["hair"][1]),
-				face = face(Color("#ffcc22")), belt = null, collar = false, limbK = 0.82, bulk = -1.6, hunch = 1.4, neckK = 0.76, nose = 0.3, jawDrop = 0.22, browShade = false,
-				wound = "none", rag = Color(R["shirt"]), pose = {lean = 0.5, head = -0.2, gait = "run"}}
+			l = {skin = skin2, shirt = Color(R["shirt"]), sleeves = R["sleeves"], pants = Color(R["pants"]), shorts = R["shorts"], boots = Color(R["shoes"]), ripPants = false,
+				torsoDetail = rags({skin = skin2, tears = [[4, 12, 3, 4], [-4, 7, 3, 3]], ribs = true}), headgear = hair_for(Color(R["hair"][0]), R["hair"][1]),
+				face = face(Color("#ffcc22"), {scream = true, skull = v == 2}), dead = true, belt = null, collar = false, limbK = 0.72, bulk = -2.2, hunch = 2.2, neckK = 0.66, nose = 0.3, jawDrop = 0.34, browShade = false, skullShape = Vector2(5.9, 7.3),
+				dims = {upper = 12.6, fore = 13.4, neck = 4.6}, spine = true, wound = "none", rag = Color(R["shirt"]), pose = {lean = 0.56, head = -0.34, gait = "run"}}
 		"spitter":
+			# Swollen with acid: throat sac, boils along the back, split jaw.
 			var skin3 := Paint.mix(base, Color("#7ab060"), 0.2)
-			l = {skin = skin3, shirt = Color("#3a4a3a"), sleeves = "short", pants = Color("#2a2a22"), boots = Color("#1a1a14"), barefoot = true,
-				torsoDetail = rags({skin = skin3, tears = [[2, 10, 4, 3]]}), headgear = hair_for(Color("#1a1a10"), "bald"), face = face(Color("#c8ff40")),
-				belt = null, collar = false, limbK = 0.84, bulk = -0.6, belly = 3.4, hunch = 4.2, neckK = 1.25, nose = 0.2, jawDrop = 0.34, wound = "none", rag = Color("#3a4a3a"), nail = Color("#5a7a20"),
-				sac = true, pose = {lean = 0.52, head = -0.28, gait = "creep"}}
+			l = {skin = skin3, shirt = Color("#3a4a3a"), sleeves = "none", pants = Color("#2a2a22"), boots = Color("#1a1a14"), barefoot = true,
+				torsoDetail = _acid_torso(skin3), headgear = hair_for(Color("#1a1a10"), "bald"), face = face(Color("#c8ff40"), {acid = true}), dead = true,
+				belt = null, collar = false, limbK = 0.78, bulk = -0.6, belly = 5.4, hunch = 5.4, neckK = 1.3, nose = 0.2, jawDrop = 0.4, wound = "none", rag = Color("#3a4a3a"), nail = Color("#5a7a20"), dims = {neck = 5.6, upper = 11.6, fore = 12.0},
+				sac = true, boils = true, pose = {lean = 0.56, head = -0.36, gait = "creep"}}
 		"tank":
+			# Bomb suit: padded segments, a steel collar up to the teeth.
 			var skin4 := Paint.mix(base, Color("#5a6a4a"), 0.2)
 			var tr := rags({skin = skin4, tears = [[5, 6, 3, 3], [-5, 12, 3, 4]]})
-			l = {skin = skin4, shirt = Color("#3a3426"), sleeves = "long", pants = Color("#2e2a20"), boots = Color("#141210"), limbK = 1.42, bulk = 3.8, belly = 3.4, chestOut = 2.4,
+			l = {skin = skin4, shirt = Color("#4a4430"), sleeves = "long", pants = Color("#3a3626"), boots = Color("#141210"), limbK = 1.46, bulk = 4.0, belly = 3.6, chestOut = 2.6,
 				torsoDetail = func(g: VecCanvas, P: Callable, G: Humanoid.Rig) -> void:
 					tr.call(g, P, G)
 					g.stroke_style = Color("#c8b030")
 					g.line_width = 1.6
 					for u: float in [4.0, 15.0]:
-						Humanoid._seg(g, P.call(-10.0, u), P.call(11.0, u)),
-				headgear = hair_for(Color("#1a1208"), "bald"), face = face(Color("#ff7a1c")), skullShape = Vector2(5.7, 6.3), belt = Color("#1a140c"), collar = false, hunch = 2.6, neckK = 1.7, nose = 0.4, jaw = 1.3, jawDrop = 0.08, ragged = true, wound = "none", rag = Color("#3a3426"),
-				vest = Color("#2c2c26"), browShade = false, pose = {lean = 0.2, head = 0.22, gait = "stomp"}}
+						Humanoid._seg(g, P.call(-10.0, u), P.call(11.0, u))
+					for u: float in [6.6, 9.6, 12.6]:
+						Humanoid._curve(g, P.call(-12.0, u), P.call(0.0, u - 1.4), P.call(12.0, u), Paint.rgba(0, 0, 0, 0.4), 0.9),
+				headgear = hair_for(Color("#1a1208"), "bald"), face = face(Color("#ff7a1c"), {skull = true, bloat = true}), dead = true, skullShape = Vector2(5.9, 6.1), belt = Color("#1a140c"), collar = false, hunch = 3.0, neckK = 1.7, nose = 0.4, jaw = 1.2, jawDrop = 0.06, ragged = true, wound = "none", rag = Color("#3a3426"),
+				vest = Color("#34342c"), kit = "nades", kneePad = Color("#2a2a26"), elbowPad = true, gorget = true, browShade = false, pose = {lean = 0.2, head = 0.22, gait = "stomp"}}
 		_:
 			var bskin := Paint.mix(base, Color("#4a5a3c"), 0.15)
 			if boss != "":
@@ -529,12 +646,12 @@ static func zombie_look(type: String, z: Dictionary) -> Dictionary:
 					bh = horns()
 				else:
 					bh = hair_for(B["hair"][0], B["hair"][1])
-				l = {skin = B["skin"], shirt = B["shirt"], sleeves = B["sleeves"], pants = B["pants"], boots = Color("#100e0c"), barefoot = bool(B.get("barefoot", false)),
-					limbK = 1.55, bulk = 4.0, belly = 6.0 if boss == "MOTHER" else 3.0, chestOut = 4.0, torsoDetail = B["torso"], headgear = bh,
-					face = face(B["eye"]), skullShape = Vector2(5.4, 5.9), neckK = 2.0, nose = 0.3, jaw = 1.4, jawDrop = 0.16, collar = false, hunch = 5.6, browShade = false, wound = "none", dims = {upper = 13.0, fore = 13.5}, spikes = boss == "THE OX" or boss == "GOLIATH", prop = B.get("prop"), skirt = B.get("skirt"), ragged = true,
+				l = {skin = B["skin"], shirt = B["shirt"], sleeves = B["sleeves"], pants = B["pants"], belt = B.get("belt"), boots = Color("#17130f"), barefoot = bool(B.get("barefoot", false)),
+					limbK = 1.55, bulk = 4.0, belly = 9.0 if boss == "MOTHER" else 7.0 if boss == "THE BUTCHER" else 3.0, chestOut = 4.0, vest = B.get("vest"), kit = "none", torsoDetail = B["torso"], headgear = bh,
+					face = face(B["eye"], B.get("faceO", {bloat = true})), dead = true, extra = B.get("extra", ""), armK = 1.16, skullShape = Vector2(5.8, 6.2), neckK = 2.0, nose = 0.3, jaw = 1.24, jawDrop = 0.1, collar = false, hunch = 5.6, browShade = false, wound = "none", dims = {upper = 13.0, fore = 13.5}, spikes = boss == "THE OX" or boss == "GOLIATH", prop = B.get("prop"), skirt = B.get("skirt"), ragged = true,
 					pose = {lean = 0.34, head = -0.05, gait = "stomp"}}
 			else:
-				l = {skin = bskin, shirt = bskin, sleeves = "none", pants = Color("#1e1a14"), boots = Color("#100e0c"), barefoot = true, limbK = 1.55, bulk = 4.0, belly = 3.0, chestOut = 4.0,
+				l = {skin = bskin, shirt = bskin, sleeves = "none", pants = Color("#2c261c"), boots = Color("#100e0c"), barefoot = true, ripPants = true, limbK = 1.55, bulk = 4.0, belly = 3.0, chestOut = 4.0,
 					torsoDetail = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
 						g.fill_style = Paint.rgba(140, 40, 40, 0.6)
 						var m: Vector2 = P.call(4.0, 12.0)
@@ -558,7 +675,7 @@ static func zombie_look(type: String, z: Dictionary) -> Dictionary:
 						g.begin_path()
 						g.ellipse(b.x, b.y, 5.0, 2.5, 0.0, 0.0, TAU)
 						g.fill(),
-					headgear = hair_for(Color.BLACK, "bald"), face = face(Color("#ff2a10")), skullShape = Vector2(5.4, 5.9), neckK = 2.0, nose = 0.3, jaw = 1.4, jawDrop = 0.16, collar = false, hunch = 5.6, browShade = false, wound = "none", dims = {upper = 13.0, fore = 13.5}, spikes = true, rag = Color("#1e1a14"),
+					headgear = hair_for(Color.BLACK, "bald"), face = face(Color("#ff2a10"), {tusk = true, skull = true}), dead = true, armK = 1.24, flayed = true, skullShape = Vector2(5.6, 5.9), neckK = 2.0, nose = 0.3, jaw = 1.24, jawDrop = 0.1, collar = false, hunch = 5.6, browShade = false, wound = "none", dims = {upper = 13.0, fore = 13.5}, spikes = true, rag = Color("#1e1a14"),
 					pose = {lean = 0.42, head = -0.12, gait = "stomp"}}
 	l["key"] = key
 	_looks[key] = l
@@ -602,6 +719,12 @@ static func pose_for(type: String, look: Dictionary, anim: String, f: int) -> Di
 				pose["drop"] = float(pose["drop"]) + pow(maxf(0.0, cos(w * 2.0 - 0.5)), 3.0) * 1.8
 				af = Vector2(0.42 + sin(w + 0.4) * 0.34, 0.22 + sin(w) * 0.1)
 				ab = Vector2(0.34 - sin(w + 0.4) * 0.34, 0.26)
+			"waddle":
+				# Weight thrown from hip to hip over short steps.
+				pose = Humanoid.walk_pose(p, {stride = 0.27, knee = 0.5, lean = lean + sin(w) * 0.09, head = head - sin(w) * 0.07})
+				pose["drop"] = float(pose["drop"]) + absf(sin(w)) * 1.2
+				af = Vector2(float(P.get("arm", 0.7)) + sin(w - 0.7) * 0.22, 0.3)
+				ab = Vector2(0.62 - sin(w - 0.7) * 0.26, 0.3)
 			_:
 				pose = Humanoid.walk_pose(p, {stride = 0.42, knee = 0.7, lean = lean, head = head})
 				var lb: Vector2 = pose["legB"]
@@ -686,6 +809,10 @@ static func paint_zombie(T: VecCanvas, look: Dictionary, P: Dictionary) -> void:
 	Humanoid.paint_leg(T, G, G.leg_f, look, false)
 	if look.get("spikes", false):
 		_bones(T, G, look)
+	if look.get("spine", false):
+		_spine(T, G, look)
+	if look.get("boils", false):
+		_boils(T, G, w)
 	Humanoid.paint_torso(T, G, look)
 	if look.get("skirt") != null:
 		_skirt(T, G, look["skirt"], w)
@@ -693,7 +820,12 @@ static func paint_zombie(T: VecCanvas, look: Dictionary, P: Dictionary) -> void:
 		_hem(T, G, rag, w, look)
 	if wound == "gut":
 		_guts(T, G, w)
+	_extra_body(T, G, look, w)
 	Humanoid.paint_head(T, G, look, {open = P["open"], dead = P.get("dead", false)})
+	if look.get("nojaw", false):
+		_tongue(T, G, w)
+	if look.get("gorget", false):
+		_gorget(T, G)
 	if wound == "neck":
 		var nk := G.neck + G.up * 2.6
 		Paint.detail(T, func(g: VecCanvas) -> void:
@@ -710,7 +842,11 @@ static func paint_zombie(T: VecCanvas, look: Dictionary, P: Dictionary) -> void:
 	if wound == "stump":
 		_stump(T, G, P["armF"], look, false)
 	else:
-		Humanoid.paint_arm(T, G, P["armF"], look, false, true)
+		var arm_look := look
+		if look.has("armK"):
+			arm_look = look.merged({limbK = float(look["limbK"]) * float(look["armK"])}, true)
+		Humanoid.paint_arm(T, G, P["armF"], arm_look, false, true)
+		_extra_arm(T, G, P["armF"], look)
 		if look.get("prop") != null:
 			_prop(T, str(look["prop"]), P["armF"], w)
 	if look["shirt"] == skin:
@@ -731,11 +867,16 @@ static func _stump(T: VecCanvas, G: Humanoid.Rig, arm: Humanoid.Arm, look: Dicti
 	if back:
 		col = Paint.shade(col, -0.24)
 	T.z = 1.0 if back else 10.0
-	var e := s + u * 6.0
-	Paint.tube(T, [Vector3(e.x, e.y, 1.7 * k), Vector3(e.x + u.x * 2.4, e.y + u.y * 2.4, 1.0)] as Array[Vector3], Color("#5a1210"))
-	Paint.line(T, [e + u * 2.0, e + u * 4.4] as Array[Vector2], Paint.OUTLINE, 1.7)
-	Paint.line(T, [e + u * 2.0, e + u * 4.3] as Array[Vector2], Color("#c8ba94"), 1.0)
-	Paint.shape(T, [s - u * 2.6 - v * 2.4 * k, _q2(s - u * 3.6, s - u * 2.6 + v * 2.4 * k), e + v * 2.9 * k + u * 0.4, e + v * 1.4 + u * 1.9, e + v * 0.4 - u * 0.2, e - v * 0.8 + u * 2.4, e - v * 1.8 + u * 0.2, e - v * 2.9 * k + u * 1.2], col)
+	var e := s + u * 6.4
+	# Torn muscle, wet, with the bone standing out of it.
+	Paint.tube(T, [Vector3(e.x - u.x * 2.0, e.y - u.y * 2.0, 2.3 * k), Vector3(e.x + u.x * 1.6, e.y + u.y * 1.6, 1.7 * k)] as Array[Vector3], Color("#6a1613"))
+	Paint.line(T, [e + u * 1.0, e + u * 5.0] as Array[Vector2], Paint.OUTLINE, 2.3)
+	Paint.line(T, [e + u * 1.0, e + u * 4.8] as Array[Vector2], Color("#d0c29c"), 1.4)
+	Paint.line(T, [e + u * 1.4 - v * 0.3, e + u * 4.4 - v * 0.3] as Array[Vector2], Color("#f0e8cc"), 0.5)
+	for o: float in [-1.2, 1.3]:
+		Paint.line(T, [e + v * o + u * 1.0, e + v * o * 1.3 + u * 4.0 + Vector2(0, 1.4)] as Array[Vector2], Color("#7a1a16"), 0.9)
+	Paint.shape(T, [s - u * 1.0 - v * 3.3 * k, _q2(s - u * 6.0, s - u * 1.0 + v * 3.3 * k), e + v * 2.9 * k - u * 0.4, e + v * 1.8 + u * 1.9, e + v * 0.8 - u * 0.4, e - v * 0.6 + u * 1.6, e - v * 1.8 - u * 0.4, e - v * 2.9 * k + u * 1.0], col)
+	Paint.detail(T, func(g: VecCanvas) -> void: _stain(g, e, 3.6, 0.85))
 	T.z = 0.0
 
 
@@ -822,6 +963,160 @@ static func _bones(T: VecCanvas, G: Humanoid.Rig, look: Dictionary) -> void:
 	T.z = 0.0
 
 
+## The tongue left hanging where the jaw was.
+static func _tongue(T: VecCanvas, G: Humanoid.Rig, w: float) -> void:
+	var L := Humanoid._head_space(G.head_c.x, G.head_c.y, G.head_ang)
+	var R: float = G.d["headR"]
+	var a: Vector2 = L.call(R * 0.34, R * 0.7)
+	var s := sin(w - 0.9) * 1.2
+	T.z = 8.0
+	Paint.tube(T, [Vector3(a.x, a.y, 1.2), Vector3(a.x + 1.4 + s * 0.4, a.y + 3.0, 1.15), Vector3(a.x + 1.0 + s, a.y + 6.4, 0.7)] as Array[Vector3], Color("#8a3034"), false, 0.6)
+	Paint.line(T, [a + Vector2(0.5, 0.4), a + Vector2(1.5 + s * 0.4, 3.0)] as Array[Vector2], Color(1, 0.75, 0.7, 0.5), 0.5)
+	T.z = 0.0
+
+
+## Vertebrae standing through the skin of a starved back.
+static func _spine(T: VecCanvas, G: Humanoid.Rig, look: Dictionary) -> void:
+	var back := 6.6 + float(look.get("bulk", 0.0)) + float(look.get("hunch", 0.0)) * 0.6
+	T.z = 3.0
+	for i in 6:
+		var c := Humanoid.torso_point(G, -back - 0.8 + absf(i - 3.0) * 0.45, 6.0 + i * 2.7)
+		Paint.blob(T, c.x, c.y, 1.7, 1.3, G.lean, Color("#c4b58c"))
+	T.z = 0.0
+
+
+## Boils full of acid along the spitter's back.
+static func _boils(T: VecCanvas, G: Humanoid.Rig, w: float) -> void:
+	T.z = 3.0
+	for e: Array in [[-10.6, 9.0, 2.2], [-12.0, 13.0, 3.4], [-11.2, 17.6, 2.8], [-8.6, 21.0, 2.0]]:
+		var c := Humanoid.torso_point(G, float(e[0]), float(e[1]))
+		var r := float(e[2]) * (0.94 + 0.08 * sin(w * 2.0 + float(e[1])))
+		Paint.blob(T, c.x, c.y, r, r * 0.9, 0.2, Color("#6aa832"))
+		Paint.detail(T, func(g: VecCanvas) -> void:
+			g.fill_style = g.radial_gradient(c.x - r * 0.3, c.y - r * 0.3, 0.0, c.x, c.y, r * 0.8).add_stop(0.0, Paint.rgba(240, 255, 140, 0.95)).add_stop(1.0, Paint.rgba(160, 230, 60, 0.0))
+			g.fill_rect(c.x - r, c.y - r, r * 2.0, r * 2.0))
+	T.z = 0.0
+
+
+## The spitter's bare trunk: acid showing through splits in the belly.
+static func _acid_torso(skin: Color) -> Callable:
+	return func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
+		g.fill_style = skin
+		Humanoid._patch(g, P, -18.0, -2.0, 18.0, 30.0)
+		Humanoid._fill(g, [P.call(-12.0, 24.0), P.call(-2.0, 24.0), P.call(-3.6, 15.0), P.call(-5.0, 17.0), P.call(-6.0, 9.0), P.call(-8.0, 12.0), P.call(-12.0, 6.0)], Color("#3a4a3a"))
+		for e: Array in [[3.0, 6.0, 4.6, 2.6, 0.5], [7.6, 9.0, 2.8, 2.0, -0.4], [-1.0, 11.0, 2.2, 1.6, 0.2]]:
+			var c: Vector2 = P.call(float(e[0]), float(e[1]))
+			g.fill_style = Paint.rgba(40, 70, 14, 0.55)
+			g.begin_path()
+			g.ellipse(c.x, c.y, float(e[2]) * 1.25, float(e[3]) * 1.3, e[4], 0.0, TAU)
+			g.fill()
+			g.fill_style = g.radial_gradient(c.x, c.y, 0.0, c.x, c.y, float(e[2])).add_stop(0.0, Paint.rgba(236, 255, 130, 0.95)).add_stop(0.5, Paint.rgba(150, 230, 60, 0.7)).add_stop(1.0, Paint.rgba(110, 190, 50, 0.0))
+			g.begin_path()
+			g.ellipse(c.x, c.y, e[2], e[3], e[4], 0.0, TAU)
+			g.fill()
+		for i in 4:
+			Humanoid._curve(g, P.call(-4.0 + i * 3.4, 1.0), P.call(-2.0 + i * 3.0, 7.0), P.call(-5.0 + i * 3.6, 14.0), Paint.rgba(30, 60, 14, 0.55), 0.6)
+
+
+## Steel collar and shoulder plate of the tank's bomb suit.
+static func _gorget(T: VecCanvas, G: Humanoid.Rig) -> void:
+	var P := func(v: float, u: float) -> Vector2: return Humanoid.torso_point(G, v, u)
+	T.z = 8.0
+	Paint.shape(T, [P.call(-7.4, 19.0), Humanoid._q(P.call(-9.0, 25.0), P.call(-7.2, 29.0)), Humanoid._q(P.call(-3.0, 25.6), P.call(2.0, 25.4)), Humanoid._q(P.call(7.0, 25.6), P.call(10.6, 27.0)), P.call(11.2, 19.6), Humanoid._q(P.call(2.0, 16.6), P.call(-7.4, 19.0))], Color("#4c5048"))
+	Paint.detail(T, func(g: VecCanvas) -> void:
+		Humanoid._curve(g, P.call(-6.6, 27.4), P.call(1.0, 22.8), P.call(10.0, 25.4), Paint.rgba(220, 226, 210, 0.4), 0.7)
+		Humanoid._curve(g, P.call(-7.0, 20.8), P.call(2.0, 18.4), P.call(10.6, 21.0), Paint.rgba(0, 0, 0, 0.5), 0.7)
+		g.fill_style = Paint.rgba(12, 12, 10, 0.9)
+		for v: float in [-5.0, 0.0, 5.0, 9.0]:
+			var c: Vector2 = P.call(v, 21.6 - 0.02 * v * v)
+			g.begin_path()
+			g.arc(c.x, c.y, 0.6, 0.0, TAU)
+			g.fill()
+		Humanoid._curve(g, P.call(3.0, 25.0), P.call(4.0, 22.8), P.call(6.4, 23.4), Paint.rgba(0, 0, 0, 0.7), 0.6)
+		_stain(g, P.call(8.0, 23.6), 4.6, 0.85))
+	T.z = 0.0
+
+
+## What a named boss carries on the trunk.
+static func _extra_body(T: VecCanvas, G: Humanoid.Rig, look: Dictionary, w: float) -> void:
+	var P := func(v: float, u: float) -> Vector2: return Humanoid.torso_point(G, v, u)
+	match str(look.get("extra", "")):
+		"hook":
+			# A meat hook left in the shoulder, its chain swinging.
+			T.z = 9.0
+			var a: Vector2 = P.call(-8.4, 20.4)
+			var q := a + Vector2(-2.4, -1.4)
+			for i in 5:
+				var n := q + Vector2(sin(w - i * 0.4) * 0.9 - 0.5, 2.5)
+				Paint.line(T, [q, n] as Array[Vector2], Paint.OUTLINE, 2.0)
+				Paint.line(T, [q, n] as Array[Vector2], Color("#8a8e92") if i % 2 else Color("#5e6266"), 1.0)
+				q = n
+			Paint.line(T, [a + Vector2(-2.4, -1.4), a + Vector2(-1.4, -4.4), a + Vector2(1.6, -4.0), a + Vector2(2.0, 0.6)] as Array[Vector2], Paint.OUTLINE, 2.4)
+			Paint.line(T, [a + Vector2(-2.4, -1.4), a + Vector2(-1.4, -4.4), a + Vector2(1.6, -4.0), a + Vector2(2.0, 0.6)] as Array[Vector2], Color("#a8acb0"), 1.2)
+			Paint.detail(T, func(g: VecCanvas) -> void: _stain(g, a + Vector2(2.0, 1.4), 3.6, 0.95))
+		"shackle":
+			# Iron collar with its padlock.
+			T.z = 9.0
+			Paint.plate(T, [P.call(-6.0, 22.0), P.call(-5.6, 25.4), Humanoid._q(P.call(1.0, 22.8), P.call(7.6, 23.6)), P.call(7.8, 20.2), Humanoid._q(P.call(1.0, 19.4), P.call(-6.0, 22.0))], Color("#5e6266"), 9.0, 0.7)
+			var c: Vector2 = P.call(6.0, 18.6)
+			Paint.plate(T, [c + Vector2(-1.8, -1.6), c + Vector2(1.8, -1.6), c + Vector2(1.8, 2.0), c + Vector2(-1.8, 2.0)], Color("#a8883c"), 10.0, 0.6)
+			Paint.line(T, [c + Vector2(0, -0.2), c + Vector2(0, 1.0)] as Array[Vector2], Color("#1a1408"), 0.8)
+		"pads":
+			# Shoulder guard and a torn number on the chest.
+			T.z = 9.0
+			Paint.shape(T, [P.call(-10.4, 14.0), Humanoid._q(P.call(-12.6, 24.0), P.call(-3.0, 25.2)), Humanoid._q(P.call(0.6, 22.0), P.call(-1.0, 17.0)), Humanoid._q(P.call(-5.0, 18.4), P.call(-10.4, 14.0))], Color("#2c3444"))
+			Paint.line(T, [P.call(-9.8, 17.4), P.call(-6.0, 21.4), P.call(-1.4, 21.4)] as Array[Vector2], Paint.rgba(190, 205, 225, 0.35), 0.7)
+		"womb":
+			# MOTHER's belly, alive: light and hands pushing from inside.
+			T.z = 9.0
+			Paint.detail(T, func(g: VecCanvas) -> void:
+				var c: Vector2 = P.call(8.0, 7.6)
+				g.fill_style = g.radial_gradient(c.x, c.y, 0.0, c.x, c.y, 8.0).add_stop(0.0, Paint.rgba(214, 240, 110, 0.7)).add_stop(0.6, Paint.rgba(160, 120, 70, 0.4)).add_stop(1.0, Paint.rgba(120, 40, 50, 0.0))
+				g.begin_path()
+				g.ellipse(c.x, c.y, 7.4, 7.0, 0.0, 0.0, TAU)
+				g.fill()
+				var push := sin(w * 2.0) * 0.6
+				for h: Array in [[7.0 + push, 10.4, 0.2], [9.6 - push, 5.4, -0.5]]:
+					var b: Vector2 = P.call(float(h[0]), float(h[1]))
+					g.fill_style = Paint.rgba(50, 14, 24, 0.75)
+					g.begin_path()
+					g.arc(b.x, b.y, 1.25, 0.0, TAU)
+					g.fill()
+					for i in 4:
+						var t := float(h[2]) - 0.9 + i * 0.55
+						Humanoid._curve(g, b, b + Vector2(sin(t), -cos(t)) * 1.6, b + Vector2(sin(t), -cos(t)) * 3.1, Paint.rgba(50, 14, 24, 0.75), 0.85)
+				for i in 3:
+					Humanoid._curve(g, P.call(2.0 + i * 2.0, 1.6), P.call(5.0 + i * 2.6, 6.0), P.call(3.0 + i * 2.4, 13.0), Paint.rgba(70, 20, 50, 0.5), 0.6))
+	T.z = 0.0
+
+
+## What is on the near arm: raw muscle and bone on a brute, irons on
+## GOLIATH.
+static func _extra_arm(T: VecCanvas, _G: Humanoid.Rig, arm: Humanoid.Arm, look: Dictionary) -> void:
+	var u := (arm.hand - arm.elbow).normalized()
+	var v := Vector2(-u.y, u.x)
+	var l := arm.hand.distance_to(arm.elbow)
+	var k: float = float(look.get("limbK", 1.0)) * float(look.get("armK", 1.0))
+	if look.get("flayed", false):
+		T.z = 14.0
+		Paint.detail(T, func(g: VecCanvas) -> void:
+			# Skin peeled off the forearm down to the fibres.
+			Humanoid._fill(g, [arm.elbow + u * l * 0.1 - v * 1.6 * k, Humanoid._q(arm.elbow + u * l * 0.4 - v * 2.6 * k, arm.elbow + u * l * 0.84 - v * 1.2 * k), arm.elbow + u * l * 0.76 + v * 0.6 * k, arm.elbow + u * l * 0.5 + v * 1.4 * k, arm.elbow + u * l * 0.34 + v * 0.7 * k, arm.elbow + u * l * 0.16 + v * 1.1 * k], Color("#7a201a"))
+			for i in 4:
+				var o := v * (-1.4 + i * 0.7) * k
+				Humanoid._curve(g, arm.elbow + u * l * 0.18 + o, arm.elbow + u * l * 0.46 + o * 1.3, arm.elbow + u * l * 0.76 + o * 0.7, Color("#c06a58") if i % 2 else Color("#4a0e0c"), 0.6))
+		for i in 3:
+			# Bone spurs out of the back of the arm.
+			var b := arm.elbow + u * l * (0.06 + i * 0.24) + v * 2.0 * k
+			Paint.shape(T, [b - u * 1.5, b + v * (4.4 - i * 0.8) - u * 2.4, b + u * 1.5], Color("#c4b68e"))
+	elif look.get("extra", "") == "shackle":
+		T.z = 14.0
+		var c := arm.elbow + u * l * 0.78
+		Paint.plate(T, [c - u * 1.8 - v * 2.7 * k, c + u * 1.8 - v * 2.6 * k, c + u * 1.8 + v * 2.6 * k, c - u * 1.8 + v * 2.7 * k], Color("#5e6266"), 3.0, 0.7)
+		Paint.line(T, [c - u * 1.0 - v * 1.6 * k, c + u * 1.0 - v * 1.6 * k] as Array[Vector2], Color(1, 1, 1, 0.4), 0.7)
+	T.z = 0.0
+
+
 static func _sac(T: VecCanvas, G: Humanoid.Rig, w: float) -> void:
 	var pulse := 0.92 + sin(w * 2.0) * 0.12
 	var c := G.neck + Vector2(3.6, 0.6)
@@ -834,12 +1129,8 @@ static func _sac(T: VecCanvas, G: Humanoid.Rig, w: float) -> void:
 		g.fill_style = g.radial_gradient(q.x + 0.8, q.y - 0.8, 0.0, q.x, q.y, 4.4 * pulse) \
 			.add_stop(0.0, Paint.rgba(236, 255, 120, 0.95)).add_stop(0.5, Paint.rgba(150, 230, 60, 0.6)).add_stop(1.0, Paint.rgba(110, 200, 50, 0.0))
 		g.fill_rect(q.x - 6.0, q.y - 6.0, 12.0, 12.0)
-		g.stroke_style = Paint.rgba(30, 70, 10, 0.7)
-		g.line_width = 0.45
-		g.begin_path()
-		g.move_to(q.x - 3.0, q.y - 1.0)
-		g.quad_to(q.x, q.y + 1.4, q.x + 3.2, q.y + 0.4)
-		g.stroke()
+		for i in 3:
+			Humanoid._curve(g, q + Vector2(-2.6 + i * 1.7, -3.4), q + Vector2(-3.4 + i * 2.6, -0.4), q + Vector2(-1.4 + i * 1.2, 2.8), Paint.rgba(40, 80, 14, 0.6), 0.5)
 		# Drool, stretching and falling.
 		var m := G.head_c + Vector2(4.6, 5.2).rotated(G.head_ang)
 		g.stroke_style = Paint.rgba(170, 255, 90, 0.8)
