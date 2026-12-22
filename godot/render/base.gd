@@ -6,7 +6,7 @@ class_name Base
 ## Fires burn on it below 25%. The wall is one baked texture per state
 ## (Scenery); beams, fires, lamps and the HP bar are live.
 
-const BOX := Rect2(-20, World.GY - 290, World.WX + 140, 420)
+const BOX := Rect2(-20, World.GY - 290, World.WX + 140, 312)
 ## Floodlight heads, and how their beams point (radians below the
 ## horizon, half width).
 const LAMPS := [30.0, 80.0, 130.0]
@@ -45,7 +45,6 @@ static func paint(p: Scenery.Pen, stage: int) -> void:
 	var WX := float(World.WX)
 	var top := GY - 160.0
 	_tower(p, top)
-	_apron(p)
 	# The wall, its top bitten when breached.
 	var edge := PackedVector2Array([Vector2(-20, top)])
 	if stage >= 2:
@@ -312,8 +311,9 @@ static func _sandbags(p: Scenery.Pen, GY: float, WX: float) -> void:
 			x += 20.5
 
 
-## The concrete in front of the wall, with stores lying on it.
-static func _apron(p: Scenery.Pen) -> void:
+## The concrete in front of the wall, with stores lying on it (painted
+## with the street: Background).
+static func apron(p: Scenery.Pen) -> void:
 	var GY := float(World.GY)
 	p.surf(Scenery.CONCRETE, -20, GY + 4, 176, World.CH - GY, Color("#45433f"), Vector2(0, 700))
 	p.poly(PackedVector2Array([Vector2(156, GY + 4), Vector2(170, GY + 4), Vector2(130, World.CH), Vector2(120, World.CH)]), Color("#343331"), false)
