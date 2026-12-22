@@ -229,7 +229,7 @@ static func draw_placement_hud(ci: CanvasItem, pl: Dictionary) -> void:
 	ci.draw_rect(Rect2(0, 0, CW, 36), Color(10 / 255.0, 16 / 255.0, 8 / 255.0, 0.92))
 	var what := I18n.t("🪵 BARRICADE") if pl["kind"] == "barricade" else I18n.t("🛠 MG TURRET")
 	RichLine.draw(ci, b, Vector2(CW / 2, 18), I18n.t("PLACE {what} — click in green zone", {what = what}), 13, C.acc, 0)
-	RichLine.draw(ci, r, Vector2(CW / 2, 31), I18n.t("move cursor freely · [ESC] or right-click to cancel"), 10, C.txt, 0)
+	RichLine.draw(ci, r, Vector2(CW / 2, 31), I18n.t("move cursor freely · [ESC] or right-click to cancel") + " · " + I18n.t("← → move · Enter builds"), 10, C.txt, 0)
 
 
 ## The pause overlay with the radio log.

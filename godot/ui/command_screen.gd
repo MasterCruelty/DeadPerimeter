@@ -52,7 +52,9 @@ func music() -> Array:
 
 
 func _process(_d: float) -> void:
-	Prewarm.run(6.0)
+	# On a small screen the page and the siege draw at different scales.
+	if not ScreenFit.small_page:
+		Prewarm.run(6.0)
 	if _keep_scroll >= 0:
 		_scroll.scroll_vertical = _keep_scroll
 		_keep_scroll = -1

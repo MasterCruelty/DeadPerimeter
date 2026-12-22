@@ -186,7 +186,9 @@ func test_save_round_trip_react_shape() -> void:
 		if k != "nextWaveMod":
 			check(raw.has(k), "save has " + k)
 	for k: String in raw:
-		check(keys.has(k), "React save knows " + k)
+		# Extra here: a transmission not yet seen survives a reload.
+		if k != "pendingTransmission":
+			check(keys.has(k), "React save knows " + k)
 	var sk: Array = (ref["reactSave"]["soldiers"][0] as Dictionary).keys()
 	for k: String in (raw["soldiers"][0] as Dictionary):
 		check(sk.has(k), "soldier field " + k)

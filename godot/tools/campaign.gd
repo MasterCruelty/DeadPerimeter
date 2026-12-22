@@ -7,6 +7,10 @@ extends SceneTree
 ##
 ## --until N stops at wave N; --assist 0.6 keeps the sortie party above
 ## 40% health (to reach the late endings); --retries N finale retries;
+## --replay 1 draws from the random stream of campaign-ref.mjs --replay 1
+## and prints the same line per day: the two runs should not differ.
+## --sorties N plays one city sortie per seed instead and prints what it
+## brings home (campaign-ref.mjs --sorties N: the same on React).
 ## --draw 0 skips the drawn frames; --verbose 1 prints every step.
 
 
@@ -37,6 +41,18 @@ func _run() -> void:
 	var i18n := root.get_node("I18n")
 	i18n.set("missing", {})
 	i18n.call("set_lang", opt["lang"])
+	if opt.has("trace"):
+		var tc: RefCounted = Campaign.new()
+		tc.set("trace", true)
+		print(JSON.stringify(tc.call("one_sortie", opt["styles"], int(opt["trace"]), int(opt.get("wave", "2")))))
+		quit()
+		return
+	if opt.has("sorties"):
+		for style: String in str(opt["styles"]).split(","):
+			for sd in range(1, int(opt["sorties"]) + 1):
+				print(JSON.stringify((Campaign.new() as RefCounted).call("one_sortie", style, sd, int(opt.get("wave", "2")))))
+		quit()
+		return
 	var out := []
 	var failed := 0
 	for style: String in str(opt["styles"]).split(","):
@@ -48,7 +64,13 @@ func _run() -> void:
 			c.reload_every = int(opt["reload"])
 			c.log_lines = opt["verbose"] == "1"
 			game.call("clear_save")
-			Rng.seed(int(sd), true)
+			if opt.has("replay"):
+				c.replay = true
+				c.trace_siege = int(opt.get("siege", "0"))
+				c.reload_every = 0
+				Rng.seed_mulberry(int(sd))
+			else:
+				Rng.seed(int(sd), true)
 			var t0 := Time.get_ticks_msec()
 			await c.begin(self, style)
 			var res: String = await c.run(int(opt["until"]))
@@ -70,6 +92,8 @@ func _run() -> void:
 			print("   seen ", JSON.stringify(c.seen))
 			for p: String in c.problems:
 				print("   PROBLEM ", p)
+	if Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > 0:
+		Node.print_orphan_nodes()
 	print("script errors: %d" % (errs.get("errors") as PackedStringArray).size())
 	var uniq := {}
 	for e in (errs.get("errors") as PackedStringArray):
@@ -90,3 +114,4 @@ func _run() -> void:
 	game.call("clear_save")
 	DirAccess.remove_absolute("user://tests/settings-%s.cfg" % tag)
 	quit(mini(100, failed + (errs.get("errors") as PackedStringArray).size()))
+

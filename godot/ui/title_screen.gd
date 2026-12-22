@@ -88,7 +88,8 @@ func build() -> void:
 		c.queue_free()
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", Style.panel_box())
-	panel.custom_minimum_size = Vector2(520 + 68, 0)
+	panel.custom_minimum_size = Vector2(minf(520 + 68, size.x - 12), 0)
+	panel.mouse_filter = MOUSE_FILTER_PASS
 	_center.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
@@ -127,6 +128,10 @@ func build() -> void:
 	if _confirm != null and is_instance_valid(_confirm):
 		_confirm.queue_free()
 		_confirm = null
+	# A finger that starts on a button can still scroll the page.
+	for b: Node in panel.find_children("*", "Control", true, false):
+		if (b as Control).mouse_filter == MOUSE_FILTER_STOP:
+			(b as Control).mouse_filter = MOUSE_FILTER_PASS
 
 
 func _intro() -> RichTextLabel:
@@ -167,7 +172,7 @@ func _actions() -> Control:
 		inner.mouse_filter = MOUSE_FILTER_IGNORE
 		inner.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = sv["wave"], max = Balance.MAX_WAVES}), 13, Color("#e8f0e0"), true, 0.05))
+		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), Balance.MAX_WAVES), max = Balance.MAX_WAVES}), 13, Color("#e8f0e0"), true, 0.05))
 		inner.add_child(Style.label(I18n.t("day {day} · {alive} soldiers · {kills} kills · saved {ago}",
 			{day = sv["day"], alive = sv["alive"], kills = sv["kills"], ago = fmt_ago(sv["savedAt"])}), 9, Color("#e8f0e0", 0.7)))
 		b.add_child(inner)
@@ -256,9 +261,10 @@ func _manual() -> Control:
 
 
 func _bottom_row() -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	row.add_child(lang_select())
 	_music = Button.new()
 	_music.name = "Music"
@@ -350,14 +356,14 @@ func _ask_new_game() -> void:
 	dim.add_child(cc)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Style.panel_box())
-	p.custom_minimum_size = Vector2(380, 0)
+	p.custom_minimum_size = Vector2(minf(380, size.x - 12), 0)
 	cc.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
 	var msg := Style.label(I18n.t("Start a new operation? Your saved run will be overwritten."), 12, C.txt)
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	msg.custom_minimum_size = Vector2(300, 0)
+	msg.custom_minimum_size = Vector2(minf(300, size.x - 90), 0)
 	v.add_child(msg)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER

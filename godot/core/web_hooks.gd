@@ -10,8 +10,9 @@ static func publish(tree: SceneTree, screen: Control) -> void:
 	if not OS.has_feature("web") or screen == null:
 		return
 	var win := Vector2(tree.root.size)
-	var k := minf(win.x / World.CW, win.y / World.CH)
-	var off := (win - Vector2(World.CW, World.CH) * k) / 2.0
+	var view := Vector2(tree.root.content_scale_size)
+	var k := ScreenFit.scale_of(win, view)
+	var off := (win - view * k) / 2.0
 	var buttons := {}
 	for b: Node in screen.find_children("*", "Button", true, false):
 		var btn := b as Button

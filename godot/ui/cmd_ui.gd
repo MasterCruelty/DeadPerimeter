@@ -72,6 +72,8 @@ static func style_button(b: Button, bg: Color, border: Color, fg: Color, size: i
 	b.add_theme_color_override("font_color", fg)
 	b.add_theme_color_override("font_hover_color", Color(minf(fg.r * 1.35, 1), minf(fg.g * 1.35, 1), minf(fg.b * 1.35, 1), fg.a))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	# A finger that starts on a button can still scroll the page.
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 ## A box with a background, a 1 px border and padding.
@@ -445,14 +447,18 @@ static func page(host: Control, max_w: float) -> Array:
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
 	panel.add_theme_stylebox_override("panel", Style.box(C.ui, C.uib, 1, 34, 26))
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.scroll_deadzone = 8
 	center.add_child(panel)
 	var content := vbox(0)
 	panel.add_child(content)
 	var fit := func() -> void:
 		# CSS content-box: max-width / width are the content's, the
-		# padding (34 px a side) comes on top.
-		var w := minf(minf(max_w, host.size.x * 0.94), host.size.x - 68)
-		panel.custom_minimum_size = Vector2(w + 68, 0)
+		# padding (34 px a side, less on a phone) comes on top.
+		var px := 34.0 if host.size.x >= 560 else 12.0
+		panel.add_theme_stylebox_override("panel", Style.box(C.ui, C.uib, 1, px, minf(26.0, px)))
+		var w := minf(minf(max_w, host.size.x * 0.94), host.size.x - px * 2)
+		panel.custom_minimum_size = Vector2(w + px * 2, 0)
 		content.custom_minimum_size = Vector2(w, 0)
 		center.custom_minimum_size = Vector2(0, host.size.y - 20)
 	host.resized.connect(fit)

@@ -25,7 +25,7 @@ func _init(c: Dictionary, d: Array, sel: int, active_jobs: Array) -> void:
 	dests = d
 	selected = sel
 	jobs = active_jobs
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	add_to_group("dp_hooks")
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resized.connect(_fit)
@@ -184,8 +184,15 @@ static func _rgba(css: String) -> Color:
 	return Color(float(p[0]) / 255.0, float(p[1]) / 255.0, float(p[2]) / 255.0, float(p[3]) if p.size() > 3 else 1.0)
 
 
+var _press_at := Vector2.INF
+
+
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+	# Picked on release: a finger dragged over the map scrolls the page.
+	var mb := e as InputEventMouseButton
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		_press_at = mb.global_position
+	if mb != null and not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and mb.global_position.distance_to(_press_at) < 8:
 		var m := (e as InputEventMouseButton).position / _k
 		var best := -1
 		var bd := 18.0

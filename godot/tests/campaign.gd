@@ -27,6 +27,13 @@ var retries: int = 2
 var reload_every: int = 2
 var assist: float = 1.0
 var log_lines: bool = false
+## Prints the state every half second (campaign-ref.mjs --trace).
+var trace: bool = false
+## Same random stream as campaign-ref.mjs --replay: nothing else may draw
+## from it (no save checks), and every day prints its numbers.
+var replay: bool = false
+## Prints every step of this wave (campaign-ref.mjs --siege N).
+var trace_siege: int = 0
 
 
 func note(what: String) -> void:
@@ -104,6 +111,14 @@ func _loop(until: int) -> String:
 			check_text(e.kind)
 			if e.kind == "briefing":
 				check_save("briefing")
+				main.call("show_title")
+				await frames(1)
+				check_text("title with a save")
+				press("Continue")
+				await frames(1)
+				if not (screen() is EndScreen):
+					bad("CONTINUE after wave 30 opens %s, not the briefing" % screen().name)
+					return "stuck"
 				if not press("MoveOut"):
 					bad("MOVE OUT missing")
 					return "stuck"
@@ -166,6 +181,9 @@ func day() -> void:
 	days.append({wave = int(gs["wave"]), ammo = int(r["ammo"]), food = int(r["food"]), medicine = int(r["medicine"]), materials = int(r["materials"]),
 		sniperAmmo = int(r["sniperAmmo"]), turretAmmo = int(r["turretAmmo"]), wall = float(gs["baseHp"]), alive = Command.alive_count(gs),
 		reserve = (gs["reserve"] as Array).size(), kills = int(gs["kills"]), lost = int(gs["soldiersLost"]) + int(gs["civiliansLost"])})
+	if replay:
+		var hp: float = (gs["soldiers"] as Array).reduce(func(a: float, s: Dictionary) -> float: return a + float(s["hp"]), 0.0)
+		print(JSON.stringify([int(gs["wave"]), Rng.draws(), int(r["ammo"]), int(r["food"]), int(r["medicine"]), int(r["materials"]), int(r["sniperAmmo"]), int(r["turretAmmo"]), int(gs["baseHp"]), Command.alive_count(gs), (gs["reserve"] as Array).size(), int(gs["kills"]), int(gs["score"]), roundi(hp)]))
 	(screen() as CommandScreen).build()
 	if not press("Deploy"):
 		# Nobody left to defend the fort: React leaves the player here too.
@@ -199,12 +217,16 @@ func sorties() -> void:
 		ex.mags = 3
 		ex.build()
 		check_text("expedition")
+		var pre := Rng.draws()
 		if not press("Launch"):
 			bad("LAUNCH refused: %s" % dest["name"])
 			ex.back_requested.emit()
 			return
 		note("assault" if dest.get("faction", false) else "sortie")
-		await sortie(screen() as SortieScreen)
+		var ssc := screen() as SortieScreen
+		if replay:
+			print("T", JSON.stringify([int(gs["wave"]), n, "out", dest["locId"], pre, Rng.draws(), party.size(), (ssc.m["zombies"] as Array).size(), (ssc.m["pickups"] as Array).size(), (dest.get("quests", []) as Array).map(func(q: Dictionary) -> Variant: return q["id"]), dest["cond"], dest["side"], roundi(float(dest["infest"]) * 10000), roundi(float(dest["lootLeft"]) * 10000)]))
+		await sortie(ssc)
 		await frames(1)
 		var res := screen() as ExpeditionScreen
 		if res == null or res.result.is_empty():
@@ -239,6 +261,12 @@ func siege(sc: SiegeScreen) -> void:
 		if steps % 60 == 0:
 			(bot as Bot).siege(gs)
 		Siege.step(gs)
+		if trace_siege == int(gs["wave"]):
+			var f := func(v: float) -> float: return snappedf(v, 0.01)
+			var foes: Array = gs["humans"] if gs["isHumanWave"] else gs["zombies"]
+			print("S", JSON.stringify([steps, Rng.draws(), (gs["spawnQueue"] as Array).size(), f.call(foes.reduce(func(a: float, z: Dictionary) -> float: return a + float(z["x"]) + float(z["hp"]), 0.0)),
+				f.call((gs["soldiers"] as Array).reduce(func(a: float, s: Dictionary) -> float: return a + float(s["x"]) + float(s["hp"]) + float(s["ammo"]), 0.0)), (gs["bullets"] as Array).size(), int(gs["kills"]), int(gs["baseHp"]),
+				" ".join((gs["soundQ"] as Array).map(func(e: Dictionary) -> String: return e["t"]))]))
 		gs["soundQ"].clear()
 		steps += 1
 		if draw and steps % FRAME_EVERY == 0:
@@ -254,17 +282,37 @@ func siege(sc: SiegeScreen) -> void:
 func sortie(sc: SortieScreen) -> void:
 	sc.frozen = true
 	var m := sc.m
-	var steps := 0
 	while m["state"] == "active":
+		play(m, sc.gs, bot, FRAME_EVERY if draw else 1000000)
+		await frames(1)
+	# The end buttons wait for the opening prewarm, which goes by real time.
+	for i in 600:
+		await frames(1)
+		if (sc.get("_end") as Node).get_child_count() > 0:
+			break
+	check_text("sortie end")
+	if replay:
+		var c: Dictionary = m["collected"]
+		print("T", JSON.stringify([int(sc.gs["wave"]), "back", m["state"], Rng.draws(), int(m["killedCount"]), roundi(float(m["endedAt"]) - float(m["startedAt"])), int(c["ammo"]), int(c["materials"]), c["quests"], int(c["rescuedCivs"]), (c["gear"] as Array).size()]))
+	if sc.campaign.is_empty():
+		sc.finalize()
+
+
+## Steps the mission with the scripted player: up to `steps` steps, or to
+## its end.
+func play(m: Dictionary, gs: Dictionary, player: RefCounted, steps: int = 1000000) -> void:
+	for n in steps:
+		if m["state"] != "active":
+			return
 		if m.get("simNow") == null:
 			m["simNow"] = 10000.0
 		if m.get("dialog") is Dictionary:
-			Mission.resolve_trade(m, sc.gs, "accept")
+			Mission.resolve_trade(m, gs, "accept")
 			note("trade accepted")
 			if m.get("dialog") is Dictionary:
-				Mission.resolve_trade(m, sc.gs, "refuse")
+				Mission.resolve_trade(m, gs, "refuse")
 				note("trade refused")
-		(bot as Bot).drive(m, float(m["simNow"]))
+		(player as Bot).drive(m, float(m["simNow"]))
 		if m.get("inputInteract", false) and m.get("room") == null and Rooms.door_at(m) != null:
 			note("room")
 		var sdt := Moves.juice_step(m, SortieScreen.STEP)
@@ -273,21 +321,17 @@ func sortie(sc: SortieScreen) -> void:
 			Mission.update_mission(m, float(m["simNow"]), sdt)
 			Moves.juice_watch(m)
 		m["soundQ"].clear()
+		if trace and n % 30 == 0:
+			_trace(n, m)
 		if assist < 1.0:
 			for p: Dictionary in Mission.alive_party(m):
-				p["hp"] = maxf(float(p["hp"]), assist * 0.0 + (1.0 - assist) * float(p["maxHp"]))
-		steps += 1
-		if draw and steps % FRAME_EVERY == 0:
-			await frames(1)
-		if steps > 60 * 60 * max_minutes * 2:
+				p["hp"] = maxf(float(p["hp"]), (1.0 - assist) * float(p["maxHp"]))
+		m["_steps"] = int(m.get("_steps", 0)) + 1
+		if int(m["_steps"]) > 60 * 60 * max_minutes * 2:
 			var s: Dictionary = m["soldier"]
-			bad("sortie to %s does not end: %s x=%d d=%d sy=%d %s room=%s W=%d goal=%s" % [m["dest"].get("name", "?"), m["objective"], int(s["x"]), int(Depth.dep(s)), int(Depth.sy(s)), s["state"], m.get("room") != null, int(m["W"]), bot.get("_goal_key")])
+			bad("sortie to %s does not end: %s x=%d d=%d sy=%d %s room=%s W=%d goal=%s" % [m["dest"].get("name", "?"), m["objective"], int(s["x"]), int(Depth.dep(s)), int(Depth.sy(s)), s["state"], m.get("room") != null, int(m["W"]), player.get("_goal_key")])
 			m["state"] = "lost"
 			m["endedAt"] = m["simNow"]
-	await frames(2)
-	check_text("sortie end")
-	if sc.campaign.is_empty():
-		sc.finalize()
 
 
 func finale() -> void:
@@ -372,6 +416,8 @@ func check_text(where: String) -> void:
 
 ## The save loads back as the state that was saved.
 func check_save(where: String) -> void:
+	if replay:
+		return
 	var gs := Game.state
 	Game.save_game()
 	var a := Game.snapshot(gs)
@@ -388,3 +434,34 @@ func check_save(where: String) -> void:
 		var y := JSON.stringify(JSON.parse_string(JSON.stringify(b.get(k))), "", true)
 		if x != y:
 			bad("%s: save field %s changes: %s -> %s" % [where, k, x.left(200), y.left(200)])
+
+
+func _trace(n: int, m: Dictionary) -> void:
+	var s: Dictionary = m["soldier"]
+	var f := func(v: float) -> float: return snappedf(v, 0.01)
+	var sum := func(l: Array) -> float: return l.reduce(func(a: float, z: Dictionary) -> float: return a + float(z["x"]) + float(z["hp"]), 0.0)
+	print(JSON.stringify([n, Rng.draws(), f.call(float(s["x"])), f.call(Depth.dep(s)), f.call(Depth.sy(s)), f.call(float(s["hp"])), int(s["ammo"]), s["state"], int(m["killedCount"]), f.call(sum.call(m["zombies"])), f.call(sum.call(m["followers"])), (m["bullets"] as Array).size()]))
+
+
+## One city sortie from a new game (at wave 2) with mulberry32 as the random
+## source, as tools/compare/campaign-ref.mjs --sorties plays it on the
+## React modules: [style, seed, place, state, seconds, kills, zombies,
+## ammo, medicine, food, materials, containers, pickups, of].
+func one_sortie(style: String, sd: int, wave: int = 2) -> Array:
+	Rng.seed_mulberry(sd)
+	Game.new_game()
+	var gs := Game.state
+	gs["wave"] = wave
+	gs["day"] = wave
+	gs["resources"]["food"] = 200
+	gs["resources"]["ammo"] = 400
+	var player := Bot.new(style)
+	var party: Array = player.pick_party(gs)
+	var dest: Dictionary = player.pick_dest(gs, party.size())
+	var m := Mission.mk_mission(Command.launch_sortie(gs, party, dest, 3), dest, wave, 3, [])
+	Rng.seed_mulberry(sd)
+	play(m, gs, player)
+	var col: Dictionary = m["collected"]
+	return [style, sd, dest["locId"], m["state"], roundi((float(m["endedAt"]) - float(m["startedAt"])) / 1000.0), int(m["killedCount"]), (m["zombies"] as Array).size(), int(col["ammo"]), int(col["medicine"]), int(col["food"]), int(col["materials"]),
+		(m["obstacles"] as Array).filter(func(o: Dictionary) -> bool: return o.get("searched", false) and not o.get("_preLooted", false)).size(),
+		(m["pickups"] as Array).filter(func(p: Dictionary) -> bool: return p["collected"]).size(), (m["pickups"] as Array).size()]

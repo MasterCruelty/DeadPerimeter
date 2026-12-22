@@ -158,6 +158,9 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 		lastFoodReport = _dup(gs.get("lastFoodReport")),
 		lastWaveReport = _dup(gs.get("lastWaveReport")),
 		transmissionsDone = (gs["transmissionsDone"] as Array).duplicate() if gs.get("transmissionsDone") is Array else [],
+		# Not in the React save, where closing the page during the
+		# transmission lost its supply drop.
+		pendingTransmission = gs.get("pendingTransmission"),
 		lastSupplyDrop = _dup(gs.get("lastSupplyDrop")),
 		lastConvoy = _dup(gs.get("lastConvoy")),
 		city = _dup(gs.get("city")),
@@ -250,6 +253,9 @@ static func restore(data: Dictionary) -> Dictionary:
 	for k: String in ["lastFoodReport", "lastWaveReport", "lastSupplyDrop", "lastConvoy"]:
 		gs[k] = data.get(k) if data.get(k) else null
 	gs["transmissionsDone"] = (data["transmissionsDone"] as Array).duplicate() if data.get("transmissionsDone") is Array else []
+	var pend: Variant = data.get("pendingTransmission")
+	if pend != null and not (gs["transmissionsDone"] as Array).has(pend):
+		gs["pendingTransmission"] = pend
 	if data.get("city") is Dictionary and (data["city"] as Dictionary).get("locs") is Dictionary:
 		gs["city"] = data["city"]
 	if data.get("quests") is Dictionary:
@@ -270,7 +276,8 @@ static func restore(data: Dictionary) -> Dictionary:
 	gs["startedAt"] = _now_ms()
 	gs["soldiersLost"] = data.get("soldiersLost", 0) if data.get("soldiersLost") else 0
 	gs["civiliansLost"] = data.get("civiliansLost", 0) if data.get("civiliansLost") else 0
-	gs["phase"] = "management"
+	# Saved after wave 30 was cleared: the vaccine briefing.
+	gs["phase"] = "vaccine-briefing" if int(gs["wave"]) > int(DDifficulty.BALANCE["maxWaves"]) else "management"
 	return gs
 
 

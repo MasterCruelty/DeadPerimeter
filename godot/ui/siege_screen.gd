@@ -132,6 +132,43 @@ func _rebuild_chips() -> void:
 		_chips.add_child(chip)
 
 
+## The bar in the view, or none when TouchPad has the buttons.
+func show_bar(on: bool) -> void:
+	if _bar != null:
+		_bar.visible = on
+
+
+## The same controls for a touch screen (TouchPad), panning included.
+func touch_buttons() -> Array:
+	if mode == "placement":
+		return [{id = "PanLeft", text = "←", hold = func(d: bool) -> void: _hold["left"] = d},
+			{id = "PanRight", text = "→", hold = func(d: bool) -> void: _hold["right"] = d},
+			{id = "Build", side = 1, text = I18n.t("BUILD HERE"), on = true, press = _confirm_placement},
+			{id = "Cancel", side = 1, text = I18n.t("CANCEL"), press = _cancel_placement}]
+	var fast := int(gs.get("speed", 1)) > 1
+	var out := [
+		{id = "Retreat", text = I18n.t("◀ RETREAT"), press = Siege.move_squad.bind(gs, "retreat")},
+		{id = "Advance", text = I18n.t("ADVANCE ▶"), press = Siege.move_squad.bind(gs, "advance")},
+		{id = "PanLeft", text = "←", hold = func(d: bool) -> void: _hold["left"] = d},
+		{id = "PanRight", text = "→", hold = func(d: bool) -> void: _hold["right"] = d},
+		{id = "ZoomOut", text = "🔍−", press = func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) / 1.25)},
+		{id = "ZoomIn", text = "🔍+", press = func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)},
+		{id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), on = paused, press = toggle_pause},
+		{id = "Speed", text = "▶▶ 2×" if fast else "▶ 1×", on = fast, press = Siege.toggle_speed.bind(gs)},
+	]
+	for s: Dictionary in gs["soldiers"]:
+		if s["state"] == "dead" or s.get("onExpedition", false):
+			continue
+		var dry := int(s["ammo"]) == 0
+		var b := {id = "Sol_%d" % int(s["id"]), side = 1, text = str(s["name"]), col = C.dng if dry else C.acc, on = gs.get("selectedSoldierId") == s["id"],
+			sub = "%s %d/%d" % ["▲" if s.get("onRoof", false) else I18n.t("FMB").substr(int(s["lane"]), 1), int(s["ammo"]), int(s["maxAmmo"])],
+			bar = float(s["hp"]) / maxf(1.0, float(s.get("maxHp", 100)))}
+		if not s.get("onRoof", false):
+			b["press"] = Siege.select_id.bind(gs, s["id"])
+		out.append(b)
+	return out
+
+
 func toggle_pause() -> void:
 	paused = not paused
 	Audio.pause(paused)
@@ -147,6 +184,7 @@ func _process(delta: float) -> void:
 	if mode == "siege" and not _ended:
 		_tick(delta)
 	elif mode == "placement":
+		_pan_placement(minf(delta * 1000.0, 50.0))
 		var target := clampf(float(_place["mouseWorldX"]) - World.CW / 2.0, 0.0, World.WORLD_W - World.CW)
 		_place["cameraX"] = float(_place.get("cameraX", target)) + (target - float(_place.get("cameraX", target))) * 0.18
 	_world.queue_redraw()
@@ -304,7 +342,7 @@ func click(p: Vector2) -> void:
 		var wx := (p.x - Hud.HUD_RADAR.position.x) / Hud.HUD_RADAR.size.x * World.WORLD_W
 		gs["cameraX"] = Siege.clamp_cam(gs, wx - World.CW / Siege.zoom_of(gs) / 2.0)
 		return
-	if p.y <= 38 or p.y >= World.CH - BAR_H or paused:
+	if p.y <= 38 or (p.y >= World.CH - BAR_H and _bar != null and _bar.visible):
 		return
 	var w := Siege.screen_to_world(gs, p - _shake)
 	Siege.click_world(gs, w.x, w.y)
@@ -314,7 +352,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null:
 		return
-	var code := k.keycode
+	var code := Keys.code(k)
 	var left := code == KEY_LEFT or code == KEY_A
 	var right := code == KEY_RIGHT or code == KEY_D
 	if not k.pressed:
@@ -326,27 +364,39 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if code == KEY_ESCAPE:
 		if mode == "placement":
 			_cancel_placement()
-		else:
+		elif not k.echo:
 			toggle_pause()
 		get_viewport().set_input_as_handled()
 		return
-	if mode != "siege":
-		return
-	if code == KEY_F:
-		Siege.toggle_speed(gs)
-	elif code == KEY_PLUS or code == KEY_EQUAL or code == KEY_KP_ADD:
-		Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)
-	elif code == KEY_MINUS or code == KEY_KP_SUBTRACT:
-		Siege.set_zoom(gs, Siege.zoom_of(gs) / 1.25)
-	elif code >= KEY_1 and code <= KEY_9:
-		Siege.select_index(gs, code - KEY_1)
-	elif left:
+	var digit := Keys.digit(k)
+	if left:
 		_hold["left"] = true
 	elif right:
 		_hold["right"] = true
+	elif mode == "placement":
+		if (code == KEY_ENTER or code == KEY_KP_ENTER or code == KEY_SPACE) and not k.echo:
+			_confirm_placement()
+		else:
+			return
+	elif code == KEY_F:
+		if not k.echo:
+			Siege.toggle_speed(gs)
+	elif code == KEY_PLUS or code == KEY_EQUAL or code == KEY_KP_ADD:
+		Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)
+	elif code == KEY_MINUS or code == KEY_UNDERSCORE or code == KEY_KP_SUBTRACT:
+		Siege.set_zoom(gs, Siege.zoom_of(gs) / 1.25)
+	elif digit >= 0:
+		Siege.select_index(gs, digit)
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## Keys held when the window loses the focus never report their release.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_hold["left"] = false
+		_hold["right"] = false
 
 
 # ── Placement (buildBarricade / buildTurret / confirmPlacement) ────
@@ -368,6 +418,16 @@ func _start_placement(kind: String) -> void:
 		cost = {materials = 15} if kind == "barricade" else {materials = DQuests.turret_materials(gs), turretAmmo = int(DDifficulty.BALANCE["turretCostAmmo"])},
 		cameraX = clampf(mx - World.CW / 2.0, 0.0, World.WORLD_W - World.CW),
 	}
+
+
+## Arrows / A D (and the touch pad) move the ghost along the strip; the
+## camera follows it as it follows the pointer.
+func _pan_placement(dt: float) -> void:
+	if _hold["left"] == _hold["right"]:
+		return
+	var vr: Vector2 = _place["validRange"]
+	var x := clampf(float(_place["mouseWorldX"]), vr.x, vr.y)
+	_place["mouseWorldX"] = clampf(x + 0.55 * dt * (1.0 if _hold["right"] else -1.0), vr.x, vr.y)
 
 
 func placement() -> Dictionary:
@@ -426,8 +486,9 @@ class HudLayer:
 			SiegeView.draw_placement_hud(self, screen.placement())
 			return
 		Hud.d_hud(self, gs, screen.view_now(), not Settings.sound)
-		draw_rect(Rect2(0, World.CH - SiegeScreen.BAR_H, World.CW, SiegeScreen.BAR_H), Color(4 / 255.0, 8 / 255.0, 4 / 255.0, 0.82))
-		draw_line(Vector2(0, World.CH - SiegeScreen.BAR_H - 0.5), Vector2(World.CW, World.CH - SiegeScreen.BAR_H - 0.5), C.uib, 1.0)
+		if screen._bar.visible:
+			draw_rect(Rect2(0, World.CH - SiegeScreen.BAR_H, World.CW, SiegeScreen.BAR_H), Color(4 / 255.0, 8 / 255.0, 4 / 255.0, 0.82))
+			draw_line(Vector2(0, World.CH - SiegeScreen.BAR_H - 0.5), Vector2(World.CW, World.CH - SiegeScreen.BAR_H - 0.5), C.uib, 1.0)
 		if screen.paused:
 			SiegeView.draw_pause(self)
 
