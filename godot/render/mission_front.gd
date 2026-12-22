@@ -33,6 +33,7 @@ static func ground_under(e: Dictionary) -> float:
 
 
 static func draw(g: Canvas2D, m: Dictionary, now: float) -> void:
+	_near(g, m)
 	# Blood, casings, sparks, blasts and bullets are painted with the
 	# actors (draw_shared); the floating texts stay on this layer.
 	for e: Dictionary in m["effects"]:
@@ -63,6 +64,76 @@ static func draw(g: Canvas2D, m: Dictionary, now: float) -> void:
 				g.fill_style = Css.c("#88ee99")
 				g.fill_rect(vx - 30, MGY - 56 + MissionActors.VAN_DEPTH, 60 * p, 5)
 	_climb_prompt(g, m, now)
+
+
+# ── Near things ────────────────────────────────────────────────────
+
+const NEAR_K := 1.28
+const NEAR_BOX := Rect2(0, 0, 210, 58)
+const NEAR_KINDS := 5
+## Highest point of the near things on screen: under the street's front
+## edge, where nobody walks and nothing lies.
+const NEAR_Y := World.CH - 50.0
+
+
+## Dark, out-of-focus things between the viewer and the street, sliding
+## past faster than it does.
+static func _near(g: Canvas2D, m: Dictionary) -> void:
+	if Gfx.level == Gfx.LOW or m.get("room") != null:
+		return
+	var plan := Places.plan_of(m)
+	var cam := float(m.get("cameraX", 0.0))
+	var off := cam * (1.0 - NEAR_K)
+	var seed := int(plan["seed"])
+	var i := int(floor((cam * NEAR_K - 220) / 610.0))
+	g.global_composite_operation = "premul"
+	for n in 3:
+		var h := Humanoid.hash_of("near%d|%d" % [seed, i + n])
+		var x := (i + n) * 610.0 + (h >> 4) % 340
+		var sx := x + off - cam
+		if sx > -NEAR_BOX.size.x and sx < World.CW:
+			var kind := h % NEAR_KINDS
+			g.draw_texture(near_tex(kind), Rect2(x + off, NEAR_Y, NEAR_BOX.size.x, NEAR_BOX.size.y))
+	g.global_composite_operation = "source-over"
+
+
+static func near_tex(kind: int) -> Texture2D:
+	return Scenery.bake("near|%d" % kind, NEAR_BOX, 0.8, func(p: Scenery.Pen) -> void: _paint_near(p, kind))
+
+
+static func _paint_near(p: Scenery.Pen, kind: int) -> void:
+	var dark := Color(0.030, 0.034, 0.048)
+	var rim := Color(0.52, 0.60, 0.80, 0.50)
+	var H := NEAR_BOX.size.y
+	p.glow(105, H, 100, 18, Color(0, 0, 0, 0.7), false)
+	match kind:
+		0:   # broken concrete with its bars
+			p.poly(PackedVector2Array([Vector2(8, H), Vector2(30, 34), Vector2(62, 22), Vector2(88, 30), Vector2(120, 14), Vector2(158, 28), Vector2(178, 44), Vector2(200, H)]), dark)
+			p.path(PackedVector2Array([Vector2(30, 34), Vector2(62, 22), Vector2(88, 30), Vector2(120, 14), Vector2(158, 28)]), 2.2, rim)
+			for b: Array in [[62, 24, 54, 4], [120, 16, 132, 2], [140, 22, 158, 8]]:
+				p.line(b[0], b[1], b[2], b[3], 2.4, dark)
+		1:   # the roof of a car
+			p.poly(PackedVector2Array([Vector2(6, H), Vector2(16, 40), Vector2(52, 36), Vector2(74, 12), Vector2(134, 12), Vector2(160, 36), Vector2(196, 42), Vector2(204, H)]), dark)
+			p.path(PackedVector2Array([Vector2(16, 40), Vector2(52, 36), Vector2(74, 12), Vector2(134, 12), Vector2(160, 36), Vector2(196, 42)]), 2.2, rim)
+			p.poly(PackedVector2Array([Vector2(62, 36), Vector2(79, 18), Vector2(102, 18), Vector2(102, 36)]), Color(0.05, 0.065, 0.09))
+			p.poly(PackedVector2Array([Vector2(108, 36), Vector2(108, 18), Vector2(131, 18), Vector2(148, 36)]), Color(0.05, 0.065, 0.09))
+		2:   # wire on stakes
+			p.line(30, H, 44, 12, 5.0, dark)
+			p.line(168, H, 156, 14, 5.0, dark)
+			for c in 9:
+				p.ring(30 + c * 18.0, 36, 13, 2.0, dark)
+				p.ring(30 + c * 18.0, 36, 13, 0.8, rim, PI * 1.1, PI * 1.8)
+		3:   # sandbags
+			for row in 3:
+				for k in 5 - row:
+					p.ell(34 + row * 17 + k * 34, H - 8 - row * 13, 20, 8.6, dark)
+					p.path(PackedVector2Array([Vector2(20 + row * 17 + k * 34, H - 13 - row * 13), Vector2(34 + row * 17 + k * 34, H - 16.4 - row * 13), Vector2(48 + row * 17 + k * 34, H - 13 - row * 13)]), 1.6, rim)
+		4:   # a barrier and a bent sign
+			p.poly(PackedVector2Array([Vector2(20, H), Vector2(28, 40), Vector2(36, 24), Vector2(118, 24), Vector2(126, 40), Vector2(134, H)]), dark)
+			p.line(36, 24, 118, 24, 2.2, rim)
+			p.line(160, H, 150, 10, 5.0, dark)
+			p.poly(PackedVector2Array([Vector2(126, 8), Vector2(172, 0), Vector2(178, 26), Vector2(132, 32)]), dark)
+			p.line(126, 8, 172, 0, 1.8, rim)
 
 
 static func _label(g: Canvas2D, x: float, y: float, text: String, col: String, now: float) -> void:
