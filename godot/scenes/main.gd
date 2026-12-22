@@ -113,6 +113,7 @@ func _swap(next: Control) -> void:
 	_update_scale()
 	add_child(next)
 	_place_screen()
+	Motion.page(self)
 
 
 func show_title() -> void:

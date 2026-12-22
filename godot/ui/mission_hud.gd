@@ -1,88 +1,71 @@
 class_name MissionHud
-## The sortie HUD in screen space (Canvas2D ports of dMissionHUD in
-## src/update/mission.js, dObjectives of src/render/objectives.js,
-## dCityHUD, dMovesHUD of src/render/moves.js, dCheckpointBanner of
-## src/render/checkpoint.js, dReportGrade of src/render/report.js), the
-## trade dialog, the end overlay and the pause panel of the mission
-## branch of DeadPerimeter.jsx. The radio panel is Hud.d_radio_subtitle
-## (drawn under this layer by the screen).
+## The sortie HUD in screen space, built from the parts of the siege's
+## (HudKit): the top band (place, route bar, leader, loot), the
+## followers, objectives and their toasts, the moves panel, boss bar,
+## defence timer, checkpoint banner, the survivor trade dialog, the end
+## of a mission with its grade and the pause panel. The radio panel is
+## Hud.d_radio_subtitle (drawn under this layer by the screen).
 
 const CW := 900.0
 const CH := 530.0
 const RIGHT := 892.0
-const TOP := 45.0
-const ROW := 12.0
-const MAX_W := 286.0
+const TOP := 47.0
+const ROW := 14.0
+const MAX_W := 300.0
 const TOAST_MS := 2600.0
 const CHECKPOINT_DUR := 2800.0
+const CIV := Color("#9ae2ff")
+
+## Route bar: left end, width, top, height.
+const PX := 246.0
+const PW := 320.0
+const PY := 10.0
+const PH := 10.0
 
 
-static func _font(g: Canvas2D, f: String) -> void:
-	g.font = f
+static func _mx(m: Dictionary, x: float) -> float:
+	return PX + x / float(m["W"]) * PW
 
 
-static func _t(g: Canvas2D, s: String, x: float, y: float, col: Variant, align: String = "left") -> void:
-	g.fill_style = Css.c(col)
-	g.text_align = align
-	g.fill_text(s, x, y)
-	g.text_align = "left"
-
-
-## fillText with a maxWidth: squeezed horizontally when too wide.
-static func _t_max(g: Canvas2D, s: String, x: float, y: float, max_w: float) -> void:
-	var w := g.measure_text(s)
-	if w <= max_w or w <= 0:
-		g.fill_text(s, x, y)
-		return
-	g.save()
-	g.translate(x, y)
-	g.scale(max_w / w, 1)
-	g.fill_text(s, 0, 0)
-	g.restore()
-
-
-static func _rect(g: Canvas2D, col: Variant, x: float, y: float, w: float, h: float) -> void:
-	g.fill_style = Css.c(col)
-	g.fill_rect(x, y, w, h)
-
-
-static func _fit(g: Canvas2D, s: String, w: float) -> String:
-	if g.measure_text(s) <= w:
-		return s
-	while s.length() > 4 and g.measure_text(s + "…") > w:
-		s = s.left(s.length() - 1)
-	return s + "…"
-
-
-static func draw(g: Canvas2D, m: Dictionary, now: float, opts: Dictionary = {}) -> void:
+static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true) -> void:
 	if m.get("cond") == "night":
-		_rect(g, Color(2 / 255.0, 4 / 255.0, 14 / 255.0, 0.22), 0, 0, CW, 600)
-	g.fill_style = g.linear_gradient(0, 0, 0, 40).add_stop(0, Color(6 / 255.0, 10 / 255.0, 6 / 255.0, 0.94)).add_stop(1, Color(0, 0, 0, 0.74))
-	g.fill_rect(0, 0, CW, 40)
-	g.stroke_style = C.uib
-	g.line_width = 1
-	g.begin_path()
-	g.move_to(0, 40.5)
-	g.line_to(CW, 40.5)
-	g.stroke()
-	d_objectives(g, m, now)
-	if m["objective"] == "explore" and int(m.get("keys", 0)) > 0:
-		_font(g, "bold 10px monospace")
-		_t(g, "✂ ×%d" % int(m["keys"]), 12, 112, "#ffd54a")
+		ci.draw_rect(Rect2(0, 0, CW, CH), Color(2 / 255.0, 4 / 255.0, 14 / 255.0, 0.22))
+	HudKit.band(ci, 40)
+	_place(ci, m)
+	_route(ci, m, now)
+	_lead(ci, m, now)
+	_loot(ci, m)
+	_party(ci, m)
+	d_objectives(ci, m, now)
+	_boss(ci, m)
+	if m["objective"] == "defend":
+		_defend(ci, m, now)
+	if keys and m["state"] == "active":
+		var s: Dictionary = m["soldier"]
+		var fork: Variant = m.get("fork")
+		var in_fork: bool = fork is Dictionary and float(s["x"]) >= float(fork["startX"]) - 240 and float(s["x"]) <= float(fork["endX"])
+		HudKit.hints(ci, 10, CH - 8, I18n.t("A/D MOVE · W/S PICK A ROAD (back or front) · SPACE FIRE · ESC PAUSE") if in_fork else I18n.t("A/D MOVE · W/S DEPTH · SPACE FIRE · C JUMP · E STAIRS/DOORS · ESC PAUSE"), 8, 412)
+	if m["state"] == "won" or m["state"] == "lost":
+		_end_overlay(ci, m, now)
+	if m.get("dialog") is Dictionary and m["dialog"]["type"] == "trade":
+		_trade(ci, m)
+
+
+## Where: the place, its risk, what to do there.
+static func _place(ci: CanvasItem, m: Dictionary) -> void:
 	var dest: Dictionary = m["dest"]
-	var W := float(m["W"])
+	var icon := Icons.id_of(str(dest["icon"])) if dest.get("icon") else ""
+	var x := 10.0
+	if icon != "":
+		HudKit.icon(ci, icon, 9, 4, 18)
+		x = 32.0
+	var title := I18n.t(str(dest.get("name", ""))).to_upper()
+	HudKit.squeezed(ci, x, 17, title, 12, 228 - x, Color("#b4ec80"), true)
 	var risk: String = dest.get("risk", "")
-	var risk_col := Css.c("#dd4444") if risk == "HIGH" else C.wrn if risk == "MED" else C.acc
-	_font(g, "bold 12px monospace")
-	var title := ((str(dest["icon"]) + " ") if dest.get("icon") else "") + I18n.t(str(dest.get("name", ""))).to_upper()
-	while g.measure_text(title) > 196 and title.length() > 4:
-		title = title.left(title.length() - 2) + "…"
-	_t(g, title, 12, 17, C.acc)
-	_font(g, "9px monospace")
+	var rc := HudKit.BAD if risk == "HIGH" else HudKit.WARN if risk == "MED" else HudKit.OK
 	var rk := I18n.t(risk)
-	_t(g, rk, 12, 32, risk_col)
-	g.fill_style = C.txt
-	var sx := maxf(48.0, 18 + g.measure_text(rk))
+	HudKit.text(ci, 10, 33, rk, 9, rc, true)
+	var sx := 16.0 + HudKit.width(rk, 9, true)
 	var obj: String
 	if m["objective"] == "defend":
 		obj = I18n.t("· HOLD THE FLAG")
@@ -92,102 +75,112 @@ static func draw(g: Canvas2D, m: Dictionary, now: float, opts: Dictionary = {}) 
 		obj = I18n.t("· EXPLORE · BACK TO VAN TO LEAVE")
 	else:
 		obj = I18n.t("· REACH THE EXIT")
-	_t_max(g, obj, sx, 32, 220 - sx)
+	HudKit.squeezed(ci, sx, 33, obj, 9, 230 - sx, HudKit.TXT)
+	if m["objective"] == "explore" and int(m.get("keys", 0)) > 0:
+		HudKit.plate(ci, Rect2(8, 128, 44, 17), HudKit.WARN)
+		HudKit.text(ci, 30, 140, "✂ ×%d" % int(m["keys"]), 10, HudKit.WARN, true, 0)
 
-	# Route bar with markers.
-	var px := 226.0
-	var pw := 340.0
-	var ph := 8.0
-	var py := 11.0
-	var mx := func(x: float) -> float: return px + (x / W) * pw
-	_rect(g, "#141612", px, py, pw, ph)
+
+## The way through: road, buildings and barricades, who is where; under
+## it the count that opens the exit, the rescued, the vial.
+static func _route(ci: CanvasItem, m: Dictionary, now: float) -> void:
+	HudKit.rule(ci, 233, 6, 35)
+	var R := Rect2(PX, PY, PW, PH)
+	ci.draw_rect(R.grow(1.0), Color(0, 0, 0, 0.75))
+	ci.draw_rect(R, Color(0.09, 0.115, 0.08, 0.95))
 	if m["objective"] == "defend" and m.get("defendStartedAt"):
-		var pct := minf(1.0, (now - float(m["defendStartedAt"])) / float(m["defendDuration"]))
-		_rect(g, "#ff8844", px, py, pw * pct, ph)
+		HudKit.bar(ci, R, minf(1.0, (now - float(m["defendStartedAt"])) / float(m["defendDuration"])), Color("#ff9a4c"))
 	else:
-		_rect(g, Color(114 / 255.0, 188 / 255.0, 64 / 255.0, 0.55), px, py, pw * float(m["soldier"]["x"]) / W, ph)
-	g.stroke_style = C.uib
-	g.stroke_rect(px + 0.5, py + 0.5, pw - 1, ph - 1)
-	if float(m.get("entranceX", 0)) > 0:
-		_rect(g, "#aa8844", float(mx.call(float(m["entranceX"]))) - 1, py - 2, 2, ph + 4)
-	if m.get("fork") is Dictionary:
-		var a: float = mx.call(float(m["fork"]["startX"]))
-		_rect(g, Color(204 / 255.0, 136 / 255.0, 0, 0.45), a, py + ph - 2, float(mx.call(float(m["fork"]["endX"]))) - a, 2)
+		ci.draw_rect(Rect2(PX, PY, PW * float(m["soldier"]["x"]) / float(m["W"]), PH), Color("#3f6a28"))
 	for sg: Dictionary in m.get("segs", []) if m.get("segs") is Array else []:
-		var a: float = mx.call(float(sg["x0"]))
-		_rect(g, Color(200 / 255.0, 70 / 255.0, 50 / 255.0, 0.55) if sg["locked"] else Color(170 / 255.0, 140 / 255.0, 90 / 255.0, 0.45), a, py + 1, float(mx.call(float(sg["x1"]))) - a, ph - 2)
+		var a := _mx(m, float(sg["x0"]))
+		var b := _mx(m, float(sg["x1"]))
+		ci.draw_rect(Rect2(a, PY + 2, b - a, PH - 4), Color("#c04a34", 0.75) if sg["locked"] else Color("#a88a5a", 0.65))
+	if m.get("fork") is Dictionary:
+		var a := _mx(m, float(m["fork"]["startX"]))
+		ci.draw_rect(Rect2(a, PY + PH - 2, _mx(m, float(m["fork"]["endX"])) - a, 2), HudKit.WARN)
+	if float(m.get("entranceX", 0)) > 0:
+		ci.draw_rect(Rect2(_mx(m, float(m["entranceX"])) - 1, PY - 2, 2, PH + 4), Color("#d0a860"))
 	if m["objective"] == "defend":
-		_font(g, "9px monospace")
-		_t(g, "⚑", mx.call(float(m["defendAnchor"])), py + 7, "#ff8800", "center")
+		HudKit.text(ci, _mx(m, float(m["defendAnchor"])), PY + 9, "⚑", 10, Color("#ffb060"), true, 0)
 	elif m["objective"] == "explore":
-		_font(g, "10px monospace")
-		_t(g, "🚪" if m.get("room") != null else "🚐", px - 9, py + 8, "#ffffff", "center")
+		HudKit.icon(ci, "door" if m.get("room") != null else "van", PX + 1, PY - 2, 14)
 	else:
-		_font(g, "10px monospace")
-		_t(g, "★", px + pw + 7, py + 8, C.acc, "center")
+		HudKit.text(ci, PX + PW + 8, PY + 9, "★", 11, HudKit.WARN, true, 0)
 	for z: Dictionary in m["zombies"]:
 		if z["state"] == "dead" or not z["activated"]:
 			continue
-		var r := 2.5 if z["type"] == "brute" else 1.2
-		_rect(g, "#ff5533" if z["type"] == "brute" else Color(220 / 255.0, 70 / 255.0, 60 / 255.0, 0.85), float(mx.call(float(z["x"]))) - r, py + ph / 2 - r, r * 2, r * 2)
+		var big: bool = z["type"] == "brute"
+		var r := 2.8 if big else 1.4
+		ci.draw_rect(Rect2(_mx(m, float(z["x"])) - r, PY + PH / 2 - r, r * 2, r * 2), Color("#ffa040") if big else Color("#ff5a48"))
 	for h: Dictionary in m.get("humans", []):
 		if h["state"] == "dead" or not h.get("hostile", false) or not (h.get("activated", false) or h.get("compact", false)):
 			continue
-		var r := 2.5 if h.get("colonel", false) else 1.5
-		_rect(g, "#d8b060" if h.get("compact", false) else "#ff8844", float(mx.call(float(h["x"]))) - r, py + ph / 2 - r, r * 2, r * 2)
+		var r := 2.8 if h.get("colonel", false) else 1.6
+		ci.draw_rect(Rect2(_mx(m, float(h["x"])) - r, PY + PH / 2 - r, r * 2, r * 2), Color("#e8c478") if h.get("compact", false) else Color("#ff9a4c"))
 	for p: Variant in [m["soldier"]] + (m.get("followers", []) as Array):
 		if not (p is Dictionary) or float(p["hp"]) <= 0 or p["state"] == "dead":
 			continue
-		_rect(g, "#ffffff" if is_same(p, m["soldier"]) else "#7cf060", float(mx.call(float(p["x"]))) - 1.5, py - 1, 3, ph + 2)
+		var lead := is_same(p, m["soldier"])
+		var x := _mx(m, float(p["x"]))
+		ci.draw_rect(Rect2(x - 1.5, PY - 1, 3, PH + 2), Color.WHITE if lead else Color("#8cff70"))
+		if lead:
+			ci.draw_primitive(PackedVector2Array([Vector2(x - 4, PY - 6), Vector2(x + 4, PY - 6), Vector2(x, PY - 1)]), PackedColorArray([Color.WHITE]), PackedVector2Array())
+	ci.draw_rect(Rect2(PX - 0.5, PY - 0.5, PW + 1, PH + 1), Color("#4c7038"), false, 1.0)
 
-	# Hostiles-cleared counter (the goal-gate condition).
 	var need := ceili(float(m["activatedCount"]) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
-	var cleared := mini(int(m["killedCount"]), need)
-	_font(g, "9px monospace")
 	if m.get("compactAssault", false):
 		var gr := Objectives.garrison_of(m)
-		_t(g, I18n.t("🏴 GARRISON {a}/{b}", {a = gr["down"], b = gr["total"]}) + (I18n.t(" · VOSS DOWN") if gr["voss"] else ""), px, 33, C.acc if gr["done"] else Css.c("#d8b060"))
+		HudKit.text(ci, PX, 33, I18n.t("🏴 GARRISON {a}/{b}", {a = gr["down"], b = gr["total"]}) + (I18n.t(" · VOSS DOWN") if gr["voss"] else ""), 9, HudKit.OK if gr["done"] else Color("#e8c478"), true)
 	elif m["objective"] == "explore":
-		_t(g, I18n.t("☠ KILLS {n}", {n = int(m.get("killedCount", 0))}), px, 33, C.txt)
+		HudKit.text(ci, PX, 33, I18n.t("☠ KILLS {n}", {n = int(m.get("killedCount", 0))}), 9, HudKit.TXT, true)
 	else:
-		_t(g, I18n.t("HOSTILES {a}/{b}", {a = cleared, b = need}), px, 33, C.acc if int(m["killedCount"]) >= need and need > 0 else C.wrn)
+		HudKit.text(ci, PX, 33, I18n.t("HOSTILES {a}/{b}", {a = mini(int(m["killedCount"]), need), b = need}), 9, HudKit.OK if int(m["killedCount"]) >= need and need > 0 else HudKit.WARN, true)
 	var total: int = (m.get("rescuables", []) as Array).size()
 	if total > 0:
 		var following := 0
 		for r: Dictionary in m["rescuables"]:
 			if r["state"] == "following" and float(r["hp"]) > 0:
 				following += 1
-		_t(g, I18n.t("👤 RESCUE {a}/{b}", {a = following, b = total}), px + 110, 33, "#88ddff")
+		HudKit.text(ci, PX + 112, 33, I18n.t("👤 RESCUE {a}/{b}", {a = following, b = total}), 9, CIV, true)
 	if m.get("_vaccineCampaign", false):
-		var col: Variant = "#88ff88" if m.get("_vaccineCollected", false) and not m.get("_vaccineDropped", false) else "#ff8844" if m.get("_vaccineDropped", false) else Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.6)
-		var vt := (I18n.t("💉 VIAL DROPPED") if m.get("_vaccineDropped", false) else I18n.t("💉 VIAL SECURED")) if m.get("_vaccineCollected", false) else I18n.t("💉 VIAL —")
-		_t(g, vt, px + 222, 33, col)
+		var got: bool = m.get("_vaccineCollected", false)
+		var fell: bool = m.get("_vaccineDropped", false)
+		var vt := (I18n.t("💉 VIAL DROPPED") if fell else I18n.t("💉 VIAL SECURED")) if got else I18n.t("💉 VIAL —")
+		HudKit.text(ci, PX + PW, 33, vt, 9, Color("#ffa060") if fell else Color("#98ff98") if got else HudKit.DIM, true, 1)
 
-	# Lead status: HP + stamina + ammo + spare magazines.
+
+## The man in front: face, health, stamina, rounds and magazines.
+static func _lead(ci: CanvasItem, m: Dictionary, now: float) -> void:
+	HudKit.rule(ci, 578, 6, 35)
 	var s: Dictionary = m["soldier"]
-	var hp_pct := maxf(0.0, float(s["hp"]) / Sortie.f(s, "maxHp", 100.0))
-	var hp_col := C.acc if hp_pct > 0.6 else C.wrn if hp_pct > 0.3 else C.dng
-	_font(g, "bold 10px monospace")
-	_t(g, str(s["name"]).to_upper(), 590, 14, C.txt)
-	_rect(g, "#141612", 660, 7, 90, 7)
-	_rect(g, hp_col, 660, 7, 90 * hp_pct, 7)
+	var pct := maxf(0.0, float(s["hp"]) / Sortie.f(s, "maxHp", 100.0))
+	var hc := HudKit.level_col(pct)
+	HudKit.face(ci, {soldier = s}, 585, 5, 30, hc.lerp(HudKit.EDGE, 0.4))
+	HudKit.squeezed(ci, 621, 14, str(s["name"]).to_upper(), 10, 50, HudKit.TXT, true)
+	HudKit.bar(ci, Rect2(674, 6, 76, 8), pct, hc, 4)
+	HudKit.text(ci, 755, 14, str(maxi(0, roundi(float(s["hp"])))), 10, hc, true)
 	var mxs := Ent.max_stam(s)
-	var st_pct := clampf((float(s["stam"]) if s.get("stam") != null else mxs) / mxs, 0.0, 1.0)
-	_rect(g, "#141612", 660, 16, 90, 3)
-	_rect(g, "#ffaa33" if Ent.winded(s) and int(floor(now / 200.0)) % 2 == 1 else "#5aa8e0", 660, 16, 90 * st_pct, 3)
-	_font(g, "9px monospace")
-	_t(g, str(maxi(0, roundi(float(s["hp"])))), 754, 14, C.txt)
+	var st := clampf((float(s["stam"]) if s.get("stam") != null else mxs) / mxs, 0.0, 1.0)
+	HudKit.bar(ci, Rect2(674, 17, 76, 3), st, Color("#ffb850") if Ent.winded(s) and int(floor(now / 200.0)) % 2 == 1 else Color("#6ab8f0"))
 	var knife: bool = int(s["ammo"]) <= 0 and int(s.get("magsLeft", 0)) <= 0
-	_font(g, "bold 10px monospace")
 	var at: String = I18n.t("🔪 KNIFE") if knife else I18n.t("RELOADING…") if s["state"] == "reload" else I18n.t("AMMO {a}/{b}", {a = int(s["ammo"]), b = int(s["maxAmmo"])})
-	_t(g, at, 590, 31, C.dng if knife else C.wrn if int(s["ammo"]) <= 4 else C.acc)
-	_font(g, "9px monospace")
+	HudKit.squeezed(ci, 621, 32, at, 11, 82, HudKit.BAD if knife else HudKit.WARN if int(s["ammo"]) <= 4 else HudKit.OK, true)
 	var ml := int(s.get("magsLeft", 0))
-	_t(g, "%s %s%s" % [I18n.t("MAGS"), "▮".repeat(mini(6, ml)), "0" if ml == 0 else ""], 690, 31, C.dng if ml == 0 else C.txt)
+	var mt := I18n.t("MAGS")
+	HudKit.text(ci, 708, 32, mt, 8, HudKit.TXT)
+	var x := 712.0 + HudKit.width(mt, 8)
+	if ml == 0:
+		HudKit.text(ci, x, 32, "0", 10, HudKit.BAD, true)
+	for i in mini(6, ml):
+		ci.draw_rect(Rect2(x + i * 6, 24, 4, 9), Color("#d8b860"))
+		ci.draw_rect(Rect2(x + i * 6, 24, 4, 2), Color("#fff0b0"))
 
-	# Loot collected this sortie.
-	_font(g, "10px monospace")
-	var cx := 790.0
+
+## What has been picked up so far.
+static func _loot(ci: CanvasItem, m: Dictionary) -> void:
+	HudKit.rule(ci, 782, 6, 35)
+	var cx := 788.0
 	var row := 0
 	var c: Dictionary = m["collected"]
 	for k: String in c:
@@ -196,268 +189,245 @@ static func draw(g: Canvas2D, m: Dictionary, now: float, opts: Dictionary = {}) 
 			continue
 		var lbl: String = "👤" if k == "civilian" else "🎖" if k == "lostSoldier" else str(DExpeditions.objIcons.get(k, k.left(1)))
 		var txt := lbl + ("" if v is bool else Sortie.num(v))
-		var w := g.measure_text(txt) + 8
-		if cx + w > CW - 4 and row == 0:
+		var w := HudKit.width(txt, 11, true) + 8
+		if cx + w > CW - 2 and row == 0:
 			row = 1
-			cx = 790.0
-		_t(g, txt, cx, 32 if row else 16, "#88ddff")
+			cx = 788.0
+		HudKit.text(ci, cx, 32 if row else 16, txt, 11, CIV, true)
 		cx += w
 
-	# Party panel (followers) under the HUD.
+
+## The others: face, health, rounds and magazines.
+static func _party(ci: CanvasItem, m: Dictionary) -> void:
 	var i := 0
 	for f: Dictionary in m.get("followers", []):
 		if float(f["hp"]) <= 0 or f["state"] == "dead":
 			continue
-		var y := 46.0 + i * 15
+		var y := 47.0 + i * 24
 		i += 1
 		var fp := maxf(0.0, float(f["hp"]) / Sortie.f(f, "maxHp", 100.0))
-		_rect(g, Color(4 / 255.0, 10 / 255.0, 4 / 255.0, 0.72), 8, y, 150, 13)
-		_font(g, "9px monospace")
-		_t(g, str(f["name"]).left(9), 12, y + 10, C.txt)
-		_rect(g, "#141612", 74, y + 4, 40, 4)
-		_rect(g, C.acc if fp > 0.6 else C.wrn if fp > 0.3 else C.dng, 74, y + 4, 40 * fp, 4)
+		var col := HudKit.level_col(fp)
+		HudKit.plate(ci, Rect2(8, y, 142, 22), HudKit.EDGE, 1.0, Color.TRANSPARENT, Color(0.022, 0.036, 0.02, 0.80), 4)
+		HudKit.face(ci, {soldier = f}, 11, y + 2, 18, col.lerp(HudKit.EDGE, 0.5))
+		HudKit.squeezed(ci, 34, y + 10, str(f["name"]), 9, 60, HudKit.TXT, true)
+		HudKit.bar(ci, Rect2(35, y + 14, 60, 4), fp, col)
 		var dry: bool = int(f["ammo"]) <= 0 and int(f.get("magsLeft", 0)) <= 0
-		_t(g, "🔪" if dry else "%d+%dm" % [int(f["ammo"]), int(f.get("magsLeft", 0))], 118, y + 10, C.dng if dry else Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.75))
+		HudKit.text(ci, 145, y + 14, "🔪" if dry else "%d+%dm" % [int(f["ammo"]), int(f.get("magsLeft", 0))], 9, HudKit.BAD if dry else HudKit.TXT, true, 1)
 
-	# Boss health bar.
+
+static func _boss(ci: CanvasItem, m: Dictionary) -> void:
 	for z: Dictionary in m["zombies"]:
-		if z["type"] == "brute" and z["state"] != "dead" and z["activated"] and absf(float(z["x"]) - float(s["x"])) < 560:
+		if z["type"] == "brute" and z["state"] != "dead" and z["activated"] and absf(float(z["x"]) - float(m["soldier"]["x"])) < 560:
 			var bw := 300.0
 			var bx := (CW - bw) / 2
-			var by := 72.0 if m["objective"] == "defend" else 48.0
-			_rect(g, Color(20 / 255.0, 4 / 255.0, 4 / 255.0, 0.85), bx - 4, by - 2, bw + 8, 20)
-			g.stroke_style = Css.c("#aa2222")
-			g.stroke_rect(bx - 3.5, by - 1.5, bw + 7, 19)
-			_rect(g, "#2a0808", bx, by + 9, bw, 6)
-			_rect(g, "#dd3322", bx, by + 9, bw * maxf(0.0, float(z["hp"]) / float(z["maxHp"])), 6)
-			_font(g, "bold 9px monospace")
-			_t(g, I18n.t("☠ BRUTE"), CW / 2, by + 7, "#ffb0a0", "center")
-			break
-
-	# Defend timer.
-	if m["objective"] == "defend":
-		var ty := 46.0
-		if m.get("defendStartedAt"):
-			var left := maxi(0, ceili((float(m["defendDuration"]) - (now - float(m["defendStartedAt"]))) / 1000.0))
-			var tot := ceili(float(m["defendDuration"]) / 1000.0)
-			_rect(g, Color(0, 0, 0, 0.78), CW / 2 - 80, ty, 160, 24)
-			g.stroke_style = Css.c("#ff8800")
-			g.line_width = 1
-			g.stroke_rect(CW / 2 - 79.5, ty + 0.5, 159, 23)
-			_font(g, "bold 13px monospace")
-			_t(g, I18n.t("🚚 EXTRACTION") if m.get("extraction") != null else I18n.t("⌛ DEFEND {s}s", {s = left}), CW / 2, ty + 16, "#ff8800", "center")
-			_rect(g, "#1a1a1a", CW / 2 - 78, ty + 20, 156, 3)
-			_rect(g, "#ff8800", CW / 2 - 78, ty + 20, 156 * (1 - float(left) / tot), 3)
-		else:
-			_rect(g, Color(0, 0, 0, 0.78), CW / 2 - 110, ty, 220, 22)
-			g.stroke_style = Css.c("#ff8800")
-			g.line_width = 1
-			g.stroke_rect(CW / 2 - 109.5, ty + 0.5, 219, 21)
-			_font(g, "bold 11px monospace")
-			_t(g, I18n.t("REACH THE DEFEND FLAG →"), CW / 2, ty + 15, "#ff8800", "center")
-
-	_font(g, "9px monospace")
-	var fork: Variant = m.get("fork")
-	var in_fork: bool = fork is Dictionary and float(s["x"]) >= float(fork["startX"]) - 240 and float(s["x"]) <= float(fork["endX"])
-	_t(g, I18n.t("A/D MOVE · W/S PICK A ROAD (back or front) · SPACE FIRE · ESC PAUSE") if in_fork else I18n.t("A/D MOVE · W/S DEPTH · SPACE FIRE · C JUMP · E STAIRS/DOORS · ESC PAUSE"), 12, CH - 12, Color(160 / 255.0, 170 / 255.0, 120 / 255.0, 0.55))
-
-	if m["state"] == "won" or m["state"] == "lost":
-		_end_overlay(g, m, now)
-	if m.get("dialog") is Dictionary and m["dialog"]["type"] == "trade":
-		_trade(g, m)
+			var by := 76.0 if m["objective"] == "defend" else 47.0
+			HudKit.plate(ci, Rect2(bx - 10, by, bw + 20, 29), Color("#a83a28"), 1.0, Color.TRANSPARENT, Color(0.13, 0.03, 0.02, 0.9), 7)
+			HudKit.text(ci, CW / 2, by + 13, I18n.t("☠ BRUTE"), 11, Color("#ff9a80"), true, 0)
+			HudKit.bar(ci, Rect2(bx, by + 18, bw, 7), float(z["hp"]) / float(z["maxHp"]), Color("#e8482e"), 10)
+			return
 
 
-static func _end_overlay(g: Canvas2D, m: Dictionary, now: float) -> void:
-	var f := minf(1.0, (now - float(m["endedAt"])) / 600.0)
-	_rect(g, Color(0, 0, 0, f * 0.7), 0, 0, CW, CH)
+static func _defend(ci: CanvasItem, m: Dictionary, now: float) -> void:
+	var ty := 47.0
+	var col := Color("#ffa040")
+	if not m.get("defendStartedAt"):
+		var s := I18n.t("REACH THE DEFEND FLAG →")
+		var w := HudKit.width(s, 11, true) + 28
+		HudKit.plate(ci, Rect2(CW / 2 - w / 2, ty, w, 24), col, 1.0, col)
+		HudKit.text(ci, CW / 2 + 1, ty + 16, s, 11, col, true, 0)
+		return
+	var left := maxi(0, ceili((float(m["defendDuration"]) - (now - float(m["defendStartedAt"]))) / 1000.0))
+	var tot := ceili(float(m["defendDuration"]) / 1000.0)
+	HudKit.plate(ci, Rect2(CW / 2 - 90, ty, 180, 27), col, 1.0, Color.TRANSPARENT, HudKit.FACE, 6)
+	HudKit.text(ci, CW / 2, ty + 15, I18n.t("🚚 EXTRACTION") if m.get("extraction") != null else I18n.t("⌛ DEFEND {s}s", {s = left}), 13, col, true, 0)
+	HudKit.bar(ci, Rect2(CW / 2 - 80, ty + 19, 160, 4), 1 - float(left) / tot, col)
+
+
+## The end of a mission: how it went, what was hauled, the grade.
+static func _end_overlay(ci: CanvasItem, m: Dictionary, now: float) -> void:
+	var age := now - float(m["endedAt"])
+	var f := clampf(age / 600.0, 0.0, 1.0)
+	ci.draw_rect(Rect2(0, 0, CW, CH), Color(0.006, 0.012, 0.006, f * 0.72))
 	var case_lost: bool = m.get("_caseLost", false)
 	var success: bool = m["state"] == "won" and not case_lost
-	_font(g, "bold 36px monospace")
-	_t(g, I18n.t("★ MISSION SUCCESS ★") if success else I18n.t("✖ THE VIAL IS LOST") if case_lost else I18n.t("✖ MISSION FAILED"), CW / 2, CH / 2 - 20, C.acc if success else C.dng, "center")
-	_font(g, "12px monospace")
-	_t(g, I18n.t("Returning to Fort Omega...") if success else I18n.t("The squad made it through without the vaccine.") if case_lost else I18n.t("{name} did not return.", {name = m["soldier"]["name"]}), CW / 2, CH / 2 + 10, C.txt, "center")
+	var col := Color("#b4ec80") if success else HudKit.BAD
+	HudKit.plate(ci, Rect2(CW / 2 - 290, CH / 2 - 78, 580, 224), Color(col, 0.6), f, Color.TRANSPARENT, Color(0.022, 0.036, 0.02, 0.94), 10)
+	var title := I18n.t("★ MISSION SUCCESS ★") if success else I18n.t("✖ THE VIAL IS LOST") if case_lost else I18n.t("✖ MISSION FAILED")
+	HudKit.text(ci, CW / 2, CH / 2 - 34, title, HudKit.fit(title, 34, 540, true), Color(col, f), true, 0)
+	HudKit.text(ci, CW / 2, CH / 2 - 12, I18n.t("Returning to Fort Omega...") if success else I18n.t("The squad made it through without the vaccine.") if case_lost else I18n.t("{name} did not return.", {name = m["soldier"]["name"]}), 12, Color(HudKit.TXT, f), false, 0)
 	var haul: Array = []
 	var c: Dictionary = m["collected"]
 	for k: String in c:
 		if (c[k] is int or c[k] is float) and float(c[k]) > 0 and k != "rescuedCivs":
 			haul.append("%s %s" % [DExpeditions.objIcons.get(k, k), Sortie.num(c[k])])
-	_font(g, "11px monospace")
 	var line := I18n.t("☠ {n} kills", {n = int(m["killedCount"])}) + ("   ·   " + "   ".join(PackedStringArray(haul)) if m["state"] == "won" and not haul.is_empty() else "")
-	_t(g, line, CW / 2, CH / 2 + 34, Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.8), "center")
-	d_report_grade(g, SortieReport.sortie_report(m), CW / 2, CH / 2 + 50, f)
+	HudKit.text(ci, CW / 2, CH / 2 + 12, line, HudKit.fit(line, 13, 550, true), Color(CIV, f), true, 0)
+	d_report_grade(ci, SortieReport.sortie_report(m), CW / 2, CH / 2 + 28, age, f)
 
 
-## The survivor trade dialog; returns the ACCEPT / REFUSE hit rects.
-static func _trade(g: Canvas2D, m: Dictionary) -> void:
+## The survivor trade dialog; keeps the ACCEPT / REFUSE hit rects.
+static func _trade(ci: CanvasItem, m: Dictionary) -> void:
 	var offer: Dictionary = m["dialog"]["offer"]
-	var w := 520.0
-	var h := 200.0
+	var w := 560.0
+	var h := 236.0
 	var x := (CW - w) / 2
 	var y := (CH - h) / 2
-	_rect(g, Color(0, 0, 0, 0.85), 0, 0, CW, CH)
-	_rect(g, Color(10 / 255.0, 18 / 255.0, 10 / 255.0, 0.96), x, y, w, h)
-	g.stroke_style = C.acc
-	g.line_width = 2
-	g.stroke_rect(x, y, w, h)
-	_font(g, "bold 14px monospace")
-	_t(g, I18n.t("SURVIVOR CAMP — TRADE OFFER"), CW / 2, y + 24, C.acc, "center")
-	_font(g, "11px monospace")
-	_t(g, I18n.t("\"We can spare some supplies — but it's not free.\""), CW / 2, y + 46, C.txt, "center")
-	_t(g, I18n.t("They offer: {desc}", {desc = I18n.t(offer["desc"])}), CW / 2, y + 64, C.txt, "center")
-	var fmt := func(o: Dictionary) -> String:
-		var parts: Array = []
-		for k: String in o:
-			parts.append("%s %s" % [Sortie.num(o[k]), DExpeditions.objIcons.get(k, k)])
-		return "   ".join(PackedStringArray(parts))
-	_font(g, "bold 12px monospace")
-	_t(g, I18n.t("YOU GIVE: {list}", {list = fmt.call(offer["give"])}), CW / 2, y + 92, "#ff8855", "center")
-	_t(g, I18n.t("YOU GET:  {list}", {list = fmt.call(offer["get"])}), CW / 2, y + 112, "#88ddff", "center")
-	var bw := 200.0
-	var bh := 32.0
-	var by := y + h - bh - 16
+	ci.draw_rect(Rect2(0, 0, CW, CH), Color(0.006, 0.012, 0.006, 0.78))
+	HudKit.plate(ci, Rect2(x, y, w, h), Color("#6a9a48"), 1.0, Color.TRANSPARENT, Color(0.03, 0.05, 0.026, 0.98), 10)
+	ci.draw_rect(Rect2(x + 20, y + 32, w - 40, 1), Color("#3d6030"))
+	var head := I18n.t("SURVIVOR CAMP — TRADE OFFER")
+	HudKit.text(ci, CW / 2, y + 23, head, HudKit.fit(head, 14, w - 40, true), Color("#c8f4a0"), true, 0)
+	var said := I18n.t("\"We can spare some supplies — but it's not free.\"")
+	HudKit.text(ci, CW / 2, y + 50, said, HudKit.fit(said, 11, w - 40), HudKit.TXT, false, 0)
+	var desc := I18n.t("They offer: {desc}", {desc = I18n.t(offer["desc"])})
+	HudKit.text(ci, CW / 2, y + 66, desc, HudKit.fit(desc, 11, w - 40), HudKit.TXT, false, 0)
+	var half := (w - 40 - 44) / 2.0
+	for q: Array in [["YOU GIVE: {list}", offer["give"], x + 20, Color("#ff9a6a"), Color(0.16, 0.07, 0.04, 0.9)], ["YOU GET:  {list}", offer["get"], x + 20 + half + 44, CIV, Color(0.04, 0.10, 0.13, 0.9)]]:
+		var goods: Dictionary = q[1]
+		var bx: float = q[2]
+		HudKit.plate(ci, Rect2(bx, y + 80, half, 66), Color(q[3], 0.55), 1.0, Color.TRANSPARENT, q[4], 6)
+		HudKit.text(ci, bx + half / 2, y + 95, I18n.t(q[0], {list = ""}).strip_edges(), 10, q[3], true, 0)
+		var step := half / maxf(1.0, goods.size())
+		var i := 0
+		for k: String in goods:
+			var id := Icons.id_of(str(DExpeditions.objIcons.get(k, "")))
+			var gx := bx + step * (i + 0.5)
+			var n := Sortie.num(goods[k])
+			var tw := HudKit.width(n, 17, true)
+			var iw := 28.0 if id != "" else 0.0
+			if id != "":
+				HudKit.icon(ci, id, gx - (tw + iw) / 2, y + 107, 24)
+			else:
+				HudKit.text(ci, gx, y + 143, k, 8, HudKit.TXT, false, 0)
+			HudKit.text(ci, gx - (tw + iw) / 2 + iw, y + 126, n, 17, Color.WHITE, true)
+			i += 1
+	HudKit.icon(ci, "swap", CW / 2 - 13, y + 100, 26)
+	var bw := 236.0
+	var bh := 38.0
+	var by := y + h - bh - 24
 	var ax := x + 24
 	var rx := x + w - bw - 24
-	_rect(g, "#1a3a18", ax, by, bw, bh)
-	g.line_width = 2
-	g.stroke_style = C.acc
-	g.stroke_rect(ax, by, bw, bh)
-	_t(g, I18n.t("✓ ACCEPT"), ax + bw / 2, by + 21, C.acc, "center")
-	_rect(g, "#3a1818", rx, by, bw, bh)
-	g.stroke_style = C.dng
-	g.stroke_rect(rx, by, bw, bh)
-	_t(g, I18n.t("✖ REFUSE (fight)"), rx + bw / 2, by + 21, C.dng, "center")
-	_font(g, "9px monospace")
-	_t(g, "[Y]", ax + bw / 2, by + bh + 11, Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.55), "center")
-	_t(g, "[N]", rx + bw / 2, by + bh + 11, Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.55), "center")
+	for q: Array in [[ax, "✓ ACCEPT", "Y", Color("#a8e070"), Color("#2f641a")], [rx, "✖ REFUSE (fight)", "N", Color("#ff9a88"), Color("#5a1c14")]]:
+		HudKit.plate(ci, Rect2(q[0], by, bw, bh), q[3], 1.0, Color.TRANSPARENT, q[4], 6, 2)
+		var s := I18n.t(q[1])
+		var kw := HudKit.key(ci, float(q[0]) + 10, by + 23, q[2], 11)
+		HudKit.text(ci, float(q[0]) + (bw + kw + 10) / 2, by + 24, s, HudKit.fit(s, 13, bw - kw - 30, true), Color.WHITE, true, 0)
 	if m["dialog"].get("_error"):
-		_font(g, "10px monospace")
-		_t(g, I18n.t(m["dialog"]["_error"]), CW / 2, by - 8, C.dng, "center")
+		var e := I18n.t(m["dialog"]["_error"])
+		HudKit.text(ci, CW / 2, y + h - 8, e, HudKit.fit(e, 11, w - 40, true), HudKit.BAD, true, 0)
 	m["dialog"]["_buttons"] = {accept = Rect2(ax, by, bw, bh), refuse = Rect2(rx, by, bw, bh)}
 
 
 # ── Objectives panel and toast (render/objectives.js) ──────────────
 
-static func d_objectives(g: Canvas2D, m: Dictionary, now: float) -> void:
+static func d_objectives(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	var objs := Objectives.mission_objectives(m, now)
 	var cd: Variant = DMissionExtras.MISSION_CONDS.get(m["cond"]) if m.get("cond") != null else null
 	if not objs.is_empty() or cd != null:
-		_font(g, "bold 9px monospace")
 		var rows: Array = []
 		for o: Dictionary in objs:
 			var mark := "✔" if o["state"] == "done" else "✖" if o["state"] == "failed" else "◇" if o.get("side", false) else "▸"
 			rows.append({o = o, text = "%s %s" % [mark, o["text"]], count = str(o["count"]) if o["state"] == "active" and o.get("count") != null else ""})
 		var head := I18n.t("OBJECTIVES")
 		var tag := "%s %s" % [cd["icon"], I18n.t(cd["name"])] if cd != null else ""
-		var w := g.measure_text(head) + (g.measure_text(tag) + 18 if tag != "" else 0.0) + 16
+		var hw := HudKit.width(head, 8, true)
+		var w := hw + (HudKit.width(tag, 9, true) + 18 if tag != "" else 0.0) + 20
 		for r: Dictionary in rows:
-			w = maxf(w, g.measure_text(r["text"]) + (g.measure_text(r["count"]) + 10 if r["count"] != "" else 0.0) + 16)
-		w = minf(MAX_W, maxf(150.0, ceilf(w)))
+			w = maxf(w, HudKit.width(r["text"], 10, true) + (HudKit.width(r["count"], 10, true) + 10 if r["count"] != "" else 0.0) + 20)
+		w = minf(MAX_W, maxf(160.0, ceilf(w)))
 		var x := RIGHT - w
-		var h := 15 + rows.size() * ROW + 3
-		_rect(g, Color(6 / 255.0, 10 / 255.0, 6 / 255.0, 0.8), x, TOP, w, h)
-		g.stroke_style = C.uib
-		g.line_width = 1
-		g.stroke_rect(x + 0.5, TOP + 0.5, w - 1, h - 1)
-		_font(g, "8px monospace")
-		_t(g, head, x + 7, TOP + 11, Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.6))
+		var h := 17 + rows.size() * ROW + 4
+		HudKit.plate(ci, Rect2(x, TOP, w, h), HudKit.EDGE, 1.0, HudKit.OK)
+		HudKit.text(ci, x + 10, TOP + 12, head, 8, HudKit.DIM, true)
 		if tag != "":
-			var hw := g.measure_text(head)
-			_font(g, "bold 8px monospace")
-			_t(g, _fit(g, tag, w - hw - 22), RIGHT - 7, TOP + 11, cd["color"], "right")
+			HudKit.text(ci, RIGHT - 8, TOP + 12, HudKit.cut(tag, 9, w - hw - 26, true), 9, Style.ink(Color(cd["color"])), true, 1)
 		for i in rows.size():
 			var r: Dictionary = rows[i]
 			var o: Dictionary = r["o"]
-			var y := TOP + 15 + i * ROW + 8
+			var y := TOP + 17 + i * ROW + 9
 			var st: String = o["state"]
-			var col: Variant = C.acc if st == "done" else C.dng if st == "failed" else "#ffd54a" if o.get("side", false) or o.get("job", false) else C.txt
-			_font(g, "bold 9px monospace")
-			var cw: float = g.measure_text(r["count"]) + 10 if r["count"] != "" else 0.0
-			g.global_alpha = 0.8 if st == "done" else 1.0
-			_t(g, _fit(g, r["text"], w - 14 - cw), x + 7, y, col)
+			var side: bool = o.get("side", false) or o.get("job", false)
+			var col := HudKit.OK if st == "done" else HudKit.BAD if st == "failed" else Color("#ffdc6a") if side else HudKit.TXT
+			var cw: float = HudKit.width(r["count"], 10, true) + 10 if r["count"] != "" else 0.0
+			HudKit.text(ci, x + 10, y, HudKit.cut(r["text"], 10, w - 18 - cw, true), 10, col, true)
 			if r["count"] != "":
-				_t(g, r["count"], RIGHT - 7, y, "#ffd54a" if o.get("side", false) else C.wrn, "right")
-			g.global_alpha = 1
+				HudKit.text(ci, RIGHT - 8, y, r["count"], 10, Color("#ffdc6a") if o.get("side", false) else HudKit.WARN, true, 1)
 	var ts: Variant = m.get("objToast")
 	var age := now - float(ts["at"]) if ts is Dictionary else INF
 	if m["state"] == "active" and age >= 0 and age < TOAST_MS:
-		g.global_alpha = minf(1.0, minf(age / 150.0, (TOAST_MS - age) / 400.0))
-		_font(g, "bold 12px monospace")
-		var tw := g.measure_text(ts["title"])
-		_font(g, "10px monospace")
-		var bw := minf(440.0, maxf(tw, g.measure_text(ts["text"])) + 36)
-		var bx := 450 - bw / 2
-		var by := 80.0
-		var col: Color = Css.c("#ffd54a") if ts["ok"] else C.dng
-		_rect(g, Color(8 / 255.0, 12 / 255.0, 6 / 255.0, 0.88), bx, by, bw, 36)
-		g.stroke_style = col
-		g.line_width = 1
-		g.stroke_rect(bx + 0.5, by + 0.5, bw - 1, 35)
-		_font(g, "bold 12px monospace")
-		_t(g, ts["title"], 450, by + 15, col, "center")
-		_font(g, "10px monospace")
-		_t(g, _fit(g, ts["text"], bw - 20), 450, by + 29, C.txt, "center")
-		g.global_alpha = 1
+		var a := minf(1.0, minf(age / 150.0, (TOAST_MS - age) / 400.0))
+		var good: bool = ts["ok"]
+		var col := Color("#ffdc6a") if good else HudKit.BAD
+		var bw := minf(460.0, maxf(HudKit.width(ts["title"], 13, true), HudKit.width(ts["text"], 11)) + 64)
+		# It drops into place from the band above.
+		var by := 80.0 - (0.0 if Motion.reduced() else 16.0 * pow(1.0 - clampf(age / 180.0, 0.0, 1.0), 2.0))
+		var bx := CW / 2 - bw / 2
+		HudKit.plate(ci, Rect2(bx, by, bw, 42), Color(col, 0.8), a, col, Color(0.03, 0.045, 0.022, 0.94), 7)
+		HudKit.icon(ci, "medal" if good else "skull", bx + 11, by + 10, 22, a)
+		HudKit.text(ci, bx + 42, by + 17, ts["title"], 13, Color(col, a), true)
+		HudKit.text(ci, bx + 42, by + 33, HudKit.cut(ts["text"], 11, bw - 52), 11, Color(HudKit.TXT, a))
 
 
 # ── Moves panel (render/moves.js) ──────────────────────────────────
 
-static func d_moves_hud(g: Canvas2D, m: Dictionary, now: float) -> void:
+static func d_moves_hud(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	if m["state"] != "active":
 		return
 	var s: Dictionary = m["soldier"]
 	if float(s["hp"]) <= 0:
 		return
-	var w := 196.0
-	var h := 50.0
-	var x := CW - w - 8
+	var w := 204.0
+	var h := 56.0
+	var x := CW - w - 5
 	var y := CH - h - 3
-	_rect(g, Color(4 / 255.0, 10 / 255.0, 4 / 255.0, 0.72), x, y, w, h)
-	g.stroke_style = Color(114 / 255.0, 188 / 255.0, 64 / 255.0, 0.35)
-	g.line_width = 1
-	g.stroke_rect(x + 0.5, y + 0.5, w - 1, h - 1)
-	var dim := Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.55)
-	var key := func(k: String, kx: float, ky: float) -> void:
-		_font(g, "8px monospace")
-		_t(g, k, kx, ky, dim)
+	HudKit.plate(ci, Rect2(x, y, w, h), HudKit.EDGE, 1.0, Color.TRANSPARENT, HudKit.FACE, 6)
+	# Grenades.
 	var n := Moves.nades_of(m)
-	key.call("[G]", x + 6, y + 14)
-	_font(g, "11px monospace")
-	_t(g, "💣", x + 26, y + 15, Color.WHITE if n > 0 else Color(1, 1, 1, 0.35))
+	HudKit.key(ci, x + 7, y + 15, "G")
+	HudKit.icon(ci, "bomb", x + 24, y + 4, 14, 1.0 if n > 0 else 0.4)
 	for i in Moves.NADE_MAX:
-		_rect(g, "#ffd54a" if i < n else Color(1, 1, 1, 0.12), x + 44 + i * 8, y + 7, 5, 8)
-	key.call("[⇧]", x + 94, y + 14)
+		ci.draw_rect(Rect2(x + 42 + i * 8, y + 6, 5, 10), Color("#ffdc6a") if i < n else Color(1, 1, 1, 0.14))
+	# The roll, and when it is ready again.
+	HudKit.key(ci, x + 94, y + 15, "⇧")
 	var cd := Sortie.f(s, "rollCd")
 	var tired := (float(s["stam"]) if s.get("stam") != null else Ent.max_stam(s)) < Moves.ROLL_COST
-	_font(g, "bold 9px monospace")
-	_t(g, I18n.t("ROLL"), x + 116, y + 14, Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.5) if cd > 0 else Css.c("#ffaa33") if tired else C.acc)
-	var bx := x + 120 + g.measure_text(I18n.t("ROLL"))
-	var bw := x + w - 8 - bx
-	_rect(g, "#141612", bx, y + 8, bw, 5)
-	_rect(g, Color(120 / 255.0, 150 / 255.0, 110 / 255.0, 0.7) if cd > 0 else Css.c("#ffaa33") if tired else C.acc, bx, y + 8, bw * (1 - minf(1.0, cd / (Moves.ROLL_MS + Moves.ROLL_CD))), 5)
-	key.call("[Q]", x + 6, y + 31)
+	var rt := I18n.t("ROLL")
+	var rc := HudKit.DIM if cd > 0 else Color("#ffb850") if tired else HudKit.OK
+	HudKit.text(ci, x + 111, y + 15, rt, 9, rc, true)
+	var bx := x + 116 + HudKit.width(rt, 9, true)
+	HudKit.bar(ci, Rect2(bx, y + 8, x + w - 8 - bx, 5), 1 - minf(1.0, cd / (Moves.ROLL_MS + Moves.ROLL_CD)), rc)
+	# What is in the hands: gun or blade, drawn.
+	HudKit.key(ci, x + 7, y + 32, "Q")
 	var slung: bool = s.get("knifeReady", false)
 	var dry: bool = int(s["ammo"]) <= 0 and int(s.get("magsLeft", 0)) <= 0 and int(s.get("_loose", 0)) <= 0
-	_font(g, "bold 9px monospace")
-	var mel: Dictionary = DWeapons.MELEE[DWeapons.melee_of(s)]
+	var mt := DWeapons.melee_of(s)
 	var wpn: Dictionary = DWeapons.WPN.get(s["weapon"], DWeapons.WPN["rifle"])
-	var label: String = "%s %s" % [mel["icon"], I18n.t(mel["name"]).to_upper()] if slung else "🔫 " + I18n.t(wpn["name"])
-	while g.measure_text(label) > 150 and label.length() > 4:
-		label = label.left(label.length() - 2) + "…"
-	_t(g, label, x + 26, y + 31, Css.c("#ffcc66") if slung else C.txt)
-	key.call(I18n.t("[F] MELEE"), x + 6, y + 44)
-	var rx := x + 16 + g.measure_text(I18n.t("[F] MELEE"))
-	_font(g, "8px monospace")
-	var rl := I18n.t("RELOADING…") if s["state"] == "reload" else I18n.t("[R] RELOAD · {n} LOOSE", {n = int(s["_loose"])}) if int(s.get("_loose", 0)) > 0 else I18n.t("[R] RELOAD")
-	_t(g, rl, rx, y + 44, C.dng if dry else dim)
+	HudKit.art(ci, UiArt.melee(mt, Vector2(46, 16)) if slung else UiArt.gun(s["weapon"] if DWeapons.WPN.has(s["weapon"]) else "rifle", Vector2(46, 16)), x + 25, y + 20, Color(1.3, 1.3, 1.25))
+	var label: String = I18n.t(DWeapons.MELEE[mt]["name"]).to_upper() if slung else I18n.t(wpn["name"])
+	HudKit.text(ci, x + 76, y + 32, HudKit.cut(label, 10, w - 84, true), 10, Color("#ffcc80") if slung else HudKit.TXT, true)
 	if now - Sortie.f(s, "swapAt", -1e9) < 220:
-		_rect(g, Color(1, 220 / 255.0, 120 / 255.0, 0.3 * (1 - (now - float(s["swapAt"])) / 220.0)), x + 2, y + 21, w - 4, 13)
-	_font(g, "9px monospace")
-	_t(g, I18n.t("SHIFT ROLL · G GRENADE · F MELEE · R RELOAD · Q GUN/MELEE"), 12, CH - 24, Color(160 / 255.0, 170 / 255.0, 120 / 255.0, 0.55))
+		ci.draw_rect(Rect2(x + 3, y + 19, w - 6, 18), Color(1, 220 / 255.0, 120 / 255.0, 0.3 * (1 - (now - float(s["swapAt"])) / 220.0)))
+	# [F] and [R], with the loose rounds.
+	var ml := I18n.t("[F] MELEE").substr(4)
+	HudKit.key(ci, x + 7, y + 49, "F")
+	HudKit.text(ci, x + 24, y + 49, ml, 8, HudKit.TXT)
+	var rx := x + 32 + HudKit.width(ml, 8)
+	if s["state"] == "reload":
+		HudKit.squeezed(ci, rx, y + 49, I18n.t("RELOADING…"), 9, x + w - 6 - rx, HudKit.WARN, true)
+		return
+	var rl := (I18n.t("[R] RELOAD · {n} LOOSE", {n = int(s["_loose"])}) if int(s.get("_loose", 0)) > 0 else I18n.t("[R] RELOAD")).substr(4)
+	HudKit.key(ci, rx, y + 49, "R")
+	HudKit.squeezed(ci, rx + 17, y + 49, rl, 8, x + w - 6 - rx - 17, HudKit.BAD if dry else HudKit.TXT, dry)
+
+
+## The second row of key hints, above the walking keys.
+static func d_move_keys(ci: CanvasItem) -> void:
+	HudKit.hints(ci, 10, CH - 25, I18n.t("SHIFT ROLL · G GRENADE · F MELEE · R RELOAD · Q GUN/MELEE"), 8, 412)
 
 
 # ── Checkpoint banner (render/checkpoint.js) ───────────────────────
 
-static func d_checkpoint_banner(g: Canvas2D, m: Dictionary) -> void:
+static func d_checkpoint_banner(ci: CanvasItem, m: Dictionary) -> void:
 	var cb: Variant = m.get("_checkpointBanner")
 	if not (cb is Dictionary):
 		return
@@ -467,76 +437,39 @@ static func d_checkpoint_banner(g: Canvas2D, m: Dictionary) -> void:
 	if age >= CHECKPOINT_DUR:
 		m["_checkpointBanner"] = null
 		return
-	var alpha := maxf(0.0, minf(1.0, minf(age / 150.0, (CHECKPOINT_DUR - age) / 500.0)))
-	var title := I18n.t("CHECKPOINT")
+	var a := clampf(minf(age / 150.0, (CHECKPOINT_DUR - age) / 500.0), 0.0, 1.0)
+	var title := " ".join(PackedStringArray(Array(I18n.t("CHECKPOINT").split(""))))
 	var sub := I18n.t(cb["act"]).to_upper() + ((" · " + I18n.t("retry {n}", {n = int(cb["retry"])})) if int(cb.get("retry", 0)) > 0 else "")
-	g.save()
-	g.global_alpha = alpha
-	_font(g, "10px monospace")
-	var w := maxf(200.0, g.measure_text(sub) + 36)
-	var x := (CW - w) / 2
-	var y := 64.0
-	_rect(g, Color(0, 0, 0, 0.72), x, y, w, 40)
-	g.stroke_style = Css.c("#ffcc44")
-	g.line_width = 1
-	g.stroke_rect(x + 0.5, y + 0.5, w - 1, 39)
-	_font(g, "bold 13px monospace")
-	_t(g, " ".join(PackedStringArray(Array(title.split("")))), CW / 2, y + 17, "#ffcc44", "center")
-	_font(g, "10px monospace")
-	_t(g, sub, CW / 2, y + 32, C.txt, "center")
-	g.restore()
+	var w := maxf(260.0, maxf(HudKit.width(sub, 11), HudKit.width(title, 14, true)) + 60)
+	var col := Color("#ffd466")
+	HudKit.plate(ci, Rect2((CW - w) / 2, 62, w, 46), Color(col, 0.8), a, col, Color(0.05, 0.045, 0.02, 0.94), 8)
+	HudKit.text(ci, CW / 2, 81, title, 14, Color(col, a), true, 0)
+	HudKit.text(ci, CW / 2, 98, sub, 11, Color(HudKit.TXT, a), false, 0)
 
 
 # ── Grade box (render/report.js) ───────────────────────────────────
 
-static func d_report_grade(g: Canvas2D, rep: Dictionary, cx: float, y: float, alpha: float = 1.0) -> void:
+static func d_report_grade(ci: CanvasItem, rep: Dictionary, cx: float, y: float, age: float = 1e6, alpha: float = 1.0) -> void:
 	var rows := SortieReport.report_rows(rep)
 	var half := ceili(rows.size() / 2.0)
-	var w := 500.0
-	var h := 18.0 + half * 13
+	var w := 540.0
+	var h := maxf(92.0, 16.0 + half * 15)
 	var x := cx - w / 2
-	g.save()
-	g.global_alpha = alpha
-	_rect(g, Color(6 / 255.0, 12 / 255.0, 6 / 255.0, 0.9), x, y, w, h)
-	g.stroke_style = C.uib
-	g.line_width = 1
-	g.stroke_rect(x + 0.5, y + 0.5, w - 1, h - 1)
-	var col: Variant = Report.GRADE_COL.get(rep["grade"], C.txt)
-	_font(g, "8px monospace")
-	_t(g, I18n.t("GRADE"), x + 36, y + 14, Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.6), "center")
-	_font(g, "bold 40px monospace")
-	_t(g, rep["grade"], x + 36, y + h / 2 + 22, col, "center")
-	g.stroke_style = C.uib
-	g.begin_path()
-	g.move_to(x + 72.5, y + 6)
-	g.line_to(x + 72.5, y + h - 6)
-	g.stroke()
+	HudKit.plate(ci, Rect2(x, y, w, h), HudKit.EDGE, alpha, Color.TRANSPARENT, Color(0.012, 0.02, 0.012, 0.9), 6)
+	var col := Color(str(Report.GRADE_COL.get(rep["grade"], "#b8ccaa")))
+	HudKit.text(ci, x + 50, y + 14, I18n.t("GRADE"), 8, Color(HudKit.DIM, alpha), true, 0)
+	HudKit.grade(ci, rep["grade"], Vector2(x + 50, y + h / 2 + 7), 42, col, age, alpha)
+	ci.draw_rect(Rect2(x + 98, y + 8, 1, h - 16), Color(HudKit.EDGE, alpha))
 	for i in rows.size():
-		var col_x := x + 84 + (0.0 if i < half else 210.0)
-		var ry := y + 16 + (i % half) * 13
-		_font(g, "9px monospace")
-		_t(g, str(rows[i][0]), col_x, ry, Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.7))
-		_font(g, "bold 10px monospace")
-		_t(g, str(rows[i][1]), col_x + 196, ry, C.txt, "right")
-	g.restore()
+		var col_x := x + 110 + (0.0 if i < half else 216.0)
+		var ry := y + 20 + (i % half) * 15
+		HudKit.text(ci, col_x, ry, str(rows[i][0]), 9, Color(HudKit.DIM, alpha))
+		HudKit.text(ci, col_x + 202, ry, str(rows[i][1]), 11, Color(HudKit.TXT, alpha), true, 1)
 
 
 # ── Pause panel (the mission branch of the frame loop) ─────────────
 
-static func d_pause(g: Canvas2D) -> void:
-	_rect(g, Color(0, 0, 0, 0.62), 0, 0, CW, CH)
-	_rect(g, Color(6 / 255.0, 14 / 255.0, 6 / 255.0, 0.95), CW / 2 - 190, CH / 2 - 80, 380, 190)
-	g.stroke_style = C.acc
-	g.line_width = 1
-	g.stroke_rect(CW / 2 - 189.5, CH / 2 - 79.5, 379, 189)
-	_font(g, "bold 28px monospace")
-	_t(g, I18n.t("⏸ SORTIE PAUSED"), CW / 2, CH / 2 - 38, C.acc, "center")
-	_font(g, "11px monospace")
-	_t(g, I18n.t("Esc — resume"), CW / 2, CH / 2 - 12, C.txt, "center")
-	_font(g, "10px monospace")
-	var dim := Color(184 / 255.0, 204 / 255.0, 170 / 255.0, 0.65)
-	var lines := ["A/D or ←/→ move · Space / mouse hold: fire", "hold fire while moving back = backpedal shooting",
+static func d_pause(ci: CanvasItem) -> void:
+	Hud.d_paused(ci, I18n.t("⏸ SORTIE PAUSED"), ["A/D or ←/→ move · Space / mouse hold: fire", "hold fire while moving back = backpedal shooting",
 		"W/S: move in depth · C: jump · E: stairs, ladders, doors", "stand by ★ containers to search them",
-		"Shift: dodge roll · G: grenade · F: melee", "R: reload · Q: swap gun / melee weapon"]
-	for i in lines.size():
-		_t(g, I18n.t(lines[i]), CW / 2, CH / 2 + 10 + i * 16, dim, "center")
+		"Shift: dodge roll · G: grenade · F: melee", "R: reload · Q: swap gun / melee weapon"], CH / 2 - 94, 188)

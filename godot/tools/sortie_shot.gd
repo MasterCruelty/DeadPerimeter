@@ -18,10 +18,12 @@ extends SceneTree
 ##   {"state": "won"}                           end the sortie
 ##   {"defendAgo": 46000}                       the hold started that long ago
 ##   {"kill": 1}                                every zombie down
+##   {"trade": 0}                               the trade dialog, offer n
+##   {"toast": "Nest burned"}                   an objective's toast
 ##   {"cond": "night"}                          the sortie's condition
 ##   {"side": "nest"}                           a side objective by the lead
 
-var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0", quality = "high"}
+var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0", quality = "high", touch = "0"}
 var _f := 0
 var _t0 := 0
 var _scr: Control
@@ -41,6 +43,8 @@ func _cls(n: String) -> GDScript:
 func _process(_d: float) -> bool:
 	_f += 1
 	if _f == 1:
+		if _o["touch"] != "0":   # the buttons of a touch screen, with a phone's --resolution
+			(load("res://ui/screen_fit.gd") as GDScript).set("fake_touch", true)
 		change_scene_to_file("res://scenes/main.tscn")
 	elif _f == 4:
 		(load("res://render/gfx.gd") as GDScript).call("choose", _o["quality"])
@@ -146,6 +150,11 @@ func _run_steps(m: Dictionary, gs: Dictionary, steps: Variant) -> void:
 				z["hp"] = 0.0
 				z["state"] = "dead"
 				z["deadAt"] = t - 1000
+		if st.has("trade"):
+			var offers: Array = (load("res://data/tables/expeditions.gd") as GDScript).get_script_constant_map()["TRADE_OFFERS"]
+			m["dialog"] = {type = "trade", offer = offers[int(st["trade"])]}
+		if st.has("toast"):
+			m["objToast"] = {title = "OBJECTIVE COMPLETE", text = st["toast"], ok = true, at = t - 400}
 		if st.has("press"):
 			m[st["press"]] = true
 		if st.has("state"):

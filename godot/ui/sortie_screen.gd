@@ -48,7 +48,6 @@ var _bar: HBoxContainer
 var _end: VBoxContainer
 var _ctx_back: Canvas2D
 var _ctx_front: Canvas2D
-var _ctx_hud: Canvas2D
 var _shake := Vector2.ZERO
 ## Fingers on the street: touch index -> the hold it drives.
 var _fingers: Dictionary = {}
@@ -167,13 +166,15 @@ func _ready() -> void:
 	_radio = _Radio.new()
 	_radio.screen = self
 	_add(_radio)
-	_hud = _layer("Hud")
+	_hud = _Hud.new()
+	_hud.name = "Hud"
+	(_hud as _Hud).screen = self
+	_add(_hud)
 	_log = _Log.new()
 	_log.screen = self
 	_add(_log)
 	_ctx_back = Canvas2D.new(_back.get_canvas_item())
 	_ctx_front = Canvas2D.new(_front.get_canvas_item())
-	_ctx_hud = Canvas2D.new(_hud.get_canvas_item())
 	_build_bar()
 	_end = VBoxContainer.new()
 	_end.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -212,7 +213,7 @@ func _add(c: Control) -> void:
 
 
 func _exit_tree() -> void:
-	for c: Canvas2D in [_ctx_back, _ctx_front, _ctx_hud]:
+	for c: Canvas2D in [_ctx_back, _ctx_front]:
 		if c != null:
 			c.free_items()
 	_ambience("none")
@@ -252,7 +253,7 @@ func _btn(id: String, text: String) -> Button:
 	var b := Button.new()
 	b.name = id
 	_set_btn_text(b, text)
-	Style.style_button(b, Color(26 / 255.0, 42 / 255.0, 18 / 255.0, 0.9), C.uib, C.txt, 10, false, 2, 1)
+	Style.style_button(b, Color("#182413"), Color("#3a5a2c"), HudKit.TXT, 10, true, 2, 1)
 	b.add_theme_constant_override("icon_max_width", 11)
 	b.focus_mode = FOCUS_NONE
 	b.custom_minimum_size = Vector2(21, 19)
@@ -291,6 +292,11 @@ func touch_buttons() -> Array:
 		out.append({id = k[0], text = k[1], side = k[3], press = _press_move.bind(k[2])})
 	out.append({id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), side = 1, on = paused, press = toggle_pause})
 	return out
+
+
+## Key hints are for those who have the keys: not beside touch buttons.
+func key_hints() -> bool:
+	return _bar_on
 
 
 func _press_move(k: String) -> void:
@@ -443,19 +449,7 @@ func _draw_layers() -> void:
 	Lighting.apply(_post.material as ShaderMaterial if _post.visible else null, MissionLights.mission_lights(m, now), now)
 	_adapt()
 	_radio.queue_redraw()
-	_ctx_hud.begin_frame()
-	MissionHud.draw(_ctx_hud, m, now)
-	MissionHud.d_moves_hud(_ctx_hud, m, now)
-	MissionHud.d_checkpoint_banner(_ctx_hud, m)
-	if Time.get_ticks_msec() < _warm_until and Prewarm.pending() > 0:
-		_ctx_hud.font = "bold 11px monospace"
-		_ctx_hud.fill_style = C.acc
-		_ctx_hud.text_align = "center"
-		_ctx_hud.fill_text(I18n.t("Deploying…"), World.CW / 2.0, World.CH / 2.0)
-		_ctx_hud.text_align = "left"
-	if paused and m["state"] == "active":
-		MissionHud.d_pause(_ctx_hud)
-	_ctx_hud.end_frame()
+	_hud.queue_redraw()
 	_log.visible = paused and m["state"] == "active"
 	if _log.visible:
 		_log.queue_redraw()
@@ -539,7 +533,7 @@ func _build_end() -> void:
 		var l := Label.new()
 		l.text = I18n.t("Nobody left standing on {act}.", {act = act}) if failed == "wiped" else I18n.t("The vial did not make it off {act}.", {act = act})
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_color_override("font_color", C.dng)
+		l.add_theme_color_override("font_color", HudKit.BAD)
 		l.add_theme_font_size_override("font_size", 11)
 		_end.add_child(l)
 		var row := HBoxContainer.new()
@@ -551,7 +545,7 @@ func _build_end() -> void:
 		var l2 := Label.new()
 		l2.text = I18n.t("Retries so far: {n}", {n = int(campaign.get("retries", 0))})
 		l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l2.add_theme_color_override("font_color", Color("#7a8a6a"))
+		l2.add_theme_color_override("font_color", HudKit.DIM)
 		l2.add_theme_font_size_override("font_size", 9)
 		_end.add_child(l2)
 		return
@@ -565,7 +559,7 @@ func _end_btn(id: String, text: String, bg: String, fg: Color, cb: Callable, par
 	var b := Button.new()
 	b.name = id
 	b.text = text
-	Style.btn(b, Color(bg), fg)
+	Style.style_button(b, Color(bg).lightened(0.06), fg, Color.WHITE, 14, true, 24, 8, 0.05)
 	b.focus_mode = FOCUS_NONE
 	b.pressed.connect(cb)
 	var holder: Control = parent
@@ -738,6 +732,27 @@ class _Radio:
 
 	func _draw() -> void:
 		Hud.d_radio_subtitle(self, screen.m, 122)
+
+
+class _Hud:
+	extends Control
+	var screen: SortieScreen
+
+	func _draw() -> void:
+		var m := screen.m
+		var now := screen.now_ms()
+		if screen.key_hints() and m["state"] == "active":
+			MissionHud.d_move_keys(self)
+		MissionHud.d_moves_hud(self, m, now)
+		MissionHud.draw(self, m, now, screen.key_hints())
+		MissionHud.d_checkpoint_banner(self, m)
+		if Time.get_ticks_msec() < screen._warm_until and Prewarm.pending() > 0:
+			var s := I18n.t("Deploying…")
+			var w := HudKit.width(s, 13, true) + 40
+			HudKit.plate(self, Rect2((World.CW - w) / 2.0, World.CH / 2.0 - 20, w, 30))
+			HudKit.text(self, World.CW / 2.0, World.CH / 2.0, s, 13, Color("#b4ec80"), true, 0)
+		if screen.paused and m["state"] == "active":
+			MissionHud.d_pause(self)
 
 
 class _Log:

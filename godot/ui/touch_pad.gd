@@ -149,8 +149,11 @@ func _draw() -> void:
 		var s: Dictionary = _specs[i]
 		var b := _boxes[i]
 		var on: bool = s.get("on", false) or held.has(s["id"])
-		draw_rect(b, Color(40 / 255.0, 90 / 255.0, 30 / 255.0, 0.95) if on else Color(26 / 255.0, 42 / 255.0, 18 / 255.0, 0.95))
-		draw_rect(b.grow(-1), C.acc if on else C.uib, false, 2.0)
+		var press := held.has(s["id"])
+		HudKit.plate(self, b, Color("#c8f4a0") if on else Color("#4c7038"), 1.0, Color.TRANSPARENT, Color("#3a721b") if press else Color("#2c5a1c") if on else Color("#142010"), 12, 2)
+		# A key's lower edge, gone while it is down.
+		if not press:
+			draw_rect(Rect2(b.position.x + 12, b.end.y - 5, b.size.x - 24, 2), Color(0, 0, 0, 0.35))
 		var text: String = s["text"]
 		var f := Style.bold()
 		var size := 34 if text.length() <= 3 else 22
@@ -159,14 +162,13 @@ func _draw() -> void:
 			size = maxi(11, floori(size * (b.size.x - 12) / w))
 		var two := s.has("sub") or s.has("bar")
 		var cy := b.get_center().y + size * 0.35 - (10.0 if two else 0.0)
-		RichLine.draw(self, f, Vector2(b.get_center().x, cy), text, size, Color.WHITE if on else s.get("col", C.txt), 0)
+		RichLine.draw(self, f, Vector2(b.get_center().x, cy), text, size, Color.WHITE if on else Style.ink(s.get("col", HudKit.TXT)), 0)
 		if s.has("sub"):
-			RichLine.draw(self, Style.regular(), Vector2(b.get_center().x, cy + 20), s["sub"], 16, Color(C.txt, 0.8), 0)
+			RichLine.draw(self, Style.regular(), Vector2(b.get_center().x, cy + 20), s["sub"], 16, HudKit.TXT, 0)
 		if s.has("bar"):
 			var v := clampf(float(s["bar"]), 0.0, 1.0)
 			var br := Rect2(b.position.x + 8, b.end.y - 12, b.size.x - 16, 5)
-			draw_rect(br, Color("#1a1a1a"))
-			draw_rect(Rect2(br.position, Vector2(br.size.x * v, br.size.y)), C.acc if v > 0.6 else C.wrn if v > 0.3 else C.dng)
+			HudKit.bar(self, br, v, HudKit.level_col(v))
 
 
 ## Test hooks (core/web_hooks.gd): "Pad_<id>" for every button.

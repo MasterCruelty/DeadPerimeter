@@ -6,7 +6,7 @@ extends SceneTree
 ##     --wave 7 --ms 30000 --seed 3 --out /tmp/siege.png [--zoom 1.5] [--cam 300] [--mod fog] [--pause 1] [--place barricade]
 ##     [--quality high|medium|low] [--fight 1] [--wall 0.4]   (a staged firefight: every gun firing, hits, blood, a blast)
 
-var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", fight = "0", clear = "0", wall = "1"}
+var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", touch = "0", fight = "0", clear = "0", wall = "1"}
 var _t0 := 0
 var _f := 0
 
@@ -26,6 +26,8 @@ func _cls(n: String) -> GDScript:
 func _process(_d: float) -> bool:
 	_f += 1
 	if _f == 1:
+		if _o["touch"] != "0":   # the buttons of a touch screen, with a phone's --resolution
+			(load("res://ui/screen_fit.gd") as GDScript).set("fake_touch", true)
 		change_scene_to_file("res://scenes/main.tscn")
 	elif _f == 4:
 		if ResourceLoader.exists("res://render/gfx.gd"):
