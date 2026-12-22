@@ -49,13 +49,13 @@ static func _interior(p: Scenery.Pen, b: Dictionary, plan: Dictionary) -> void:
 	var off := Vector2(int(b["seed"]) % 700, int(b["seed"]) % 300)
 	var fl: Variant = b["floor"]
 	var fy := float(fl["y"]) if fl != null else MGY - 80.0
-	p.surf(it["wall"][0], x0, cut, w, MGY - cut, dim(wall, 0.80), off)
+	p.surf(it["wall"][0], x0, cut, w, MGY - cut, dim(wall, 0.96), off)
 	# Upstairs.
 	p.surf(Scenery.PLASTER, x0, fy - 34, w, 30, dim(dado, 0.95), off)
 	p.rect(x0, fy - 35.4, w, 1.6, dim(dado, 1.5))
 	p.vgrad(x0, cut, w, 38, Color(0, 0, 0, 0.72), Color(0, 0, 0, 0))
 	# Downstairs, under the floor's shadow.
-	p.surf(it["wall"][0], x0, fy + 8, w, MGY - fy - 8, dim(wall, 0.72), off + Vector2(311, 90))
+	p.surf(it["wall"][0], x0, fy + 8, w, MGY - fy - 8, dim(wall, 0.92), off + Vector2(311, 90))
 	p.surf(Scenery.PLASTER, x0, MGY - 26, w, 26, dim(dado, 0.86), off)
 	p.rect(x0, MGY - 27.2, w, 1.4, dim(dado, 1.4))
 	p.rect(x0, MGY - 4, w, 4, dim(dado, 0.45))
@@ -80,8 +80,8 @@ static func _interior(p: Scenery.Pen, b: Dictionary, plan: Dictionary) -> void:
 	if fl != null:
 		furnish(p, r, it["upper"], float(fl["x"]) + 8, float(fl["x"]) + float(fl["w"]) - 8, fy - 2, 100.0, [])
 	# The room fades a little behind the actors.
-	p.vgrad(x0, fy + 8, w, MGY - fy - 8, Color(0.02, 0.02, 0.035, 0.30), Color(0.02, 0.02, 0.035, 0.18))
-	p.vgrad(x0, cut, w, fy - cut, Color(0.02, 0.02, 0.035, 0.22), Color(0.02, 0.02, 0.035, 0.14))
+	p.vgrad(x0, fy + 8, w, MGY - fy - 8, Color(0.02, 0.02, 0.035, 0.22), Color(0.02, 0.02, 0.035, 0.12))
+	p.vgrad(x0, cut, w, fy - cut, Color(0.02, 0.02, 0.035, 0.16), Color(0.02, 0.02, 0.035, 0.10))
 	if fl != null:
 		slab(p, float(fl["x"]), fy, float(fl["w"]), int(b["seed"]))
 	for d: Dictionary in b["doors"]:
@@ -486,7 +486,7 @@ static func _sign(p: Scenery.Pen, b: Dictionary, th: Dictionary, cx: float, y: f
 	if neon != "":
 		var nc := Color(neon)
 		p.glow(cx, y + h / 2, bw * 0.66, h * 1.7, Color(nc, 0.40))
-		p.text(cx, y + h * 0.5 + size * 0.36, s, size, dim(nc, 0.42))
+		p.text(cx, y + h * 0.5 + size * 0.36, s, size, dim(nc, 0.62))
 		# One letter in a while is out.
 		var x := cx - w / 2
 		var step := w / s.length()
@@ -578,7 +578,14 @@ static func entrance(p: Scenery.Pen, x: float, th: Dictionary, seed: int, lead: 
 	p.vgrad(fx + 1, fy + 1, ENTRY_W - 2, 7, _c(255, 210, 140, 0.75), _c(200, 140, 70, 0.75))
 	for k in 3:
 		p.rect(fx + 14 + k * 15, fy, 1.4, 9, INK)
-	if lead or r.randf() < 0.7:
+	if th["street"] == "yard":
+		# A steel lintel with worn hazard paint.
+		p.rect(fx - 13, fy - 24, ENTRY_W + 26, 17, INK)
+		p.surf(Scenery.STEEL, fx - 12, fy - 23, ENTRY_W + 24, 15, dim(aw, 1.1), Vector2(seed % 300, 0))
+		for i in 10:
+			p.poly(PackedVector2Array([Vector2(fx - 10 + i * 8.4, fy - 9), Vector2(fx - 5 + i * 8.4, fy - 22), Vector2(fx - 1 + i * 8.4, fy - 22), Vector2(fx - 6 + i * 8.4, fy - 9)]), _c(212, 164, 44, 0.8), false)
+		p.rect(fx - 12, fy - 23, ENTRY_W + 24, 1.0, Color(1, 1, 1, 0.3))
+	elif lead or r.randf() < 0.7:
 		# Awning, its cloth torn.
 		var n := 7
 		for i in n:

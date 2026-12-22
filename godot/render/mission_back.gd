@@ -3,8 +3,8 @@ class_name MissionBack
 ## parallax, then the street with everything that stands in it, baked in
 ## chunks of CHUNK world pixels (Scenery.bake). Places.plan_of says what
 ## is where; BuildingArt, GapArt, StreetArt and RoomArt paint it. Chunks
-## around the camera are painted ahead, one per frame, and dropped when
-## left behind.
+## around the camera are painted ahead, one per frame, and kept until the
+## party leaves the street (Scenery.memory says what that holds).
 ##
 ## Drawn live: flames and smoke, lamps that flicker, door lamps, dust in
 ## the light, the barricade gates, the goal beam, hazards and the lead's
@@ -90,6 +90,7 @@ static func _prefix(key: String) -> String:
 
 
 static var _shown: String = ""
+static var _worlds: Array[String] = []
 
 
 ## What a chunk shows that can change: which of its doors were opened.
@@ -102,7 +103,11 @@ static func _doors_state(m: Dictionary, c: int) -> String:
 
 
 static func chunk(m: Dictionary, pre: String, c: int) -> Texture2D:
-	return Scenery.bake("%s%d|%s" % [pre, c, _doors_state(m, c)], Rect2(c * CHUNK, 0, CHUNK, CH), _k(), func(p: Scenery.Pen) -> void: paint_world(p, m))
+	var id := "%s%d|" % [pre, c]
+	var key := id + _doors_state(m, c)
+	if not Scenery.has(key):
+		Scenery.release(id)   # the same stretch with a door still shut
+	return Scenery.bake(key, Rect2(c * CHUNK, 0, CHUNK, CH), _k(), func(p: Scenery.Pen) -> void: paint_world(p, m))
 
 
 ## The world layer under the actors. `key` names this world (a street
@@ -113,9 +118,12 @@ static func draw(g: Canvas2D, m: Dictionary, now: float, key: String) -> void:
 	var cam := float(m.get("cameraX", 0.0))
 	var pre := _prefix(key)
 	if pre != _shown:
-		# Another world: a room keeps its street, anything else goes.
-		if not pre.begins_with(_shown.get_slice("|", 0)) or _shown == "":
-			Scenery.release("sortie")
+		# A room keeps its street for the way back; anything else goes.
+		var street := _prefix(key.get_slice("|", 0))
+		for old: String in _worlds:
+			if old != street and old != pre:
+				Scenery.release(old)
+		_worlds = [street] if street == pre else [street, pre]
 		_shown = pre
 	if plan["kind"] != "room":
 		_distance(g, m, plan, pre, cam)
@@ -126,15 +134,10 @@ static func draw(g: Canvas2D, m: Dictionary, now: float, key: String) -> void:
 	for c in range(c0, c1 + 1):
 		_tex(g, chunk(m, pre, c), Rect2(c * CHUNK, 0, CHUNK, CH))
 	if Scenery.painted == before and Prewarm.pending() == 0:
-		for c: int in [c1 + 1, c0 - 1]:
+		for c: int in [c1 + 1, c0 - 1, c1 + 2]:
 			if c >= 0 and c <= last and not Scenery.has("%s%d|%s" % [pre, c, _doors_state(m, c)]):
 				chunk(m, pre, c)
 				break
-	elif Scenery.painted != before:
-		var keep := [pre + "sky", pre + "far", pre + "mid", pre + "gate"]
-		for c in range(c0 - 1, c1 + 2):
-			keep.append("%s%d|%s" % [pre, c, _doors_state(m, c)])
-		Scenery.release(pre, keep)
 	_live(g, m, plan, now, cam)
 	if m.get("room") == null:
 		for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
@@ -170,13 +173,12 @@ static func _at_depth(g: Canvas2D, x: float, d: float, fn: Callable, y_off: floa
 static func prewarm_jobs(m: Dictionary, key: String) -> Array[Callable]:
 	var out: Array[Callable] = []
 	var pre := _prefix(key)
-	_shown = pre
 	var plan := Places.plan_of(m)
 	if plan["kind"] != "room":
 		for id: String in ["sky", "far", "mid"]:
 			out.append(func() -> void: _distant(id, m, plan, pre))
 	var c0 := int(maxf(0.0, float(m.get("cameraX", 0.0))) / CHUNK)
-	for c in range(c0, mini(c0 + 3, int((float(m["W"]) - 1) / CHUNK)) + 1):
+	for c in range(c0, int((float(m["W"]) - 1) / CHUNK) + 1):
 		out.append(func() -> void: chunk(m, pre, c))
 	return out
 
@@ -536,7 +538,7 @@ static func _bc(k: float) -> Color:
 static func _beam_tex() -> Texture2D:
 	return Scenery.bake("flashlight", Rect2(0, -100, BEAM_L, 200), 0.75, func(p: Scenery.Pen) -> void:
 		# Two nested cones, each fading along its length and to its edges.
-		for c: Array in [[0.27, 0.30], [0.13, 0.42]]:
+		for c: Array in [[0.30, 0.42], [0.17, 0.34]]:
 			var n := 14
 			for i in n:
 				var a0 := float(c[0]) * (i / float(n) * 2.0 - 1.0)
@@ -546,8 +548,8 @@ static func _beam_tex() -> Texture2D:
 				for s in 6:
 					var t0 := s / 6.0
 					var t1 := (s + 1) / 6.0
-					var f0 := pow(1.0 - t0, 1.7) * float(c[1])
-					var f1 := pow(1.0 - t1, 1.7) * float(c[1])
+					var f0 := pow(1.0 - t0, 0.7) * float(c[1])
+					var f1 := pow(1.0 - t1, 0.7) * float(c[1])
 					var r0 := 6 + t0 * (BEAM_L - 8)
 					var r1 := 6 + t1 * (BEAM_L - 8)
 					p.shade(PackedVector2Array([Vector2(r0, sin(a0) * r0 * 1.06 + 3.0 * (a0 / float(c[0]))), Vector2(r1, sin(a0) * r1 * 1.06 + 3.0 * (a0 / float(c[0]))), Vector2(r1, sin(a1) * r1 * 1.06 + 3.0 * (a1 / float(c[0]))), Vector2(r0, sin(a1) * r0 * 1.06 + 3.0 * (a1 / float(c[0])))]),
@@ -567,7 +569,7 @@ static func flashlight(g: Canvas2D, m: Dictionary, _now: float) -> void:
 	g.scale(f, 1)
 	g.rotate(0.05)
 	g.global_composite_operation = "lighter"
-	g.draw_texture(_beam_tex(), Rect2(0, -100, BEAM_L, 200), Color(1, 1, 1, 0.62 if dark else 0.46))
+	g.draw_texture(_beam_tex(), Rect2(0, -100, BEAM_L, 200), Color(1, 1, 1, 0.95 if dark else 0.75))
 	g.global_composite_operation = "source-over"
 	g.restore()
 

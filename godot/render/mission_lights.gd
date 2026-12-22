@@ -71,7 +71,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 		var lead_in := CityMission.is_indoor_at(m, float(lead["x"]))
 		var y := MGY - 30 + Depth.dep(lead) + Depth.sy(lead) + Depth.jy(lead)
 		var f := Sortie.f(lead, "facing", 1.0)
-		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.34, 420.0, 1.05 if lead_in or m.get("cond") == "night" else 0.85, Vector3(1.0, 0.96, 0.85))
+		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.31, 560.0, 1.55 if lead_in or m.get("cond") == "night" else 1.3, Vector3(1.0, 0.96, 0.85))
 		push.call(float(lead["x"]), y, 70, 0.25, Vector3(1.0, 0.95, 0.85))
 	for h: Dictionary in m.get("humans", []):
 		if h["state"] != "dead" and now - Sortie.f(h, "lastShot", -1e9) < 75:
@@ -128,7 +128,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 	if m.get("cond") == "night" and not fully_indoor:
 		base.merge({ambient = 0.56, tint = tint * Vector3(0.82, 0.88, 1.05), bloom = 0.66, threshold = 0.58, scatter = 0.32, vignette = 0.48, grain = 0.035, sat = 1.0})
 	elif fully_indoor:
-		base.merge({ambient = 0.66, tint = Vector3(0.90, 0.90, 0.98), bloom = 0.6, threshold = 0.6, scatter = 0.30, vignette = 0.40, grain = 0.03, sat = 1.06})
+		base.merge({ambient = 0.66, tint = Vector3(0.90, 0.90, 0.98), bloom = 0.6, threshold = 0.6, scatter = 0.30, vignette = 0.40, grain = 0.03, sat = 1.16})
 	else:
-		base.merge({ambient = 0.68, tint = tint, bloom = 0.64, threshold = 0.6, scatter = 0.28, vignette = 0.36, grain = 0.03, sat = 1.06})
+		base.merge({ambient = 0.68, tint = tint, bloom = 0.64, threshold = 0.6, scatter = 0.28, vignette = 0.36, grain = 0.03, sat = 1.16})
 	return base
