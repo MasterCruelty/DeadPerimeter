@@ -68,7 +68,8 @@ func test_pages_reflow() -> void:
 				var who := ""
 				for n: Node in s.find_children("*", "Control", true, false):
 					var c := n as Control
-					if not c.is_visible_in_tree() or c is ScrollBar:
+					# The scene behind a title has a viewport of its own.
+					if not c.is_visible_in_tree() or c is ScrollBar or c.get_viewport() != s.get_viewport():
 						continue
 					var over := c.get_global_rect().end.x - w
 					worst = maxf(worst, over)
