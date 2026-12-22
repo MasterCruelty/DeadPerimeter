@@ -169,7 +169,9 @@ static func night_city(st: CineStage, key: String, base: float, haze: Color, lit
 
 
 ## The city on fire behind the shots of the fall: sky, far and near rows.
-static func burning_city(st: CineStage, key: String, base: float, scroll: float = 0.0) -> void:
+## fires: [[x, height, half width], ...] behind the near row, which they
+## outline.
+static func burning_city(st: CineStage, key: String, base: float, now: float, fires: Array, scroll: float = 0.0, smoke: float = 1.0) -> void:
 	st.plate(key + "|sky", Rect2(-40, -30, 980, base + 40), func(p: Scenery.Pen) -> void:
 		sky(p, Rect2(-40, -30, 980, base + 40), [c(13, 8, 12), c(38, 14, 16), c(92, 30, 20), c(190, 74, 30)])
 		for i in 7:
@@ -177,6 +179,8 @@ static func burning_city(st: CineStage, key: String, base: float, scroll: float 
 	st.plate(key + "|far", Rect2(-80, base - 230, 1300, 232), func(p: Scenery.Pen) -> void:
 		burning_row(p, 23, -90, 1220, base, c(70, 34, 30), 80, 210, 0.7)
 		p.vgrad(-80, base - 150, 1300, 152, c(190, 76, 34, 0), c(200, 82, 36, 0.62)), 0.18, 0.8, Vector2(-scroll * 0.18, 0))
+	smoke_sky(st, now, base, smoke)
+	roof_fires(st, now, base, fires, scroll)
 	st.plate(key + "|near", Rect2(-80, base - 250, 1500, 252), func(p: Scenery.Pen) -> void:
 		burning_row(p, 61, -90, 1420, base, c(36, 24, 26), 90, 220)
 		p.vgrad(-80, base - 100, 1500, 102, c(110, 40, 22, 0), c(120, 44, 24, 0.55)), 0.45, 0.9, Vector2(-scroll * 0.45, 0))
@@ -194,15 +198,20 @@ static func smoke_sky(st: CineStage, now: float, base: float, k: float = 1.0) ->
 			Scenery.smoke(ci, Vector2(x, base - 90), Vector2(x + 60, -60), 50, 190, 120, now, i * 1.3, Color(0.50, 0.20, 0.09, 0.8), Color(0.09, 0.06, 0.07, 0.85)), 0.12)
 
 
-## Flames and their glow on the roofs of burning_city's near row.
-static func roof_fires(st: CineStage, now: float, base: float, xs: Array, scroll: float = 0.0) -> void:
+## Fires in the streets behind the near row: tall, uneven, their feet
+## hidden by the houses in front.
+static func roof_fires(st: CineStage, now: float, base: float, fires: Array, scroll: float = 0.0) -> void:
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
-		for i in xs.size():
-			var q: Array = xs[i]
+		for i in fires.size():
+			var q: Array = fires[i]
 			var x: float = float(q[0]) - scroll * 0.45
-			if x < -120 or x > 1020:
+			if x < -160 or x > 1060:
 				continue
-			var y := base - float(q[1])
-			CineAir.fire_glow(ci, Vector2(x, y - 14), 110, 90, now + i * 400, 0.5)
-			CineAir.fire_row(ci, x - float(q[2]), x + float(q[2]), y + 6, 46 + 14 * (i % 2), now, i * 1.7, 4), 0.45)
+			var y := base - float(q[1]) + 52.0
+			var w: float = float(q[2]) * 1.5
+			CineAir.fire_glow(ci, Vector2(x, y - 30), 170, 130, now + i * 400, 0.62)
+			for j in 5:
+				var k := 1.0 - absf(j - 2.0) / 3.4
+				var hh := (70.0 + 62.0 * CineAir.rnd(i, j)) * k
+				Scenery.flames(ci, Vector2(x + (j - 2) * w * 0.42, y + 8.0 * CineAir.rnd(j, i)), w * (0.7 + 0.3 * k), hh, now, i * 1.7 + j * 0.61), 0.45)

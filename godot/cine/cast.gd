@@ -76,7 +76,11 @@ static func zombie(ci: CanvasItem, v: Transform2D, id: int, type: String, x: flo
 	var bulk := 1.7 if type == "brute" else 1.35 if type == "tank" else 1.0
 	ci.draw_set_transform_matrix(v)
 	Fx.contact_shadow(ci, x, y + 1.0, sc * bulk, 26.0 if dead else 15.0)
+	# The same dead in every run: not the day's pool of the siege.
+	var pool := Zombies.pool_offset
+	Zombies.pool_offset = 0
 	Zombies.draw_zombie_body(ci, z, now, at(v, x, y, sc * bulk, float(z["facing"]), float(z.get("rot", 0.0))), true)
+	Zombies.pool_offset = pool
 	ci.draw_set_transform_matrix(v)
 
 

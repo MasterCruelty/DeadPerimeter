@@ -351,13 +351,13 @@ static func street(st: CineStage, t: float, ms: float, now: float) -> void:
 			ci.draw_texture_rect(Scenery.soft(), Rect2(560 - r + sin(now / 800.0 + i) * 9 + 26 * s, 468 - r - s * 96, r * 2, r * 2), false, Color(0.9 * a, 0.78 * a, 0.66 * a, a)))
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.car(ci, v, 262, 416, 0.98, -1.0, Color("#38485e"))
-		CineVehicles.car(ci, v, 850, 416, 0.98, 1.0, Color("#6a2c26"))
+		CineVehicles.car(ci, v, 1000, 416, 0.98, 1.0, Color("#6a2c26"))
 		CineCast.soldier(ci, v, CineCast.who("late", {id = 31, civilian = true, unarmed = true, state = "walk", facing = -1.0}), 1010.0 - ms * 0.045, 398, 1.02, now)
 		_couple(ci, v, 318.0 + ms * 0.040, 404, now)
-		CineCast.soldier(ci, v, CineCast.who("night", {id = 12, civilian = true, unarmed = true, state = "walk", facing = 1.0}), 470.0 + ms * 0.050, 400, 1.02, now + 400)
+		CineCast.soldier(ci, v, CineCast.who("night", {id = 12, civilian = true, unarmed = true, state = "walk", facing = 1.0}), 420.0 + ms * 0.046, 400, 1.02, now + 400)
 		# Under the lamp that fails, somebody who is not waiting for a bus.
 		var turned := ms > 2650.0
-		CineCast.zombie(ci, v, 3, "walker", 688.0 - maxf(0.0, ms - 2700.0) * 0.022, 399, 1.02, now * (1.0 if turned else 0.35), {state = "walk" if turned else "idle", facing = -1.0 if turned else 1.0})
+		CineCast.zombie(ci, v, 3, "walker", 714.0 - maxf(0.0, ms - 2700.0) * 0.022, 399, 1.02, now * (1.0 if turned else 0.35), {state = "walk" if turned else "idle", facing = -1.0 if turned else 1.0})
 		_cat(ci, v, 900.0 - ms * 0.16, 452, now))
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
@@ -414,9 +414,7 @@ static func bite(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.camera(Vector2(456, lerpf(262, 236, punch)), 1.04 + 0.12 * punch + 0.04 * t)
 	st.handheld(now, 2.4 if age > 0.0 else 1.6)
 	st.jolt(age, 9.0)
-	CineSets.burning_city(st, "bite", 400, 120)
-	CineSets.smoke_sky(st, now, 400)
-	CineSets.roof_fires(st, now, 400, [[180, 120, 44], [470, 150, 40], [760, 104, 50], [980, 140, 40]], 120)
+	CineSets.burning_city(st, "bite", 400, now, [[180, 120, 44], [470, 150, 40], [760, 104, 50], [980, 140, 40]], 120, 1.0)
 	st.plate("bite|street", Rect2(-60, 380, 1040, 190), func(p: Scenery.Pen) -> void:
 		CineSets.road(p, -60, 980, 400, 570, [[150, Color(1.0, 0.45, 0.16), 90.0], [470, Color(1.0, 0.40, 0.14), 80.0], [760, Color(1.0, 0.45, 0.16), 100.0]], 1.0, 21, Color("#3a3032"))
 		StreetArt.litter(p, -40, 960, 420, 540, 90, 4)
@@ -445,10 +443,10 @@ static func bite(st: CineStage, t: float, ms: float, now: float) -> void:
 		ci.draw_set_transform_matrix(v)
 		Fx.contact_shadow(ci, 392, 508, 4.4, 17.0)
 		CineCast.puppet(ci, CineCast.at(v, 392, 508 - 23.6 * 4.6, 4.6), lk, o)
-		CineCast.zombie(ci, v, 5, "walker", zx, 512, 4.7, znow, {state = "attack", walkPhase = 0.0, facing = -1.0, rot = -0.10 * punch})
+		CineCast.zombie(ci, v, 7, "walker", zx, 486, 4.7, znow, {state = "attack", walkPhase = 0.0, facing = -1.0, rot = -0.10 * punch})
 		if age > 0.0:
 			for i in 7:
-				CineCast.spurt(ci, v, Vector2(434 + CineAir.rnd(i, 1) * 14, 262 + CineAir.rnd(i, 2) * 14), -2.2 + 1.9 * CineAir.rnd(i, 3), 1.7 + 1.2 * CineAir.rnd(i, 4), fposmod(age - i * 130.0, 1150.0) if age > i * 130.0 else -1.0, i), 1.0, 4.5)
+				CineCast.spurt(ci, v, Vector2(420 + CineAir.rnd(i, 1) * 14, 286 + CineAir.rnd(i, 2) * 14), -2.2 + 1.9 * CineAir.rnd(i, 3), 1.7 + 1.2 * CineAir.rnd(i, 4), fposmod(age - i * 130.0, 1150.0) if age > i * 130.0 else -1.0, i), 1.0, 4.5)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 7, -160, 1060, 470, 560, 90, 5200, Color(0.17, 0.09, 0.08, 0.55)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
@@ -469,9 +467,7 @@ static func family(st: CineStage, t: float, ms: float, now: float) -> void:
 	var scroll := -ms * 0.42 + 900.0
 	st.camera(Vector2(450, 262), 1.06 + 0.05 * t)
 	st.handheld(now, 2.0)
-	CineSets.burning_city(st, "fam", 396, scroll * 0.5 + 100)
-	CineSets.smoke_sky(st, now, 396, 0.85)
-	CineSets.roof_fires(st, now, 396, [[120, 150, 40], [420, 120, 46], [700, 170, 36], [1010, 130, 44], [1300, 150, 40]], scroll * 0.5 + 100)
+	CineSets.burning_city(st, "fam", 396, now, [[120, 150, 40], [420, 120, 46], [700, 170, 36], [1010, 130, 44], [1300, 150, 40]], scroll * 0.5 + 100, 0.85)
 	st.plate("fam|street", Rect2(-1000, 250, 2300, 320), func(p: Scenery.Pen) -> void:
 		var refl := []
 		for i in 10:
@@ -506,7 +502,7 @@ static func family(st: CineStage, t: float, ms: float, now: float) -> void:
 	var kid := CineCast.look("civilian", 61, "kid", {skin = Color("#c08a6a"), hair = Color("#2a1a12"), beard = null, stubble = false, soft = true, jaw = 0.8, nose = 0.55, bulk = -1.2, limbK = 0.86, headgear = Humanoid.hair_cut(Color("#2a1a12"), "short"), shirt = Color("#c99a34"), sleeve = Color("#c99a34"), sleeves = "long",
 		torsoDetail = Humanoid._civ_torso(Color("#c99a34"), 0), pants = Color("#3a4c6a"), boots = Color("#a03a30"), eyewear = null, pack = "assault", packCol = Color("#3c6a8a"), vest = null, nape = false, browShade = false, scarKind = 0, plaster = false, belt = null})
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		for q: Array in [[4, "runner", 840.0, 0.055, 2.2, 440.0], [9, "walker", 905.0, 0.030, 2.2, 432.0], [22, "runner", 1010.0, 0.075, 2.3, 446.0], [17, "walker", 985.0, 0.030, 2.1, 430.0]]:
+		for q: Array in [[4, "runner", 840.0, 0.055, 2.2, 440.0], [9, "walker", 905.0, 0.030, 2.2, 432.0], [23, "runner", 1010.0, 0.075, 2.3, 446.0], [17, "walker", 985.0, 0.030, 2.1, 430.0]]:
 			CineCast.zombie(ci, v, q[0], q[1], float(q[2]) - ms * float(q[3]), q[5], q[4], now, {facing = -1.0}), 1.0, 2.5)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineCast.runner(ci, v, kid, kx, 470.0, 1.95, -1.0, ph * 1.18 + 0.3, {head_k = 1.22, lean = 0.34 + 0.55 * fall, near = Vector2(12, -13), near_hand = "open", bend = -1.0, turn = -0.3 - 0.3 * fall})
@@ -514,10 +510,10 @@ static func family(st: CineStage, t: float, ms: float, now: float) -> void:
 	# Things of the street tear past the lens.
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
-		for i in 3:
-			var x := fposmod(i * 760.0 + 300.0 + ms * 1.05, 2280.0) - 500.0
-			ci.draw_rect(Rect2(x, -40, 26, 640), Color(0.02, 0.012, 0.012))
-			ci.draw_rect(Rect2(x - 40, 505, 120, 90), Color(0.02, 0.012, 0.012))
+		var x := ms * 2.6 - 2700.0
+		var soft := Fx.linear([[0.0, Color(0.02, 0.01, 0.01, 0.0)], [0.4, Color(0.02, 0.01, 0.01, 0.94)], [0.6, Color(0.02, 0.01, 0.01, 0.94)], [1.0, Color(0.02, 0.01, 0.01, 0.0)]])
+		ci.draw_texture_rect(soft, Rect2(x, -40, 90, 640), false)
+		ci.draw_texture_rect(soft, Rect2(x + 1500, 420, 420, 180), false)
 		CineAir.puffs(ci, v, now, 6, 1080, -180, 500, 570, 84, 1900, Color(0.20, 0.10, 0.08, 0.5)), 1.35)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -537,9 +533,7 @@ static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.handheld(now, 1.6)
 	var boom := ms - 1250.0
 	st.jolt(boom, 13.0, 700.0)
-	CineSets.burning_city(st, "chaos", 372, 260)
-	CineSets.smoke_sky(st, now, 372)
-	CineSets.roof_fires(st, now, 372, [[190, 130, 40], [420, 160, 46], [640, 120, 40], [900, 150, 50], [1130, 120, 40]], 260)
+	CineSets.burning_city(st, "chaos", 372, now, [[190, 130, 40], [420, 160, 46], [640, 120, 40], [900, 150, 50], [1130, 120, 40]], 260, 1.0)
 	st.plate("chaos|street", Rect2(-60, 220, 1040, 350), func(p: Scenery.Pen) -> void:
 		CineSets.road(p, -60, 980, 374, 570, [[90, Color(1.0, 0.45, 0.16), 90.0], [300, Color(1.0, 0.42, 0.14), 70.0], [610, Color(1.0, 0.42, 0.14), 120.0], [900, Color(1.0, 0.45, 0.16), 90.0]], 1.0, 45, Color("#383034"))
 		StreetArt.litter(p, -40, 960, 392, 540, 170, 24)
@@ -585,7 +579,7 @@ static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 			var sc := lerpf(0.86, 1.42, (y - 400.0) / 104.0)
 			if q[1] == 0:
 				var x := 40.0 + CineAir.rnd(i, 1) * 900.0 - ms * (0.125 + 0.05 * CineAir.rnd(i, 2))
-				var lk := People.look_of("civilian", 70 + i % 6)
+				var lk := People.look_of("civilian", [3, 5, 13, 18, 24, 31, 33, 36, 45][i % 9])
 				if i == 7 and ms > 1500.0:
 					CineCast.soldier(ci, v, CineCast.who("fallen", {id = 3, civilian = true, unarmed = true, state = "dead", deadAt = now - (ms - 1500.0), facing = -1.0}), x + (ms - 1500.0) * 0.14, y, sc, now)
 					continue
