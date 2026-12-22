@@ -271,6 +271,7 @@ static func _ground(p: Scenery.Pen) -> void:
 			StreetArt.crater(p, dx, ly + 24, 27, int(dx))
 		elif d["type"] == "blood":
 			StreetArt.blood(p, dx, ly + 6, 26, int(dx))
+	Base.apron(p)
 	StreetArt.blood(p, 700, 372, 30, 3)
 	StreetArt.blood(p, 1010, 350, 22, 4)
 	# The names of the lanes, stencilled on the road.
@@ -564,7 +565,7 @@ static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mo
 	d_lamps(ci, now, cam_x)
 	if Gfx.level == Gfx.HIGH or mod == "fog":
 		d_mist(ci, now * 1.3 + 9e4, cam_x, HORIZON - 4.0, 34.0, Color(0.50, 0.54, 0.62, 0.20 if mod != "fog" else 0.42))
-	if Gfx.level > Gfx.LOW:
+	if Gfx.level == Gfx.HIGH:
 		d_embers(ci, view, now, cam_x)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -580,7 +581,8 @@ static func d_plumes(ci: CanvasItem, now: float, off: float) -> void:
 		if x - off < -190 or x - off > World.CW + 120:
 			continue
 		var fl := 0.82 + 0.18 * sin(now / 90 + k * 2) * sin(now / 53 + k)
-		Scenery.smoke(ci, Vector2(x, y + 2), Vector2(x + 10, y - 250 * s), 46 * s, 150 * s, 90, now, k * 1.7 + 0.4, Color(0.44, 0.20, 0.10, 0.85), Color(0.10, 0.11, 0.15, 0.80))
+		var climb := 250.0 * s if Gfx.level == Gfx.HIGH else 170.0 * s
+		Scenery.smoke(ci, Vector2(x, y + 2), Vector2(x + 10, y - climb), 46 * s, 0.6 * climb, 0.36 * climb, now, k * 1.7 + 0.4, Color(0.44, 0.20, 0.10, 0.85), Color(0.10, 0.11, 0.15, 0.80))
 		Scenery.light(ci, Vector2(x, y - 10 * s), 110 * s, 84 * s, Color(1.0, 0.38, 0.10, 0.42 * fl))
 		for j in 5:
 			var hh := (25.0 + 11.0 * sin(j * 2.4 + k)) * s
