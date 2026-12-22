@@ -22,8 +22,8 @@ static func stage_of(pct: float) -> int:
 
 
 static func texture(stage: int) -> Texture2D:
-	var k := minf(SpriteCache.screen_scale(), Scenery.max_k())
-	return Scenery.bake("fort|%.2f|%d" % [k, stage], BOX, k, func(p: Scenery.Pen) -> void: paint(p, stage))
+	var sc := SpriteCache.screen_scale()
+	return Scenery.bake("fort|%.2f|%d" % [sc, stage], BOX, minf(sc, Scenery.max_k()), func(p: Scenery.Pen) -> void: paint(p, stage))
 
 
 static func _c(r: float, g: float, b: float, a: float = 1.0) -> Color:
@@ -407,7 +407,7 @@ static func _beam(ci: CanvasItem, o: Vector2, a: float, reach: float, k: float) 
 	var n := Vector2(-u.y, u.x)
 	var z := Color(0, 0, 0, 0)
 	o += u * 5.0
-	for layer: Array in [[0.23, 0.15], [0.10, 0.16]]:
+	for layer: Array in ([[0.23, 0.15], [0.10, 0.16]] if Gfx.level == Gfx.HIGH else [[0.18, 0.24]]):
 		var spread: float = layer[0]
 		var c := Color(1.0, 0.93, 0.76, 0.0) * (float(layer[1]) * k)
 		c.a = 0.0

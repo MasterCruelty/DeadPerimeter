@@ -84,13 +84,22 @@ static func _flame(g: Canvas2D, x: float, y: float, w: float, h: float, now: flo
 	g.global_composite_operation = "source-over"
 
 
-## The bakes of the world `key` at this scale and level.
+## The bakes of the world `key` at this scale. Not by graphics level: a
+## step down must not stall on repainting the street.
 static func _prefix(key: String) -> String:
-	return "%s|%.2f|%d|%s|" % [key, SpriteCache.screen_scale(), Gfx.level, Settings.lang]
+	return "%s|%.2f|%s|" % [key, SpriteCache.screen_scale(), Settings.lang]
 
 
 static var _shown: String = ""
 static var _worlds: Array[String] = []
+
+
+## Frees the last sortie's textures (the siege is on screen again).
+static func forget() -> void:
+	for old: String in _worlds:
+		Scenery.release(old)
+	_worlds.clear()
+	_shown = ""
 
 
 ## What a chunk shows that can change: which of its doors were opened.
@@ -123,6 +132,8 @@ static func draw(g: Canvas2D, m: Dictionary, now: float, key: String) -> void:
 		for old: String in _worlds:
 			if old != street and old != pre:
 				Scenery.release(old)
+		Scenery.release("siege|")
+		Scenery.release("fort|")
 		_worlds.clear()
 		_worlds.append(street)
 		if street != pre:

@@ -381,9 +381,11 @@ static func _variant(mod: Variant) -> String:
 ## A layer's texture, painted on first use.
 static func layer(id: String, mod: Variant = null) -> Texture2D:
 	var sc := SpriteCache.screen_scale()
-	var key := "siege|%.2f|%d|" % [sc, Gfx.level]
+	# Not the graphics level: a step down must not stall on repainting.
+	var key := "siege|%.2f|" % sc
 	if key != _key:
 		Scenery.release("siege|")
+		Scenery.release("fort|")
 		_key = key
 	var q := minf(sc, Scenery.max_k())
 	match id:
@@ -440,6 +442,8 @@ const SKY_PAD := 8.0
 static var _sky_vp: SubViewport
 static var _sky_item: Node2D
 static var _sky_key: String = ""
+static var _sky_tick: int = 0
+static var _sky_drawn: int = 0
 static var _sky_draw: Callable
 
 
@@ -495,7 +499,7 @@ static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: flo
 	var still := Transform2D(Vector2(z, 0), Vector2(0, z), Vector2(-cam_x * z, World.ZOOM_FY * (1.0 - z)))
 	var shake := view.origin - still.origin
 	var size := Vector2(World.CW + SKY_PAD * 2.0, HORIZON + 2 + SKY_PAD)
-	var k := minf(SpriteCache.screen_scale(), Scenery.max_k())
+	var k := minf(SpriteCache.screen_scale(), minf(Scenery.max_k(), 1.5))
 	if _sky_vp == null or not is_instance_valid(_sky_vp):
 		_sky_vp = SubViewport.new()
 		_sky_vp.name = "Skyline"
@@ -510,9 +514,14 @@ static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: flo
 		_sky_vp.add_child(_sky_item)
 		(Engine.get_main_loop() as SceneTree).root.add_child(_sky_vp)
 		_sky_key = ""
-	var key := "%.2f|%.3f|%.2f|%d|%s|%d" % [cam_x, z, k, int(now / _cloud_step()), _variant(mod), Gfx.level]
-	if key != _sky_key:
+	var key := "%.2f|%.3f|%.2f|%s|%d" % [cam_x, z, k, _variant(mod), Gfx.level]
+	var tick := int(now / _cloud_step())
+	var drawn := Engine.get_frames_drawn()
+	# For the clouds alone it waits a few frames, however slow they are.
+	if key != _sky_key or (tick != _sky_tick and drawn - _sky_drawn >= 8):
 		_sky_key = key
+		_sky_tick = tick
+		_sky_drawn = drawn
 		_sky_vp.size = Vector2i((size * k).ceil())
 		_sky_item.scale = Vector2(k, k)
 		var pad := Transform2D(0.0, Vector2(SKY_PAD, SKY_PAD)) * still
@@ -533,15 +542,18 @@ static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mo
 	if ci.material == null:
 		ci.material = Scenery.premult()
 		ci.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	MissionBack.forget()
 	_d_skyline(ci, view, cam_x, now, mod)
 	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(cam_x * (1 - CITY_FIRE_PARALLAX), 0)))
 	d_plumes(ci, now, cam_x * CITY_FIRE_PARALLAX)
 	ci.draw_set_transform_matrix(view)
-	d_mist(ci, now, cam_x, HORIZON - 34.0, 46.0, Color(0.42, 0.40, 0.46, 0.42))
+	if Gfx.level == Gfx.HIGH:
+		d_mist(ci, now, cam_x, HORIZON - 34.0, 46.0, Color(0.42, 0.40, 0.46, 0.42))
 	_blit(ci, "ground", 0)
 	d_street_fires(ci, now, cam_x)
 	d_lamps(ci, now, cam_x)
-	d_mist(ci, now * 1.3 + 9e4, cam_x, HORIZON - 4.0, 34.0, Color(0.50, 0.54, 0.62, 0.20 if mod != "fog" else 0.42))
+	if Gfx.level > Gfx.LOW:
+		d_mist(ci, now * 1.3 + 9e4, cam_x, HORIZON - 4.0, 34.0, Color(0.50, 0.54, 0.62, 0.20 if mod != "fog" else 0.42))
 	if Gfx.level > Gfx.LOW:
 		d_embers(ci, view, now, cam_x)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
