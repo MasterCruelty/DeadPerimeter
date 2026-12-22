@@ -8,7 +8,8 @@ extends RefCounted
 ## deep (how far down the street, 0..1), bail (goes home below this lead
 ## HP share), rooms (enters doors), trade (buys from the Compact),
 ## assault (attacks the compound from this wave), jobs, keep_civs
-## (moves civilians into the reserve for the evac), lanes (answers
+## (moves civilians into the reserve for the evac), wait (does not leave
+## the rescued behind; the React twin has no such style), lanes (answers
 ## threats lane by lane in the siege), repair (wall share to repair to).
 
 const STYLES := {
@@ -16,6 +17,7 @@ const STYLES := {
 	reckless = {party = 3, sorties = 9, deep = 1.0, bail = 0.0, rooms = true, trade = false, assault = 8, jobs = true, keep_civs = false, lanes = true, repair = 0.6},
 	homebody = {party = 0, sorties = 0, deep = 0.0, bail = 1.0, rooms = false, trade = true, assault = 0, jobs = true, keep_civs = false, lanes = true, repair = 1.0},
 	shepherd = {party = 5, sorties = 9, deep = 0.9, bail = 0.5, rooms = false, trade = false, assault = 20, jobs = true, keep_civs = true, lanes = true, repair = 1.0},
+	escort = {party = 5, sorties = 9, deep = 0.9, bail = 0.3, rooms = false, trade = false, assault = 26, jobs = true, keep_civs = true, lanes = true, repair = 1.0, wait = true},
 	idle = {party = 0, sorties = 0, deep = 0.0, bail = 1.0, rooms = false, trade = false, assault = 0, jobs = false, keep_civs = false, lanes = false, repair = 0.0},
 }
 
@@ -194,6 +196,10 @@ func drive(m: Dictionary, now: float) -> void:
 			m["inputGrenade"] = true
 		if fd < 160 or gun:
 			return
+	if style.get("wait", false) and _home and foe.is_empty():
+		for r: Dictionary in m.get("rescuables", []):
+			if r["state"] == "following" and float(r["hp"]) > 0 and float(r["x"]) - x > 120:
+				return
 	_walk(m, s, _goal(m, s, now), now)
 
 

@@ -11,6 +11,8 @@ extends SceneTree
 ## and prints the same line per day: the two runs should not differ.
 ## --sorties N plays one city sortie per seed instead and prints what it
 ## brings home (campaign-ref.mjs --sorties N: the same on React).
+## --save file goes on from a save (a React one too), --ending bronze |
+## silver | failure steers the finale there.
 ## --draw 0 skips the drawn frames; --verbose 1 prints every step.
 
 
@@ -72,8 +74,15 @@ func _run() -> void:
 			else:
 				Rng.seed(int(sd), true)
 			var t0 := Time.get_ticks_msec()
+			c.ending = opt.get("ending", "")
+			if opt.has("save"):
+				DirAccess.copy_absolute(opt["save"], game.get("save_path"))
 			await c.begin(self, style)
-			var res: String = await c.run(int(opt["until"]))
+			var res: String
+			if opt.has("save"):
+				res = await c.resume(int(opt["until"]))
+			else:
+				res = await c.run(int(opt["until"]))
 			var gs: Dictionary = game.get("state")
 			var line := {style = style, seed = int(sd), end = res, wave = gs["wave"], kills = gs["kills"], score = gs["score"], lost = int(gs["soldiersLost"]) + int(gs["civiliansLost"]),
 				story = (gs["quests"]["done"] as Array).size() if gs.get("quests") is Dictionary else 0,

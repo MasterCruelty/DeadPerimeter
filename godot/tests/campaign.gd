@@ -24,6 +24,10 @@ var step_ms_max: float = 0.0
 var max_minutes: float = 6.0
 ## What to do with a failed finale act: retry up to this many times.
 var retries: int = 2
+## Steers the finale: "failure" (wiped on the first act), "silver" (two
+## men left for the last act), "bronze" (the carrier falls on the last
+## act out of reach: the vial stays behind).
+var ending: String = ""
 var reload_every: int = 2
 var assist: float = 1.0
 var log_lines: bool = false
@@ -322,6 +326,8 @@ func play(m: Dictionary, gs: Dictionary, player: RefCounted, steps: int = 100000
 				Mission.resolve_trade(m, gs, "refuse")
 				note("trade refused")
 		(player as Bot).drive(m, float(m["simNow"]))
+		if ending != "" and m.has("_vaccineIndex"):
+			_steer(m)
 		if m.get("inputInteract", false) and m.get("room") == null and Rooms.door_at(m) != null:
 			note("room")
 		var sdt := Moves.juice_step(m, SortieScreen.STEP)
@@ -341,6 +347,31 @@ func play(m: Dictionary, gs: Dictionary, player: RefCounted, steps: int = 100000
 			bad("sortie to %s does not end: %s x=%d d=%d sy=%d %s room=%s W=%d goal=%s" % [m["dest"].get("name", "?"), m["objective"], int(s["x"]), int(Depth.dep(s)), int(Depth.sy(s)), s["state"], m.get("room") != null, int(m["W"]), player.get("_goal_key")])
 			m["state"] = "lost"
 			m["endedAt"] = m["simNow"]
+
+
+func _steer(m: Dictionary) -> void:
+	var act := int(m["_vaccineIndex"])
+	var party := Mission.alive_party(m)
+	var fall := func(p: Dictionary) -> void:
+		p["hp"] = 0.0
+		p["state"] = "dead"
+	if ending == "failure" and act == 0 and int(m.get("_steps", 0)) == 600:
+		party.map(fall)
+	elif act < 2 or party.size() < 2:
+		return
+	elif ending == "silver" and int(m.get("_steps", 0)) == 60:
+		var keep := 2
+		for p: Dictionary in party:
+			if p["id"] != m.get("_vaccineCarrierId") and p["id"] != m["soldier"]["id"]:
+				keep -= 1
+				if keep < 1:
+					fall.call(p)
+	elif ending == "bronze" and m.get("extraction") != null and not m.has("_felled"):
+		m["_felled"] = true
+		for p: Dictionary in party:
+			if p["id"] == m.get("_vaccineCarrierId"):
+				p["x"] = 60.0   # out of everybody's reach
+				fall.call(p)
 
 
 func finale() -> void:
