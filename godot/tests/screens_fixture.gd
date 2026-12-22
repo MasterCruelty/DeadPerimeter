@@ -4,7 +4,8 @@ class_name ScreensFixture
 
 
 ## "new": a fresh run as BEGIN leaves it. "rich": wave 7 (a sortie day)
-## with most panels showing.
+## with most panels showing. "late": wave 25, a boss under fog, ten in the
+## squad, the Compact at war with the fort and its raid due, long lists.
 static func state(kind: String) -> Dictionary:
 	var gs := Ent.mk_gs()
 	gs["phase"] = "management"
@@ -17,6 +18,8 @@ static func state(kind: String) -> Dictionary:
 		# A React save object (tools: the same state on both builds).
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(kind.substr(5)))
 		return Game.restore(data)
+	if kind == "late":
+		return _late(state("rich"))
 	gs["wave"] = 7
 	gs["day"] = 7
 	gs["kills"] = 312
@@ -68,6 +71,28 @@ static func state(kind: String) -> Dictionary:
 	return gs
 
 
+static func _late(gs: Dictionary) -> Dictionary:
+	gs["wave"] = 25
+	gs["day"] = 25
+	gs["nextWaveMod"] = "fog"
+	gs["kills"] = 14312
+	gs["score"] = 248150
+	gs["resources"] = {food = 1420, ammo = 2410, medicine = 231, materials = 884, sniperAmmo = 311, turretAmmo = 1264}
+	gs["soldiers"][2]["state"] = "idle"
+	gs["soldiers"][2]["hp"] = 31.0
+	var guns: Array = DWeapons.WPN.keys()
+	while (gs["soldiers"] as Array).size() < 10:
+		var n: int = (gs["soldiers"] as Array).size()
+		var s := Ent.mk_soldier("Bartholomew %d" % n, guns[n % guns.size()], 200.0 + n * 9, 55, n % 3, false)
+		s["level"] = 5
+		s["hp"] = 100.0 - n * 7
+		gs["soldiers"].append(s)
+	gs["compact"]["status"] = "hostile"
+	gs["compact"]["standing"] = -60
+	gs["compact"]["nextRaidDay"] = 25
+	return gs
+
+
 ## A sortie result as the expedition result panel reads it: a real
 ## sortie, half its loot picked up, the squad back at the van.
 static func result(gs: Dictionary) -> Dictionary:
@@ -104,7 +129,7 @@ static func screen(kind: String, gs: Dictionary, open: String = "") -> Control:
 		"briefing":
 			return EndScreen.new(gs, "briefing")
 		"victory":
-			return EndScreen.new(gs, "victory", {tier = "silver", scenariosCleared = 3, vaccineDelivered = true})
+			return EndScreen.new(gs, "victory", {tier = open if EndScreen.TIERS.has(open) else "silver", scenariosCleared = 3, vaccineDelivered = open not in ["bronze", "failure"]})
 		"gameover":
 			return EndScreen.new(gs, "gameover")
 	var c := CommandScreen.new(gs)

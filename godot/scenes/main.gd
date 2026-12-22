@@ -114,7 +114,10 @@ func _prepare_cine() -> void:
 	if Cine.is_playing():
 		return
 	if screen is TitleScreen or (screen is EndScreen and (screen as EndScreen).kind != "briefing"):
-		Cine.prepare("intro")
+		if screen.call("settled"):
+			Cine.prepare("intro")
+		else:
+			Cine.forget_prepared()
 	elif screen is CommandScreen and Command.can_evac(Game.state):
 		Cine.prepare("evac", Command.evac_plan(Game.state))
 	elif screen is SiegeScreen and Game.state.get("phase") == "siege":
@@ -140,6 +143,7 @@ func _swap(next: Control) -> void:
 	_update_scale()
 	add_child(next)
 	_place_screen()
+	Motion.page(self)
 
 
 func show_title() -> void:

@@ -2,7 +2,7 @@ extends TestCase
 ## Settings persistence (core/settings.gd).
 
 const SettingsScript := preload("res://core/settings.gd")
-const PATH := "user://tests/settings_case.cfg"
+static var PATH: String = DIR + "settings_case.cfg"
 
 
 func before_each() -> void:

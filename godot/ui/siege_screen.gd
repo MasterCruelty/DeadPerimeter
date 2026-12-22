@@ -143,6 +143,14 @@ func show_bar(on: bool) -> void:
 		_bar.visible = on
 
 
+## PhoneHud has the band of the view (a phone held upright).
+var hud_out: bool = false
+
+
+func hud_outside(on: bool) -> void:
+	hud_out = on
+
+
 ## The same controls for a touch screen (TouchPad), panning included.
 func touch_buttons() -> Array:
 	if mode == "placement":
@@ -161,6 +169,9 @@ func touch_buttons() -> Array:
 		{id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), on = paused, press = toggle_pause},
 		{id = "Speed", text = "▶▶ 2×" if fast else "▶ 1×", on = fast, press = Siege.toggle_speed.bind(gs)},
 	]
+	if hud_out:
+		# The band's own button went with it.
+		out.append({id = "Mute", text = "🔊" if Settings.sound else "🔇", on = not Settings.sound, press = func() -> void: Settings.set_sound(not Settings.sound)})
 	for s: Dictionary in gs["soldiers"]:
 		if s["state"] == "dead" or s.get("onExpedition", false):
 			continue
@@ -335,10 +346,10 @@ func _gui_input(event: InputEvent) -> void:
 
 ## A click on the view in canvas coordinates (onClick).
 func click(p: Vector2) -> void:
-	if Hud.HUD_MUTE.has_point(p):
+	if not hud_out and Hud.HUD_MUTE.has_point(p):
 		Settings.set_sound(not Settings.sound)
 		return
-	if Hud.HUD_SPEED.has_point(p):
+	if not hud_out and Hud.HUD_SPEED.has_point(p):
 		Siege.toggle_speed(gs)
 		return
 	if Hud.HUD_RADAR.has_point(p):
@@ -502,14 +513,14 @@ class HudLayer:
 	func _draw() -> void:
 		var gs := screen.gs
 		if screen.mode == "placement":
-			SiegeView.draw_placement_hud(self, screen.placement())
+			Hud.d_placement(self, screen.placement())
 			return
-		Hud.d_hud(self, gs, screen.view_now(), not Settings.sound)
+		Hud.d_hud(self, gs, screen.view_now(), not Settings.sound, not screen.hud_out)
 		if screen._bar.visible:
-			draw_rect(Rect2(0, World.CH - SiegeScreen.BAR_H, World.CW, SiegeScreen.BAR_H), Color(4 / 255.0, 8 / 255.0, 4 / 255.0, 0.82))
-			draw_line(Vector2(0, World.CH - SiegeScreen.BAR_H - 0.5), Vector2(World.CW, World.CH - SiegeScreen.BAR_H - 0.5), C.uib, 1.0)
+			draw_rect(Rect2(0, World.CH - SiegeScreen.BAR_H, World.CW, SiegeScreen.BAR_H), Color(0.02, 0.033, 0.018, 0.93))
+			draw_rect(Rect2(0, World.CH - SiegeScreen.BAR_H - 1, World.CW, 1), Color(0.45, 0.74, 0.25, 0.5))
 		if screen.paused:
-			SiegeView.draw_pause(self)
+			Hud.d_pause(self)
 
 
 ## A squad member's chip in the control bar (select / state / ammo / HP).
@@ -545,34 +556,28 @@ class SquadChip:
 		var gs := screen.gs
 		var sel: bool = gs.get("selectedSoldierId") == sid
 		var dry := int(s["ammo"]) == 0
-		draw_rect(Rect2(Vector2.ZERO, size), Color(40 / 255.0, 90 / 255.0, 30 / 255.0, 0.95) if sel else Color(18 / 255.0, 30 / 255.0, 12 / 255.0, 0.92))
-		draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), C.acc if sel else C.dng if dry else C.uib, false, 1.0)
+		var hp := maxf(0.0, float(s["hp"]) / float(s.get("maxHp", 100)))
+		var hc := HudKit.level_col(hp)
+		HudKit.plate(self, Rect2(Vector2.ZERO, size), Color("#c8f4a0") if sel else HudKit.BAD if dry else HudKit.EDGE, 1.0, Color.TRANSPARENT, Color("#2c5a1c") if sel else Color("#101a0c"), 3)
 		var hk := Siege.ground_soldiers(gs).map(func(x: Dictionary) -> int: return x["id"]).find(sid) + 1
-		var f := Style.bold()
-		var r := Style.regular()
-		var x := 3.0
-		if hk > 0 and hk < 10:
-			draw_string(r, Vector2(x, 10), str(hk), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#7a8a6a"))
-			x += 6
 		var wide := size.x >= 80
+		var x := 4.0
+		if hk > 0 and hk < 10:
+			HudKit.text(self, x, 10.5, str(hk), 7, HudKit.WARN, true)
+			x += 6
 		var ammo_s := "%d/%d" % [int(s["ammo"]), int(s["maxAmmo"])]
-		var ammo_w := r.get_string_size(ammo_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		var ammo_w := HudKit.width(ammo_s, 7, true)
 		var lane_s := "▲" if s.get("onRoof", false) else I18n.t("FMB").substr(int(s["lane"]), 1)
 		var name_w: float = size.x - x - 3 - (ammo_w + 10 if wide else 0)
 		# A full squad leaves 40-odd pixels a chip: the name shrinks to fit
 		# and the rounds go next to the health bar.
-		var name_px := 8
-		while name_px > 5 and f.get_string_size(str(s["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, name_px).x > name_w:
-			name_px -= 1
-		draw_string(f, Vector2(x, 10), str(s["name"]), HORIZONTAL_ALIGNMENT_LEFT, name_w, name_px, C.dng if dry else Color.WHITE if sel else C.acc)
+		var nm := str(s["name"])
+		HudKit.text(self, x, 10.5, HudKit.cut(nm, HudKit.fit(nm, 9, name_w, true, 5), name_w, true), HudKit.fit(nm, 9, name_w, true, 5), HudKit.BAD if dry else Color.WHITE if sel else Color("#b4ec80"), true)
 		if wide:
-			draw_string(r, Vector2(size.x - 3 - ammo_w - 9, 10), lane_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#7a7a6a"))
-			draw_string(r, Vector2(size.x - 3 - ammo_w, 10), ammo_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, C.dng if dry else C.txt)
-		var hp := maxf(0.0, float(s["hp"]) / float(s.get("maxHp", 100)))
+			HudKit.text(self, size.x - 4 - ammo_w - 9, 10.5, lane_s, 7, HudKit.DIM, true)
+			HudKit.text(self, size.x - 4, 10.5, ammo_s, 7, HudKit.BAD if dry else HudKit.TXT, true, 1)
 		var st: String = "ROOF" if s.get("onRoof", false) else "MELEE" if s["state"] == "knife" else str(s["state"]).to_upper()
 		var st_s := I18n.t(st) if wide else str(int(s["ammo"]))
-		var st_w := r.get_string_size(st_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
-		var bar_w: float = size.x - 6 - (st_w + 4)
-		draw_rect(Rect2(3, 15, bar_w, 3), Color("#1a1a1a"))
-		draw_rect(Rect2(3, 15, bar_w * hp, 3), C.acc if hp > 0.6 else C.wrn if hp > 0.3 else C.dng)
-		draw_string(r, Vector2(size.x - 3 - st_w, 19), st_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, C.dng if dry and not wide else Color("#8a9a7a"))
+		var st_w := HudKit.width(st_s, 7)
+		HudKit.bar(self, Rect2(4, 15, size.x - 8 - (st_w + 4), 4), hp, hc)
+		HudKit.text(self, size.x - 4, 20, st_s, 7, HudKit.BAD if dry and not wide else HudKit.TXT, false, 1)

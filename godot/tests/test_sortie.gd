@@ -12,7 +12,7 @@ var ref: Dictionary
 func before_each() -> void:
 	ref = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/sortie_ref.json"))
 	Radio.fixed_now = 0.0
-	Report.records_path = "user://tests/records.json"
+	Report.records_path = DIR + "records.json"
 	if FileAccess.file_exists(Report.records_path):
 		DirAccess.remove_absolute(Report.records_path)
 	I18n.set_lang("en")

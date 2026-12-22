@@ -78,6 +78,11 @@ static func _sky(p: Scenery.Pen, mod: String) -> void:
 			c1 = Color("#0c201a")
 			c2 = Color("#263c26")
 			c3 = Color("#5a5424")
+		"dawn":
+			c0 = Color("#2a3358")
+			c1 = Color("#6d5276")
+			c2 = Color("#cf7a5c")
+			c3 = Color("#ffc47a")
 	p.vgrad(0, 0, W, H * 0.45, c0, c1)
 	p.vgrad(0, H * 0.45, W, H * 0.35, c1, c2)
 	p.vgrad(0, H * 0.80, W, H * 0.20, c2, c3)
@@ -85,7 +90,9 @@ static func _sky(p: Scenery.Pen, mod: String) -> void:
 	for g: Array in [[130, 200, 0.26], [610, 280, 0.34], [860, 170, 0.22]]:
 		p.glow(g[0], H, g[1], 120, Color(1.0, 0.36, 0.12, g[2]))
 	var r := Skyline.rng(7)
-	if mod != "fog":
+	if mod == "dawn":
+		pass
+	elif mod != "fog":
 		for i in 230:
 			var y := pow(r.randf(), 1.4) * (H - 90)
 			var x := r.randf() * W
@@ -100,6 +107,9 @@ static func _sky(p: Scenery.Pen, mod: String) -> void:
 		r.randf()
 	if mod == "night":
 		return
+	if mod == "dawn":
+		_sunrise(p, W, H)
+		return
 	var mx := Lighting.MOON_POS.x
 	var my := Lighting.MOON_POS.y
 	var dim := 0.45 if mod == "fog" else 1.0
@@ -111,6 +121,32 @@ static func _sky(p: Scenery.Pen, mod: String) -> void:
 		p.ell(mx + float(m[0]), my + float(m[1]), m[2], m[3], Color(0.52, 0.54, 0.54, 0.40))
 	# The terminator: the lower right in shadow.
 	p.glow(mx + 13, my + 12, 21, 21, Color(0.10, 0.13, 0.22, 0.55), false)
+
+
+## The sun coming up behind the city, its light under the last clouds.
+static func _sunrise(p: Scenery.Pen, W: float, H: float) -> void:
+	var s := Lighting.SUN_POS
+	p.glow(s.x, H, W * 0.75, 170, Color(1.0, 0.55, 0.26, 0.55))
+	p.glow(s.x, s.y, 230, 170, Color(1.0, 0.74, 0.40, 0.60))
+	for a: float in [-2.62, -2.30, -2.02, -1.72, -1.44, -1.12, -0.80, -0.50]:
+		var u := Vector2.from_angle(a)
+		var n := Vector2(-u.y, u.x)
+		for q: Array in [[300.0, 0.022], [230.0, 0.022], [160.0, 0.024]]:
+			var o := s + u * 24.0
+			var e := s + u * float(q[0])
+			p.poly(PackedVector2Array([o - n * 2.0, o + n * 2.0, e + n * float(q[0]) * 0.055, e - n * float(q[0]) * 0.055]), Color(1.0, 0.80, 0.50, q[1]))
+	p.glow(s.x, s.y, 64, 64, Color(1.0, 0.86, 0.56, 0.85))
+	p.circ(s.x, s.y, 19, Color("#fff0c0"))
+	p.glow(s.x, s.y, 22, 22, Color(1, 1, 0.92, 0.8))
+	# Bars of cloud lit from below.
+	var r := Skyline.rng(23)
+	for i in 26:
+		var y := 26.0 + r.randf() * (H - 90)
+		var x := r.randf() * W
+		var w := 70.0 + r.randf() * 190.0
+		var near := clampf(1.0 - absf(x - s.x) / 520.0, 0.0, 1.0)
+		p.glow(x, y, w, 5.0 + r.randf() * 6.0, Color(0.30, 0.22, 0.38, 0.40))
+		p.glow(x + 6, y + 4.5, w * 0.8, 2.6 + r.randf() * 2.0, Color(1.0, 0.62 + 0.16 * near, 0.42, 0.28 + 0.42 * near))
 
 
 static func _pal_far() -> Dictionary:
@@ -372,7 +408,7 @@ static func _ruin_wall(p: Scenery.Pen, r: RandomNumberGenerator, x: float, w: fl
 
 # ── Layers ─────────────────────────────────────────────────────────
 
-const VARIANTS := ["night", "fog", "acid"]
+const VARIANTS := ["night", "fog", "acid", "dawn"]
 
 
 static func _variant(mod: Variant) -> String:
@@ -455,6 +491,7 @@ static var _sky_item: Node2D
 static var _sky_key: String = ""
 static var _sky_tick: int = 0
 static var _sky_drawn: int = 0
+static var _sky_due: int = 0
 static var _sky_draw: Callable
 
 
@@ -473,6 +510,8 @@ static func _draw_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: 
 			tint = Color(0.44, 0.50, 0.56, 0.8)
 		"acid":
 			tint = Color(0.32, 0.42, 0.26, 0.7)
+		"dawn":
+			tint = Color(0.86, 0.52, 0.46, 0.45)
 	if Gfx.level > Gfx.LOW:
 		_clouds(ci, now, 18, 122, 620, 0.0052, tint, 0.85)
 		_clouds(ci, now, 120, 150, 900, 0.0030, tint * Color(0.9, 0.7, 0.66), 0.62)
@@ -529,7 +568,14 @@ static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: flo
 	var tick := int(now / _cloud_step())
 	var drawn := Engine.get_frames_drawn()
 	# For the clouds alone it waits a few frames, however slow they are.
-	if key != _sky_key or (tick != _sky_tick and drawn - _sky_drawn >= 8):
+	# And once more a few frames after a change: composed in the frame
+	# that paints the layers (a new window scale) it would stay black.
+	var due := _sky_due > 0 and drawn >= _sky_due
+	if key != _sky_key:
+		_sky_due = drawn + 4
+	elif due:
+		_sky_due = 0
+	if key != _sky_key or due or (tick != _sky_tick and drawn - _sky_drawn >= 8):
 		_sky_key = key
 		_sky_tick = tick
 		_sky_drawn = drawn

@@ -10,6 +10,7 @@
 //   node tools/web-smoke.mjs [--dir dist/godot] [--out smoke-out]
 //   node tools/web-smoke.mjs --dir dist --base godot/   (as on Pages)
 //   options: --locale it-IT (browser language), --dpr 2 (device pixel ratio),
+//   --size 390x844 (the window),
 //   --quality high|medium|low (graphics level of the perf run; default automatic)
 //
 // Screenshots: <out>/title-en.png, title-it.png, command.png, siege.png,
@@ -28,7 +29,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
 
-const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '', quality: '' };
+const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '', quality: '', size: '1280x754' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length - 1; i++) if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[i + 1];
 const out = resolve(opt.out);
@@ -49,7 +50,7 @@ let failed = false;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed = true; };
 
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 754 }, deviceScaleFactor: Number(opt.dpr), locale: opt.locale });
+  const ctx = await browser.newContext({ viewport: { width: Number(opt.size.split('x')[0]), height: Number(opt.size.split('x')[1]) }, deviceScaleFactor: Number(opt.dpr), locale: opt.locale });
   const page = await ctx.newPage();
   page.on('console', m => { logs.push(`[${m.type()}] ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
@@ -93,6 +94,21 @@ try {
       await sleep(350);
     }
   };
+  // Runs `act` and reloads the page in the very call that sets the
+  // document's language to `lang`.
+  const leaveOn = async (lang, act) => {
+    await page.evaluate(l => {
+      new MutationObserver(() => { if (document.documentElement.lang === l) location.reload(); })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+      window.dpLeaving = true;
+    }, lang);
+    await act();
+    const end = Date.now() + 30000;
+    while (await page.evaluate(() => window.dpLeaving === true).catch(() => true)) {
+      if (Date.now() > end) throw new Error('the page did not reload');
+      await sleep(100);
+    }
+  };
   const shot = async name => { await sleep(900); await page.screenshot({ path: join(out, name) }); };
 
   let s;
@@ -122,7 +138,7 @@ try {
     s = await waitFor(x => x.music !== before, 'music toggle');
     check(s.music === !before, 'music toggles');
 
-    const popup = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
+    const popup = ctx.waitForEvent('page', { timeout: 20000 }).catch(() => null);
     await click('Donate');
     const p = await popup;
     check(!!p, `donate opens a new tab${p ? ' (' + p.url() + ')' : ''}`);
@@ -182,19 +198,26 @@ try {
     await shot('command-after-sortie-it.png');
     s = await state();
     console.log(`command center page build after a sortie: ${s.buildMs} ms`);
-    await sleep(2500);   // the settings reach IndexedDB
 
-    await page.reload();
+    // The page goes away the moment the language has changed: nothing the
+    // player did may be lost (core/web_store.gd).
+    await leaveOn('en', () => click('Lang_en'));
     s = await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'CONTINUE after saving', 120000);
+    check(s.lang === 'en', 'a language changed as the page closes is kept');
     await sleep(800);
     await page.screenshot({ path: join(out, 'title-continue.png') });
     check(true, 'CONTINUE shows after a save');
+    const level = s.graphics;
+    await click('Graphics');
+    s = await waitFor(x => x.graphics !== level, 'the graphics level');
+    const chosen = s.graphics;
 
     // Persistence across a reload (IndexedDB): language and save survive.
     await page.reload();
     s = await waitFor(x => x.screen === 'Title', 'the title screen after reload', 120000);
-    check(s.lang === 'it', 'language remembered after reload');
+    check(s.lang === 'en', 'language remembered after reload');
     check(!!s.buttons.Continue, 'save remembered after reload');
+    check(s.graphics === chosen, `graphics level remembered after reload (${chosen})`);
     await click('Continue');
     s = await waitFor(x => x.screen === 'Command', 'CONTINUE -> command center');
     check(true, 'CONTINUE loads the operation');

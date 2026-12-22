@@ -25,6 +25,7 @@ var gs: Dictionary
 var kind: String
 var finale: Variant
 var _box: VBoxContainer
+var _page: ScenePage
 
 
 func _init(state: Dictionary = {}, screen_kind: String = "gameover", finale_result: Variant = null) -> void:
@@ -38,10 +39,19 @@ func _ready() -> void:
 	if gs.is_empty():
 		gs = Game.state
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var p := CUI.page(self, {briefing = 660.0, victory = 640.0, gameover = 620.0}.get(kind, 640.0))
-	_box = p[1]
+	_page = ScenePage.new(scene_mode())
+	add_child(_page)
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: build())
+	resized.connect(func() -> void: build.call_deferred())
+
+
+## The view behind: morning for a run that brought the vaccine out.
+func scene_mode() -> String:
+	if kind == "gameover":
+		return "fallen"
+	var won: bool = kind == "victory" and finale is Dictionary and finale.get("tier") in ["gold", "silver"]
+	return "dawn" if won else "quiet"
 
 
 func music() -> Array:
@@ -66,19 +76,10 @@ static func fmt_play_time(state: Dictionary) -> String:
 	return "%dh %dm" % [floori(mins / 60.0), mins % 60]
 
 
-func _big_icon(emoji: String) -> Control:
-	var t := TextureRect.new()
-	var id := Icons.id_of(emoji)
-	if id != "":
-		t.texture = Icons.texture(id, Vector2i(46, 46))
-	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	t.custom_minimum_size = Vector2(0, 52)
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if id == "":
-		var l := CUI.txt(emoji, 44, Color("#aa3030"))
-		l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		return l
-	return t
+## The page is up and its scene in view (main.gd then prepares the next
+## cinematic).
+func settled() -> bool:
+	return _page.scene.settled()
 
 
 func size_small() -> bool:
@@ -90,17 +91,53 @@ func _center(c: Control) -> Control:
 	return c
 
 
-func _stats(items: Array, size: int) -> Control:
-	var row: Container = CUI.flow(7) if size_small() else CUI.hbox(7)
+## The verdict over the scene: its emblem and its words, as large as two
+## lines above the watchtower allow.
+func _head(icon: String, title: String, col: Color, panel_w: float) -> Control:
+	var up := size_small()
+	var v := CUI.vbox(8)
+	if not up:
+		v.add_child(Style.gap(2 if size.y < 480.0 else 8))
+	var i := UiArt.icon(icon, 48 if up else 54)
+	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if up else Control.SIZE_SHRINK_BEGIN
+	v.add_child(i)
+	var l := Style.label(title, 24 if up else two_lines(title, size.x - panel_w - (112.0 if size.y < 480.0 else 58.0)), col, true, 0.04, HORIZONTAL_ALIGNMENT_CENTER if up else HORIZONTAL_ALIGNMENT_LEFT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(ScenePage.over(l))
+	return v
+
+
+## The largest size at which `title` takes no more than two lines `w` wide.
+static func two_lines(title: String, w: float) -> int:
+	for s in range(30, 17, -1):
+		var f := Style.font(true, 0.04, s)
+		if f.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, w, s).y < f.get_height(s) * 2.5:
+			return s
+	return 17
+
+
+## Figures of the run: [icon, label, value].
+func _stats(items: Array, cols: int) -> Control:
+	var g := CUI.grid(cols, 6)
 	for it: Array in items:
-		row.add_child(CUI.stat(it[0], Report.num(it[1]), size))
-	return row
+		var c := CUI.card(Plate.LINE, 0, Color("#0f170c"))
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var h := CUI.hbox(8)
+		c.add_child(h)
+		h.add_child(UiArt.icon(it[0], 20))
+		var v := CUI.vbox(-1)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(CUI.txt(I18n.t(it[1]), 9, Color(C.txt, 0.85)))
+		v.add_child(CUI.txt(Report.num(it[2]), 16, Color("#b4ec80"), true))
+		h.add_child(v)
+		g.add_child(c)
+	return g
 
 
 func build() -> void:
-	for c in _box.get_children():
-		_box.remove_child(c)
-		c.queue_free()
+	if size.x < 10:
+		return
 	match kind:
 		"briefing": _briefing()
 		"victory": _victory()
@@ -111,32 +148,39 @@ func build() -> void:
 func _briefing() -> void:
 	var squad := (gs.get("soldiers", []) as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead").size()
 	var reserve := (gs.get("reserve", []) as Array).size()
-	_box.add_child(_big_icon("📡"))
-	_box.add_child(_center(CUI.h1(I18n.t("FORT OMEGA — FINAL TRANSMISSION"), Color("#88aaff"), 22)))
-	_box.add_child(CUI.hr())
-	var v := CUI.vbox(0)
-	v.add_child(CUI.para(I18n.t("Central Command, on the encrypted band:"), 12, Color(C.txt, 0.9)))
-	var q := Rich.make(12, Color("#aaccff"), false, true).add("“%s”" % I18n.t("Fort Omega, this is Central. The vaccine sample at Memorial Hospital is the last working batch on the East Coast. We need it at LZ Bravo within the hour. Push down Highway 17, recover the vial, hold the rooftop for evac. Whoever’s still standing — go."), null, null, 0, true)
+	_box = _page.compose(_head("dish", I18n.t("FORT OMEGA — FINAL TRANSMISSION"), Color("#a8c4ff"), 500), 500)
+	var top := CUI.hbox(11)
+	var face := Face.new({npc = "command"}, 64)
+	face.ring = Color("#5a7acc")
+	face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	top.add_child(face)
+	var say := CUI.vbox(4)
+	say.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	say.add_child(CUI.para(I18n.t("Central Command, on the encrypted band:"), 10, C.txt))
+	var q := Rich.make(11, Color("#bcd4ff"), false, true).add("“%s”" % I18n.t("Fort Omega, this is Central. The vaccine sample at Memorial Hospital is the last working batch on the East Coast. We need it at LZ Bravo within the hour. Push down Highway 17, recover the vial, hold the rooftop for evac. Whoever’s still standing — go."), null, null, 0, true)
 	q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var qh := CUI.hbox(10)
-	var bar := ColorRect.new()
-	bar.color = C.uib
-	bar.custom_minimum_size = Vector2(2, 0)
-	qh.add_child(bar)
-	qh.add_child(q)
-	v.add_child(CUI.pad(qh, 0, 8, 0, 0))
-	v.add_child(CUI.pad(CUI.para(I18n.t("Three legs:"), 12, Color(C.txt, 0.9)), 0, 12, 0, 0))
+	say.add_child(q)
+	top.add_child(say)
+	_box.add_child(top)
+	_box.add_child(CUI.pad(CUI.txt(I18n.t("Three legs:"), 11, C.acc, true), 0, 9, 0, 4))
 	var n := 1
 	for s: Dictionary in DVaccineMission.VACCINE_SCENARIOS:
-		var r := Rich.make(12, Color(C.txt, 0.9), false, true).add("%d. " % n).add("%s %s" % [s["icon"], I18n.t(s["name"])], Color(s["riskColor"]), true).add(" — ").add(I18n.t(s["desc"]), null, null, 0, false, 0.8)
-		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_child(CUI.pad(r, 18, 4, 0, 0))
+		var col := Style.ink(Color(s["riskColor"]))
+		var h := CUI.hbox(9)
+		h.add_child(UiArt.icon(Icons.id_of(s["icon"]), 24))
+		var v := CUI.vbox(0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(CUI.txt("%d. %s" % [n, I18n.t(s["name"])], 11, col, true, true))
+		v.add_child(CUI.para(I18n.t(s["desc"]), 9, C.txt))
+		h.add_child(v)
+		var p := Plate.make("card", Color("#0f170c"), Plate.LINE, col, 8, 4)
+		p.add_child(h)
+		_box.add_child(CUI.pad(p, 0, 0, 0, 5))
 		n += 1
-	_box.add_child(v)
-	_box.add_child(CUI.hr())
-	_box.add_child(_stats([["Going", squad + reserve], ["Soldiers", squad], ["Civilians", reserve], ["Mags / Soldier", 3]], 20))
-	_box.add_child(CUI.hr())
-	var go := CUI.btn(I18n.t("📡 DEPLOY — MOVE OUT"), Color("#1a3a5a"), Color("#4474aa"))
+	_box.add_child(Style.gap(3))
+	_box.add_child(_stats([["runner", "Going", squad + reserve], ["helmet", "Soldiers", squad], ["people", "Civilians", reserve], ["mags", "Mags / Soldier", 3]], 2 if size_small() else 4))
+	_box.add_child(Style.gap(9))
+	var go := CUI.btn(I18n.t("📡 DEPLOY — MOVE OUT"), Color("#1f4a78"), Color("#8ab8f0"), 14, 22, 8, true, Color.WHITE)
 	go.name = "MoveOut"
 	go.pressed.connect(func() -> void: finale_requested.emit())
 	_box.add_child(_center(go))
@@ -145,39 +189,32 @@ func _briefing() -> void:
 func _victory() -> void:
 	var r: Dictionary = finale if finale is Dictionary else {}
 	var meta: Dictionary = TIERS.get(r.get("tier", ""), DEFAULT_TIER)
-	_box.add_child(_big_icon(meta["emoji"]))
-	_box.add_child(_center(CUI.h1(I18n.t(meta["title"]), Color(meta["color"]), 22)))
-	var bl := Rich.make(11, Color(C.txt, 0.7), false, true).add(I18n.t(meta["blurb"]))
-	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_box.add_child(CUI.pad(bl, 0, 8, 0, 0))
+	var icon := Icons.id_of(meta["emoji"])
+	_box = _page.compose(_head(icon if icon != "" else "skull", I18n.t(meta["title"]), Style.ink(Color(meta["color"])), 470), 470)
+	_box.add_child(CUI.para(I18n.t(meta["blurb"]), 11, Color("#d2e0c6")))
 	if r.get("report") is Dictionary:
 		_box.add_child(CUI.report_card(r["report"], I18n.t("FINALE REPORT"), r["report"].get("record")))
-	_box.add_child(CUI.hr())
+	_box.add_child(Style.gap(10))
 	var alive := (gs.get("soldiers", []) as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead").size() + (gs.get("reserve", []) as Array).size()
-	_box.add_child(_stats([["Waves", DDifficulty.BALANCE["maxWaves"]], ["Days", gs.get("day", 1)], ["Kills", gs.get("kills", 0)], ["Score", gs.get("score", 0)], ["Survivors", alive]], 18))
-	_box.add_child(Style.gap(6))
-	_box.add_child(_stats([["Play Time", fmt_play_time(gs)], ["Soldiers Lost", gs.get("soldiersLost", 0)], ["Civilians Lost", gs.get("civiliansLost", 0)],
-		["Convoy Cleared", ("%d / 3" % int(r["scenariosCleared"])) if r.has("scenariosCleared") else "—"],
-		["Vaccine", ("✓" if r.get("vaccineDelivered", false) else "✗") if not r.is_empty() else "—"]], 18))
-	_box.add_child(CUI.hr())
-	var again := CUI.btn(I18n.t("↻ NEW OPERATION"), Color("#1a3a5a"), Color("#4474aa"))
+	_box.add_child(_stats([["shield", "Waves", DDifficulty.BALANCE["maxWaves"]], ["crescent", "Days", gs.get("day", 1)], ["skull", "Kills", gs.get("kills", 0)], ["star", "Score", gs.get("score", 0)], ["people", "Survivors", alive],
+		["clock", "Play Time", fmt_play_time(gs)], ["helmet", "Soldiers Lost", gs.get("soldiersLost", 0)], ["bust", "Civilians Lost", gs.get("civiliansLost", 0)],
+		["truck", "Convoy Cleared", ("%d / 3" % int(r["scenariosCleared"])) if r.has("scenariosCleared") else "—"],
+		["syringe", "Vaccine", ("✓" if r.get("vaccineDelivered", false) else "✗") if not r.is_empty() else "—"]], 2 if size_small() else 3))
+	_box.add_child(Style.gap(12))
+	var again := CUI.btn(I18n.t("↻ NEW OPERATION"), Color("#1f4a78"), Color("#8ab8f0"), 14, 22, 8, true, Color.WHITE)
 	again.name = "NewOperation"
 	again.pressed.connect(func() -> void: new_game_requested.emit())
 	_box.add_child(_center(again))
-	_box.add_child(Style.gap(14))
+	_box.add_child(Style.gap(8))
 	_box.add_child(_center(CUI.donate()))
 
 
 func _gameover() -> void:
-	_box.add_child(_big_icon("💀"))
-	_box.add_child(_center(CUI.h1(I18n.t("FORT OMEGA FALLEN"), C.dng, 22)))
-	_box.add_child(CUI.hr())
-	_box.add_child(_stats([["Days", gs.get("day", 1)], ["Waves Cleared", int(gs.get("wave", 1)) - 1], ["Kills", gs.get("kills", 0)], ["Score", gs.get("score", 0)]], 20))
-	_box.add_child(Style.gap(6))
-	_box.add_child(_stats([["Play Time", fmt_play_time(gs)], ["Soldiers Lost", gs.get("soldiersLost", 0)], ["Civilians Lost", gs.get("civiliansLost", 0)]], 18))
-	_box.add_child(CUI.hr())
-	var again := CUI.btn(I18n.t("↺ TRY AGAIN"), Color("#5a1a1a"), Color("#883030"))
+	_box = _page.compose(_head("skull", I18n.t("FORT OMEGA FALLEN"), CUI.BAD, 400), 400)
+	_box.add_child(_stats([["crescent", "Days", gs.get("day", 1)], ["shield", "Waves Cleared", int(gs.get("wave", 1)) - 1], ["skull", "Kills", gs.get("kills", 0)], ["star", "Score", gs.get("score", 0)],
+		["clock", "Play Time", fmt_play_time(gs)], ["helmet", "Soldiers Lost", gs.get("soldiersLost", 0)], ["bust", "Civilians Lost", gs.get("civiliansLost", 0)]], 2))
+	_box.add_child(Style.gap(14))
+	var again := CUI.btn(I18n.t("↺ TRY AGAIN"), Color("#7a2018"), Color("#ff9a88"), 14, 26, 8, true, Color.WHITE)
 	again.name = "TryAgain"
 	again.pressed.connect(func() -> void: new_game_requested.emit())
 	_box.add_child(_center(again))

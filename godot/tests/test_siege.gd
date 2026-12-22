@@ -4,7 +4,7 @@ extends TestCase
 ## a seeded wave, and the save round trip with the React save shape.
 
 const GameScript := preload("res://core/game.gd")
-const PATH := "user://tests/save.json"
+static var PATH: String = DIR + "save.json"
 
 var ref: Dictionary
 
@@ -205,8 +205,8 @@ func test_save_round_trip_react_shape() -> void:
 
 
 func test_react_save_import() -> void:
-	var marker := "user://tests/import.cfg"
-	var rec := "user://tests/records.json"
+	var marker := DIR + "import.cfg"
+	var rec := DIR + "records.json"
 	for p: String in [PATH, marker, rec]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)

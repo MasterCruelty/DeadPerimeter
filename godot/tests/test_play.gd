@@ -13,8 +13,8 @@ var _records: String
 func before_each() -> void:
 	_path = Game.save_path
 	_records = Report.records_path
-	Report.records_path = "user://tests/play_records.json"
-	Game.save_path = "user://tests/play.json"
+	Report.records_path = DIR + "play_records.json"
+	Game.save_path = DIR + "play.json"
 	Game.clear_save()
 	Cine.defer_callbacks = true
 
@@ -328,8 +328,8 @@ func test_old_react_saves() -> void:
 	for c: Array in cases:
 		ReactImport.fake_storage = {"dead-perimeter-save-v3": JSON.stringify(c[1])}
 		Game.clear_save()
-		DirAccess.remove_absolute("user://tests/imp.cfg")
-		check(ReactImport.import_save(Game.save_path, "user://tests/imp_rec.json", "user://tests/imp.cfg"), "%s: imported" % c[0])
+		DirAccess.remove_absolute(DIR + "imp.cfg")
+		check(ReactImport.import_save(Game.save_path, DIR + "imp_rec.json", DIR + "imp.cfg"), "%s: imported" % c[0])
 		if not check(Game.load_game(), "%s: loads" % c[0]):
 			continue
 		var s := CommandScreen.new(Game.state)

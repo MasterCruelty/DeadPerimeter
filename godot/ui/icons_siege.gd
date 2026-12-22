@@ -33,33 +33,11 @@ static func painter(id: String) -> Callable:
 	return IconsSortie.painter(id)
 
 
+## Rifle rounds: what the ammo count is about.
 static func _gun(T: VecCanvas, w: float, h: float) -> void:
 	T.scale(w / 16.0, h / 16.0)
-	T.fill_style = T.linear_gradient(0, 4, 0, 9).add_stop(0, Color("#9aa2aa")).add_stop(1, Color("#4a5058"))
-	T.begin_path()
-	T.move_to(1.5, 4.5)
-	T.line_to(14.5, 4.5)
-	T.line_to(14.5, 8.0)
-	T.line_to(7.5, 8.0)
-	T.line_to(6.6, 9.2)
-	T.line_to(1.5, 9.2)
-	T.close_path()
-	T.fill()
-	T.fill_style = T.linear_gradient(0, 8, 0, 14).add_stop(0, Color("#6a4a2e")).add_stop(1, Color("#3a2614"))
-	T.begin_path()
-	T.move_to(2.0, 8.6)
-	T.line_to(6.2, 8.6)
-	T.line_to(5.2, 14.5)
-	T.line_to(1.4, 14.5)
-	T.close_path()
-	T.fill()
-	T.stroke_style = Color("#2a2e34")
-	T.line_width = 0.9
-	T.begin_path()
-	T.arc(8.2, 9.6, 1.6, 0, PI)
-	T.stroke()
-	T.fill_style = Color("#c8d0d8")
-	T.fill_rect(2.5, 5.2, 11.0, 0.8)
+	for x: float in [1.4, 6.0, 10.6]:
+		IconsGear.round_up(T, x, 1.2, 4.0, 13.6)
 
 
 static func _target(T: VecCanvas, w: float, h: float) -> void:
@@ -77,12 +55,22 @@ static func _target(T: VecCanvas, w: float, h: float) -> void:
 	T.stroke()
 
 
+## A length of machine-gun belt.
 static func _belt(T: VecCanvas, w: float, h: float) -> void:
 	T.scale(w / 16.0, h / 16.0)
-	T.fill_style = T.radial_gradient(6.5, 6.0, 1.0, 8, 8, 7.5).add_stop(0, Color("#ffb060")).add_stop(1, Color("#d86010"))
-	T.begin_path()
-	T.arc(8, 8, 7, 0, TAU)
-	T.fill()
+	T.save()
+	T.translate(8, 8)
+	T.rotate(-0.32)
+	T.translate(-8, -8)
+	for i in 4:
+		IconsGear.round_up(T, 0.6 + i * 3.8, 1.8, 3.2, 12.4, Color("#e8863a"))
+	T.fill_style = Color("#3e4430")
+	T.fill_rect(0.0, 7.4, 16.0, 1.5)
+	T.fill_rect(0.0, 11.0, 16.0, 1.5)
+	T.fill_style = Color(1, 1, 1, 0.18)
+	T.fill_rect(0.0, 7.4, 16.0, 0.4)
+	T.fill_rect(0.0, 11.0, 16.0, 0.4)
+	T.restore()
 
 
 static func _wrench(T: VecCanvas, w: float, h: float) -> void:

@@ -31,9 +31,11 @@ godot/
 │                        scenery.gd, skyline.gd, street_art.gd, places.gd,
 │                        building_art.gd, gap_art.gd, room_art.gd, furniture.gd,
 │                        props.gd, surface/scenery_tex/premult .gdshader (§4.2)
-├── ui/                  style.gd, icons.gd, icons_siege.gd, rich_line.gd, hud.gd,
-│                        title_screen.gd, siege_screen.gd, command_screen.gd,
-│                        expedition_screen.gd, end_screen.gd, city_map.gd, …
+├── ui/                  style.gd, plate.gd, cmd_ui.gd, motion.gd, ui_art.gd,
+│                        icons*.gd, rich*.gd, hud.gd, hud_kit.gd, mission_hud.gd,
+│                        scene_page.gd, title_scene.gd, logo.gd, title_screen.gd,
+│                        siege_screen.gd, command_screen.gd, expedition_screen.gd,
+│                        end_screen.gd, city_map.gd, touch_pad.gd, phone_hud.gd, … (§5, §12-15)
 ├── scenes/              main.tscn / main.gd (screen switcher, wave flow)
 ├── sim/                 siege.gd, siege_events.gd, entities.gd, radio.gd, report.gd,
 │                        command.gd, quests.gd, faction.gd, volunteers.gd
@@ -77,7 +79,11 @@ here. Stretch mode **`canvas_items`**, aspect **`keep`**:
 | `Game` | `core/game.gd` | `state` (the React `gs` durable fields), `new_game/save_game/load_game/peek_save/clear_save` |
 
 `user://` is a folder on desktop and IndexedDB in the browser (the
-engine syncs it after each file is closed).
+engine syncs it some frames after a file is closed: a page closed within
+half a second of a change lost it). So whoever writes settings, run or
+records also calls `WebStore.keep(path)` (`core/web_store.gd`), a copy in
+localStorage that is there before the call returns, and `drop(path)` when
+the file goes; `restore(path)` brings the file up to its copy at start.
 
 **i18n.** Same rules as `src/i18n/index.js`: English text is the key;
 missing translation → English; `{name}` placeholders (unknown ones stay
@@ -319,7 +325,7 @@ Look at it with `tools/sortie_shot.gd --dest <id>`;
 `scenes/main.gd` swaps one full-rect `Control` at a time:
 `TitleScreen` (`ui/title_screen.gd`, port of `scr === 'menu'`), the
 management screens between waves (§13), and the `SiegeScreen` (§12). Screens are built in code from `Style` (`ui/style.gd`: `btn`,
-`mbtn`, `panel_box`, `hr`, fonts with CSS letter-spacing) and rebuild on
+`mbtn`, `panel_box`, fonts with CSS letter-spacing) and rebuild on
 `I18n.lang_changed` and on window resize (their icon textures follow
 the screen scale).
 
@@ -334,6 +340,45 @@ checks every title-screen string; when porting a screen, add its strings
 there and draw the icons it needs (symbols still missing in both fonts:
 ⌛ ⏩ ⏱ ⏸ ⛓, plus ~50 emoji used by later screens).
 
+**The look.** A worn field terminal, green on black, built from few
+parts so that every screen agrees:
+
+- `Style.ink(color)` — every text colour goes through it: translucent
+  colours become solid and are lightened until they reach 5:1 on
+  `Style.PAPER` (WCAG AA asks 4.5). Quieter texts stay quieter.
+- `Plate` (`ui/plate.gd`) — the surfaces: `card`, `section`, `note`, with
+  cut corners and a coloured edge on the left. `CUI.section(box, icon,
+  title, colour)` gives a titled one and returns its body.
+- `UiArt` (`ui/ui_art.gd`) — guns, melee weapons, enemies and buildings of
+  the game fitted into a box, from the painters of `render/`; `UiArt.icon`
+  a single icon. Painted once per size.
+- `Icons` — one finish for all: a dark contour round the shape, so that
+  they read at 16-24 px on any surface. `IconsGear` holds the ones made
+  for buttons and labels (walls, drill, reload, stairs, clock…), looked up
+  by name; the others by emoji. 🔫 beside a number is rounds, 🟠 a belt.
+- `Motion` (`ui/motion.gd`) — the sheet drawing apart after a screen
+  change (`main.gd`), a panel coming up (`open`), numbers running to
+  their new value (`Counter`). They only touch how things look: nothing
+  waits for them and they never take the pointer. `prefers-reduced-motion`
+  turns them off, `Motion.still` does in the tools.
+- State is never told by colour alone: a word, a sign, a mark or a number
+  goes with it.
+
+**Title and end screens** are `ScenePage`s: the fort at night
+(`TitleScene`) behind, a heading over the sky, a panel on the right, or
+under the heading when the view is narrower than 600 px. `TitleScene` is
+staged: soldiers, zombies and shots follow a script in a `gs` of its own,
+drawn by the siege painters, with its own random generator; it touches
+neither the run nor `Rng`. Modes: `hold` (title), `quiet` (briefing,
+a run that lost the vaccine), `dawn` (gold and silver: weather `dawn` of
+`Background` and `Lighting`, the sun up and the floodlights off), `fallen`
+(game over). Headings stay above the watchtower: `EndScreen.two_lines`
+finds the size at which a title takes two lines. It lives in a `SubViewport` redrawn about
+30 times a second, whatever the page does; frames are painted a few per
+frame before it fades in. A machine that is slow already with the menu
+alone, or that asks for less motion, gets one held picture. `Logo` draws
+the title's letters itself (stencil, barbed wire, claw marks).
+
 **Links.** `Links.open(url)`: `window.open` on the web (from the click,
 so pop-up blockers allow it), the system browser elsewhere.
 
@@ -341,17 +386,24 @@ so pop-up blockers allow it), the system browser elsewhere.
 
 - `tests/runner.gd` — in-house runner (no addon). `TestCase` gives
   `check`, `eq`, `before_each`, `after_each`; files `tests/test_*.gd`,
-  methods `test_*`. Tests write only to `user://tests/` and point the
-  `Settings` autoload there.
+  methods `test_*`. Tests write only to `TestCase.DIR`
+  (`user://tests/<process id>/`, removed at the end, so runners can work
+  side by side), where the runner also points the settings, the run and
+  the records.
 - `godot/tools/render_actor.gd` — renders an actor to PNG headless.
-- `godot/tools/render_icons.gd` — all icons on one sheet.
+- `godot/tools/render_icons.gd` — all icons on one sheet, at the sizes
+  they are used at.
+- `godot/tools/screens_shot.gd` — a page at a prepared state (§13);
+  `--css 390x844 --dpr 2` as a phone shows it, `--full 1` the whole page,
+  `--press <button>`, `--save 1`, `--still 0`, `--quality`.
 - `godot/tools/screenshot.gd` — runs the game in a window (xvfb-run
   works with software GL) and saves a screenshot, optionally after
   pressing buttons.
 - `tools/compare/` — React vs Godot side-by-side of an actor;
   `siege-ref.mjs` writes the React reference numbers of the siege tests.
 - `godot/tools/siege_shot.gd` — the siege at a given wave and moment
-  (seeded), a fixed actor lineup, the placement view, or an fps count.
+  (seeded), a fixed actor lineup, the placement view, or an fps count;
+  `--clear <ms>` the wave-cleared band, `--touch 1` with touch buttons.
 - `godot/tools/check_scripts.gd` — loads every script, lists the ones
   that do not compile.
 - `tools/data-to-godot.mjs` — `src/data/*.js` → `data/tables/*.gd`
@@ -627,7 +679,10 @@ use few faces (`CineCast.crowd`) and every other frame of the walk.
 evacuation, a cleared wave its transmission; never during a fight, so
 the defeat is not prepared). That compiles the shaders (`shader_warm.gd`) and paints the
 first 3 s one job at a time, resting four times as long after each, with
-at most about 28 MB of scenery; `forget_prepared` lets it go. A page at
+at most about 28 MB of scenery; `forget_prepared` lets it go. It starts
+once the title or end scene has been in view for a second (`settled()`)
+and stops for 1.5 s after any input, so buttons and hover never wait for
+a large picture. A page at
 another scale than the cinematic (phones) paints on `SpriteCache`'s shelf,
 taken over when the scale changes at `Cine.started`.
 
@@ -713,6 +768,11 @@ effects and graphics levels: §4.1.
 bar that sat under the React canvas (retreat / squad chips / advance /
 pause / speed / zoom) in the bottom 30 px of the view. Placement of a
 barricade or turret is the same screen in `mode = "placement"`.
+`Hud` draws the bar on top, the radar, the radio panel, the wave-cleared
+band, the pause overlay and the placement hints (`d_pause`, `d_placement`)
+from the parts in `HudKit` (`ui/hud_kit.gd`: plates, bars, key caps,
+icons, faces, the grade stamp), straight on the CanvasItem: plates are
+style boxes and icons are cached textures, so a frame rasterises nothing.
 Emoji in canvas text are drawn by `RichLine` with the icons of
 `ui/icons.gd` / `ui/icons_siege.gd`.
 
@@ -770,27 +830,41 @@ screen then saves (`Game.save_game`) and rebuilds, as each React handler
 called saveGame and setUi. `Report.report_rows` gives the rows of any
 report (wave, sortie, campaign).
 
-**Pages.** `CUI.page(host, max_w)` = the React `wrap` + `panel`: a
-scroll container, the panel centred, `max_w` (820 / 660 / 640 / 620)
-being the content width as in CSS (padding on top). The page is rebuilt
-whole after an action, on the next frame, keeping the scroll (≈ 30-40 ms
-in the web build at wave 2, ≈ 65 ms natively for a crowded wave-7 state);
-nothing is drawn per frame. Pieces (`ui/cmd_ui.gd`): `card`, `flow`
-(flex-wrap rows), `h1`, `h2`, `lbl`, `val`, `bar`, `btn` / `sbtn`
+**Pages.** `CUI.page(host, max_w)`: a scroll container, the column
+centred, `max_w` its width. Around it, strips that do not scroll. In the
+command center: on top the stash, the wave and the section tabs (a dot on
+a tab: something waits there; left out below 480 px of height), at the
+foot EXPEDITION and DEPLOY. Pieces (`ui/cmd_ui.gd`): `section`, `card`,
+`note`, `grid`, `flow` (flex-wrap rows), `bar`, `btn` / `sbtn`
 (`RichButton`: a Button whose face is a text block), `report_card`,
-`radio_log`, `compact_panel`, `stat`, `donate`. Text with emoji is a
-`Rich` block (`ui/rich.gd`, a RichTextLabel with the emoji as inline
-icons), plain text a Label. Disabled buttons are the whole button at
-38% (index.css). `Face` (`ui/face.gd`) is the portrait with scanlines.
-Icons of these screens: `ui/icons_command.gd` (looked up by `Icons`;
-`Icons.id_of` ignores U+FE0F; ⏱ ⏳ ⛽ are drawn as icons too).
+`radio_log`, `compact_panel`, `donate`; `fs()` and `touch_h()` give the
+print and button sizes of a small page. Text with emoji is a `Rich` block
+(`ui/rich.gd`, a RichTextLabel with the emoji as inline icons), plain text
+a Label. `Face` (`ui/face.gd`) is the portrait with scanlines, a ring in
+the state's colour and a tag. Icons of these screens:
+`ui/icons_command.gd` (looked up by `Icons`; `Icons.id_of` ignores
+U+FE0F; ⏱ ⏳ ⛽ are drawn as icons too).
 
-**City map** (`ui/city_map.gd`): the SVG of CityMap.jsx drawn with the
-Control's draw list at the panel's width (scale k = width / MAP_W, text
-at k × size so it stays sharp): grid, river, districts, roads, the fort,
-places with risk ring, infestation halo (a radial GradientTexture2D),
-loot bar, visits, job markers; a click emits `picked(i)` (index into
-`city_dests`).
+**Rebuilds.** After an action the command center rebuilds only the
+sections whose content changed: `_slot(id, shows, make)` keeps a hash of
+everything the section shows and calls `make` when it differs. A new
+value on a section must be added to its `shows`. What depends only on
+the stash (can this be paid?) is a `_gate(button, can, tip)`, checked
+again on every build without rebuilding. Scroll and focus stay. A rich
+wave-7 page takes about 70 ms natively when all of it is rebuilt, 10-28 ms
+after an action, 1 ms when nothing changed; `rebuilt` counts the sections
+of the last build.
+
+**City map** (`ui/city_map.gd`): places, districts and roads at the
+coordinates of CityMap.jsx. The town under them (blocks, hills with
+contour lines, river) is painted once per size; the rest is the Control's
+draw list: roads, the way to the chosen place, the fort, places with risk
+ring and pips, infestation halo, loot bar, visits, job markers. Names look
+for a free spot around their place (`_label`, `labels`). Below 560 px the
+map is almost square, so that the places stay a finger apart; a click
+emits `picked(i)` (index into `city_dests`). The result of a sortie shows
+the stretch around the place in `MapBand`, as high as the report leaves
+room for.
 
 **Flow** (`scenes/main.gd`): command → EXPEDITION → `ExpeditionScreen`
 → LAUNCH → `SortieBridge.start` → result panel → BACK; DEPLOY on either
@@ -826,7 +900,7 @@ ticking and finishing across waves, crafting with its bonus, deploy and
 back, expedition → result → command, evac, jobs and the journal, a
 Compact purchase, game over → try again, briefing → victory).
 `tools/screens_shot.gd` saves any of the screens at a prepared state
-(`--state rich|new|save:<React save.json>`, `--dump` writes that state
+(`--state rich|late|new|save:<React save.json>`, `--dump` writes that state
 as a React save for side-by-side shots). `tools/web-smoke.mjs` now walks
 the command center in both languages, an expedition and its result, and
 the three end screens (`window.dpTest.screen`), and logs the page build
@@ -873,7 +947,8 @@ their look; live arms as in the siege); `MissionFront` (Canvas2D:
 effects including the grenade blast, bullets, grenades, prompts, the
 SOS timer, the van sign). Then the HD pass (`MissionLights` =
 missionLights, through `Lighting.apply`), the radio panel
-(`Hud.d_radio_subtitle` at y 122), `MissionHud` (Canvas2D: the HUD bar,
+(`Hud.d_radio_subtitle` at y 122), `MissionHud` (`HudKit` parts on a
+layer of its own: the HUD bar,
 route bar, objectives and toasts, moves panel, checkpoint banner, trade
 dialog, end overlay with the grade box, pause panel; the radio log is
 drawn over it while paused). Sortie emoji not covered by the other icon
@@ -946,6 +1021,19 @@ canvas leaves free, and `TouchPad` (`ui/touch_pad.gd`) puts the screen's
 `touch_buttons()` there: under it in portrait, on both sides in
 landscape. Every finger counts (walk with one, fire or press with
 another). Without that room the bar inside the view stays.
+
+Upright the picture is too small for its own HUD, so `TouchPad.panel`
+gives `PhoneHud` (`ui/phone_hud.gd`) the room under it, 600 units or
+more, when the buttons still get theirs (4 to 6 a row): wave, wall, ammo,
+boss; place, road, health, rounds, objectives, party; the radio. The
+screen is told with `hud_outside(on)` and leaves the band out of the
+picture; banners in it are then drawn twice as large. Both views take
+their texts from `Hud` and `MissionHud` (`night_text`, `radio_line`,
+`route_at`, `ammo_text`, `objective_line`, ...).
+
+On a small page the print is larger (`CUI.fs`) and buttons are at least a
+finger high (`CUI.touch_h`). The key hints of the sortie are left out next
+to touch buttons.
 
 Pages scroll by dragging, also from a button. Keys go through
 `ui/keys.gd`: the letter on the key as in React, its position on
