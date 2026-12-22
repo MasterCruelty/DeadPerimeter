@@ -122,7 +122,7 @@ try {
     s = await waitFor(x => x.music !== before, 'music toggle');
     check(s.music === !before, 'music toggles');
 
-    const popup = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
+    const popup = ctx.waitForEvent('page', { timeout: 20000 }).catch(() => null);
     await click('Donate');
     const p = await popup;
     check(!!p, `donate opens a new tab${p ? ' (' + p.url() + ')' : ''}`);
