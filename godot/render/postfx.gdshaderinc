@@ -1,5 +1,4 @@
-// Shared by postfx.gdshader (high) and postfx_lite.gdshader (medium):
-// light the picture with the light map, let lamps and flames keep their
+// Of postfx.gdshader (level high): light the picture with the light map, let lamps and flames keep their
 // brightness, add the haze around the lights, grade.
 
 const float RANGE = 4.0;

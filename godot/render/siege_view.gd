@@ -5,10 +5,17 @@ class_name SiegeView
 ## `view` maps world -> canvas item (camera, zoom, shake).
 
 
-static func draw_world(ci: CanvasItem, gs: Dictionary, now: float, view: Transform2D, mode: String, place: Dictionary) -> void:
+## The backdrop and the fort. On its own canvas item: these cover the
+## screen, and the plain shader is cheaper on them than the actors'.
+static func draw_back(ci: CanvasItem, gs: Dictionary, now: float, view: Transform2D, mode: String, place: Dictionary) -> void:
 	var cam := float(gs.get("cameraX", 0.0)) if mode == "siege" else float(place.get("cameraX", 0.0))
 	Background.d_bg(ci, view, cam, now)
 	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func draw_world(ci: CanvasItem, gs: Dictionary, now: float, view: Transform2D, mode: String, place: Dictionary) -> void:
+	var cam := float(gs.get("cameraX", 0.0)) if mode == "siege" else float(place.get("cameraX", 0.0))
 	if mode == "placement":
 		_draw_placement(ci, gs, now, view, place)
 		return

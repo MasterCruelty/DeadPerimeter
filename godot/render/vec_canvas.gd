@@ -56,6 +56,7 @@ var global_alpha: float = 1.0
 var _ctm: Transform2D = Transform2D.IDENTITY
 var _stack: Array[Dictionary] = []
 var _path: PackedStringArray = PackedStringArray()
+var _joined: String = ""
 var _has_cur: bool = false
 var _start: Vector2 = Vector2.ZERO
 var _defs: PackedStringArray = PackedStringArray()
@@ -115,6 +116,7 @@ func get_transform() -> Transform2D:
 
 func begin_path() -> void:
 	_path = PackedStringArray()
+	_joined = ""
 	_has_cur = false
 
 
@@ -127,7 +129,7 @@ func line_to(x: float, y: float) -> void:
 		move_to(x, y)
 		return
 	var p := _ctm * Vector2(x, y)
-	_path.append("L%s %s" % [_n(p.x), _n(p.y)])
+	_line(p)
 
 
 func quad_to(cx: float, cy: float, x: float, y: float) -> void:
@@ -135,7 +137,8 @@ func quad_to(cx: float, cy: float, x: float, y: float) -> void:
 		move_to(cx, cy)
 	var c := _ctm * Vector2(cx, cy)
 	var p := _ctm * Vector2(x, y)
-	_path.append("Q%s %s %s %s" % [_n(c.x), _n(c.y), _n(p.x), _n(p.y)])
+	_path.append("Q%.2f %.2f %.2f %.2f" % [c.x, c.y, p.x, p.y])
+	_joined = ""
 
 
 func bezier_to(c1x: float, c1y: float, c2x: float, c2y: float, x: float, y: float) -> void:
@@ -148,6 +151,7 @@ func close_path() -> void:
 	# After Z the current point is the subpath's start, in SVG as in Canvas.
 	if _has_cur:
 		_path.append("Z")
+		_joined = ""
 
 
 func rect(x: float, y: float, w: float, h: float) -> void:
@@ -169,22 +173,13 @@ func ellipse(cx: float, cy: float, rx: float, ry: float, rot: float, a0: float, 
 		sweep = TAU if a1 - a0 >= TAU else fposmod(a1 - a0, TAU)
 	else:
 		sweep = -TAU if a0 - a1 >= TAU else -fposmod(a0 - a1, TAU)
-	var cr := cos(rot)
-	var sr := sin(rot)
-	var at := func(t: float) -> Vector2:
-		var ex := rx * cos(t)
-		var ey := ry * sin(t)
-		return Vector2(cx + ex * cr - ey * sr, cy + ex * sr + ey * cr)
-	var tangent := func(t: float) -> Vector2:
-		var ex := -rx * sin(t)
-		var ey := ry * cos(t)
-		return Vector2(ex * cr - ey * sr, ex * sr + ey * cr)
-	var p0: Vector2 = at.call(a0)
+	# Points and tangents go through one matrix: unit circle -> device.
+	var m := _ctm * Transform2D(rot, Vector2(cx, cy)) * Transform2D(Vector2(rx, 0.0), Vector2(0.0, ry), Vector2.ZERO)
+	var u := Vector2(cos(a0), sin(a0))
 	if _has_cur:
-		var d := _ctm * p0
-		_path.append("L%s %s" % [_n(d.x), _n(d.y)])
+		_line(m * u)
 	else:
-		_dev_move(_ctm * p0)
+		_dev_move(m * u)
 	if is_zero_approx(sweep):
 		return
 	var segs := int(ceil(absf(sweep) / (PI / 2.0) - 1e-9))
@@ -192,13 +187,10 @@ func ellipse(cx: float, cy: float, rx: float, ry: float, rot: float, a0: float, 
 	var k := 4.0 / 3.0 * tan(step / 4.0)
 	var t := a0
 	for i in segs:
-		var t1 := t + step
-		var q0: Vector2 = at.call(t)
-		var q1: Vector2 = at.call(t1)
-		var c1: Vector2 = q0 + (tangent.call(t) as Vector2) * k
-		var c2: Vector2 = q1 - (tangent.call(t1) as Vector2) * k
-		_dev_cubic(_ctm * c1, _ctm * c2, _ctm * q1)
-		t = t1
+		t += step
+		var v := Vector2(cos(t), sin(t))
+		_dev_cubic(m * (u + Vector2(-u.y, u.x) * k), m * (v - Vector2(-v.y, v.x) * k), m * v)
+		u = v
 
 
 # ── Painting ───────────────────────────────────────────────────────
@@ -206,13 +198,13 @@ func ellipse(cx: float, cy: float, rx: float, ry: float, rot: float, a0: float, 
 func fill() -> void:
 	if _path.is_empty():
 		return
-	_body.append('<path d="%s" %s/>' % ["".join(_path), _paint("fill", fill_style)])
+	_body.append('<path d="%s" %s/>' % [_d(), _paint("fill", fill_style)])
 
 
 func stroke() -> void:
 	if _path.is_empty():
 		return
-	_body.append('<path d="%s" fill="none" %s/>' % ["".join(_path), _stroke_attrs()])
+	_body.append('<path d="%s" fill="none" %s/>' % [_d(), _stroke_attrs()])
 
 
 ## Records the current path in the relief as a volume `r` units deep:
@@ -221,40 +213,28 @@ func stroke() -> void:
 func relief_volume(a: Vector2, b: Vector2, r: float, rad: float = 0.0) -> void:
 	if not relief_on or _path.is_empty():
 		return
-	var g := linear_gradient(a.x, a.y, b.x, b.y) if a != b else radial_gradient(a.x, a.y, 0.0, a.x, a.y, rad)
+	# Written straight out: every shaded part of every frame comes here.
+	_ids += 1
+	var m := _ctm
+	var top := clampf((z + r) / REL_UNITS, 0.0, 1.0) * 255.0
+	var low := clampf(z / REL_UNITS, 0.0, 1.0) * 255.0
 	if a != b:
-		for i in 7:
-			var t := i / 6.0
-			g.add_stop(t, _height(r * sqrt(maxf(0.0, 1.0 - pow(2.0 * t - 1.0, 2.0)))))
+		var p := m * a
+		var q := m * b
+		var side := int(lerpf(low, top, 0.72))
+		_rdefs.append('<linearGradient id="g%d" gradientUnits="userSpaceOnUse" x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f"><stop offset="0" stop-color="#%02x0000"/><stop offset=".15" stop-color="#%02x0000"/><stop offset=".5" stop-color="#%02x0000"/><stop offset=".85" stop-color="#%02x0000"/><stop offset="1" stop-color="#%02x0000"/></linearGradient>' % [
+			_ids, p.x, p.y, q.x, q.y, int(low), side, int(top), side, int(low)])
 	else:
-		for i in 5:
-			var t := i / 4.0
-			g.add_stop(t, _height(r * sqrt(maxf(0.0, 1.0 - t * t))))
-	_relief_fill(g)
+		_rdefs.append('<radialGradient id="g%d" gradientUnits="userSpaceOnUse" gradientTransform="matrix(%.3f %.3f %.3f %.3f %.2f %.2f)" cx="%.2f" cy="%.2f" r="%.2f"><stop offset="0" stop-color="#%02x0000"/><stop offset=".5" stop-color="#%02x0000"/><stop offset=".8" stop-color="#%02x0000"/><stop offset="1" stop-color="#%02x0000"/></radialGradient>' % [
+			_ids, m.x.x, m.x.y, m.y.x, m.y.y, m.origin.x, m.origin.y, a.x, a.y, rad, int(top), int(lerpf(low, top, 0.866)), int(lerpf(low, top, 0.6)), int(low)])
+	_rel.append('<path d="%s" fill="url(#g%d)"/>' % [_d(), _ids])
 
 
 ## Records the current path in the relief as a flat step `h` units above
 ## `z` (plates, straps, buckles).
 func relief_flat(h: float) -> void:
 	if relief_on and not _path.is_empty():
-		_relief_fill(_height(h))
-
-
-func _height(h: float) -> Color:
-	var v := clampf((z + h) / REL_UNITS, 0.0, 1.0)
-	return Color(v, v, v)
-
-
-func _relief_fill(style: Variant) -> void:
-	var keep := _defs
-	_defs = _rdefs
-	var alpha := global_alpha
-	global_alpha = 1.0
-	var paint := _paint("fill", style)
-	global_alpha = alpha
-	_rdefs = _defs
-	_defs = keep
-	_rel.append('<path d="%s" %s/>' % ["".join(_path), paint])
+		_rel.append('<path d="%s" fill="#%02x0000"/>' % [_d(), int(clampf((z + h) / REL_UNITS, 0.0, 1.0) * 255.0)])
 
 
 ## The relief at `scale` of the canvas resolution, as a normal map (red,
@@ -277,7 +257,7 @@ func clip() -> void:
 	if _path.is_empty():
 		return
 	_ids += 1
-	_defs.append('<clipPath id="c%d"><path d="%s"/></clipPath>' % [_ids, "".join(_path)])
+	_defs.append('<clipPath id="c%d"><path d="%s"/></clipPath>' % [_ids, _d()])
 	_body.append('<g clip-path="url(#c%d)">' % _ids)
 	_groups += 1
 
@@ -290,6 +270,7 @@ func fill_rect(x: float, y: float, w: float, h: float) -> void:
 	rect(x, y, w, h)
 	fill()
 	_path = keep
+	_joined = ""
 	_has_cur = keep_cur
 	_start = keep_start
 
@@ -302,6 +283,7 @@ func stroke_rect(x: float, y: float, w: float, h: float) -> void:
 	rect(x, y, w, h)
 	stroke()
 	_path = keep
+	_joined = ""
 	_has_cur = keep_cur
 	_start = keep_start
 
@@ -346,14 +328,29 @@ func rasterize(width: int, height: int) -> Image:
 
 # ── Internals ──────────────────────────────────────────────────────
 
+func _line(p: Vector2) -> void:
+	_path.append("L%.2f %.2f" % [p.x, p.y])
+	_joined = ""
+
+
+## The current path's data, joined once however many times it is painted
+## (outline, fill, relief).
+func _d() -> String:
+	if _joined == "":
+		_joined = "".join(_path)
+	return _joined
+
+
 func _dev_move(p: Vector2) -> void:
-	_path.append("M%s %s" % [_n(p.x), _n(p.y)])
+	_path.append("M%.2f %.2f" % [p.x, p.y])
+	_joined = ""
 	_has_cur = true
 	_start = p
 
 
 func _dev_cubic(c1: Vector2, c2: Vector2, p: Vector2) -> void:
-	_path.append("C%s %s %s %s %s %s" % [_n(c1.x), _n(c1.y), _n(c2.x), _n(c2.y), _n(p.x), _n(p.y)])
+	_path.append("C%.2f %.2f %.2f %.2f %.2f %.2f" % [c1.x, c1.y, c2.x, c2.y, p.x, p.y])
+	_joined = ""
 
 
 func _stroke_attrs() -> String:
@@ -372,26 +369,26 @@ func _paint(kind: String, style: Variant) -> String:
 	var a := c.a * global_alpha
 	if a >= 1.0:
 		return '%s="#%s"' % [kind, c.to_html(false)]
-	return '%s="#%s" %s-opacity="%s"' % [kind, c.to_html(false), kind, _n(a)]
+	return '%s="#%s" %s-opacity="%.3f"' % [kind, c.to_html(false), kind, a]
 
 
 func _gradient(g: Grad) -> int:
 	_ids += 1
 	var m := _ctm
-	var xf := 'gradientUnits="userSpaceOnUse" gradientTransform="matrix(%s %s %s %s %s %s)"' % [
-		_n(m.x.x), _n(m.x.y), _n(m.y.x), _n(m.y.y), _n(m.origin.x), _n(m.origin.y)]
+	var xf := 'gradientUnits="userSpaceOnUse" gradientTransform="matrix(%.3f %.3f %.3f %.3f %.2f %.2f)"' % [
+		m.x.x, m.x.y, m.y.x, m.y.y, m.origin.x, m.origin.y]
 	var head: String
 	if g.radial:
-		head = '<radialGradient id="g%d" %s fx="%s" fy="%s" fr="%s" cx="%s" cy="%s" r="%s">' % [
-			_ids, xf, _n(g.p[0]), _n(g.p[1]), _n(g.p[2]), _n(g.p[3]), _n(g.p[4]), _n(g.p[5])]
+		head = '<radialGradient id="g%d" %s fx="%.2f" fy="%.2f" fr="%.2f" cx="%.2f" cy="%.2f" r="%.2f">' % [
+			_ids, xf, g.p[0], g.p[1], g.p[2], g.p[3], g.p[4], g.p[5]]
 	else:
-		head = '<linearGradient id="g%d" %s x1="%s" y1="%s" x2="%s" y2="%s">' % [
-			_ids, xf, _n(g.p[0]), _n(g.p[1]), _n(g.p[2]), _n(g.p[3])]
+		head = '<linearGradient id="g%d" %s x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f">' % [
+			_ids, xf, g.p[0], g.p[1], g.p[2], g.p[3]]
 	var stops := PackedStringArray()
 	for s in g.stops:
 		var c: Color = s[1]
-		stops.append('<stop offset="%s" stop-color="#%s" stop-opacity="%s"/>' % [
-			_n(clampf(s[0], 0.0, 1.0)), c.to_html(false), _n(c.a)])
+		stops.append('<stop offset="%.3f" stop-color="#%s" stop-opacity="%.3f"/>' % [
+			clampf(s[0], 0.0, 1.0), c.to_html(false), c.a] if c.a < 1.0 else '<stop offset="%.3f" stop-color="#%s"/>' % [clampf(s[0], 0.0, 1.0), c.to_html(false)])
 	_defs.append(head + "".join(stops) + ("</radialGradient>" if g.radial else "</linearGradient>"))
 	return _ids
 

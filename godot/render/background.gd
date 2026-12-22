@@ -413,17 +413,77 @@ static func _blit(ci: CanvasItem, id: String, x: float) -> void:
 	var t := layer(id)
 	var w := float(World.WORLD_W) if id == "ground" else (float(World.CW) if id == "sky" else layer_w(0.22 if id == "far" else CITY_FIRE_PARALLAX))
 	var h := float(World.CH) if id == "ground" else float(HORIZON + 2)
+	if id == "ground":
+		# Its upper part is empty but for the street's tall props.
+		if _ground_top < 0.0 or t != _ground_tex:
+			_ground_tex = t
+			_ground_top = floorf(t.get_image().get_used_rect().position.y / float(t.get_height()) * h)
+		var k := t.get_height() / h
+		ci.draw_texture_rect_region(t, Rect2(x, _ground_top, w, h - _ground_top), Rect2(0, _ground_top * k, t.get_width(), (h - _ground_top) * k))
+		return
 	ci.draw_texture_rect(t, Rect2(x, 0, w, h), false)
 
 
-## dBg: the whole backdrop in world space. view = world -> canvas item.
-static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float) -> void:
+static var _ground_top: float = -1.0
+static var _ground_tex: Texture2D
+
+# The sky and the two rows of buildings only change when the camera
+# moves: they are composed into one texture then, and every frame draws
+# that single opaque layer instead of three blended ones.
+const SKY_PAD := 8.0
+static var _sky_vp: SubViewport
+static var _sky_item: Node2D
+static var _sky_key: String = ""
+static var _sky_draw: Callable
+
+
+static func _draw_skyline(ci: CanvasItem, view: Transform2D, cam_x: float) -> void:
 	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(cam_x, 0)))
 	_blit(ci, "sky", 0)
 	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(cam_x * (1 - 0.22), 0)))
 	_blit(ci, "far", -20)
 	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(cam_x * (1 - CITY_FIRE_PARALLAX), 0)))
 	_blit(ci, "mid", -20)
+
+
+static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float) -> void:
+	var z := view.x.x
+	var still := Transform2D(Vector2(z, 0), Vector2(0, z), Vector2(-cam_x * z, World.ZOOM_FY * (1.0 - z)))
+	var shake := view.origin - still.origin
+	var size := Vector2(World.CW + SKY_PAD * 2.0, HORIZON + 2 + SKY_PAD)
+	var k := SpriteCache.screen_scale()
+	if _sky_vp == null or not is_instance_valid(_sky_vp):
+		_sky_vp = SubViewport.new()
+		_sky_vp.name = "Skyline"
+		_sky_vp.disable_3d = true
+		_sky_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_sky_item = Node2D.new()
+		_sky_item.draw.connect(func() -> void:
+			if _sky_draw.is_valid():
+				_sky_draw.call())
+		_sky_vp.add_child(_sky_item)
+		(Engine.get_main_loop() as SceneTree).root.add_child(_sky_vp)
+		_sky_key = ""
+	var key := "%.2f|%.3f|%.2f|%d" % [cam_x, z, k, layer("mid").get_instance_id()]
+	if key != _sky_key:
+		_sky_key = key
+		_sky_vp.size = Vector2i((size * k).ceil())
+		_sky_item.scale = Vector2(k, k)
+		var pad := Transform2D(0.0, Vector2(SKY_PAD, SKY_PAD)) * still
+		_sky_draw = func() -> void:
+			# The page colour behind the pads and the zoomed-out edges.
+			_sky_item.draw_rect(Rect2(Vector2.ZERO, size), Color("#02040a"))
+			_draw_skyline(_sky_item, pad, cam_x)
+		_sky_item.queue_redraw()
+		_sky_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	ci.draw_set_transform_matrix(Transform2D(0.0, shake - Vector2(SKY_PAD, SKY_PAD)))
+	ci.draw_texture_rect(_sky_vp.get_texture(), Rect2(Vector2.ZERO, Vector2(_sky_vp.size) / k), false)
+
+
+## dBg: the whole backdrop in world space. view = world -> canvas item.
+static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float) -> void:
+	_d_skyline(ci, view, cam_x)
+	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(cam_x * (1 - CITY_FIRE_PARALLAX), 0)))
 	d_plumes(ci, now)
 	ci.draw_set_transform_matrix(view)
 	_blit(ci, "ground", 0)

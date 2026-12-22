@@ -26,6 +26,7 @@ var paused: bool = false
 var frozen: bool = false
 var _acc: float = 0.0
 var _ended: bool = false
+var _back: SiegeBack
 var _world: SiegeWorld
 var _post: ColorRect
 var _hud: HudLayer
@@ -56,6 +57,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	focus_mode = FOCUS_ALL
+	_back = SiegeBack.new()
+	_back.screen = self
+	add_child(_back)
 	_world = SiegeWorld.new()
 	_world.screen = self
 	add_child(_world)
@@ -150,6 +154,7 @@ func _process(delta: float) -> void:
 	elif mode == "placement":
 		var target := clampf(float(_place["mouseWorldX"]) - World.CW / 2.0, 0.0, World.WORLD_W - World.CW)
 		_place["cameraX"] = float(_place.get("cameraX", target)) + (target - float(_place.get("cameraX", target))) * 0.18
+	_back.queue_redraw()
 	_world.queue_redraw()
 	_hud.queue_redraw()
 	var now := view_now()
@@ -393,7 +398,22 @@ func _cancel_placement() -> void:
 	placement_done.emit(false)
 
 
-## The world layer: backdrop, fort, actors, effects, conditions.
+## The backdrop and the fort.
+class SiegeBack:
+	extends Control
+	var screen: SiegeScreen
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var t0 := Time.get_ticks_usec()
+		SiegeView.draw_back(self, screen.gs, screen.view_now(), screen.view(), screen.mode, screen.placement())
+		screen._draw_us = Time.get_ticks_usec() - t0
+
+
+## The world layer: actors, effects, conditions.
 class SiegeWorld:
 	extends Control
 	var screen: SiegeScreen
@@ -406,7 +426,7 @@ class SiegeWorld:
 	func _draw() -> void:
 		var t0 := Time.get_ticks_usec()
 		SiegeView.draw_world(self, screen.gs, screen.view_now(), screen.view(), screen.mode, screen.placement())
-		screen._draw_us = Time.get_ticks_usec() - t0
+		screen._draw_us += Time.get_ticks_usec() - t0
 
 
 ## The HUD layer, over the light pass.

@@ -930,6 +930,7 @@ static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Tran
 			LivePaint.blit(ci, corpse(type, look), xf)
 		return
 	var af := anim_frame(z, now)
+	af["frame"] = SpriteCache.ready_frame("z|%s|%s|" % [look["key"], af["anim"]], af["frame"], FR[af["anim"]])
 	if shadow:
 		Fx.cast_shadow(ci, frame_sprite(type, look, af["anim"], af["frame"]), xf)
 	# A hit throws the body back for a moment; the heavier, the less.

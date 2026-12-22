@@ -63,6 +63,32 @@ static func count() -> int:
 	return _frames.size()
 
 
+static func has(key: String) -> bool:
+	return _frames.has(key)
+
+
+## Which frame of an animation to draw now: `f` if it is painted, or if
+## nothing was painted yet in this drawn frame; else the nearest earlier
+## one that is. A crowd arriving before its frames were prepared then
+## moves a little coarser for a moment instead of stalling the game.
+## prefix + frame number = the cache key.
+static func ready_frame(prefix: String, f: int, n: int) -> int:
+	if _frames.has(prefix + str(f)):
+		return f
+	var tick := Engine.get_process_frames()
+	if tick != _paint_tick:
+		_paint_tick = tick
+		return f
+	for i in range(1, n):
+		var g := posmod(f - i, n)
+		if _frames.has(prefix + str(g)):
+			return g
+	return f
+
+
+static var _paint_tick: int = -1
+
+
 ## Returns the frame for `key`, drawing it with `draw` the first time.
 ## box: Rect2(-ox, -oy, w, h), the area the painter draws in, around the
 ## actor's origin. `lit`: for actors and props standing in the light. The

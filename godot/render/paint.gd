@@ -27,10 +27,9 @@ static func rgba(r: int, g: int, b: int, a: float = 1.0) -> Color:
 ## shade(c, 0.3) -> lighter, shade(c, -0.4) -> darker (8-bit rounded as
 ## in the browser, so shades of shades match).
 static func shade(c: Color, k: float) -> Color:
-	var f := func(v: float) -> float:
-		var x := v * 255.0
-		return roundf(x + (255.0 - x) * k if k >= 0.0 else x * (1.0 + k)) / 255.0
-	return Color(f.call(c.r), f.call(c.g), f.call(c.b), 1.0)
+	var x := Vector3(c.r, c.g, c.b) * 255.0
+	x = (x + (Vector3(255.0, 255.0, 255.0) - x) * k if k >= 0.0 else x * (1.0 + k)).round() / 255.0
+	return Color(x.x, x.y, x.z, 1.0)
 
 
 static func mix(a: Color, b: Color, t: float) -> Color:

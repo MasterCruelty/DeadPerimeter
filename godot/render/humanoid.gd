@@ -719,13 +719,15 @@ static func _paint_fist(T: VecCanvas, c: Vector2, col: Color, glove: bool) -> vo
 ## Splayed, clawed hand of the dead.
 static func _paint_claw(T: VecCanvas, c: Vector2, col: Color, k: float, look: Dictionary) -> void:
 	var nail: Color = look.get("nail", Color("#2a2018"))
+	var tone := Paint.shade(col, -0.08)
 	for i: int in [-1, 0, 1, 2]:
 		var fa := -0.62 + (i + 1) * 0.42
 		var b := c + Vector2(cos(fa), sin(fa)) * 1.4 * k
-		var m := b + Vector2(cos(fa), sin(fa)) * 2.2 * k
-		var tip := m + Vector2(cos(fa + 0.55), sin(fa + 0.55)) * 2.4 * k
-		Paint.tube(T, [Vector3(b.x, b.y, 0.85 * k), Vector3(m.x, m.y, 0.7 * k), Vector3(tip.x, tip.y, 0.45 * k)] as Array[Vector3], Paint.shade(col, -0.08), false, 0.55)
-		Paint.line(T, [tip, tip + Vector2(cos(fa + 0.9), sin(fa + 0.9)) * 1.1 * k] as Array[Vector2], nail, 0.7)
+		var m := b + Vector2(cos(fa), sin(fa)) * 2.3 * k
+		var tip := m + Vector2(cos(fa + 0.55), sin(fa + 0.55)) * 2.5 * k
+		Paint.line(T, [b, m, tip] as Array[Vector2], Paint.OUTLINE, 1.5 * k + 0.95)
+		Paint.line(T, [m, tip, tip + Vector2(cos(fa + 0.9), sin(fa + 0.9)) * 0.9 * k] as Array[Vector2], nail, 0.8)
+		Paint.line(T, [b, m, tip] as Array[Vector2], tone, 1.35 * k)
 	Paint.blob(T, c.x, c.y, 2.3 * k, 1.9 * k, 0.0, col, false, false)
 
 

@@ -185,14 +185,15 @@ static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
 		mat.shader = shader
 	mat.set_shader_parameter("light_tex", vp.get_texture())
 	mat.set_shader_parameter("amb", amb)
-	mat.set_shader_parameter("bloom", scene["bloom"])
-	mat.set_shader_parameter("threshold", scene["threshold"])
 	mat.set_shader_parameter("scatter_k", scene["scatter"])
 	mat.set_shader_parameter("vignette", scene["vignette"])
-	mat.set_shader_parameter("grain", scene["grain"])
-	mat.set_shader_parameter("sat", scene["sat"])
 	mat.set_shader_parameter("flash", scene["flash"])
-	mat.set_shader_parameter("time", now / 1000.0)
+	if Gfx.level == Gfx.HIGH:
+		mat.set_shader_parameter("bloom", scene["bloom"])
+		mat.set_shader_parameter("threshold", scene["threshold"])
+		mat.set_shader_parameter("grain", scene["grain"])
+		mat.set_shader_parameter("sat", scene["sat"])
+		mat.set_shader_parameter("time", now / 1000.0)
 
 
 static func _apply_actors(scene: Dictionary, amb: Vector3) -> void:
@@ -216,7 +217,10 @@ static func _apply_actors(scene: Dictionary, amb: Vector3) -> void:
 	mat.set_shader_parameter("light_cols", LC)
 	mat.set_shader_parameter("amb", amb)
 	mat.set_shader_parameter("shape", 1.0 if Gfx.normal_maps() else 0.0)
-	mat.set_shader_parameter("cap", 0.62 if Gfx.screen_pass() else 1.0)
+	var medium := Gfx.level == Gfx.MEDIUM
+	mat.set_shader_parameter("cap", 0.62 if Gfx.level == Gfx.HIGH else 1.0)
+	mat.set_shader_parameter("direct", 1.0 if medium else 0.0)
+	mat.set_shader_parameter("gain", 1.22 / maxf(0.2, amb.dot(Vector3(0.299, 0.587, 0.114)) * 1.16) if medium else 1.0)
 	mat.set_shader_parameter("rim_col", RIM * moon + (scene["tint"] as Vector3) * 0.12 * (1.0 - moon))
 
 

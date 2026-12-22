@@ -26,6 +26,7 @@ uniform vec3 rim_col = vec3(0.30, 0.40, 0.58);
 uniform float shape = 0.0;    // 0: painted shading only
 uniform float direct = 0.0;   // 1: no light map after us
 uniform float cap = 1.0;      // brightest a lit surface may be
+uniform float gain = 1.0;     // undoes the overlay's darkening (medium)
 
 varying vec4 vcol;
 varying vec2 wpos;
@@ -59,7 +60,7 @@ vec3 lit(vec3 c, vec3 n) {
 	}
 	// Moonlight catching the edge turned to it.
 	float edge = smoothstep(0.45, 1.0, dot(n.xy, normalize(moon_dir.xy)));
-	vec3 o = c * num / mix(den, vec3(1.0), direct) + rim_col * edge * (0.42 + 0.9 * c);
+	vec3 o = c * num * gain / mix(den, vec3(1.0), direct) + rim_col * edge * (0.42 + 0.9 * c);
 	// Pale cloth and skin stay under the brightness the screen pass takes
 	// for a lamp; saturated bright colours (eyes) glow on purpose.
 	float mx = max(max(c.r, c.g), c.b);
