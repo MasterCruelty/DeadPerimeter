@@ -62,7 +62,7 @@ func _process(_d: float) -> bool:
 
 
 func _open() -> void:
-	(root.get_node("Settings") as Node).call("load_from", "user://tests/settings.cfg")
+	(root.get_node("Settings") as Node).call("load_from", "user://tests/shot_settings_%s.cfg" % OS.get_process_id())
 	(root.get_node("I18n") as Node).call("set_lang", _opts["lang"])
 	# Loaded here: the game's scripts need the autoloads, which exist
 	# only once the tree runs.

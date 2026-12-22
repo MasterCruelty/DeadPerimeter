@@ -108,7 +108,7 @@ func test_touch_pad() -> void:
 func test_title_fits_the_canvas() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var path := Game.save_path
-	Game.save_path = "user://tests/title.json"
+	Game.save_path = DIR + "title.json"
 	Game.new_game()
 	Game.save_game()
 	for lang: String in ["en", "it"]:

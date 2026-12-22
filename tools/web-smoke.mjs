@@ -94,6 +94,21 @@ try {
       await sleep(350);
     }
   };
+  // Runs `act` and reloads the page in the very call that sets the
+  // document's language to `lang`.
+  const leaveOn = async (lang, act) => {
+    await page.evaluate(l => {
+      new MutationObserver(() => { if (document.documentElement.lang === l) location.reload(); })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+      window.dpLeaving = true;
+    }, lang);
+    await act();
+    const end = Date.now() + 30000;
+    while (await page.evaluate(() => window.dpLeaving === true).catch(() => true)) {
+      if (Date.now() > end) throw new Error('the page did not reload');
+      await sleep(100);
+    }
+  };
   const shot = async name => { await sleep(900); await page.screenshot({ path: join(out, name) }); };
 
   let s;
@@ -183,19 +198,26 @@ try {
     await shot('command-after-sortie-it.png');
     s = await state();
     console.log(`command center page build after a sortie: ${s.buildMs} ms`);
-    await sleep(2500);   // the settings reach IndexedDB
 
-    await page.reload();
+    // The page goes away the moment the language has changed: nothing the
+    // player did may be lost (core/web_store.gd).
+    await leaveOn('en', () => click('Lang_en'));
     s = await waitFor(x => x.screen === 'Title' && x.buttons.Continue, 'CONTINUE after saving', 120000);
+    check(s.lang === 'en', 'a language changed as the page closes is kept');
     await sleep(800);
     await page.screenshot({ path: join(out, 'title-continue.png') });
     check(true, 'CONTINUE shows after a save');
+    const level = s.graphics;
+    await click('Graphics');
+    s = await waitFor(x => x.graphics !== level, 'the graphics level');
+    const chosen = s.graphics;
 
     // Persistence across a reload (IndexedDB): language and save survive.
     await page.reload();
     s = await waitFor(x => x.screen === 'Title', 'the title screen after reload', 120000);
-    check(s.lang === 'it', 'language remembered after reload');
+    check(s.lang === 'en', 'language remembered after reload');
     check(!!s.buttons.Continue, 'save remembered after reload');
+    check(s.graphics === chosen, `graphics level remembered after reload (${chosen})`);
     await click('Continue');
     s = await waitFor(x => x.screen === 'Command', 'CONTINUE -> command center');
     check(true, 'CONTINUE loads the operation');

@@ -7,7 +7,7 @@ extends TestCase
 ## waves; jobs and the journal; a Compact purchase; game over; the
 ## briefing and victory).
 
-const SAVE := "user://tests/command_save.json"
+static var SAVE: String = DIR + "command_save.json"
 
 var ref: Dictionary
 var _old_save: String
@@ -20,7 +20,7 @@ func before_each() -> void:
 	_old_save = Game.save_path
 	_old_records = Report.records_path
 	Game.save_path = SAVE
-	Report.records_path = "user://tests/command_records.json"
+	Report.records_path = DIR + "command_records.json"
 	Radio.fixed_now = 0.0
 	Rng.seed(11, true)
 	_old_lang = I18n.lang

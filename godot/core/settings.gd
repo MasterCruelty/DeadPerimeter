@@ -1,8 +1,8 @@
 extends Node
 ## Player settings (autoload `Settings`): language, sound, music
 ## and graphics level.
-## Stored in user://settings.cfg, which the web build keeps in the
-## browser's IndexedDB. An empty `lang` means the player never picked
+## Stored in user://settings.cfg, with a copy in the browser that is
+## written at once (WebStore). An empty `lang` means the player never picked
 ## one: I18n then follows the browser / OS language.
 
 signal changed(key: String)
@@ -21,6 +21,7 @@ var _path: String = PATH
 
 
 func _init() -> void:
+	WebStore.restore(PATH)
 	var existed := FileAccess.file_exists(PATH)
 	load_from(PATH)
 	# First run after the React build: carry its language and music over.
@@ -56,6 +57,8 @@ func save() -> void:
 	var err := cfg.save(_path)
 	if err != OK:
 		push_warning("settings not saved (%s)" % error_string(err))
+		return
+	WebStore.keep(_path)
 
 
 func set_lang(id: String) -> void:

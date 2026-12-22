@@ -5,7 +5,8 @@ extends SceneTree
 ##
 ## Runs every test_*.gd in res://tests (or the files named after --),
 ## prints one line per test and exits with the number of failures, so
-## CI fails on any. Tests write only under user://tests/. A test may
+## CI fails on any. Tests write only under user://tests/<process id>/
+## (TestCase.DIR), so several runners can work at once. A test may
 ## await frames; one that leaves a script error behind fails even when
 ## its checks pass (an error does not stop a GDScript test by itself).
 
@@ -30,9 +31,12 @@ func _all() -> void:
 
 
 func _run() -> int:
-	DirAccess.make_dir_recursive_absolute("user://tests")
-	# Keep the player's settings untouched.
-	(root.get_node("Settings") as Node).call("load_from", "user://tests/settings.cfg")
+	var dir: String = (load("res://tests/test_case.gd") as GDScript).get("DIR")
+	DirAccess.make_dir_recursive_absolute(dir)
+	# Keep the player's settings, run and records untouched.
+	(root.get_node("Settings") as Node).call("load_from", dir + "settings.cfg")
+	(root.get_node("Game") as Node).set("save_path", dir + "run.json")
+	(load("res://sim/report.gd") as GDScript).set("records_path", dir + "run_records.json")
 	var only := OS.get_cmdline_user_args()
 	var files := PackedStringArray()
 	for f in DirAccess.get_files_at("res://tests"):
@@ -73,4 +77,7 @@ func _run() -> int:
 				for line in t.failures:
 					print("FAIL " + line)
 	print("%d passed, %d failed" % [passed, failed])
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + f)
+	DirAccess.remove_absolute(dir.trim_suffix("/"))
 	return failed

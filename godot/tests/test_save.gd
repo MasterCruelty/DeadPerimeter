@@ -2,7 +2,7 @@ extends TestCase
 ## Save / load round trip of the operation (core/game.gd).
 
 const GameScript := preload("res://core/game.gd")
-const PATH := "user://tests/save.json"
+static var PATH: String = DIR + "save.json"
 
 var game: Node
 
@@ -77,3 +77,44 @@ func test_clear() -> void:
 	game.clear_save()
 	check(not game.has_save(), "cleared")
 	check(not FileAccess.file_exists(PATH + ".tmp"), "no temp file left")
+
+
+## The browser closes before its file system is stored: the copies
+## written at once bring settings, run and records back, and a deleted
+## run stays deleted.
+func test_nothing_lost_on_a_sudden_close() -> void:
+	WebStore.fake = {}
+	var records := Report.records_path
+	Report.records_path = DIR + "sudden_records.json"
+	var cfg := DIR + "sudden.cfg"
+	var set_: Node = (load("res://core/settings.gd") as GDScript).new()
+	set_.load_from(cfg)
+	set_.set_lang("it")
+	set_.set_graphics("low")
+	game.new_game()
+	game.state["wave"] = 9
+	game.save_game()
+	Report.save_records({"loc:pharm": {score = 900}})
+	# Memory gone; an older run is all the file system kept.
+	DirAccess.remove_absolute(cfg)
+	DirAccess.remove_absolute(Report.records_path)
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	f.store_string('{"v":3,"wave":2}')
+	f.close()
+	for p: String in [cfg, PATH, Report.records_path]:
+		WebStore.restore(p)
+	set_.load_from(cfg)
+	eq(set_.lang, "it")
+	eq(set_.graphics, "low")
+	eq(game.peek_save().get("wave"), 9, "the last run saved")
+	check(Report.load_records().has("loc:pharm"), "the records")
+	game.clear_save()
+	f = FileAccess.open(PATH, FileAccess.WRITE)
+	f.store_string('{"v":3,"wave":2}')
+	f.close()
+	WebStore.restore(PATH)
+	check(not game.has_save(), "a finished run does not come back")
+	WebStore.fake = null
+	DirAccess.remove_absolute(Report.records_path)
+	Report.records_path = records
+	set_.free()

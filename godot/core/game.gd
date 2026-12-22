@@ -8,9 +8,9 @@ extends Node
 ## the save is the React save object (persistence.js saveGame, format
 ## v3), so a save carried over from the React build loads as is.
 ##
-## Save file: user://save.json (IndexedDB in the browser). A file of an
-## older Godot format is upgraded by migrate(); a newer or broken one is
-## ignored, so the title screen just shows no CONTINUE.
+## Save file: user://save.json (in the browser with a copy written at
+## once, WebStore). A file of an older Godot format is upgraded by
+## migrate(); a newer or broken one is ignored, so the title screen just shows no CONTINUE.
 ##
 ## Moving over from the React build: on the web, when there is no Godot
 ## save yet, the React save in the page's localStorage (same origin:
@@ -28,6 +28,8 @@ var save_path: String = SAVE_PATH
 
 
 func _ready() -> void:
+	WebStore.restore(save_path)
+	WebStore.restore(Report.RECORDS_PATH)
 	ReactImport.import_save(save_path)
 
 
@@ -70,6 +72,7 @@ func save_game() -> bool:
 	if err != OK:
 		push_warning("save failed (%s)" % error_string(err))
 		return false
+	WebStore.keep(save_path)
 	saved.emit()
 	return true
 
@@ -100,6 +103,7 @@ func clear_save() -> void:
 	for p: String in [save_path, save_path + ".tmp"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
+	WebStore.drop(save_path)
 
 
 static func _now_ms() -> int:

@@ -4,6 +4,10 @@ extends RefCounted
 ## TestCase; every method named test_* is a test. Failed checks are
 ## collected, a test passes when it records none.
 
+## Where this process writes its files: a folder of its own, so that
+## runners started side by side do not meet. The runner removes it.
+static var DIR: String = "user://tests/%d/" % OS.get_process_id()
+
 var failures: PackedStringArray = PackedStringArray()
 var _current: String = ""
 

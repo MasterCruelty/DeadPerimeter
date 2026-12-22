@@ -113,6 +113,8 @@ static func save_records(all: Dictionary) -> void:
 	var f := FileAccess.open(records_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(all))
+		f.close()
+		WebStore.keep(records_path)
 
 
 ## Only a finished run can set a record. Returns {best, isNew}.
