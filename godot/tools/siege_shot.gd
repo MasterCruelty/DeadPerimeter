@@ -6,7 +6,7 @@ extends SceneTree
 ##     --wave 7 --ms 30000 --seed 3 --out /tmp/siege.png [--zoom 1.5] [--cam 300] [--mod fog] [--pause 1] [--place barricade]
 ##     [--quality high|medium|low] [--fight 1] [--wall 0.4]   (a staged firefight: every gun firing, hits, blood, a blast)
 
-var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", fight = "0", wall = "1"}
+var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", fight = "0", clear = "0", wall = "1"}
 var _t0 := 0
 var _f := 0
 
@@ -53,6 +53,11 @@ func _process(_d: float) -> bool:
 				gs["soundQ"].clear()
 			if _o["lineup"] != "":
 				_lineup(gs, JSON.parse_string(FileAccess.get_file_as_string(_o["lineup"])))
+			if _o["clear"] != "0":
+				# The wave-cleared band this many ms in.
+				gs["waveComplete"] = true
+				gs["waveClearAt"] = float(gs["simNow"]) - float(_o["clear"])
+				gs["lastWaveReport"] = {kind = "wave", wave = gs["wave"], won = true, pts = 82, grade = "A", score = 820, wallDmg = 64, lost = 0, kills = 41, time = 151000.0, par = 160000.0}
 			if _o["fight"] != "0":
 				_fight(gs, float(gs["simNow"]))
 			gs["baseHp"] = float(gs["baseMaxHp"]) * float(_o["wall"])
