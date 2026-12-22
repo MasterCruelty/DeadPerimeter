@@ -261,10 +261,12 @@ func back(cb: Callable, par: float = 1.0) -> void:
 	_layer(BACK, cb, view(par), 0.0)
 
 
-## closeup: the scale the figures are drawn at when larger than in play.
+## closeup: the scale the figures are drawn at when larger than in play;
+## negative: as it is, whatever the zoom (one set of frames for a shot
+## that moves in on them).
 func act(cb: Callable, par: float = 1.0, closeup: float = 0.0) -> void:
 	# A few sizes only, so shots share their frames.
-	var need := closeup * maxf(1.0, _zoom)
+	var need := -closeup if closeup < 0.0 else closeup * maxf(1.0, _zoom)
 	_layer(ACT, cb, view(par), 0.0 if need < 1.9 else 2.0 if need < 2.4 else 3.0 if need < 3.5 else 4.5)
 
 
@@ -401,9 +403,9 @@ func _low_light() -> void:
 	var keep := clampf(amb.dot(Vector3(0.299, 0.587, 0.114)) * 1.35, 0.25, 1.0)
 	var ls: Array = (_scene["lights"] as Array).duplicate()
 	ls.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) * float(a[3]) > float(b[2]) * float(b[3]))
-	ls = ls.slice(0, 6)
+	ls = ls.slice(0, 3)
 	_layer(BACK, func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_rect(Rect2(0, 0, World.CW, World.CH), Color(amb.x * 0.02, amb.y * 0.02, amb.z * 0.03, 1.0 - keep))
 		for l: Array in ls:
 			var c: Vector3 = l[4]
-			Scenery.light(ci, Vector2(l[0], l[1]), float(l[2]) * 0.8, float(l[2]) * 0.8, Color(c.x, c.y, c.z, 0.20 * minf(1.5, float(l[3])))), Transform2D.IDENTITY, 0.0)
+			Scenery.light(ci, Vector2(l[0], l[1]), float(l[2]) * 0.62, float(l[2]) * 0.62, Color(c.x, c.y, c.z, 0.24 * minf(1.5, float(l[3])))), Transform2D.IDENTITY, 0.0)

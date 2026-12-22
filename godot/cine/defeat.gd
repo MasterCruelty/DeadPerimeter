@@ -166,27 +166,27 @@ static func _action(ci: CanvasItem, v: Transform2D, at: float, now: float) -> vo
 		for k in DEAD_ZOMBIES.size():
 			var dz: Dictionary = DEAD_ZOMBIES[k]
 			if int(dz["lane"]) == lane and at >= float(dz["killedAt"]):
-				CineCast.zombie(ci, v, k, "walker", dz["x"], y, sc, now, {state = "dead", deadAt = now - (at - float(dz["killedAt"])), facing = -1.0 if k % 2 else 1.0})
+				CineCast.zombie(ci, v, CineCast.crowd(k), "walker", dz["x"], y, sc, now, {state = "dead", deadAt = now - (at - float(dz["killedAt"])), facing = -1.0 if k % 2 else 1.0})
 		# Those about to fall still come on.
 		for k in DEAD_ZOMBIES.size():
 			var dz: Dictionary = DEAD_ZOMBIES[k]
 			var left := float(dz["killedAt"]) - at
 			if int(dz["lane"]) == lane and left > 0.0 and left < 5000.0:
-				CineCast.zombie(ci, v, k, "walker", float(dz["x"]) + left * 0.045, y, sc, now, {facing = -1.0})
+				CineCast.zombie(ci, v, CineCast.crowd(k), "walker", float(dz["x"]) + left * 0.045, y, sc, now, {walkPhase = k * 0.9, facing = -1.0})
 		var i := lane
 		while i < total:
 			var start := fmod(i * 500.0, 5000.0)
 			var x := CW + 40.0 + fmod(i * 22.0, 220.0) - (at - start) / 1000.0 * (12.0 + (i % 5) * 4.0) * 1.5
 			if at >= start and x < CW + 30.0:
 				var type := "tank" if i % 7 == 0 and at > 8000.0 else "runner" if i % 4 == 0 else "walker"
-				CineCast.zombie(ci, v, i, type, maxf(x, WX + 250.0 + i * 5.0), y, sc, now, {facing = -1.0})
+				CineCast.zombie(ci, v, CineCast.crowd(i), type, maxf(x, WX + 250.0 + i * 5.0), y, sc, now, {walkPhase = (i) * 0.7, facing = -1.0})
 			i += 3
 		if at > 6500.0:
 			# Through the breach, along the wall.
 			for j in mini(10, int((at - 6500.0) / 600.0)):
 				var x2 := WX - 62.0 - j * 17.0 + (at - 6500.0 - j * 600.0) * 0.006
 				if j % 3 == lane and x2 > 20.0:
-					CineCast.zombie(ci, v, 20 + j, "runner" if j % 4 == 0 else "walker", x2, y, sc, now, {facing = 1.0})
+					CineCast.zombie(ci, v, CineCast.crowd(20 + j), "runner" if j % 4 == 0 else "walker", x2, y, sc, now, {walkPhase = (20 + j) * 0.7, facing = 1.0})
 		for j in DEFENDERS.size():
 			if int(DEFENDERS[j]["lane"]) == lane:
 				_defender(ci, v, j, at, now)
@@ -250,7 +250,7 @@ static func _fight(st: CineStage, at: float, ms: float, now: float) -> void:
 					var r := 14.0 + 46.0 * a
 					var k := 0.40 * (1.0 - a)
 					ci.draw_texture_rect(Scenery.soft(), Rect2(WX - 10 + i * 4 + 30 * a - r, GY - 150 + i * 34 + 24 * a - r, r * 2, r * 2), false, Color(0.55 * k, 0.40 * k, 0.32 * k, k)))
-	st.act(func(ci: CanvasItem, v: Transform2D) -> void: _action(ci, v, at, now), 1.0, 1.0)
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void: _action(ci, v, at, now), 1.0, -2.0)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		CineAir.embers(ci, Rect2(-20, 20, 940, 520), now, 30 + int(50 * minf(1.0, at / 12000.0)), 1.6, 1.0), 0.0)
@@ -304,14 +304,14 @@ static func _aftermath(st: CineStage, ms: float, now: float) -> void:
 			for k in DEAD_ZOMBIES.size():
 				var dz: Dictionary = DEAD_ZOMBIES[k]
 				if int(dz["lane"]) == lane:
-					CineCast.zombie(ci, v, k, "walker", dz["x"], y, sc, now, {state = "dead", facing = -1.0 if k % 2 else 1.0})
+					CineCast.zombie(ci, v, CineCast.crowd(k), "walker", dz["x"], y, sc, now, {state = "dead", facing = -1.0 if k % 2 else 1.0})
 			for j in DEFENDERS.size():
 				if int(DEFENDERS[j]["lane"]) == lane:
 					_defender(ci, v, j, end, now)
 			for i in 6:
 				if i % 3 == lane:
 					var f := 1.0 if i % 2 == 0 else -1.0
-					CineCast.zombie(ci, v, 40 + i, "walker", WX - 60.0 + i * 104.0 + f * ms * 0.010, y, sc, now, {facing = f}))
+					CineCast.zombie(ci, v, CineCast.crowd(40 + i), "walker", WX - 60.0 + i * 104.0 + f * ms * 0.010, y, sc, now, {walkPhase = (40 + i) * 0.7, facing = f}), 1.0, -2.0)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		CineAir.bank(ci, Rect2(-20, 330, 940, 170), now, 620, 14, Color(0.34, 0.30, 0.34), 0.42)

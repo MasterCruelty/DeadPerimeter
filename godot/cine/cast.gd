@@ -39,6 +39,10 @@ static func soldier(ci: CanvasItem, v: Transform2D, s: Dictionary, x: float, y: 
 	if shadow:
 		ci.draw_set_transform_matrix(v)
 		Fx.contact_shadow(ci, x, y + 1.0, sc, 26.0 if dead else 15.0)
+	if s["state"] == "walk" and sc < 1.25:
+		# Every other frame of the step, as the crowds of the dead.
+		var ph := float(s["walkPhase"])
+		now = ((floorf((now / 300.0 + ph) / TAU * People.WALK_FRAMES / 2.0) * 2.0 + 0.02) * TAU / People.WALK_FRAMES - ph) * 300.0
 	var xf := at(v, x, y, sc, float(s.get("facing", 1.0)))
 	var R := People.draw_soldier_body(ci, s, now, xf, shadow)
 	var shot := float(s.get("shootAt", 0.0))
@@ -69,6 +73,23 @@ static func casing(ci: CanvasItem, xf: Transform2D, R: Dictionary, shot: float, 
 	ci.draw_rect(Rect2(-1.3, -0.5, 2.6, 0.4), Color("#fff0b0"))
 
 
+## The faces a crowd is made of: few, so the shots share their frames.
+static func crowd(i: int) -> int:
+	return [7, 5, 2, 14, 3][posmod(i, 5)]
+
+
+## `now` held to every other frame of the walk or the attack: a crowd
+## needs half the paintings, and a slow sway of the body (zombie()) keeps
+## it moving in between.
+static func _half_rate(z: Dictionary, now: float) -> float:
+	var anim := "attack" if z["state"] == "attack" else "walk"
+	var speed := 260.0 if anim == "attack" else 230.0 if z["type"] == "runner" else 420.0
+	var n: int = Zombies.FR[anim]
+	var ph := float(z["walkPhase"])
+	var x := (now / speed + ph) / TAU * n
+	return ((floorf(x / 2.0) * 2.0 + 0.02) * TAU / n - ph) * speed
+
+
 static func zombie(ci: CanvasItem, v: Transform2D, id: int, type: String, x: float, y: float, sc: float, now: float, o: Dictionary = {}) -> void:
 	var z := {id = id, type = type, state = "walk", facing = -1.0, walkPhase = id * 0.7, deadAt = 0.0, hurtTimer = 0.0, hp = 1.0, maxHp = 1.0}
 	z.merge(o, true)
@@ -76,10 +97,14 @@ static func zombie(ci: CanvasItem, v: Transform2D, id: int, type: String, x: flo
 	var bulk := 1.7 if type == "brute" else 1.35 if type == "tank" else 1.0
 	ci.draw_set_transform_matrix(v)
 	Fx.contact_shadow(ci, x, y + 1.0, sc * bulk, 26.0 if dead else 15.0)
+	var rot := float(z.get("rot", 0.0))
+	if z["state"] == "walk" or z["state"] == "attack":
+		rot += 0.028 * sin(now / 210.0 + id) * float(z["facing"])
+		now = _half_rate(z, now)
 	# The same dead in every run: not the day's pool of the siege.
 	var pool := Zombies.pool_offset
 	Zombies.pool_offset = 0
-	Zombies.draw_zombie_body(ci, z, now, at(v, x, y, sc * bulk, float(z["facing"]), float(z.get("rot", 0.0))), true)
+	Zombies.draw_zombie_body(ci, z, now, at(v, x, y, sc * bulk, float(z["facing"]), rot), true)
 	Zombies.pool_offset = pool
 	ci.draw_set_transform_matrix(v)
 

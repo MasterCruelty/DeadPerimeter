@@ -52,7 +52,6 @@ var last_frame_ok: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Canvas2D.bake_host = self
 	_layer = CanvasLayer.new()
 	_layer.layer = 100
 	_layer.visible = false
@@ -156,7 +155,7 @@ func _now_ms() -> float:
 func _process(delta: float) -> void:
 	if is_playing() and not manual_clock:
 		_frame_ms = delta * 1000.0
-		if elapsed() > 2500.0:
+		if not _opening and elapsed() > 900.0:
 			Gfx.adapt(_frame_ms)
 		_tick()
 	if _dev_fps:
@@ -239,6 +238,8 @@ const LOOK_STEP := 90.0
 ## Time per frame to spend on it: this much, or a share of a slow frame.
 const LOOK_BUDGET_MS := 7.0
 const LOOK_SHARE := 0.2
+## With less than this painted ahead (ms) it hurries.
+const LOOK_NEAR := 1500.0
 const OPEN_BUDGET_MS := 60.0
 ## The black of the opening lasts at most this long, then lifts in FADE.
 const OPEN_MAX := 1500.0
@@ -287,6 +288,8 @@ func _look_ahead() -> void:
 	var t0 := Time.get_ticks_usec()
 	var at := elapsed()
 	var budget := OPEN_BUDGET_MS if _opening else clampf(_frame_ms * LOOK_SHARE, LOOK_BUDGET_MS, 40.0)
+	if not _opening and _ahead_t < at + LOOK_NEAR:
+		budget *= 1.7
 	if _ahead_t < at and not _opening:
 		_ahead_t = at + LOOK_STEP
 	var lists: Array = [_ahead_stage.jobs, _sprite_jobs]
@@ -452,9 +455,6 @@ class CineView:
 		grab_focus()
 
 	func _build() -> void:
-		var black := ColorRect.new()
-		black.color = Color.BLACK
-		_fill(black)
 		var world := Node2D.new()
 		add_child(world)
 		var post := ColorRect.new()

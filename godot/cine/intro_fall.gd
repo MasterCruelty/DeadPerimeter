@@ -85,7 +85,7 @@ static func cop(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		for i in 11:
 			var x := 640.0 + fposmod(i * 53.0, 330.0) - ms * (0.018 + 0.006 * (i % 3))
-			CineCast.zombie(ci, v, 60 + i, "walker", x, 412 + fposmod(i * 17.0, 30.0), 1.35, now, {facing = -1.0}), 0.85, 1.4)
+			CineCast.zombie(ci, v, CineCast.crowd(60 + i), "walker", x, 412 + fposmod(i * 17.0, 30.0), 1.35, now, {walkPhase = (60 + i) * 0.7, facing = -1.0}), 0.85, 1.4)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.bank(ci, Rect2(-60, 300, 1100, 130), now, 520, -26, Color(0.36, 0.24, 0.26), 0.62)
@@ -189,9 +189,9 @@ static func line(st: CineStage, t: float, ms: float, now: float) -> void:
 				var x := 660.0 + CineAir.rnd(i, 1) * 430.0 - ms * (0.030 if i % 4 else 0.062)
 				var dies := 500.0 + i * 330.0
 				if i % 3 == 1 and ms > dies:
-					CineCast.zombie(ci, v, 40 + i, "walker", x + (ms - dies) * 0.030, y, sc, now, {state = "dead", deadAt = now - (ms - dies), facing = -1.0})
+					CineCast.zombie(ci, v, CineCast.crowd(40 + i), "walker", x + (ms - dies) * 0.030, y, sc, now, {walkPhase = (40 + i) * 0.7, state = "dead", deadAt = now - (ms - dies), facing = -1.0})
 				else:
-					CineCast.zombie(ci, v, 40 + i, "runner" if i % 4 == 0 else "walker", maxf(x, 566.0 + i * 3.0), y, sc, now, {facing = -1.0, state = "attack" if x < 566.0 + i * 3.0 else "walk"})
+					CineCast.zombie(ci, v, CineCast.crowd(40 + i), "runner" if i % 4 == 0 else "walker", maxf(x, 566.0 + i * 3.0), y, sc, now, {walkPhase = (40 + i) * 0.7, facing = -1.0, state = "attack" if x < 566.0 + i * 3.0 else "walk"})
 		CineVehicles.police(ci, v, 66, 500, 1.5, 1.0, now + 420.0), 1.0)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 7, 1100, -140, 505, 570, 90, 5200, Color(0.15, 0.10, 0.12, 0.55)), 1.3)
@@ -231,7 +231,7 @@ static func dragged(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.police(ci, v, 142, 430, 2.1, 1.0, now, false)
 		for i in 5:
-			CineCast.zombie(ci, v, 70 + i, "walker", 700.0 + i * 62.0 - ms * 0.020, 420 + (i * 13) % 26, 1.6, now, {facing = -1.0}), 0.86, 2.0)
+			CineCast.zombie(ci, v, CineCast.crowd(70 + i), "walker", 700.0 + i * 62.0 - ms * 0.020, 420 + (i * 13) % 26, 1.6, now, {walkPhase = (70 + i) * 0.7, facing = -1.0}), 0.86, 2.0)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		# His own headlights behind them, through the smoke.
@@ -300,7 +300,7 @@ static func defender(st: CineStage, t: float, ms: float, now: float) -> void:
 		CineVehicles.humvee(ci, v, 168, 424, 1.75, 1.0, Vector2(2.0, -0.02))
 		for i in 13:
 			var x := 640.0 + fposmod(i * 47.0, 360.0) - ms * (0.022 + 0.008 * (i % 3))
-			CineCast.zombie(ci, v, 80 + i, "tank" if i == 6 else "walker", x, 414 + fposmod(i * 19.0, 34.0), 1.5, now, {facing = -1.0}), 0.86, 1.8)
+			CineCast.zombie(ci, v, CineCast.crowd(80 + i), "tank" if i == 6 else "walker", x, 414 + fposmod(i * 19.0, 34.0), 1.5, now, {walkPhase = (80 + i) * 0.7, facing = -1.0}), 0.86, 1.8)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.fire_glow(ci, Vector2(150, 330), 300, 190, now, 0.6)
@@ -374,7 +374,7 @@ static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 				0: CineCast.soldier(ci, v, CineCast.who("c", {id = [3, 24, 8, 31][i % 4], civilian = true, unarmed = true, state = "dead", facing = f}), b[1], b[2], b[3], now)
 				1: CineCast.soldier(ci, v, CineCast.who("off", {id = 5 + i, police = true, weapon = "pistol", state = "dead", facing = f}), b[1], b[2], b[3], now)
 				2: CineCast.soldier(ci, v, CineCast.who("s", {id = 7 + i, weapon = "rifle", state = "dead", facing = f}), b[1], b[2], b[3], now)
-				_: CineCast.zombie(ci, v, 20 + i, "walker", b[1], b[2], b[3], now, {state = "dead", facing = f})
+				_: CineCast.zombie(ci, v, CineCast.crowd(20 + i), "walker", b[1], b[2], b[3], now, {walkPhase = (20 + i) * 0.7, state = "dead", facing = f})
 		# One of the dead is up already, going the other way.
 		CineCast.zombie(ci, v, 14, "walker", 560.0 + ms * 0.012, 404, 1.0, now, {facing = 1.0})
 		_crows(ci, v, ms, now), 1.0)

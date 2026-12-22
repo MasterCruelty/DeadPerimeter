@@ -587,7 +587,7 @@ static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 					continue
 				CineCast.runner(ci, v, lk, x, y, sc, -1.0, ms / 520.0 + CineAir.rnd(i, 3), {turn = -0.2 + 0.3 * CineAir.rnd(i, 5)})
 			else:
-				CineCast.zombie(ci, v, 30 + i, "runner" if i % 3 == 0 else "walker", 560.0 + CineAir.rnd(i, 7) * 480.0 - ms * (0.085 if i % 3 == 0 else 0.035), y, sc, now, {facing = -1.0}), 1.0)
+				CineCast.zombie(ci, v, CineCast.crowd(30 + i), "runner" if i % 3 == 0 else "walker", 560.0 + CineAir.rnd(i, 7) * 480.0 - ms * (0.085 if i % 3 == 0 else 0.035), y, sc, now, {walkPhase = (30 + i) * 0.7, facing = -1.0}), 1.0)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 8, -160, 1060, 500, 570, 100, 4200, Color(0.15, 0.08, 0.08, 0.6)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
