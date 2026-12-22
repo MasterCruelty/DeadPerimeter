@@ -1,39 +1,16 @@
 class_name CineDefeat
-## Game-over cinematic (port of src/render/defeat.js): five chained
-## beats of Fort Omega being overrun, then Central Command realising the
-## outpost has gone dark.
+## Game-over cinematic (story, timeline, texts and sounds of
+## src/render/defeat.js): Fort Omega overrun in four beats on its own
+## street, then Central Command calling an outpost that no longer
+## answers.
 
 const CW := float(World.CW)
 const CH := float(World.CH)
 const GY := float(World.GY)
 const WX := float(World.WX)
-const WORLD_W := float(World.WORLD_W)
+const FIRE := Lighting.FIRE
+const FLASH := Lighting.MUZZLE
 
-static func mk_sold(opts: Dictionary = {}) -> Dictionary:
-	# Only what the actor painters read; opts override the defaults.
-	var s := {id = "d", name = "X", weapon = "rifle", hp = 100.0, maxHp = 100.0, ammo = 30.0, state = "idle", facing = 1.0,
-		walkPhase = 0.0, lastShot = 0.0, reloadStart = 0.0, hurtTimer = 0.0}
-	s.merge(opts, true)
-	s["shootAt"] = s["lastShot"]
-	return s
-
-# stable: the look comes from name + id
-static func mk_zom(opts: Dictionary = {}) -> Dictionary:
-	# Only what the actor painters read; opts override the defaults.
-	var z := {id = "dz", type = "walker", state = "walk", facing = -1.0, deadAt = 0.0}
-	z.merge(opts, true)
-	if not opts.has("walkPhase"):
-		z["walkPhase"] = randf() * TAU
-	var hp: float = (CineActors.ZTP.get(z["type"], CineActors.ZTP["walker"]) as Dictionary)["hp"]
-	z["maxHp"] = hp
-	if not opts.has("hp"):
-		z["hp"] = hp
-	return z
-
-# stable: the outfit is picked from the id
-# Game-over cinematic. Five chained beats that show Fort Omega being
-# overrun, then a Central Command coda where HQ realises the outpost
-# has gone dark. Skippable like the intro.
 const DEFEAT_DURATION := 36000.0
 
 const PHASES := {breach = {start = 0.0, end = 5000.0}, overrun = {start = 5000.0, end = 12000.0}, lastStand = {start = 12000.0, end = 19000.0}, silence = {start = 19000.0, end = 23000.0}, command = {start = 23000.0, end = 36000.0}}
@@ -47,151 +24,33 @@ static func phase_at(t: Variant) -> Variant:
 	return {"name": "silence", "t": 1.0, "local": Js.g(Js.g(PHASES, "silence"), "end") - Js.g(Js.g(PHASES, "silence"), "start")}
 
 # ── Scripted defenders ─────────────────────────────────────────
-# Deployed IN FRONT of the wall across the three lanes (front /
-# mid / back) so the line has visible depth. Charlie is the
-# forward man on the front lane and falls first; Alpha is dug in
-# near the wall and fights to the very end.
-# fallAt / hurtAt are CUMULATIVE ms from the start of the cinematic.
-const DEFENDERS := [{"name": "Alpha", "x": WX + 14.0, "lane": 0.0, "weapon": "rifle", "fallAt": 17500.0, "hurtAt": 16800.0, "line": "For Fort Omega!", "urgent": true, "hero": true}, {"name": "Bravo", "x": WX + 110.0, "lane": 1.0, "weapon": "rifle", "fallAt": 9500.0, "hurtAt": 8700.0, "line": "Mag dry!"}, {"name": "Delta", "x": WX + 80.0, "lane": 2.0, "weapon": "sniper", "fallAt": 14000.0, "hurtAt": 13300.0, "line": "They're everywhere!", "urgent": true}, {"name": "Charlie", "x": WX + 220.0, "lane": 0.0, "weapon": "shotgun", "fallAt": 6500.0, "hurtAt": 5700.0, "line": "I'm hit!"}]
+# In front of the wall across the three lanes. Charlie is the forward
+# man and falls first; Alpha is dug in at the wall and fights to the very
+# end. Times are ms from the start of the cinematic.
+const DEFENDERS := [
+	{name = "Alpha", x = WX + 14.0, lane = 0, weapon = "rifle", fallAt = 17500.0, hurtAt = 16800.0, line = "For Fort Omega!", urgent = true},
+	{name = "Bravo", x = WX + 110.0, lane = 1, weapon = "rifle", fallAt = 9500.0, hurtAt = 8700.0, line = "Mag dry!"},
+	{name = "Delta", x = WX + 80.0, lane = 2, weapon = "sniper", fallAt = 14000.0, hurtAt = 13300.0, line = "They're everywhere!", urgent = true},
+	{name = "Charlie", x = WX + 220.0, lane = 0, weapon = "shotgun", fallAt = 6500.0, hurtAt = 5700.0, line = "I'm hit!"},
+]
+## Alpha's rifle is empty here: the knife.
+const DRY_AT := 16000.0
 
-# Killer zombies — each appears next to its assigned defender just
-# before that defender's hurtAt and stays there in 'attack' state,
-# mauling the body. dx/dy now also respect the defender's lane so
-# the killer renders at the matching depth.
-const KILLERS := [{"defenderIdx": 3.0, "type": "runner", "dx": 28.0, "appearAt": 5300.0, "walkPhase": 0.0}, {"defenderIdx": 1.0, "type": "walker", "dx": 28.0, "appearAt": 8300.0, "walkPhase": 0.5}, {"defenderIdx": 2.0, "type": "walker", "dx": 28.0, "appearAt": 12900.0, "walkPhase": 1.0}, {"defenderIdx": 0.0, "type": "walker", "dx": 30.0, "appearAt": 16300.0, "walkPhase": 0.0}, {"defenderIdx": 0.0, "type": "runner", "dx": -26.0, "appearAt": 16500.0, "walkPhase": 0.7}, {"defenderIdx": 0.0, "type": "walker", "dx": 46.0, "appearAt": 16800.0, "walkPhase": 1.4}]
+# Who reaches each of them: from the side dx, at appearAt.
+const KILLERS := [
+	{on = 3, type = "runner", dx = 28.0, appearAt = 5300.0, id = 2}, {on = 1, type = "walker", dx = 28.0, appearAt = 8300.0, id = 7}, {on = 2, type = "walker", dx = 28.0, appearAt = 12900.0, id = 0},
+	{on = 0, type = "walker", dx = 30.0, appearAt = 16300.0, id = 1}, {on = 0, type = "runner", dx = -26.0, appearAt = 16500.0, id = 4}, {on = 0, type = "walker", dx = 46.0, appearAt = 16800.0, id = 2},
+]
 
-# Charlie — overrun first by a fast runner (front lane)
-# Bravo — flanked by a walker (mid lane)
-# Delta — pinned by a walker (back lane)
-# Alpha — surrounded, three zombies converging (front lane)
-# Foreground dead zombies on the ground — killed by defender fire
-# before reaching the line. Spread across all three lanes so the
-# scene has visible depth.
-const DEAD_ZOMBIES := [{x = WX + 320.0, lane = 0.0, killedAt = 1400.0}, {x = WX + 260.0, lane = 1.0, killedAt = 2300.0}, {x = WX + 380.0, lane = 0.0, killedAt = 3100.0}, {x = WX + 290.0, lane = 2.0, killedAt = 4000.0}, {x = WX + 350.0, lane = 1.0, killedAt = 4800.0}, {x = WX + 200.0, lane = 0.0, killedAt = 7200.0}, {x = WX + 270.0, lane = 2.0, killedAt = 8400.0}, {x = WX + 160.0, lane = 1.0, killedAt = 10500.0}, {x = WX + 180.0, lane = 0.0, killedAt = 11800.0}]
+# The dead their fire leaves on the street.
+const DEAD_ZOMBIES := [
+	{x = WX + 320.0, lane = 0, killedAt = 1400.0}, {x = WX + 260.0, lane = 1, killedAt = 2300.0}, {x = WX + 380.0, lane = 0, killedAt = 3100.0},
+	{x = WX + 290.0, lane = 2, killedAt = 4000.0}, {x = WX + 350.0, lane = 1, killedAt = 4800.0}, {x = WX + 200.0, lane = 0, killedAt = 7200.0},
+	{x = WX + 270.0, lane = 2, killedAt = 8400.0}, {x = WX + 160.0, lane = 1, killedAt = 10500.0}, {x = WX + 180.0, lane = 0, killedAt = 11800.0},
+]
 
-# ── Actor renderers using the real in-game sprites ────────────
-static func d_defeat_soldier(ctx: Canvas2D, d: Variant, elapsed: float, now: float) -> void:
-	var dead: bool = elapsed >= Js.g(d, "fallAt")
-	var dying: Variant = not (dead) and (elapsed >= Js.g(d, "hurtAt"))
-	var lane: Variant = Js.or_(Js.g(d, "lane"), 0.0)
-	var foot_y: Variant = World.lane_y(int(lane))
-	var sc: Variant = Js.g(Js.at(World.LANES, lane), "sc")
-	if dead:
-		var sol: Variant = mk_sold({"name": Js.g(d, "name"), "weapon": Js.g(d, "weapon"), "facing": 1.0, "state": "dead", "deadAt": Js.g(d, "fallAt")})
-		CineActors.sprite_at(CineActors.d_soldier, ctx, sol, Js.g(d, "x"), foot_y, sc, now)
-		# Pool of blood on the road, scaled to the lane depth
-		ctx.fill_style = Canvas2D.rgba(110, 5, 5, 0.55)
-		ctx.begin_path()
-		ctx.ellipse(Js.g(d, "x"), foot_y + (4.0 * sc), 16.0 * sc, 4.0 * sc, 0.0, 0.0, TAU)
-		ctx.fill()
-		return
-	# Alpha (hero) switches to knife in the last ~1.5 s before he dies
-	# — he's run out of ammo and goes melee.
-	var ammo_out: Variant = Js.g(d, "hero") and ((Js.g(d, "fallAt") - elapsed) < 1500.0)
-	# Living: alternate idle/shoot for muzzle-flash sync, more frantic
-	# when dying.
-	var cadence: float = (110.0 if dying else 180.0)
-	var firing: Variant = not (ammo_out) and ((fmod(floorf((now / cadence) + Js.g(d, "x")), 2.0)) == 0.0)
-	var sol: Variant = mk_sold({"name": Js.g(d, "name"), "weapon": Js.g(d, "weapon"), "facing": 1.0, "state": ("knife" if ammo_out else ("shoot" if firing else "idle")), "lastShot": now - 30.0, "walkPhase": Js.g(d, "x") * 0.05})
-	var mz: Variant = CineActors.sprite_at(CineActors.d_soldier, ctx, sol, Js.g(d, "x"), foot_y, sc, now)
-	if firing:
-		# Muzzle flash overlay, scaled by lane depth.
-		var _t1: Variant = Js.or_(mz, [Js.g(d, "x") + (26.0 * sc), foot_y - (40.0 * sc)])
-		var fx: Variant = _t1[0]
-		var fy: Variant = _t1[1]
-		ctx.fill_style = Canvas2D.rgba(255, 210, 80, 0.95)
-		ctx.begin_path()
-		ctx.move_to(fx, fy)
-		ctx.line_to(fx + (14.0 * sc), fy - (5.0 * sc))
-		ctx.line_to(fx + (14.0 * sc), fy + (5.0 * sc))
-		ctx.close_path()
-		ctx.fill()
-		ctx.fill_style = Canvas2D.rgba(255, 230, 140, 0.85)
-		ctx.fill_rect(fx + (16.0 * sc), fy - 0.7, (28.0 + (fmod(Js.g(d, "x"), 20.0))) * sc, 1.4)
-		# Ejecting brass casing
-		var ej_t: float = fmod(now / cadence, 1.0)
-		var ecx: float = (fx - (34.0 * sc)) + ((ej_t * 18.0) * sc)
-		var ecy: float = ((fy - (4.0 * sc)) - ((ej_t * 12.0) * sc)) + (((ej_t * ej_t) * 30.0) * sc)
-		ctx.fill_style = Color("#c4a850")
-		ctx.fill_rect(ecx, ecy, 4.0 * sc, 2.0 * sc)
-	# Blood spatter on dying soldier
-	if dying:
-		ctx.fill_style = Canvas2D.rgba(120, 4, 4, 0.7)
-		ctx.fill_rect(Js.g(d, "x") - (4.0 * sc), foot_y - (36.0 * sc), 8.0 * sc, 4.0 * sc)
+const HITS := [400.0, 1200.0, 2200.0, 3100.0, 3900.0, 4500.0]
 
-# Killer zombies (mauling a downed defender). Drawn AFTER the
-# defenders so they layer on top. Respects the defender's lane so
-# the killer sits at the same depth.
-static func d_killer(ctx: Canvas2D, k: Variant, elapsed: float, now: float) -> void:
-	if elapsed < Js.g(k, "appearAt"):
-		return
-	var def: Variant = Js.at(DEFENDERS, Js.g(k, "defenderIdx"))
-	var lane: Variant = Js.or_(Js.g(def, "lane"), 0.0)
-	var ly: Variant = World.lane_y(int(lane))
-	var sc: Variant = Js.g(Js.at(World.LANES, lane), "sc")
-	var facing: float = (-1.0 if Js.g(k, "dx") > 0.0 else 1.0)
-	var z: Variant = mk_zom({"id": ("dk" + Canvas2D.s(Js.g(k, "type"))) + Canvas2D.s(Js.g(k, "walkPhase")), "type": Js.g(k, "type"), "facing": facing, "state": "attack", "walkPhase": Js.g(k, "walkPhase") + (now * 0.001)})
-	var j: float = sin((now / 140.0) + Js.g(k, "dx")) * 1.4
-	CineActors.sprite_at(CineActors.d_zombie, ctx, z, (Js.g(def, "x") + (Js.g(k, "dx") * sc)) + j, ly, sc, now)
-
-# Dead zombies on the foreground street. Each was killed at killedAt
-# (cumulative ms), then renders as a fallen body from there on.
-# Lane-aware so the corpse sits at the correct depth.
-static func d_ground_dead_zombie(ctx: Canvas2D, dz: Dictionary, elapsed: float, now: float) -> void:
-	if elapsed < Js.g(dz, "killedAt"):
-		return
-	var lane: Variant = Js.or_(Js.g(dz, "lane"), 0.0)
-	var ly: Variant = World.lane_y(int(lane))
-	var sc: Variant = Js.g(Js.at(World.LANES, lane), "sc")
-	var z: Variant = mk_zom({"id": "dd" + Canvas2D.s(Js.g(dz, "x")), "type": "walker", "facing": (-1.0 if (fmod(Js.g(dz, "x"), 2.0)) == 0.0 else 1.0), "state": "dead", "walkPhase": 0.0})
-	z["deadAt"] = now - minf(1500.0, elapsed - Js.g(dz, "killedAt"))
-	CineActors.sprite_at(CineActors.d_zombie, ctx, z, Js.g(dz, "x"), ly, sc, now)
-	ctx.fill_style = Canvas2D.rgba(110, 5, 5, 0.5)
-	ctx.begin_path()
-	ctx.ellipse(Js.g(dz, "x"), ly + (2.0 * sc), 16.0 * sc, 3.5 * sc, 0.0, 0.0, TAU)
-	ctx.fill()
-
-static func d_fire(ctx: Canvas2D, x: float, y: float, now: float, size: float = 1.0) -> void:
-	var flick: float = sin((now / 90.0) + x) * 2.0
-	ctx.fill_style = Canvas2D.rgba(220, 80, 20, 0.85)
-	ctx.begin_path()
-	ctx.move_to(x, y)
-	ctx.line_to(x - (6.0 * size), (y - (16.0 * size)) + flick)
-	ctx.line_to(x, y - (22.0 * size))
-	ctx.line_to(x + (6.0 * size), (y - (16.0 * size)) - flick)
-	ctx.close_path()
-	ctx.fill()
-	ctx.fill_style = Canvas2D.rgba(255, 200, 60, 0.75)
-	ctx.begin_path()
-	ctx.move_to(x, y - (3.0 * size))
-	ctx.line_to(x - (3.0 * size), y - (12.0 * size))
-	ctx.line_to(x, y - (18.0 * size))
-	ctx.line_to(x + (3.0 * size), y - (12.0 * size))
-	ctx.close_path()
-	ctx.fill()
-
-static func d_smoke(ctx: Canvas2D, x: float, y: float, now: float, alpha: float = 0.4, scale: float = 1.0) -> void:
-	var drift: float = fmod((now / 80.0) + x, 360.0)
-	var i: float = 0.0
-	while i < 4.0:
-		var px: float = x + (sin((drift / 20.0) + i) * 6.0)
-		var py: float = (y - ((i * 7.0) * scale)) - (drift * 0.04)
-		ctx.fill_style = Canvas2D.rgba(40, 40, 40, alpha * (1.0 - (i / 4.0)))
-		ctx.begin_path()
-		ctx.arc(px, py, (8.0 * scale) + i, 0.0, TAU)
-		ctx.fill()
-		i += 1.0
-
-static func center_text(ctx: Canvas2D, text: Variant, y: float, opts: Dictionary = {}) -> void:
-	var font_size: Variant = Js.or_(Js.g(opts, "size"), 14.0)
-	ctx.font = (Canvas2D.s(Js.or_(Js.g(opts, "weight"), "bold")) + " " + Canvas2D.s(font_size) + "px monospace")
-	ctx.text_align = "center"
-	if Js.g(opts, "shadow"):
-		ctx.fill_style = Canvas2D.rgba(0, 0, 0, Js.g(opts, "shadow"))
-		ctx.fill_text(text, (CW / 2.0) + 1.0, y + 1.0)
-	ctx.fill_style = Js.or_(Js.g(opts, "color"), Color("#e8f0e0"))
-	ctx.fill_text(text, CW / 2.0, y)
-	ctx.text_align = "left"
 
 # Audio schedule for the cinematic.
 static func schedule_defeat_audio(defeat: Dictionary, elapsed: float) -> void:
@@ -252,456 +111,553 @@ static func schedule_defender_voices(defeat: Dictionary, elapsed: float, now: fl
 		Js.g(defeat, "_vfired")[k] = true
 		CineRadio.push_radio(defeat, "defeat", {line = Js.g(d, "line"), urgent = Js.truthy(Js.g(d, "urgent")), cooldown = 50.0}, now)
 
-# ── Shared scene helpers ───────────────────────────────────────
-# Backdrop sky + burning city for the active-combat phases.
-static func d_combat_backdrop(ctx: Canvas2D, elapsed: float, now: float) -> void:
-	# Same layered city as the siege, washed in the red of a city that
-	# is losing: blood-red sky grade and extra fire glow on the horizon.
-	CineBg.d_bg(ctx, 0.0, now)
-	ctx.save()
-	ctx.global_composite_operation = "multiply"
-	var sg: VecCanvas.Grad = ctx.linear_gradient(0.0, 0.0, 0.0, GY)
-	sg.add_stop(0.0, Color("#c04030"))
-	sg.add_stop(1.0, Color("#ff8060"))
-	ctx.fill_style = sg
-	ctx.fill_rect(0.0, 0.0, CW, GY)
-	ctx.restore()
-	var hg: VecCanvas.Grad = ctx.linear_gradient(0.0, GY - 160.0, 0.0, GY - 60.0)
-	hg.add_stop(0.0, Canvas2D.rgba(255, 90, 30, 0))
-	hg.add_stop(1.0, Canvas2D.rgba(255, 90, 30, 0.18 + (0.06 * sin(now / 300.0))))
-	ctx.fill_style = hg
-	ctx.fill_rect(0.0, GY - 160.0, CW, 100.0)
-	var _t6: Array = [140.0, 480.0, 800.0]
-	for i_i: int in len(_t6):
-		var i: float = i_i
-		var x: Variant = _t6[i_i]
-		if (fmod(i + (float(int(elapsed / 900.0))), 2.0)) == 0.0:
-			d_smoke(ctx, x, GY - 120.0, now, 0.4, 1.2)
+# ── The fight ──────────────────────────────────────────────────
 
-# Wall, damaged proportionally to elapsed time. After OVERRUN phase
-# the wall starts collapsing (rubble + a black breach gap).
-static func d_combat_wall(ctx: Canvas2D, elapsed: float) -> void:
-	var dmg_fraction: float = minf(1.0, elapsed / 12000.0)  # 0..1 over the
-	# first 12 s
-	var wall_hp: float = maxf(2.0, 200.0 - (dmg_fraction * 200.0))
-	CineBase.d_base(ctx, wall_hp, 200.0, elapsed)
-	# Cracks growing over time
-	if elapsed > 2500.0:
-		ctx.stroke_style = Color("#000")
-		ctx.line_width = 1.5
-		ctx.begin_path()
-		ctx.move_to(WX - 30.0, GY - 70.0)
-		ctx.line_to(WX - 25.0, GY - 30.0)
-		ctx.line_to(WX - 32.0, GY - 8.0)
-		ctx.stroke()
-	if elapsed > 4000.0:
-		ctx.begin_path()
-		ctx.move_to(WX - 50.0, GY - 80.0)
-		ctx.line_to(WX - 34.0, GY - 40.0)
-		ctx.line_to(WX - 42.0, GY - 4.0)
-		ctx.stroke()
-	# Breach gap once OVERRUN starts (>5 s)
-	if elapsed > 5500.0:
-		var gap_w: float = minf(60.0, (elapsed - 5500.0) / 60.0)
-		ctx.fill_style = Color("#0a0806")
-		ctx.fill_rect((WX - 30.0) - (gap_w / 2.0), GY - 80.0, gap_w, 80.0)
-		# Jagged rubble in front
-		ctx.fill_style = Color("#1a1814")
-		ctx.begin_path()
-		ctx.move_to((WX - 30.0) - (gap_w / 2.0), GY)
-		ctx.line_to(((WX - 30.0) - (gap_w / 2.0)) + 6.0, GY - 12.0)
-		ctx.line_to(((WX - 30.0) - (gap_w / 2.0)) + 14.0, GY - 6.0)
-		ctx.line_to(((WX - 30.0) + (gap_w / 2.0)) - 14.0, GY - 10.0)
-		ctx.line_to(((WX - 30.0) + (gap_w / 2.0)) - 4.0, GY - 4.0)
-		ctx.line_to((WX - 30.0) + (gap_w / 2.0), GY)
-		ctx.close_path()
-		ctx.fill()
+## The shots heard: when, and whose they are.
+static func shot_of(i: int, at: float) -> float:
+	var d: Dictionary = DEFENDERS[i]
+	var o := -1e9
+	for k in 18:
+		var q := 5100.0 + k * 320.0
+		# Heard shots go round those still standing.
+		if q <= at and q < float(d["hurtAt"]) and (k + i) % 4 == 0:
+			o = q
+	if i == 0:
+		for k in 8:
+			if 12200.0 + k * 420.0 <= at:
+				o = maxf(o, 12200.0 + k * 420.0)
+	# Before that and in between, their own rhythm.
+	var gap: float = {rifle = 150.0, sniper = 1300.0, shotgun = 900.0}[d["weapon"]]
+	var own := CineCast.last_shot(at, gap, 3 if d["weapon"] == "rifle" else 1, 640.0 if d["weapon"] == "rifle" else 80.0, i * 0.43)
+	return maxf(o, own) if own > 0.0 else o
 
-# Smoke/fire patches inside the perimeter, growing as the wall falls.
-static func d_inner_fires(ctx: Canvas2D, elapsed: float, now: float) -> void:
-	if elapsed < 6000.0:
+
+static func _defender(ci: CanvasItem, v: Transform2D, i: int, at: float, now: float) -> void:
+	var d: Dictionary = DEFENDERS[i]
+	var y := World.lane_y(int(d["lane"]))
+	var sc := World.lane_sc(int(d["lane"]))
+	var s := CineCast.who(d["name"], {id = i + 1, weapon = d["weapon"], walkPhase = i * 1.3})
+	if at >= float(d["fallAt"]):
+		s.merge({state = "dead", deadAt = now - (at - float(d["fallAt"]))}, true)
+		CineCast.soldier(ci, v, s, d["x"], y, sc, now)
 		return
-	var intensity: float = minf(1.0, (elapsed - 6000.0) / 6000.0)
-	var fires: Array = [WX - 50.0, WX - 10.0, WX + 40.0, WX + 110.0, WX + 180.0]
-	var _t7: Array = fires
-	for i_i: int in len(_t7):
-		var i: float = i_i
-		var fx: Variant = _t7[i_i]
-		if (i / len(fires)) > intensity:
-			continue
-		d_fire(ctx, fx, GY - 4.0, now, 0.9 + ((fmod(i, 2.0)) * 0.3))
-		d_smoke(ctx, fx, GY - 24.0, now, 0.5, 1.1)
+	var hurt := at >= float(d["hurtAt"])
+	if hurt:
+		s["hurtTimer"] = 90.0 + 90.0 * sin(at / 70.0)
+	if i == 0 and at >= DRY_AT:
+		s.merge({state = "knife", shootAt = now - fposmod(at - DRY_AT, 430.0)}, true)
+		CineCast.soldier(ci, v, s, d["x"], y, sc, now)
+		return
+	var shot := shot_of(i, at)
+	s.merge({state = "shoot" if at - shot < 230.0 else "idle", shootAt = now - (at - shot)}, true)
+	CineCast.soldier(ci, v, s, d["x"], y, sc, now)
+	var m := CineCast.muzzle(s, d["x"], y, sc, now)
+	CineIntroFall.tracer(ci, v, m, m + Vector2(430, 8.0 - i * 5.0), at - shot)
+	if hurt:
+		CineCast.spurt(ci, v, Vector2(float(d["x"]) + 6 * sc, y - 42 * sc), -0.7, 0.7 * sc, fposmod(at - float(d["hurtAt"]), 380.0), i)
 
-# Background advancing horde — count grows with time, types harden
-# as the fight wears on. Distributed across all 3 lanes so the
-# wave reads as a wall of bodies converging, not a single line.
-static func d_horde_wave(ctx: Canvas2D, elapsed: float, now: float) -> void:
-	var t_norm: float = minf(1.0, elapsed / 16000.0)
-	var total: float = floorf(14.0 + (t_norm * 28.0))
-	# Draw back-to-front so closer zombies layer on top.
-	var lane: float = 2.0
-	while lane >= 0.0:
-		var i: Variant = lane
+
+## Everybody in the street at `at`, back lane first.
+static func _action(ci: CanvasItem, v: Transform2D, at: float, now: float) -> void:
+	var total := int(14.0 + minf(1.0, at / 16000.0) * 28.0)
+	for lane: int in [2, 1, 0]:
+		var y := World.lane_y(lane)
+		var sc := World.lane_sc(lane)
+		for k in DEAD_ZOMBIES.size():
+			var dz: Dictionary = DEAD_ZOMBIES[k]
+			if int(dz["lane"]) == lane and at >= float(dz["killedAt"]):
+				CineCast.zombie(ci, v, CineCast.crowd(k), "walker", dz["x"], y, sc, now, {state = "dead", deadAt = now - (at - float(dz["killedAt"])), facing = -1.0 if k % 2 else 1.0})
+		# Those about to fall still come on.
+		for k in DEAD_ZOMBIES.size():
+			var dz: Dictionary = DEAD_ZOMBIES[k]
+			var left := float(dz["killedAt"]) - at
+			if int(dz["lane"]) == lane and left > 0.0 and left < 5000.0:
+				CineCast.zombie(ci, v, CineCast.crowd(k), "walker", float(dz["x"]) + left * 0.045, y, sc, now, {walkPhase = k * 0.9, facing = -1.0})
+		var i := lane
 		while i < total:
-			var start_time: float = fmod(i * 500.0, 5000.0)
-			if elapsed < start_time:
-				i += 3.0
+			var start := fmod(i * 500.0, 5000.0)
+			var x := CW + 40.0 + fmod(i * 22.0, 220.0) - (at - start) / 1000.0 * (12.0 + (i % 5) * 4.0) * 1.5
+			if at >= start and x < CW + 30.0:
+				var type := "tank" if i % 7 == 0 and at > 8000.0 else "runner" if i % 4 == 0 else "walker"
+				CineCast.zombie(ci, v, CineCast.crowd(i), type, maxf(x, WX + 250.0 + i * 5.0), y, sc, now, {walkPhase = (i) * 0.7, facing = -1.0})
+			i += 3
+		if at > 6500.0:
+			# Through the breach, along the wall.
+			for j in mini(10, int((at - 6500.0) / 600.0)):
+				var x2 := WX - 62.0 - j * 17.0 + (at - 6500.0 - j * 600.0) * 0.006
+				if j % 3 == lane and x2 > 20.0:
+					CineCast.zombie(ci, v, CineCast.crowd(20 + j), "runner" if j % 4 == 0 else "walker", x2, y, sc, now, {walkPhase = (20 + j) * 0.7, facing = 1.0})
+		for j in DEFENDERS.size():
+			if int(DEFENDERS[j]["lane"]) == lane:
+				_defender(ci, v, j, at, now)
+		for k: Dictionary in KILLERS:
+			var on: Dictionary = DEFENDERS[k["on"]]
+			if int(on["lane"]) != lane or at < float(k["appearAt"]):
 				continue
-			var t_walk: float = (elapsed - start_time) / 1000.0
-			var base_start_x: float = (CW + 40.0) + (fmod(i * 22.0, 220.0))
-			var speed: float = 12.0 + ((fmod(i, 5.0)) * 4.0)
-			var zx: float = (base_start_x - (t_walk * speed)) + (sin((now / 400.0) + i) * 2.0)
-			if zx < (WX + 240.0):
-				i += 3.0
-				continue
-			if zx > (CW + 20.0):
-				i += 3.0
-				continue
-			var ztype: String = ("tank" if ((fmod(i, 7.0)) == 0.0) and (elapsed > 8000.0) else ("runner" if (fmod(i, 4.0)) == 0.0 else "walker"))
-			var z: Variant = mk_zom({"id": "dh" + Canvas2D.s(i), "type": ztype, "facing": -1.0, "state": "walk", "walkPhase": i * 0.3})
-			CineActors.sprite_at(CineActors.d_zombie, ctx, z, zx, World.lane_y(int(lane)), Js.g(Js.at(World.LANES, lane), "sc"), now)
-			i += 3.0
-		lane -= 1.0
-	# After overrun, additional zombies INSIDE the perimeter (came
-	# through the breach) — also spread across lanes.
-	if elapsed > 6500.0:
-		var inside: float = floorf((elapsed - 6500.0) / 600.0)
-		var i: float = 0.0
-		while i < minf(inside, 10.0):
-			lane = fmod(i, 3.0)
-			var zx: float = ((WX - 30.0) - (i * 22.0)) + (sin((now / 300.0) + i) * 2.0)
-			if zx < 30.0:
-				i += 1.0
-				continue
-			var z: Variant = mk_zom({"id": "dw" + Canvas2D.s(i), "type": ("runner" if (fmod(i, 4.0)) == 0.0 else "walker"), "facing": 1.0, "state": "walk", "walkPhase": i * 0.4})
-			CineActors.sprite_at(CineActors.d_zombie, ctx, z, zx, World.lane_y(int(lane)), Js.g(Js.at(World.LANES, lane), "sc"), now)
-			i += 1.0
+			# He comes in over half a second, then stays on the body.
+			var come := CineAir.ease((at - float(k["appearAt"])) / 520.0)
+			var side := signf(float(k["dx"]))
+			var x3 := float(on["x"]) + float(k["dx"]) * sc + side * 70.0 * (1.0 - come)
+			CineCast.zombie(ci, v, k["id"], k["type"], x3, y + 1.0, sc, now, {facing = -side, state = "attack" if come > 0.8 else "walk", rot = -side * 0.12 if at > float(on["fallAt"]) else 0.0})
 
-# The full action layer: defenders + killer zombies attached to
-# fallen defenders + dead zombies on the ground + background wave.
-static func d_action_layer(ctx: Canvas2D, elapsed: float, now: float) -> void:
-	# Dead zombies on the road first (so defenders + killers layer
-	# on top).
-	var _t9: Array = DEAD_ZOMBIES
-	for _t8_i: int in len(_t9):
-		var dz: Variant = _t9[_t8_i]
-		d_ground_dead_zombie(ctx, dz, elapsed, now)
-	# Background wave
-	d_horde_wave(ctx, elapsed, now)
-	# Defenders (alive and fallen)
-	var _t11: Array = DEFENDERS
-	for _t10_i: int in len(_t11):
-		var d: Variant = _t11[_t10_i]
-		d_defeat_soldier(ctx, d, elapsed, now)
-	# Killer zombies on top of fallen defenders
-	var _t13: Array = KILLERS
-	for _t12_i: int in len(_t13):
-		var k: Variant = _t13[_t12_i]
-		d_killer(ctx, k, elapsed, now)
 
-# ── Phase renderers ────────────────────────────────────────────
-# Each phase just sets up the right backdrop tint + screen accents
-# and stamps the banner. The actual fight is driven by elapsed
-# (cumulative) inside dActionLayer.
-static func d_breach(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: float) -> void:
-	var elapsed: Variant = Js.g(ph, "local")
-	d_combat_backdrop(ctx, elapsed, now)
-	d_combat_wall(ctx, elapsed)
-	d_action_layer(ctx, elapsed, now)
-	# Screen shake red flash on impacts later in the phase
-	if (Js.g(ph, "t") > 0.5) and ((fmod(floorf(now / 600.0), 2.0)) == 0.0):
-		ctx.fill_style = Canvas2D.rgba(180, 30, 20, 0.06)
-		ctx.fill_rect(0.0, 0.0, CW, CH)
-	# Banner
-	var a: float = minf(1.0, Js.g(ph, "t") * 4.0) - maxf(0.0, (Js.g(ph, "t") - 0.8) * 5.0)
-	ctx.global_alpha = maxf(0.0, a)
-	center_text(ctx, I18n.t("THE WALL IS BREACHED"), 60.0, {size = 18.0, color = Color("#ff5544"), shadow = 0.7})
-	center_text(ctx, I18n.t("— hostile contact at the gate —"), 80.0, {size = 11.0, color = Color("#ffaa88")})
-	ctx.global_alpha = 1.0
+## Fires that spread inside the perimeter, and the breach itself.
+static func _breach(ci: CanvasItem, v: Transform2D, at: float, now: float) -> void:
+	ci.draw_set_transform_matrix(v)
+	if at > 5500.0:
+		var k := CineAir.ease_out((at - 5500.0) / 900.0)
+		var x := WX - 32.0
+		var hole := PackedVector2Array()
+		for i in 15:
+			var a := -PI + PI * i / 14.0
+			var r := (30.0 + 8.0 * CineAir.rnd(i, 9)) * k
+			hole.append(Vector2(x + cos(a) * r, GY - 34.0 * k + sin(a) * r * 1.35))
+		hole.append(Vector2(x + 34 * k, GY + 2))
+		hole.append(Vector2(x - 34 * k, GY + 2))
+		ci.draw_colored_polygon(hole, Color(0.03, 0.015, 0.012))
+		var ring := hole.slice(0, 15)
+		ci.draw_polyline(ring, Color(0.80, 0.30, 0.10, 0.6), 2.2, true)
+		Scenery.light(ci, Vector2(x, GY - 26), 60 * k, 56 * k, Color(1.0, 0.36, 0.10, 0.55 * CineAir.flick(now)))
+		CineAir.fire_row(ci, x - 24, x + 26, GY - 2, 40 * k, now, 3.0, 3)
+	var grow := clampf((at - 6000.0) / 6000.0, 0.0, 1.0)
+	for i in 5:
+		if grow <= i / 5.0:
+			continue
+		var fx: float = [WX - 50.0, WX - 10.0, WX + 44.0, WX + 112.0, WX + 184.0][i]
+		var h := (34.0 + 12.0 * (i % 2)) * minf(1.0, (grow - i / 5.0) * 5.0)
+		CineAir.fire_glow(ci, Vector2(fx, GY - 20), 60, 46, now + i * 500, 0.5)
+		CineAir.fire_row(ci, fx - 11, fx + 11, GY - 70, h, now, i * 1.9, 2)
+		Scenery.smoke(ci, Vector2(fx, GY - 80), Vector2(fx + 40, GY - 330), 18, 90, 60, now, i, Color(0.42, 0.18, 0.08, 0.6), Color(0.07, 0.05, 0.05, 0.7))
 
-static func d_overrun(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: float) -> void:
-	var elapsed: float = Js.g(ph, "local") + Js.g(Js.g(PHASES, "breach"), "end")
-	d_combat_backdrop(ctx, elapsed, now)
-	d_combat_wall(ctx, elapsed)
-	d_inner_fires(ctx, elapsed, now)
-	d_action_layer(ctx, elapsed, now)
-	# Heavy hits: red flash
-	if (fmod(floorf(now / 320.0), 4.0)) == 0.0:
-		ctx.fill_style = Canvas2D.rgba(180, 30, 20, 0.08)
-		ctx.fill_rect(0.0, 0.0, CW, CH)
-	var a: float = minf(1.0, Js.g(ph, "t") * 6.0) - maxf(0.0, (Js.g(ph, "t") - 0.85) * 7.0)
-	ctx.global_alpha = maxf(0.0, a)
-	center_text(ctx, I18n.t("PERIMETER OVERRUN"), 60.0, {size = 18.0, color = Color("#ff5544"), shadow = 0.7})
-	center_text(ctx, I18n.t("— last positions, last bullets —"), 80.0, {size = 11.0, color = Color("#ffaa88")})
-	ctx.global_alpha = 1.0
 
-static func d_last_stand(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: float) -> void:
-	var elapsed: float = (Js.g(ph, "local") + Js.g(Js.g(PHASES, "breach"), "end")) + (Js.g(Js.g(PHASES, "overrun"), "end") - Js.g(Js.g(PHASES, "overrun"), "start"))
-	d_combat_backdrop(ctx, elapsed, now)
-	d_combat_wall(ctx, elapsed)
-	d_inner_fires(ctx, elapsed, now)
-	d_action_layer(ctx, elapsed, now)
-	# Pulsing red vignette during LAST STAND
-	var pulse: float = 0.1 + (0.04 * sin(now / 180.0))
-	ctx.fill_style = Canvas2D.rgba(180, 20, 20, pulse)
-	ctx.fill_rect(0.0, 0.0, CW, CH)
-	var a: float = minf(1.0, Js.g(ph, "t") * 6.0) - maxf(0.0, (Js.g(ph, "t") - 0.85) * 7.0)
-	ctx.global_alpha = maxf(0.0, a)
-	center_text(ctx, I18n.t("LAST STAND"), 60.0, {size = 18.0, color = Color("#ffaa44"), shadow = 0.7})
-	center_text(ctx, I18n.t("— one rifle, one mag, one wall —"), 80.0, {size = 11.0, color = Color("#ffcc88")})
-	ctx.global_alpha = 1.0
+static func _fight(st: CineStage, at: float, ms: float, now: float) -> void:
+	for h: float in HITS:
+		st.jolt(at - h, 7.0, 460.0)
+	var hp := maxf(0.01, 1.0 - at / 12000.0)
+	st.siege("defeat", now, hp, null, func(ci: CanvasItem, v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(v)
+		# The whole horizon burns.
+		for i in 5:
+			Scenery.light(ci, Vector2(120 + i * 200, World.GY - 70), 210, 90, Color(1.0, 0.24, 0.06, 0.22 * CineAir.flick(now, i)))
+		CineAir.bank(ci, Rect2(-30, 40, 960, 230), now, 620, 26, Color(0.34, 0.09, 0.05), 0.55, Scenery.CLOUDS))
+	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
+		_breach(ci, v, at, now)
+		# Dust shaken out of the wall by every blow.
+		for h: float in HITS:
+			var a := (at - h) / 1100.0
+			if a > 0.0 and a < 1.0:
+				for i in 5:
+					var r := 14.0 + 46.0 * a
+					var k := 0.40 * (1.0 - a)
+					ci.draw_texture_rect(Scenery.soft(), Rect2(WX - 10 + i * 4 + 30 * a - r, GY - 150 + i * 34 + 24 * a - r, r * 2, r * 2), false, Color(0.55 * k, 0.40 * k, 0.32 * k, k)))
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void: _action(ci, v, at, now), 1.0, -2.0)
+	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		CineAir.embers(ci, Rect2(-20, 20, 940, 520), now, 30 + int(50 * minf(1.0, at / 12000.0)), 1.6, 1.0), 0.0)
+	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
+		CineAir.puffs(ci, v, now, 7, 1080, -160, 500, 565, 90, 5200, Color(0.17, 0.07, 0.06, 0.55)), 1.3)
+	var war := minf(1.0, at / 9000.0)
+	st.grade({ambient = lerpf(0.60, 0.44, war), tint = Vector3(1.0, 0.68, 0.64), moon = 0.35, scatter = 0.26, vignette = 0.62, sat = 1.04, bloom = 0.65,
+		flash = 0.06 * maxf(0.0, 1.0 - fposmod(ms, 1900.0) / 90.0)})
+	for f: Dictionary in Background.CITY_FIRES:
+		st.light(Vector2(f["x"], f["y"]), 240, 0.5 * CineAir.flick(now, float(f["x"])), FIRE)
+	for f: Dictionary in Background.STREET_FIRES:
+		st.light(Vector2(f["x"], float(f["y"]) - 8), 170, 0.6 * CineAir.flick(now, float(f["x"])), FIRE)
+	if at > 5500.0:
+		st.light(Vector2(WX - 30, GY - 40), 260, 1.2 * CineAir.flick(now, 1.0), FIRE)
+	for i in 5:
+		if clampf((at - 6000.0) / 6000.0, 0.0, 1.0) > i / 5.0:
+			st.light(Vector2([WX - 50.0, WX - 10.0, WX + 44.0, WX + 112.0, WX + 184.0][i], GY - 84), 150, 0.75 * CineAir.flick(now, i), FIRE)
+	for i in DEFENDERS.size():
+		var d: Dictionary = DEFENDERS[i]
+		if at < float(d["hurtAt"]) and not (i == 0 and at >= DRY_AT):
+			var sc := World.lane_sc(int(d["lane"]))
+			st.light(Vector2(float(d["x"]) + 42 * sc, World.lane_y(int(d["lane"])) - 43 * sc), 170 * sc, 1.0 * CineIntroFall.flash_k(at - shot_of(i, at)), FLASH)
 
-static func d_silence(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: float) -> void:
-	# Near-black, distant smoke. Only sounds remain.
-	ctx.fill_style = Color("#050404")
-	ctx.fill_rect(0.0, 0.0, CW, CH)
-	ctx.fill_style = Color("#0a0806")
-	ctx.fill_rect(0.0, GY, CW, CH - GY)
-	# The wall has fallen — only jagged stubs remain
-	ctx.fill_style = Color("#1a1814")
-	ctx.fill_rect(0.0, GY - 30.0, 28.0, 30.0)  # left stub
-	ctx.fill_rect(WX - 14.0, GY - 22.0, 14.0, 22.0)  # middle remnant
-	ctx.fill_rect(WX + 8.0, GY - 12.0, 10.0, 12.0)  # right tip
-	# Smouldering rubble + dust
-	d_smoke(ctx, WX - 60.0, GY - 6.0, now, 0.42, 1.3)
-	d_smoke(ctx, WX, GY - 6.0, now, 0.38, 1.2)
-	d_smoke(ctx, WX + 80.0, GY - 6.0, now, 0.35, 1.1)
-	d_smoke(ctx, WX + 180.0, GY - 6.0, now, 0.28, 0.9)
-	# Defenders left where they fell (using the same x-positions as
-	# their final death poses). dDefeatSoldier already handles the
-	# 'dead' state past fallAt — we just call it with a high enough
-	# elapsed value.
-	var elapsed_final: Variant = Js.g(Js.g(PHASES, "silence"), "end")  # everyone dead by this t
-	var _t15: Array = DEFENDERS
-	for _t14_i: int in len(_t15):
-		var d: Variant = _t15[_t14_i]
-		d_defeat_soldier(ctx, d, elapsed_final, now)
-	# Killer zombies + the rest of the dead litter the scene too
-	var _t17: Array = KILLERS
-	for _t16_i: int in len(_t17):
-		var k: Variant = _t17[_t16_i]
-		d_killer(ctx, k, elapsed_final, now)
-	var _t19: Array = DEAD_ZOMBIES
-	for _t18_i: int in len(_t19):
-		var dz: Variant = _t19[_t18_i]
-		d_ground_dead_zombie(ctx, dz, elapsed_final, now)
-	# A few extra zombies shambling among the dead — real sprites
-	var i: float = 0.0
-	while i < 5.0:
-		var zx: float = ((WX - 100.0) + (i * 70.0)) + (sin((now / 500.0) + i) * 6.0)
-		var z: Variant = mk_zom({"id": "de" + Canvas2D.s(i), "type": "walker", "facing": (1.0 if (fmod(i, 2.0)) == 0.0 else -1.0), "state": "walk", "walkPhase": i * 0.5})
-		CineActors.sprite_at(CineActors.d_zombie, ctx, z, zx, GY, 1.0, now)
-		i += 1.0
-	# Title card
-	var title_a: float = minf(1.0, maxf(0.0, (Js.g(ph, "local") - 500.0) / 1200.0))
-	var sub1_a: float = minf(1.0, maxf(0.0, (Js.g(ph, "local") - 1900.0) / 1400.0))
-	var sub2_a: float = minf(1.0, maxf(0.0, (Js.g(ph, "local") - 3400.0) / 1400.0))
-	ctx.global_alpha = title_a
-	ctx.fill_style = Color("#e8d0a0")
-	ctx.font = "bold 42px monospace"
-	ctx.text_align = "center"
-	ctx.shadow_color = Color("#cc2222")
-	ctx.shadow_blur = 18.0
-	ctx.fill_text(I18n.t("FORT OMEGA HAS FALLEN"), CW / 2.0, 130.0)
-	ctx.shadow_blur = 0.0
-	ctx.fill_style = Color("#cc6644")
-	ctx.font = "11px monospace"
-	ctx.fill_text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", CW / 2.0, 150.0)
-	ctx.text_align = "left"
-	ctx.global_alpha = sub1_a
-	center_text(ctx, I18n.t("THEY HELD UNTIL THE LAST ROUND"), 178.0, {size = 13.0, color = Color("#ccc6b0"), shadow = 0.5})
-	ctx.global_alpha = sub2_a
-	center_text(ctx, I18n.t("— no relief ever came —"), 206.0, {size = 11.0, color = Color("#cc9988"), weight = "normal"})
-	ctx.global_alpha = 1.0
 
-# ── Coda: Central Command operations room ─────────────────────
-# HQ tries to raise Fort Omega. The radio is dead. Four scripted
-# transmissions, voiced via TTS, end with an officer accepting
-# the loss. Background: dim CRT-green ops room with a wall map.
+# ── The beats ──────────────────────────────────────────────────
+
+static func _shot(st: CineStage, at: float, now: float) -> void:
+	# The wall under the blows; along the line; in on Alpha; back.
+	var a := CineAir.ease(at / 5000.0)
+	var b := CineAir.ease((at - 5000.0) / 2600.0)
+	var c := CineAir.ease((at - 11800.0) / 3400.0)
+	var centre := Vector2(lerpf(356, 414, a), lerpf(300, 282, a)).lerp(Vector2(392, 300), b).lerp(Vector2(246, 352), c)
+	st.camera(centre, lerpf(lerpf(lerpf(1.26, 1.10, a), 1.22, b), 2.05 + 0.10 * clampf((at - 15200.0) / 3800.0, 0.0, 1.0), c))
+	st.handheld(now, lerpf(1.3, 2.0, b))
+	var shot := shot_of(0, at)
+	if c > 0.4 and at < DRY_AT:
+		st.jolt(at - shot, 2.6, 160.0)
+
+
+static func _aftermath(st: CineStage, ms: float, now: float) -> void:
+	# The fires are low, the moon is out, the dead have the street.
+	st.camera(Vector2(lerpf(300, 420, CineAir.ease(ms / 4000.0)), lerpf(326, 292, CineAir.ease(ms / 4000.0))), lerpf(1.62, 1.16, CineAir.ease(ms / 4000.0)))
+	st.handheld(now, 0.5)
+	st.siege("defeat", now, 0.01, "night")
+	st.back(func(ci: CanvasItem, v: Transform2D) -> void: _breach(ci, v, 9000.0, now))
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
+		var end := 23000.0
+		for lane: int in [2, 1, 0]:
+			var y := World.lane_y(lane)
+			var sc := World.lane_sc(lane)
+			for k in DEAD_ZOMBIES.size():
+				var dz: Dictionary = DEAD_ZOMBIES[k]
+				if int(dz["lane"]) == lane:
+					CineCast.zombie(ci, v, CineCast.crowd(k), "walker", dz["x"], y, sc, now, {state = "dead", facing = -1.0 if k % 2 else 1.0})
+			for j in DEFENDERS.size():
+				if int(DEFENDERS[j]["lane"]) == lane:
+					_defender(ci, v, j, end, now)
+			for i in 6:
+				if i % 3 == lane:
+					var f := 1.0 if i % 2 == 0 else -1.0
+					CineCast.zombie(ci, v, CineCast.crowd(40 + i), "walker", WX - 60.0 + i * 104.0 + f * ms * 0.010, y, sc, now, {walkPhase = (40 + i) * 0.7, facing = f}), 1.0, -2.0)
+	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		CineAir.bank(ci, Rect2(-20, 330, 940, 170), now, 620, 14, Color(0.34, 0.30, 0.34), 0.42)
+		CineAir.ash(ci, now, 90, Color(0.58, 0.54, 0.54), 0.6, 20.0)
+		CineAir.embers(ci, Rect2(60, 200, 400, 300), now, 16, 0.6, 0.8), 0.0)
+	var k := CineAir.ease(ms / 1500.0)
+	st.grade({ambient = lerpf(0.50, 0.30, k), tint = Vector3(0.70, 0.70, 0.95), moon = 0.9, scatter = 0.36, vignette = 0.74, sat = 0.74})
+	st.light(Vector2(WX - 30, GY - 40), 260, 0.9 * CineAir.flick(now, 1.0), FIRE)
+	st.light(Vector2(WX + 112, GY - 84), 150, 0.4 * CineAir.flick(now, 3.0), FIRE)
+	st.light(Vector2(520, 60), 620, 0.30, Lighting.MOON)
+	var g := st.hud
+	var sh := g.linear_gradient(0.0, 0.0, 0.0, 320.0)
+	sh.add_stop(0.0, Color(0, 0, 0, 0.78 * k))
+	sh.add_stop(0.72, Color(0, 0, 0, 0.55 * k))
+	sh.add_stop(1.0, Color(0, 0, 0, 0.0))
+	g.fill_style = sh
+	g.fill_rect(0.0, 0.0, CW, 320.0)
+	CineTitles.card(g, I18n.t("FORT OMEGA HAS FALLEN"), 138.0, 40.0, Color("#ead7ae"), Color("#c8281c"), ms - 500.0, [
+		[I18n.t("THEY HELD UNTIL THE LAST ROUND"), 13.0, Color("#d8d2bc"), 1400.0, 190.0],
+		[I18n.t("— no relief ever came —"), 11.0, Color("#d79c86"), 2500.0, 214.0]])
+
+
+# ── Coda: the operations room ──────────────────────────────────
 const COMMAND_LINES := [{at = 1200.0, speaker = "Command", pitch = "low", text = "Fort Omega, this is Central Command. Report your status."}, {at = 5000.0, speaker = "Command", pitch = "low", text = "Fort Omega, do you copy. Over."}, {at = 8500.0, speaker = "Command", pitch = "low", text = "All callsigns be advised — Fort Omega has gone dark."}, {at = 12000.0, speaker = "Command", pitch = "low", text = "God help them."}]
 
-static func d_command_room(ctx: Canvas2D, defeat: Dictionary, ph: Dictionary, now: float) -> void:
-	var local: Variant = Js.g(ph, "local")
-	# Dim concrete bunker palette
-	ctx.fill_style = Color("#080a08")
-	ctx.fill_rect(0.0, 0.0, CW, CH)
-	# CRT phosphor scanlines
-	ctx.fill_style = Canvas2D.rgba(40, 140, 80, 0.05)
-	var y: float = 22.0
-	while y < (CH - 22.0):
-		ctx.fill_rect(0.0, y, CW, 1.0)
-		y += 3.0
-	# Wall map of the city (rectangle with grid + Fort Omega marker)
-	var mx: float = 80.0
-	var my: float = 60.0
-	var mw: float = 360.0
-	var mh: float = 200.0
-	ctx.fill_style = Color("#0e1610")
-	ctx.fill_rect(mx, my, mw, mh)
-	ctx.stroke_style = Color("#22441c")
-	ctx.line_width = 2.0
-	ctx.stroke_rect(mx + 0.5, my + 0.5, mw - 1.0, mh - 1.0)
-	# Grid
-	ctx.stroke_style = Canvas2D.rgba(40, 140, 80, 0.18)
-	ctx.line_width = 1.0
-	var x: float = mx + 30.0
-	while x < (mx + mw):
-		ctx.begin_path()
-		ctx.move_to(x, my)
-		ctx.line_to(x, my + mh)
-		ctx.stroke()
-		x += 30.0
-	y = my + 30.0
-	while y < (my + mh):
-		ctx.begin_path()
-		ctx.move_to(mx, y)
-		ctx.line_to(mx + mw, y)
-		ctx.stroke()
-		y += 30.0
-	# City silhouettes inside the map
-	ctx.fill_style = Color("#1a2a18")
-	var _t20: Array = [50.0, 110.0, 165.0, 220.0, 290.0]
-	for i_i: int in len(_t20):
-		var i: float = i_i
-		var bx: Variant = _t20[i_i]
-		ctx.fill_rect(mx + bx, (my + 90.0) + (fmod(i * 11.0, 30.0)), 22.0 + (fmod(i * 7.0, 18.0)), 50.0 + (fmod(i * 13.0, 40.0)))
-	# Fort Omega marker (pulsing red dot, then turns to X after 5s)
-	var lost: bool = local > 8500.0
-	var fx: float = mx + 60.0
-	var fy: float = my + 150.0
-	if not (lost):
-		var pulse: float = 0.5 + (0.5 * sin(now / 320.0))
-		ctx.fill_style = Canvas2D.rgba(255, 60.0 + (pulse * 50.0), 30.0 + (pulse * 30.0), 0.95)
-		ctx.begin_path()
-		ctx.arc(fx, fy, 6.0 + (pulse * 2.0), 0.0, TAU)
-		ctx.fill()
+
+## Two big screens on the far wall: the sector and the radio desk.
+const MAP := Rect2(286, 74, 330, 216)
+const COMMS := Rect2(640, 74, 214, 216)
+const LOST_AT := 8500.0
+
+
+static func _room(p: Scenery.Pen) -> void:
+	p.surf(Scenery.CONCRETE, -60, -20, 1020, 400, Color("#2b322f"), Vector2(0, 30))
+	p.vgrad(-60, -20, 1020, 120, Color(0, 0, 0, 0.75), Color(0, 0, 0, 0))
+	# Pipes, a cable tray, ribs of the vault.
+	for x: float in [-20.0, 250.0, 626.0, 872.0]:
+		p.rect(x - 1, -20, 22, 400, Color(0.02, 0.025, 0.025))
+		p.surf(Scenery.STEEL, x, -20, 20, 400, Color("#39423f"), Vector2(x, 0))
+		p.rect(x, -20, 1.2, 400, Color(0.6, 0.9, 0.75, 0.22))
+	for y: float in [48.0, 58.0]:
+		p.rect(-60, y - 1, 1020, 6, Color(0.02, 0.025, 0.025))
+		p.rect(-60, y, 1020, 4, Color("#4a4f46"))
+	p.surf(Scenery.STEEL, -60, 326, 1020, 60, Color("#29302e"))
+	p.rect(-60, 326, 1020, 1.4, Color(0.6, 0.9, 0.75, 0.25))
+	# Left: a board with the shifts, a clock, a lamp that is off.
+	p.rect(36, 96, 176, 128, Color(0.02, 0.025, 0.025))
+	p.surf(Scenery.PLASTER, 39, 99, 170, 122, Color("#6b6a58"))
+	for i in 9:
+		var q := Vector2(48 + (i % 3) * 54, 108 + int(i / 3.0) * 38)
+		p.save()
+		p.at(q.x, q.y, 1, 1, (CineAir.rnd(i, 3) - 0.5) * 0.12)
+		p.rect(0, 0, 42, 30, Color("#b9b49c"))
+		p.rect(4, 4, 24, 2, Color(0.1, 0.1, 0.1, 0.7))
+		p.rect(4, 10, 34, 1.4, Color(0.1, 0.1, 0.1, 0.45))
+		p.rect(4, 15, 30, 1.4, Color(0.1, 0.1, 0.1, 0.45))
+		p.circ(21, 2, 2, Color("#a83024"))
+		p.restore()
+	# The screens' frames.
+	for r: Rect2 in [MAP, COMMS]:
+		p.glow(r.get_center().x, r.get_center().y, r.size.x * 0.75, r.size.y * 0.85, Color(0.16, 0.70, 0.36, 0.30))
+		p.rect(r.position.x - 11, r.position.y - 11, r.size.x + 22, r.size.y + 22, Color(0.015, 0.02, 0.02))
+		p.surf(Scenery.STEEL, r.position.x - 9, r.position.y - 9, r.size.x + 18, r.size.y + 18, Color("#343b38"))
+		p.rect(r.position.x - 2, r.position.y - 2, r.size.x + 4, r.size.y + 4, Color(0.01, 0.015, 0.012))
+		p.vgrad(r.position.x, r.position.y, r.size.x, r.size.y, Color("#0b2016"), Color("#071610"))
+	_map(p, MAP)
+
+
+static func _map(p: Scenery.Pen, r: Rect2) -> void:
+	var ink := Color(0.22, 0.82, 0.44)
+	p.save()
+	p.at(r.position.x, r.position.y)
+	for x in range(30, 330, 30):
+		p.rect(x, 0, 0.8, 216, Color(ink, 0.12))
+	for y in range(24, 216, 24):
+		p.rect(0, y, 330, 0.8, Color(ink, 0.12))
+	# Hills, the river, the ring road, blocks of the city.
+	for c: Array in [[262, 168, 58], [70, 44, 40]]:
+		for k in 4:
+			var pts := PackedVector2Array()
+			for i in 25:
+				var a := TAU * i / 24.0
+				var rr := float(c[2]) * (1.0 - k * 0.22) * (1.0 + 0.16 * sin(a * 3.0 + k) + 0.08 * sin(a * 7.0))
+				pts.append(Vector2(clampf(float(c[0]) + cos(a) * rr * 1.25, 1, 329), clampf(float(c[1]) + sin(a) * rr * 0.8, 1, 215)))
+			p.path(pts, 0.8, Color(ink, 0.26))
+	var river := PackedVector2Array()
+	for i in 34:
+		river.append(Vector2(i * 10.0, 128 + sin(i * 0.34) * 26 + sin(i * 0.9) * 5))
+	p.path(river, 5.0, Color(0.10, 0.42, 0.40, 0.45))
+	p.path(PackedVector2Array([Vector2(0, 180), Vector2(60, 150), Vector2(142, 108), Vector2(232, 74), Vector2(330, 60)]), 2.0, Color(ink, 0.42))
+	p.path(PackedVector2Array([Vector2(120, 216), Vector2(142, 108), Vector2(160, 0)]), 1.4, Color(ink, 0.34))
+	var g := Skyline.rng(6)
+	for i in 74:
+		var a := g.randf() * TAU
+		var d := pow(g.randf(), 0.7) * 72
+		var q := Vector2(176 + cos(a) * d * 1.2, 92 + sin(a) * d * 0.8)
+		if q.x > 4 and q.y > 14 and q.x < 316 and q.y < 206:
+			p.rect(q.x, q.y, 4 + g.randf() * 9, 3 + g.randf() * 7, Color(ink, 0.10 + g.randf() * 0.16))
+	p.text(8, 14, I18n.t("SECTOR 7-W  /  TACTICAL OVERLAY"), 9, Color(ink, 0.95), -1)
+	for q: Array in [["SITE BRAVO — LOST", 212, 42], ["SITE ECHO — LOST", 226, 116], ["SITE NOVA — LOST", 176, 190]]:
+		p.line(float(q[1]) - 13, float(q[2]) - 7, float(q[1]) - 5, float(q[2]) + 1, 1.6, Color(0.85, 0.20, 0.14, 0.75))
+		p.line(float(q[1]) - 13, float(q[2]) + 1, float(q[1]) - 5, float(q[2]) - 7, 1.6, Color(0.85, 0.20, 0.14, 0.75))
+		p.text(q[1], q[2], I18n.t(q[0]), 7.5, Color(0.85, 0.36, 0.28, 0.85), -1)
+	p.restore()
+
+
+## The desks in front of the screens, seen from behind the operators.
+static func _desks(p: Scenery.Pen) -> void:
+	p.rect(-80, 420, 1080, 160, Color(0.015, 0.02, 0.02))
+	p.surf(Scenery.STEEL, -80, 424, 1080, 150, Color("#1d2422"))
+	p.rect(-80, 424, 1080, 1.8, Color(0.4, 0.95, 0.6, 0.35))
+	for i in 4:
+		var x := 300.0 + i * 158.0
+		p.poly(PackedVector2Array([Vector2(x, 368), Vector2(x + 78, 368), Vector2(x + 82, 424), Vector2(x - 4, 424)]), Color(0.015, 0.02, 0.02))
+		p.surf(Scenery.STEEL, x + 2, 371, 74, 48, Color("#2a322f"))
+		p.vgrad(x + 6, 374, 66, 40, Color("#0f3a22"), Color("#0a2416"))
+		for k in 6:
+			p.rect(x + 10, 379 + k * 5.6, 14 + 40 * CineAir.rnd(i * 7 + k, 2), 1.6, Color(0.30, 0.95, 0.52, 0.55))
+		p.glow(x + 39, 392, 74, 52, Color(0.15, 0.8, 0.4, 0.22))
+	for x: float in [262.0, 408.0, 720.0]:
+		p.rect(x, 404, 20, 20, Color(0.015, 0.02, 0.02))
+		p.rect(x + 2, 406, 16, 18, Color("#5b5448"))
+
+
+static func _operations(st: CineStage, local: float, now: float) -> void:
+	var lost := local > LOST_AT
+	var since := local - LOST_AT
+	var dim := CineAir.ease(since / 1500.0) if lost else 0.0
+	st.camera(Vector2(lerpf(480, 446, CineAir.ease(local / 12000.0)), lerpf(258, 262, CineAir.ease(local / 12000.0))), lerpf(1.02, 1.12, CineAir.ease(local / 12000.0)))
+	st.handheld(now, 0.6)
+	st.plate("ops|room|" + Settings.lang, Rect2(-60, -20, 1020, 410), _room, 0.85, 1.25)
+	var speaking := false
+	for l: Dictionary in COMMAND_LINES:
+		if local >= float(l["at"]) and local < float(l["at"]) + 4000.0:
+			speaking = true
+	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(v)
+		_screens(ci, local, now, speaking, lost)
+		# Light of the screens in the smoke of the room.
+		Scenery.light(ci, MAP.get_center(), 280, 190, Color(0.14, 0.62, 0.32, 0.30 * (1.0 - 0.6 * dim)))
+		if lost:
+			Scenery.light(ci, MAP.position + Vector2(74, 142), 150, 110, Color(1.0, 0.14, 0.08, 0.55 * maxf(0.0, 1.0 - since / 1400.0) + 0.10))
+		CineAir.bank(ci, Rect2(-60, 240, 1020, 130), now, 560, 8, Color(0.20, 0.30, 0.26), 0.30), 0.85)
+	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(v)
+		_screen_text(ci, local, lost), 0.85)
+	# The officer: he calls, listens, and at the end takes the news.
+	var lk := Portrait.npc_look("command")
+	lk["key"] = "cine|command"
+	var bow := CineAir.ease((local - 9800.0) / 1500.0)
+	var talk := speaking and fposmod(now, 300.0) < 150.0
+	var mood := "blink" if fposmod(now, 3300.0) < 120.0 or bow > 0.75 else "aim" if lost else "calm"
+	var o := {lean = 0.05 + 0.13 * bow, turn = 0.03 * sin(now / 900.0) + 0.42 * bow, mood = "shout" if talk and bow < 0.5 else mood, breath = sin(now / 900.0),
+		near = Vector2(lerpf(8.0, 12.0, bow), lerpf(-7.0, 13.0, bow)), near_ang = lerpf(-1.5, 0.3, bow), near_hand = "cup",
+		far = Vector2(13.0, 14.0), far_hand = "fist", far_ang = 0.2,
+		held = func(ci: CanvasItem, h: Transform2D) -> void:
+			var f := SpriteCache.frame("cine|handset", Rect2(-8, -5, 16, 10), func(g: VecCanvas) -> void:
+				Paint.shape(g, [Vector2(-6.2, -2.4), Vector4(-3.6, -3.2, -2.8, -1.0), Vector2(2.8, -1.0), Vector4(3.6, -3.2, 6.2, -2.4), Vector4(6.8, 1.2, 4.2, 1.4), Vector2(-4.2, 1.4), Vector4(-6.8, 1.2, -6.2, -2.4)], Color("#23272a")), 3.0, true)
+			LivePaint.blit(ci, f, h * Transform2D(0.2, Vector2(1.4, -0.8)))}
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
+		CineCast.puppet(ci, CineCast.at(v, 158, 446, 5.2), lk, o), 1.0, 5.0)
+	st.plate("ops|desks", Rect2(-80, 360, 1080, 215), _desks, 1.1, 1.0)
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void: _operators(ci, v, local, now, lost), 1.1, 1.8)
+	st.back(func(ci: CanvasItem, v: Transform2D) -> void: _operator_rims(ci, v, local, now, lost, dim), 1.1)
+	st.grade({ambient = 0.52 - 0.16 * dim, tint = Vector3(0.70, 0.96, 0.84), moon = 0.0, scatter = 0.36, vignette = 0.66, sat = 0.96, bloom = 0.7})
+	st.light(MAP.get_center(), 460, (1.05 + 0.05 * sin(now / 60.0)) * (1.0 - 0.45 * dim), Vector3(0.35, 1.0, 0.58), 0.85)
+	st.light(COMMS.get_center(), 280, 0.6 * (1.0 - 0.45 * dim), Vector3(0.35, 1.0, 0.58), 0.85)
+	st.light(Vector2(60, 60), 260, 0.5, Vector3(1.0, 0.80, 0.55))
+	# Their own screens, in front of the operators.
+	for x: float in [340.0, 500.0, 816.0]:
+		st.light(Vector2(x, 372), 120, 0.75 * (1.0 - 0.3 * dim), Vector3(0.40, 1.0, 0.62), 1.1)
+	if lost:
+		st.light(Vector2(330, 230), 380, 0.9 * maxf(0.15, 1.0 - since / 1600.0), Vector3(1.0, 0.20, 0.12), 0.85)
+
+
+## What moves on the screens: the sweep, Fort Omega's mark, the trace of
+## the voice, the log.
+static func _screens(ci: CanvasItem, local: float, now: float, speaking: bool, lost: bool) -> void:
+	var ink := Color(0.32, 1.0, 0.55)
+	var m := MAP.position + Vector2(74, 142)
+	# Range rings and the sweep around the city.
+	var c := MAP.position + Vector2(176, 92)
+	var a := fposmod(now / 1300.0, TAU)
+	for i in 10:
+		var q := a - i * 0.045
+		var e := c + Vector2(cos(q) * 150.0, sin(q) * 150.0)
+		var t := 1.0
+		for lim: Array in [[e.x - c.x, MAP.end.x - c.x], [c.x - e.x, c.x - MAP.position.x], [e.y - c.y, MAP.end.y - c.y], [c.y - e.y, c.y - MAP.position.y]]:
+			if float(lim[0]) > float(lim[1]):
+				t = minf(t, float(lim[1]) / float(lim[0]))
+		ci.draw_line(c, c.lerp(e, t), Color(ink.r * 0.3, ink.g * 0.3, ink.b * 0.3, 0.0) * (1.0 - i / 10.0), 2.0)
+	if not lost:
+		var p := fposmod(now / 1100.0, 1.0)
+		ci.draw_arc(m, 5.0 + 24.0 * p, 0, TAU, 28, Color(1.0, 0.45, 0.25, 0.9) * (1.0 - p), 1.4, true)
+		ci.draw_circle(m, 5.0, Color(1.0, 0.36, 0.18))
+		Scenery.light(ci, m, 26, 26, Color(1.0, 0.36, 0.16, 0.7))
 	else:
-		ctx.stroke_style = Color("#aa2222")
-		ctx.line_width = 3.0
-		ctx.begin_path()
-		ctx.move_to(fx - 9.0, fy - 9.0)
-		ctx.line_to(fx + 9.0, fy + 9.0)
-		ctx.move_to(fx - 9.0, fy + 9.0)
-		ctx.line_to(fx + 9.0, fy - 9.0)
-		ctx.stroke()
-	ctx.fill_style = Color("#cccccc")
-	ctx.font = "bold 9px monospace"
-	ctx.fill_text("FORT OMEGA", fx + 12.0, fy + 3.0)
-	# Map label
-	ctx.fill_style = Color("#22cc44")
-	ctx.font = "bold 10px monospace"
-	ctx.fill_text(I18n.t("SECTOR 7-W  /  TACTICAL OVERLAY"), mx + 8.0, my - 6.0)
-	# Other outpost labels (already dark by now)
-	ctx.fill_style = Color("#553030")
-	ctx.font = "8px monospace"
-	ctx.fill_text(I18n.t("SITE BRAVO — LOST"), mx + 200.0, my + 60.0)
-	ctx.fill_text(I18n.t("SITE ECHO — LOST"), mx + 200.0, my + 84.0)
-	ctx.fill_text(I18n.t("SITE NOVA — LOST"), mx + 200.0, my + 108.0)
-	# Right console panel: comms terminal
-	var px: float = (mx + mw) + 20.0
-	var py: Variant = my
-	var pw: float = (CW - px) - 60.0
-	var ph_: Variant = mh
-	ctx.fill_style = Color("#0a0e0a")
-	ctx.fill_rect(px, py, pw, ph_)
-	ctx.stroke_style = Color("#22441c")
-	ctx.line_width = 2.0
-	ctx.stroke_rect(px + 0.5, py + 0.5, pw - 1.0, ph_ - 1.0)
-	ctx.fill_style = Color("#22cc44")
-	ctx.font = "bold 11px monospace"
-	ctx.fill_text(I18n.t("COMMS"), px + 8.0, py + 16.0)
-	# Waveform animation (alive while a line is being voiced)
-	var speak_line: Variant = Js.find(Js.reversed(Js.slice(COMMAND_LINES, )), func(l: Variant) -> Variant:
-		return (local >= Js.g(l, "at")) and (local < (Js.g(l, "at") + 4000.0))
-	)
-	var speaking: bool = not (not (speak_line))
-	ctx.stroke_style = (Color("#22cc44") if speaking else Color("#1a4a22"))
-	ctx.line_width = 1.5
-	var wf_y: float = py + 50.0
-	ctx.begin_path()
-	var first: bool = true
-	x = px + 8.0
-	while x < ((px + pw) - 8.0):
-		var amp: float = ((sin((x * 0.06) + (now * 0.012)) * 12.0) + (sin((x * 0.14) + (now * 0.02)) * 6.0) if speaking else sin((x * 0.04) + (now * 0.002)) * 1.5)
-		if first:
-			ctx.move_to(x, wf_y + amp)
-			first = false
-		else:
-			ctx.line_to(x, wf_y + amp)
+		var u := minf(1.0, (local - LOST_AT) / 260.0)
+		for s: float in [-1.0, 1.0]:
+			ci.draw_line(m + Vector2(-9, -9 * s) * (1.6 - 0.6 * u), m + Vector2(9, 9 * s) * (1.6 - 0.6 * u), Color(0.95, 0.18, 0.12), 3.2, true)	# Radio desk.
+	var o := COMMS.position
+	if speaking and fposmod(now, 600.0) < 380.0:
+		ci.draw_circle(o + Vector2(COMMS.size.x - 14, 13), 3.4, Color(1.0, 0.30, 0.20))
+	var pts := PackedVector2Array()
+	var x := 8.0
+	while x <= COMMS.size.x - 8.0:
+		var amp := (sin(x * 0.09 + now * 0.012) * 11.0 + sin(x * 0.23 + now * 0.021) * 7.0) * (0.55 + 0.45 * sin(now / 130.0)) if speaking else sin(x * 0.05 + now * 0.002) * 1.2 + (CineAir.rnd(int(x), int(now / 60.0)) - 0.5) * 1.6
+		pts.append(o + Vector2(x, 46.0 + amp * sin(PI * x / COMMS.size.x)))
 		x += 3.0
-	ctx.stroke()
-	# Log lines: each transmission shows up after its at-offset
-	ctx.fill_style = Color("#88ee99")
-	ctx.font = "9px monospace"
-	var log_y: float = py + 84.0
-	var _t22: Array = COMMAND_LINES
-	for _t21_i: int in len(_t22):
-		var l: Variant = _t22[_t21_i]
-		if local < Js.g(l, "at"):
-			continue
-		var txt: String = ("> " + Canvas2D.s(I18n.t(Js.g(l, "text"))))
-		var a: float = minf(1.0, (local - Js.g(l, "at")) / 800.0)
-		ctx.global_alpha = a
-		# Soft wrap
-		var max_: float = 36.0
-		var s: Variant = txt
-		while len(s) > max_:
-			var cut: Variant = (s.rfind(" ", max_) if s.rfind(" ", max_) > 0.0 else max_)
-			ctx.fill_text(Js.slice(s, 0.0, cut), px + 8.0, log_y)
-			log_y += 12.0
-			s = Js.slice(s, cut).strip_edges(true, false)
-		ctx.fill_text(s, px + 8.0, log_y)
-		log_y += 14.0
-		ctx.global_alpha = 1.0
-	# Officer silhouette at the console (bottom-right desk)
-	var ox: float = CW - 130.0
-	var oy: float = CH - 40.0
-	ctx.fill_style = Color("#1a1a14")
-	ctx.fill_rect(ox - 18.0, oy - 6.0, 36.0, 8.0)  # desk
-	ctx.fill_style = Color("#0a1410")
-	ctx.fill_rect(ox - 8.0, oy - 26.0, 16.0, 20.0)  # torso
-	ctx.fill_style = Color("#101a14")
-	ctx.begin_path()
-	ctx.arc(ox, oy - 32.0, 8.0, 0.0, TAU)
-	ctx.fill()  # head
-	# Headphones
-	ctx.fill_style = Color("#3a3a30")
-	ctx.begin_path()
-	ctx.arc(ox - 8.0, oy - 32.0, 3.0, 0.0, TAU)
-	ctx.fill()
-	ctx.begin_path()
-	ctx.arc(ox + 8.0, oy - 32.0, 3.0, 0.0, TAU)
-	ctx.fill()
-	# CRT screen reflection on the officer's face
-	ctx.fill_style = Canvas2D.rgba(40, 180, 80, 0.18)
-	ctx.begin_path()
-	ctx.arc(ox, oy - 34.0, 9.0, 0.0, TAU)
-	ctx.fill()
-	# Black bar top + bottom (letterbox)
-	ctx.fill_style = Color("#000")
-	ctx.fill_rect(0.0, 0.0, CW, 22.0)
-	ctx.fill_rect(0.0, CH - 22.0, CW, 22.0)
-	# Header band on the top letterbox
-	ctx.fill_style = Color("#22cc44")
-	ctx.font = "bold 11px monospace"
-	ctx.text_align = "center"
-	ctx.fill_text(I18n.t("CENTRAL COMMAND  /  OPERATIONS ROOM"), CW / 2.0, 15.0)
-	ctx.text_align = "left"
-	# Title that lands at the end
-	var fade_a: float = minf(1.0, maxf(0.0, (local - 11500.0) / 1200.0))
-	if fade_a > 0.0:
-		ctx.global_alpha = fade_a
-		ctx.fill_style = Canvas2D.rgba(0, 0, 0, 0.78)
-		ctx.fill_rect(60.0, CH - 110.0, CW - 120.0, 60.0)
-		ctx.fill_style = Color("#e8d0a0")
-		ctx.font = "bold 18px monospace"
-		ctx.text_align = "center"
-		ctx.fill_text(I18n.t("SECTOR 7-W — DARK"), CW / 2.0, CH - 84.0)
-		ctx.fill_style = Color("#cc6644")
-		ctx.font = "11px monospace"
-		ctx.fill_text(I18n.t("all units, all callsigns, no contact"), CW / 2.0, CH - 66.0)
-		ctx.text_align = "left"
-		ctx.global_alpha = 1.0
+	ci.draw_polyline(pts, Color(ink, 0.30), 4.0, true)
+	ci.draw_polyline(pts, ink if speaking else Color(ink * 0.45, 1.0), 1.4, true)
+	for r: Rect2 in [MAP, COMMS]:
+		var yy := r.position.y
+		while yy < r.end.y:
+			ci.draw_rect(Rect2(r.position.x, yy, r.size.x, 1), Color(0, 0, 0, 0.16))
+			yy += 3.0
+
+
+## Their lettering (glyphs need the plain material).
+static func _screen_text(ci: CanvasItem, local: float, lost: bool) -> void:
+	var ink := Color(0.32, 1.0, 0.55)
+	var f := Style.regular()
+	var o := COMMS.position
+	ci.draw_string(Style.bold(), MAP.position + Vector2(88, 146), "FORT OMEGA", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.95, 0.94, 0.88) if not lost else Color(0.80, 0.42, 0.36))
+	ci.draw_string(Style.bold(), o + Vector2(10, 17), I18n.t("COMMS"), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ink)
+	var y := 86.0
+	for l: Dictionary in COMMAND_LINES:
+		var t2 := local - float(l["at"])
+		if t2 < 0.0:
+			break
+		var shown := ("> " + I18n.t(l["text"])).substr(0, int(t2 / 32.0) + 2)
+		for ln: String in _wrap(shown, 32):
+			ci.draw_string(f, o + Vector2(10, y), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.60, 1.0, 0.70))
+			y += 12.0
+		y += 5.0
+
+
+static func _wrap(s: String, n: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	while s.length() > n:
+		var cut := s.rfind(" ", n)
+		if cut <= 0:
+			cut = n
+		out.append(s.substr(0, cut))
+		s = "  " + s.substr(cut).strip_edges(true, false)
+	out.append(s)
+	return out
+
+
+## The operators' colours: their own light comes from the screens.
+const CLOTH := [Color("#2c3a34"), Color("#343a30"), Color("#2a363c")]
+const HAIR := [Color("#2a211b"), Color("#17181a"), Color("#4a3a28")]
+
+
+## An operator from behind, painted once: chair, shirt with its yoke and
+## epaulettes, neck. Origin at the collar.
+static func _op_body(i: int) -> SpriteCache.Frame:
+	return SpriteCache.frame("cine|op|%d" % i, Rect2(-60, -44, 120, 116), func(g: VecCanvas) -> void:
+		var cloth: Color = CLOTH[i]
+		var sh := 40.0 if i != 1 else 36.0
+		# Neck and ears' shadow under the hair.
+		Paint.shape(g, [Vector2(-9, -30), Vector2(9, -30), Vector4(9, -12, 14, -6), Vector2(-14, -6), Vector4(-9, -12, -9, -30)], Color("#8a6448"))
+		# Shirt: the slope of the shoulders, the arms going to the desk.
+		Paint.shape(g, [Vector2(-13, -11), Vector4(-17, -3, -sh + 6, 3), Vector4(-sh - 5, 7, -sh - 6, 22), Vector4(-sh - 12, 44, -sh - 5, 70), Vector2(sh + 5, 70), Vector4(sh + 12, 44, sh + 6, 22), Vector4(sh + 5, 7, sh - 6, 3), Vector4(17, -3, 13, -11), Vector4(0, -5, -13, -11)], cloth)
+		# Sleeves, yoke, the crease of the spine.
+		for s: float in [-1.0, 1.0]:
+			Humanoid._curve(g, Vector2(s * (sh - 3), 9), Vector2(s * (sh - 9), 30), Vector2(s * (sh - 5), 70), Color(0, 0, 0, 0.45), 1.6)
+			Humanoid._curve(g, Vector2(s * 4, 13), Vector2(s * 20, 17), Vector2(s * (sh - 5), 10), Color(0, 0, 0, 0.35), 1.1)
+			Humanoid._curve(g, Vector2(s * 17, 34), Vector2(s * 10, 46), Vector2(s * 19, 60), Color(0, 0, 0, 0.28), 1.3)
+			Paint.shape(g, [Vector2(s * 18, -2.5), Vector2(s * (sh - 7), 2.5), Vector2(s * (sh - 8), 7.5), Vector2(s * 18, 3)], cloth.lightened(0.14))
+		Humanoid._curve(g, Vector2(0, 12), Vector2(1.5, 34), Vector2(0, 70), Color(0, 0, 0, 0.30), 1.2)
+		# Collar.
+		Paint.shape(g, [Vector2(-14, -13), Vector4(0, -5, 14, -13), Vector2(15, -7), Vector4(0, 2, -15, -7)], cloth.lightened(0.08))
+		# The chair's back.
+		Paint.shape(g, [Vector2(-25, 34), Vector4(0, 28, 25, 34), Vector2(28, 72), Vector2(-28, 72)], Color("#1b2020")), 2.0, true)
+
+
+## His head from behind, `on` = the headset is worn.
+static func _op_head(i: int, on: bool) -> SpriteCache.Frame:
+	return SpriteCache.frame("cine|ophead|%d|%s" % [i, on], Rect2(-30, -36, 60, 64), func(g: VecCanvas) -> void:
+		for s: float in [-1.0, 1.0]:
+			Paint.shape(g, [Vector2(s * 14, -4), Vector4(s * 20, -7, s * 19, 1), Vector4(s * 18, 8, s * 14, 7)], Color("#a87a58"))
+		Paint.shape(g, [Vector2(-10, 20), Vector4(-15, 10, -15.5, -4), Vector4(-16, -23, 0, -24), Vector4(16, -23, 15.5, -4), Vector4(15, 10, 10, 20), Vector4(0, 24, -10, 20)], Color("#a87a58"))
+		var hair: Color = HAIR[i]
+		var nape: float = [9.0, 13.0, 17.0][i]
+		Paint.shape(g, [Vector2(-12.5, nape), Vector4(-17, 3, -16.6, -6), Vector4(-16.5, -25.5, 0, -25.5), Vector4(16.5, -25.5, 16.6, -6), Vector4(17, 3, 12.5, nape), Vector4(0, nape + 5, -12.5, nape)], hair)
+		for k in 5:
+			var x := -10.0 + k * 5.0
+			Humanoid._curve(g, Vector2(x * 0.5, -23), Vector2(x * 1.35, -8), Vector2(x, nape), hair.lightened(0.16), 0.9)
+		if on:
+			g.stroke_style = Color("#0c0f0f")
+			g.line_width = 5.0
+			g.begin_path()
+			g.move_to(-18, -3)
+			g.bezier_to(-19, -31, 19, -31, 18, -3)
+			g.stroke()
+			g.stroke_style = Color("#59625e")
+			g.line_width = 2.0
+			g.begin_path()
+			g.move_to(-17.5, -5)
+			g.bezier_to(-18.5, -31, 18.5, -31, 17.5, -5)
+			g.stroke()
+			for s: float in [-1.0, 1.0]:
+				Paint.shape(g, [Vector2(s * 15, -9), Vector4(s * 24, -10, s * 24, 0), Vector4(s * 24, 10, s * 15, 9)], Color("#39423f"))
+				Humanoid._curve(g, Vector2(s * 21, -5), Vector2(s * 22.5, 0), Vector2(s * 21, 5), Color(0.45, 0.95, 0.65, 0.8), 1.1), 2.0, true)
+
+
+## Three operators from behind, lit by their screens: a green edge on the
+## side the light comes from.
+static func _operators(ci: CanvasItem, v: Transform2D, local: float, now: float, lost: bool) -> void:
+	for i in 3:
+		var x: float = [352.0, 512.0, 806.0][i]
+		var y := 414.0 + sin(now / 1100.0 + i * 2.0) * 0.8
+		# One after the other they take the headset off when the name goes red.
+		var off := CineAir.ease((local - LOST_AT - 700.0 - i * 350.0) / 700.0) if lost else 0.0
+		var body := v * Transform2D(0.012 * sin(now / 1900.0 + i), Vector2(x, y))
+		LivePaint.blit(ci, _op_body(i), body)
+		var tilt := 0.13 * off * (1.0 if i % 2 else -1.0) + 0.03 * sin(now / 1500.0 + i * 1.7)
+		LivePaint.blit(ci, _op_head(i, off < 0.5), v * Transform2D(tilt, Vector2(x, y - 38.0 + 6.0 * off)))
+
+
+## The light of the screens along their outline (a `back` layer).
+static func _operator_rims(ci: CanvasItem, v: Transform2D, local: float, now: float, lost: bool, dim: float) -> void:
+	for i in 3:
+		var x: float = [352.0, 512.0, 806.0][i]
+		var y := 414.0 + sin(now / 1100.0 + i * 2.0) * 0.8
+		var off := CineAir.ease((local - LOST_AT - 700.0 - i * 350.0) / 700.0) if lost else 0.0
+		var sh := 40.0 if i != 1 else 36.0
+		# The map is to the left of the last one, over the others.
+		var side := [0.35, -0.1, -1.0][i] as float
+		for s: float in [-1.0, 1.0]:
+			var k := clampf(0.55 + 0.45 * s * side, 0.0, 1.0) * (1.0 - 0.5 * dim)
+			var c := Color(0.30 * k, 0.95 * k, 0.52 * k, 0.0)
+			ci.draw_set_transform_matrix(v * Transform2D(0.0, Vector2(x, y)))
+			ci.draw_polyline_colors(PackedVector2Array([Vector2(s * 15, -5), Vector2(s * (sh - 8), 1.5), Vector2(s * (sh + 2), 8), Vector2(s * (sh + 6.5), 24), Vector2(s * (sh + 9), 46)]), PackedColorArray([Color(0, 0, 0, 0), c, c, c * 0.5, Color(0, 0, 0, 0)]), 1.7, true)
+			var tilt := 0.13 * off * (1.0 if i % 2 else -1.0) + 0.03 * sin(now / 1500.0 + i * 1.7)
+			ci.draw_set_transform_matrix(v * Transform2D(tilt, Vector2(x, y - 38.0 + 6.0 * off)))
+			var arc := PackedVector2Array()
+			var cols := PackedColorArray()
+			for q in 9:
+				var a := -PI / 2.0 + s * (0.15 + q * 0.17)
+				arc.append(Vector2(cos(a) * 16.8, sin(a) * 18.5 - 6.8))
+				cols.append(c * sin((q + 0.5) / 9.0 * PI))
+			ci.draw_polyline_colors(arc, cols, 1.6, true)
+	ci.draw_set_transform_matrix(v)
+
 
 # TTS firing for the command coda — fires each line once when its
 # at-offset becomes active.
@@ -723,44 +679,46 @@ static func schedule_command_voices(defeat: Dictionary, ph: Dictionary) -> void:
 		if not Cine.rehearsing:
 			Audio.speak(Js.g(l, "text"), {}, {npc = "command", pitch = Js.g(l, "pitch")})
 
-static func d_defeat_scene(ctx: Canvas2D, defeat: Dictionary, now: float) -> void:
-	var elapsed: float = now - (Js.or_(Js.g(defeat, "startedAt"), now))
+# ── Public entry ───────────────────────────────────────────────
+
+static func draw(st: CineStage, defeat: Dictionary, now: float) -> void:
+	var elapsed: float = maxf(0.0, now - float(defeat["startedAt"]))
 	schedule_defeat_audio(defeat, elapsed)
 	schedule_defender_voices(defeat, elapsed, now)
-	var ph: Variant = phase_at(minf(elapsed, DEFEAT_DURATION))
+	var ph: Dictionary = phase_at(minf(elapsed, DEFEAT_DURATION - 1.0))
 	schedule_command_voices(defeat, ph)
-	ctx.save()
-	ctx.clear_rect(0.0, 0.0, CW, CH)
-	if Js.g(ph, "name") == "breach":
-		d_breach(ctx, defeat, ph, now)
-	elif Js.g(ph, "name") == "overrun":
-		d_overrun(ctx, defeat, ph, now)
-	elif Js.g(ph, "name") == "lastStand":
-		d_last_stand(ctx, defeat, ph, now)
-	elif Js.g(ph, "name") == "silence":
-		d_silence(ctx, defeat, ph, now)
-	else:
-		d_command_room(ctx, defeat, ph, now)
-	# Letterboxing
-	ctx.fill_style = Color("#000")
-	ctx.fill_rect(0.0, 0.0, CW, 22.0)
-	ctx.fill_rect(0.0, CH - 22.0, CW, 22.0)
-	# Progress bar
-	var prog: float = minf(1.0, elapsed / DEFEAT_DURATION)
-	ctx.fill_style = Canvas2D.rgba(200, 80, 60, 0.50)
-	ctx.fill_rect(20.0, CH - 14.0, (CW - 40.0) * prog, 2.0)
-	# SKIP button (top-right)
-	ctx.fill_style = Canvas2D.rgba(0, 0, 0, 0.5)
-	ctx.fill_rect(CW - 96.0, 28.0, 80.0, 22.0)
-	ctx.stroke_style = C.uib
-	ctx.stroke_rect(CW - 96.0, 28.0, 80.0, 22.0)
-	ctx.fill_style = C.acc
-	ctx.font = "bold 11px monospace"
-	ctx.text_align = "center"
-	ctx.fill_text(I18n.t("SKIP →"), CW - 56.0, 43.0)
-	ctx.text_align = "left"
-	defeat["_skipBtn"] = {x = CW - 96.0, y = 28.0, w = 80.0, h = 22.0}
-	# Radio subtitle for the defender voice lines.
-	CineRadio.d_radio_subtitle(ctx, defeat, now)
-	ctx.restore()
-
+	var local: float = ph["local"]
+	var g := st.hud
+	var red := Color("#ff5a44")
+	match str(ph["name"]):
+		"breach", "overrun", "lastStand":
+			_shot(st, elapsed, now)
+			_fight(st, elapsed, local, now)
+			var dur := float(PHASES[ph["name"]]["end"]) - float(PHASES[ph["name"]]["start"])
+			if ph["name"] == "breach":
+				CineTitles.caption(g, I18n.t("THE WALL IS BREACHED"), I18n.t("— hostile contact at the gate —"), red, Color("#ffb49a"), local - 300.0, dur - 400.0)
+			elif ph["name"] == "overrun":
+				CineTitles.caption(g, I18n.t("PERIMETER OVERRUN"), I18n.t("— last positions, last bullets —"), red, Color("#ffb49a"), local - 200.0, dur - 400.0)
+			else:
+				CineTitles.caption(g, I18n.t("LAST STAND"), I18n.t("— one rifle, one mag, one wall —"), Color("#ffb04c"), Color("#ffd49a"), local - 200.0, dur - 500.0)
+				# Blood in the eyes as he goes down.
+				CineTitles.black(g, 0.5 * CineAir.ease((elapsed - 16800.0) / 900.0), Color("#5a0806"))
+				CineTitles.black(g, CineAir.ease((elapsed - 18200.0) / 800.0))
+		"silence":
+			_aftermath(st, local, now)
+			CineTitles.black(g, 1.0 - local / 900.0)
+			CineTitles.glitch(g, clampf((local - 3780.0) / 220.0, 0.0, 1.0), now)
+		_:
+			_operations(st, local, now)
+			CineTitles.glitch(g, 1.0 - local / 320.0, now)
+			var a := CineAir.ease((local - 11500.0) / 700.0)
+			CineTitles.black(g, 0.70 * a)
+			CineTitles.card(g, I18n.t("SECTOR 7-W — DARK"), 268.0, 26.0, Color("#ead7ae"), Color("#c8281c"), local - 11500.0, [
+				[I18n.t("all units, all callsigns, no contact"), 11.0, Color("#d08466"), 600.0, 300.0]], false)
+	CineTitles.black(g, 1.0 - (DEFEAT_DURATION - elapsed) / 260.0)
+	CineTitles.letterbox(g, elapsed)
+	if ph["name"] == "command":
+		CineTitles.text(g, I18n.t("CENTRAL COMMAND  /  OPERATIONS ROOM"), 24.0, 24.0, 11.0, Color("#34d060"), 1.0, "left", 1.4)
+	CineTitles.progress(g, elapsed / DEFEAT_DURATION, Canvas2D.rgba(214, 92, 70, 0.6))
+	CineTitles.skip_button(g, defeat)
+	CineRadio.panel(st, defeat, now)

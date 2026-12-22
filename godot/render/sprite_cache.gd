@@ -38,17 +38,69 @@ const NORMAL_K := 0.5
 
 static var _frames: Dictionary[String, Frame] = {}
 static var _screen: float = 1.0
+## The process frame Prewarm last worked in: others wait for it. Kept here
+## because Cine naming Prewarm closes a circle of scripts that the engine
+## frees twice at exit.
+static var queue_ran: int = -9
 static var drawn: int = 0     # frames rasterised so far (stats / tests)
 
 
 ## Screen pixels per logical pixel. Called by the main scene on resize.
 static func set_screen_scale(s: float) -> void:
-	# Quarter steps: a few pixels of window resizing doesn't redraw.
-	var q := maxf(0.25, snappedf(s, 0.25))
+	var q := step_of(s)
 	if q == _screen:
 		return
 	_screen = q
-	clear()
+	if q != _shelf_scale:
+		clear()
+		return
+	# Painted beforehand for this scale: these stay, under their own names.
+	for key: String in _frames.keys():
+		var f := _frames[key]
+		_frames.erase(key)
+		if key.begins_with(SHELF):
+			_frames[key.substr(SHELF.length())] = f
+	_shelf_scale = 0.0
+
+
+## Quarter steps: a few pixels of window resizing doesn't redraw.
+static func step_of(s: float) -> float:
+	return maxf(0.25, snappedf(s, 0.25))
+
+
+# A page on a phone draws at another scale than the cinematic it leads
+# to. What is painted ahead for that one waits under a marked name.
+const SHELF := "shelf|"
+static var _mark: String = ""
+static var _shelf_scale: float = 0.0
+static var _page_scale: float = 0.0
+
+
+## Frames are asked for and painted at scale `s` until use_shelf(0).
+static func use_shelf(s: float) -> void:
+	if s > 0.0:
+		if s != _shelf_scale:
+			drop_shelf()
+			_shelf_scale = s
+		_page_scale = _screen
+		_screen = s
+		_mark = SHELF
+	elif _mark != "":
+		_screen = _page_scale
+		_mark = ""
+
+
+static func shelf_scale() -> float:
+	return _shelf_scale
+
+
+static func drop_shelf() -> void:
+	if _shelf_scale == 0.0:
+		return
+	_shelf_scale = 0.0
+	for key: String in _frames.keys():
+		if key.begins_with(SHELF):
+			_frames.erase(key)
 
 
 static func screen_scale() -> float:
@@ -56,6 +108,7 @@ static func screen_scale() -> float:
 
 
 static func clear() -> void:
+	_shelf_scale = 0.0
 	_frames.clear()
 
 
@@ -64,7 +117,7 @@ static func count() -> int:
 
 
 static func has(key: String) -> bool:
-	return _frames.has(key)
+	return _frames.has(_mark + key)
 
 
 ## Which frame of an animation to draw now: `f` if it is painted, or if
@@ -73,6 +126,9 @@ static func has(key: String) -> bool:
 ## moves a little coarser for a moment instead of stalling the game.
 ## prefix + frame number = the cache key.
 static func ready_frame(prefix: String, f: int, n: int) -> int:
+	if closeup > 0.0 or later is Array:
+		return f
+	prefix = _mark + prefix
 	if _frames.has(prefix + str(f)):
 		return f
 	var tick := Engine.get_process_frames()
@@ -88,6 +144,14 @@ static func ready_frame(prefix: String, f: int, n: int) -> int:
 
 static var _paint_tick: int = -1
 
+## A cinematic shows figures several times their usual size: while this
+## is set (the scale they are drawn at), frames are painted at least that
+## fine, under keys of their own.
+static var closeup: float = 0.0
+const MAX_CLOSEUP_K := 9.0
+## On low they are painted at this at most (unless a finer one is there).
+const LOW_CLOSEUP := 3.0
+
 
 ## Returns the frame for `key`, drawing it with `draw` the first time.
 ## box: Rect2(-ox, -oy, w, h), the area the painter draws in, around the
@@ -96,6 +160,13 @@ static var _paint_tick: int = -1
 ## `box`, which saves memory and fill) and gets a normal map unless the
 ## graphics level is low.
 static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit: bool = false) -> Frame:
+	key = _mark + key
+	var near := closeup > res
+	if near:
+		res = closeup
+		if closeup > LOW_CLOSEUP and Gfx.level == Gfx.LOW and not _frames.has(key + "^%.1f" % closeup):
+			res = LOW_CLOSEUP
+		key += "^%.1f" % res
 	var f: Frame = _frames.get(key)
 	if f != null:
 		_frames.erase(key)   # LRU touch: move to the back
@@ -106,9 +177,15 @@ static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit
 			_asked[key] = true
 			(later as Array).append(func() -> void:
 				_asked.erase(key)
-				frame(key, box, draw, res, lit))
+				if not _frames.has(key):
+					_paint(key, box, draw, res, lit, near))
 		return _blank()
-	var k := minf(res * _screen, MAX_K)
+	return _paint(key, box, draw, res, lit, near)
+
+
+static func _paint(key: String, box: Rect2, draw: Callable, res: float, lit: bool, near: bool) -> Frame:
+	var f: Frame
+	var k := minf(res * _screen, MAX_CLOSEUP_K if near else MAX_K)
 	if lit:
 		f = _lit_frame(box, draw, k)
 		_store(key, f)

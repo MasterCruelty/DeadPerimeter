@@ -21,6 +21,7 @@ static func clear() -> void:
 static func run(budget_ms: float) -> void:
 	if _jobs.is_empty():
 		return
+	SpriteCache.queue_ran = Engine.get_process_frames()
 	var t0 := Time.get_ticks_usec()
 	while not _jobs.is_empty():
 		var j: Callable = _jobs.pop_front()

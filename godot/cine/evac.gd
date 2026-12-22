@@ -1,460 +1,149 @@
 class_name CineEvac
-## Helicopter evac cinematic (port of src/render/evac.js): the Black
-## Hawk comes in over Fort Omega, the civilians climb aboard and it
-## leaves. dHelicopter is shared with the transmission and the
-## extraction.
+## Helicopter evacuation (story, timeline, texts and sounds of
+## src/render/evac.js): the Black Hawk comes in low over Fort Omega, the
+## civilians are lifted aboard one by one and it leaves over the city.
 
 const CW := float(World.CW)
 const CH := float(World.CH)
 const GY := float(World.GY)
 const WX := float(World.WX)
-const WORLD_W := float(World.WORLD_W)
 
-# Animation total duration in ms. Split into three phases.
 const EVAC_DURATION := 5400.0
-
+# 0 - 1500 ms it arrives, to 4000 they board, then it leaves.
 const PHASE_ARRIVE := 1500.0
-
-# 0 – 1500 ms
 const PHASE_BOARD := 4000.0
 
-# 1500 – 4000 ms (civilians climb)
-# Phase LEAVE: 4000 – 5400 ms
-# Hover x-position above Fort Omega (centred over the wall + a bit out)
-const HOVER_X := WX + 50.0
+## Where it hovers: over the apron, clear of the wall.
+const HOVER := Vector2(WX + 190.0, GY - 176.0)
+const HAWK_SC := 0.92
 
-const HOVER_Y := GY - 130.0
 
-# Procedural UH-60 Black Hawk silhouette: cockpit on the right (facing
-# direction of travel), 4-blade main rotor, twin engine humps, tail
-# boom with horizontal stabilizer + side-mounted tail rotor, military
-# wheel landing gear, white army-star insignia, nav lights.
-static func d_helicopter(ctx: Canvas2D, cx: float, cy: float, now: float, opts: Dictionary = {}) -> void:
-	ctx.save()
-	ctx.translate(cx, cy)
-	if Js.g(opts, "facing") == -1.0:
-		ctx.scale(-1.0, 1.0)
-	var HULL_LIT: Color = Color("#3a4a30")  # top highlight
-	var HULL: Color = Color("#2a3826")  # base olive drab
-	var HULL_SH: Color = Color("#1f2818")  # shadow
-	var HULL_DK: Color = Color("#0e1408")  # panel lines / very dark
-	var GLASS: Color = Color("#0a1418")  # tinted cockpit glass
-	var GLASS_HI: Color = Canvas2D.rgba(150, 190, 220, 0.30)
-	var METAL: Color = Color("#181614")
-	# The hull is two retained groups (behind and in front of the tail
-	# rotor); the rotors and the lights are drawn every frame.
-	ctx.group("heli|hull", func(ctx: Canvas2D) -> void:
-		# ── Landing wheels (military). 2 rear + 1 front, struts visible.
-		ctx.stroke_style = HULL_DK
-		ctx.line_width = 1.5
-		ctx.begin_path()
-		ctx.move_to(-14.0, 14.0)
-		ctx.line_to(-14.0, 21.0)
-		ctx.stroke()
-		ctx.begin_path()
-		ctx.move_to(2.0, 14.0)
-		ctx.line_to(2.0, 21.0)
-		ctx.stroke()
-		ctx.begin_path()
-		ctx.move_to(22.0, 14.0)
-		ctx.line_to(22.0, 20.0)
-		ctx.stroke()
-		ctx.fill_style = METAL
-		ctx.begin_path()
-		ctx.ellipse(-14.0, 22.0, 5.0, 3.0, 0.0, 0.0, TAU)
-		ctx.fill()
-		ctx.begin_path()
-		ctx.ellipse(2.0, 22.0, 5.0, 3.0, 0.0, 0.0, TAU)
-		ctx.fill()
-		ctx.begin_path()
-		ctx.ellipse(22.0, 21.0, 4.0, 2.5, 0.0, 0.0, TAU)
-		ctx.fill()
-		ctx.fill_style = Color("#3a3530")
-		ctx.begin_path()
-		ctx.arc(-14.0, 22.0, 1.5, 0.0, TAU)
-		ctx.fill()
-		ctx.begin_path()
-		ctx.arc(2.0, 22.0, 1.5, 0.0, TAU)
-		ctx.fill()
-		ctx.begin_path()
-		ctx.arc(22.0, 21.0, 1.2, 0.0, TAU)
-		ctx.fill()
-		# ── Tail boom: long tapering tube to the back-left
-		ctx.fill_style = HULL
-		ctx.begin_path()
-		ctx.move_to(-12.0, -2.0)
-		ctx.line_to(-58.0, 0.0)
-		ctx.line_to(-58.0, 4.0)
-		ctx.line_to(-12.0, 6.0)
-		ctx.close_path()
-		ctx.fill()
-		ctx.fill_style = HULL_SH
-		ctx.begin_path()
-		ctx.move_to(-12.0, 4.0)
-		ctx.line_to(-58.0, 3.0)
-		ctx.line_to(-58.0, 4.0)
-		ctx.line_to(-12.0, 6.0)
-		ctx.close_path()
-		ctx.fill()
-		# Boom highlight line
-		ctx.fill_style = HULL_LIT
-		ctx.fill_rect(-58.0, -0.5, 46.0, 0.8)
-		# ── Horizontal stabilizer (the little wing near the tail)
-		ctx.fill_style = HULL_SH
-		ctx.fill_rect(-54.0, -3.0, 14.0, 2.0)
-		ctx.fill_style = HULL
-		ctx.fill_rect(-54.0, -4.0, 14.0, 1.0)
-		# ── Tail fin (vertical) with end-mounted tail rotor
-		ctx.fill_style = HULL_SH
-		ctx.begin_path()
-		ctx.move_to(-58.0, 0.0)
-		ctx.line_to(-67.0, -10.0)
-		ctx.line_to(-63.0, -10.0)
-		ctx.line_to(-56.0, 2.0)
-		ctx.close_path()
-		ctx.fill()
-		ctx.fill_style = HULL_DK
-		ctx.fill_rect(-66.0, -10.0, 4.0, 1.2)
-	)
-	# Tail rotor disk (smaller + spinning faster)
-	ctx.save()
-	ctx.translate(-64.0, -5.0)
-	ctx.rotate(now / 10.0)
-	ctx.fill_style = METAL
-	ctx.fill_rect(-7.0, -0.9, 14.0, 1.8)
-	ctx.fill_rect(-0.9, -7.0, 1.8, 14.0)
-	ctx.restore()
-	var door: bool = Js.truthy(Js.g(opts, "doorOpen"))
-	var glow: bool = Js.truthy(Js.g(opts, "engineGlow"))
-	ctx.group("heli|body|%d|%d" % [int(door), int(glow)], func(ctx: Canvas2D) -> void:
-		ctx.fill_style = HULL_DK
-		ctx.begin_path()
-		ctx.arc(-64.0, -5.0, 1.8, 0.0, TAU)
-		ctx.fill()
-		# ── Main fuselage: angular with raked nose to the right.
-		ctx.fill_style = HULL
-		ctx.begin_path()
-		ctx.move_to(-14.0, -10.0)  # top-back
-		ctx.line_to(18.0, -10.0)  # top-front (pre-nose break)
-		ctx.line_to(28.0, -6.0)  # upper nose
-		ctx.line_to(34.0, 2.0)  # nose tip
-		ctx.line_to(30.0, 10.0)  # lower nose
-		ctx.line_to(20.0, 14.0)  # bottom-front
-		ctx.line_to(-14.0, 14.0)  # bottom-back
-		ctx.close_path()
-		ctx.fill()
-		# Underside shadow
-		ctx.fill_style = HULL_SH
-		ctx.begin_path()
-		ctx.move_to(-14.0, 11.0)
-		ctx.line_to(22.0, 11.0)
-		ctx.line_to(20.0, 14.0)
-		ctx.line_to(-14.0, 14.0)
-		ctx.close_path()
-		ctx.fill()
-		# Top highlight strip
-		ctx.fill_style = HULL_LIT
-		ctx.fill_rect(-14.0, -10.0, 32.0, 1.5)
-		# Panel line
-		ctx.fill_style = HULL_DK
-		ctx.fill_rect(-14.0, 1.0, 32.0, 0.8)
-		# ── Engine compartment + twin engine humps on the spine
-		ctx.fill_style = HULL_SH
-		ctx.fill_rect(-10.0, -15.0, 22.0, 6.0)
-		ctx.fill_style = HULL
-		ctx.begin_path()
-		ctx.ellipse(-4.0, -13.0, 6.0, 3.2, 0.0, 0.0, TAU)
-		ctx.fill()
-		ctx.begin_path()
-		ctx.ellipse(8.0, -13.0, 6.0, 3.2, 0.0, 0.0, TAU)
-		ctx.fill()
-		# Exhaust ports
-		ctx.fill_style = HULL_DK
-		ctx.fill_rect(-9.0, -11.0, 2.5, 2.0)
-		ctx.fill_rect(3.0, -11.0, 2.5, 2.0)
-		# Exhaust glow when arriving / departing (engine running hot)
-		if glow:
-			ctx.fill_style = Canvas2D.rgba(255, 160, 60, 0.6)
-			ctx.begin_path()
-			ctx.arc(-8.0, -10.0, 1.1, 0.0, TAU)
-			ctx.fill()
-			ctx.begin_path()
-			ctx.arc(4.0, -10.0, 1.1, 0.0, TAU)
-			ctx.fill()
-		# ── Cockpit windshield (front, slanted) + side window
-		ctx.fill_style = GLASS
-		ctx.begin_path()
-		ctx.move_to(20.0, -10.0)
-		ctx.line_to(28.0, -6.0)
-		ctx.line_to(28.0, 4.0)
-		ctx.line_to(20.0, 0.0)
-		ctx.close_path()
-		ctx.fill()
-		ctx.fill_rect(8.0, -8.0, 12.0, 6.0)
-		# Glass reflections
-		ctx.fill_style = GLASS_HI
-		ctx.begin_path()
-		ctx.move_to(21.0, -9.0)
-		ctx.line_to(27.0, -6.0)
-		ctx.line_to(26.0, -3.0)
-		ctx.line_to(21.0, -5.0)
-		ctx.close_path()
-		ctx.fill()
-		ctx.fill_rect(9.0, -7.0, 10.0, 1.5)
-		# Window frame between front + side
-		ctx.fill_style = METAL
-		ctx.fill_rect(19.0, -8.0, 1.5, 8.0)
-		# ── Cargo door on the rear-left of the body
-		if door:
-			ctx.fill_style = Color("#080a06")
-			ctx.fill_rect(-12.0, -4.0, 14.0, 16.0)
-			# Cabin floor light spill
-			ctx.fill_style = Canvas2D.rgba(255, 200, 110, 0.35)
-			ctx.fill_rect(-12.0, 8.0, 14.0, 4.0)
-			ctx.stroke_style = HULL_DK
-			ctx.line_width = 1.0
-			ctx.stroke_rect(-12.0, -4.0, 14.0, 16.0)
-		else:
-			ctx.fill_style = HULL_SH
-			ctx.fill_rect(-12.0, -4.0, 14.0, 16.0)
-			ctx.fill_style = GLASS
-			ctx.fill_rect(-10.0, -2.0, 10.0, 4.0)
-			ctx.stroke_style = HULL_DK
-			ctx.line_width = 0.8
-			ctx.stroke_rect(-12.0, -4.0, 14.0, 16.0)
-		# ── Army-style white star insignia on the side
-		var draw_star := func(sx: Variant, sy: Variant, r: Variant) -> void:
-			ctx.fill_style = Color("#dde2d0")
-			ctx.begin_path()
-			var i: float = 0.0
-			while i < 10.0:
-				var a: float = (-PI / 2.0) + ((i * PI) / 5.0)
-				var rr: Variant = (r if (fmod(i, 2.0)) == 0.0 else r * 0.45)
-				var px: float = sx + (cos(a) * rr)
-				var py: float = sy + (sin(a) * rr)
-				if i == 0.0:
-					ctx.move_to(px, py)
-				else:
-					ctx.line_to(px, py)
-				i += 1.0
-			ctx.close_path()
-			ctx.fill()
-			# Surrounding bar (USAF / USA-style flanking stripes)
-			ctx.fill_rect(sx - (r * 2.2), sy - (r * 0.45), r * 0.9, r * 0.9)
-			ctx.fill_rect(sx + (r * 1.3), sy - (r * 0.45), r * 0.9, r * 0.9)
-	
-		draw_star.call(6.0, 5.0, 3.2)
-		# Stencil-style hull number
-		ctx.fill_style = Color("#dde2d0")
-		ctx.font = "bold 4px monospace"
-		ctx.fill_text("OMEGA-1", -10.0, -5.0)
-		# ── Rotor mast assembly
-		ctx.fill_style = HULL_DK
-		ctx.fill_rect(-2.0, -20.0, 4.0, 6.0)
-		ctx.fill_style = METAL
-		ctx.begin_path()
-		ctx.arc(0.0, -20.0, 2.8, 0.0, TAU)
-		ctx.fill()
-	)
-	# ── Main rotor: 4 blades with motion blur and metallic tips
-	var rot: float = now / 7.0
-	ctx.save()
-	ctx.translate(0.0, -22.0)
-	var i: float = 0.0
-	while i < 4.0:
-		var a: float = rot + (i * (PI / 2.0))
-		ctx.save()
-		ctx.rotate(a)
-		ctx.fill_style = Canvas2D.rgba(18, 16, 14, 0.78)
-		ctx.fill_rect(-52.0, -1.3, 104.0, 2.6)
-		# Bright metal blade tip
-		ctx.fill_style = Canvas2D.rgba(180, 180, 170, 0.75)
-		ctx.fill_rect(46.0, -1.3, 6.0, 2.6)
-		ctx.restore()
-		i += 1.0
-	# Wide-area motion blur disk
-	ctx.fill_style = Canvas2D.rgba(40, 40, 40, 0.18)
-	ctx.begin_path()
-	ctx.ellipse(0.0, 0.0, 54.0, 4.5, 0.0, 0.0, TAU)
-	ctx.fill()
-	# Hub
-	ctx.fill_style = Color("#0a0c08")
-	ctx.begin_path()
-	ctx.arc(0.0, 0.0, 2.8, 0.0, TAU)
-	ctx.fill()
-	ctx.restore()
-	# ── Nav / anti-collision lights
-	# Red beacon on tail (blinks ~2 Hz)
-	var blink_r: float = (1.0 if fmod(floorf(now / 280.0), 2.0) else 0.28)
-	ctx.fill_style = Canvas2D.rgba(220, 40, 30, blink_r)
-	ctx.begin_path()
-	ctx.arc(-58.0, -2.0, 1.7, 0.0, TAU)
-	ctx.fill()
-	ctx.fill_style = Canvas2D.rgba(255, 90, 80, blink_r * 0.5)
-	ctx.begin_path()
-	ctx.arc(-58.0, -2.0, 3.0, 0.0, TAU)
-	ctx.fill()
-	# Green starboard nav on the nose
-	var blink_g: float = (0.9 if fmod(floorf(now / 350.0), 2.0) else 0.35)
-	ctx.fill_style = Canvas2D.rgba(60, 220, 90, blink_g)
-	ctx.begin_path()
-	ctx.arc(31.0, 9.0, 1.4, 0.0, TAU)
-	ctx.fill()
-	ctx.restore()
-
-# Boarding-queue civilian, drawn with the shared actor rig (waves for
-# the chopper while queued, walks/climbs while boarding).
-const EVAC_CIV_SC := 0.62
-
-static func d_evac_civilian(ctx: Canvas2D, x: float, y: float, now: float, i: float, moving: bool) -> void:
-	ctx.save()
-	ctx.translate(x, y)
-	ctx.scale(EVAC_CIV_SC, EVAC_CIV_SC)
-	CineActors.draw_soldier_body(ctx, {"name": ("evac" + Canvas2D.s(i)), "id": 9000.0 + i, "civilian": true, "unarmed": true, "npc": true, "state": ("walk" if moving else "idle"), "walkPhase": i * 1.7, "facing": 1.0}, now)
-	ctx.restore()
-
-# Schedules audio for the evac cinematic: rotor loop kicks in
-# immediately and runs through the whole sequence, with the volume
-# stepping up as the chopper closes the distance to the LZ.
 static func schedule_evac_audio(evac: Dictionary, elapsed: float, now: float) -> void:
-	if not (Js.g(evac, "_fired")):
+	if not evac.has("_fired"):
 		evac["_fired"] = {}
-	if not (Js.g(evac, "soundQ")):
+	if not evac.has("soundQ"):
 		evac["soundQ"] = []
-	var fire := func(k: Variant, cond: Variant, ev: Variant) -> void:
-		if not (cond) or Js.g(evac, "_fired").has(k):
-			return
-		Js.g(evac, "_fired")[k] = true
-		Js.g(evac, "soundQ").append(ev)
-	
-	# Distant rotor as the chopper enters from off-screen.
+	var fired: Dictionary = evac["_fired"]
+	var fire := func(k: String, cond: bool, ev: Dictionary) -> void:
+		if cond and not fired.has(k):
+			fired[k] = true
+			(evac["soundQ"] as Array).append(ev)
+	# Distant rotor as it comes in from off-screen, the near one on
+	# station, silence when it is gone.
 	fire.call("heliFar", elapsed > 50.0, {t = "heliStart", intensity = 0.55})
-	# Close-in rotor once it's on station (slight delay to feel like a
-	# gain ramp — heliStop+restart gives a louder layer over the same loop).
 	fire.call("heliStop1", elapsed > 1300.0, {t = "heliStop"})
 	fire.call("heliNear", elapsed > 1450.0, {t = "heliStart", intensity = 1.0})
-	# Stop when the helicopter is gone.
-	fire.call("heliOff", elapsed >= (EVAC_DURATION - 200.0), {t = "heliStop"})
-	# Pilot / ground chatter. Three callouts, one per phase. The
-	# pushRadio cooldown on evac keeps them from stomping on each other.
-	if (elapsed > 150.0) and not (Js.g(evac, "_fired").has("chatIn")):
-		Js.g(evac, "_fired")["chatIn"] = true
-		CineRadio.push_radio(evac, "evacIn", {cooldown = 100.0, pitch = "mid"}, now)
-	if (elapsed > 1900.0) and not (Js.g(evac, "_fired").has("chatBoard")):
-		Js.g(evac, "_fired")["chatBoard"] = true
-		CineRadio.push_radio(evac, "evacBoard", {cooldown = 100.0, urgent = true, pitch = "high"}, now)
-	if (elapsed > 4200.0) and not (Js.g(evac, "_fired").has("chatOut")):
-		Js.g(evac, "_fired")["chatOut"] = true
-		CineRadio.push_radio(evac, "evacOut", {cooldown = 100.0, pitch = "low"}, now)
+	fire.call("heliOff", elapsed >= EVAC_DURATION - 200.0, {t = "heliStop"})
+	# Pilot and ground, one call per phase.
+	for c: Array in [["chatIn", 150.0, "evacIn", {cooldown = 100.0, pitch = "mid"}], ["chatBoard", 1900.0, "evacBoard", {cooldown = 100.0, urgent = true, pitch = "high"}], ["chatOut", 4200.0, "evacOut", {cooldown = 100.0, pitch = "low"}]]:
+		if elapsed > float(c[1]) and not fired.has(c[0]):
+			fired[c[0]] = true
+			CineRadio.push_radio(evac, c[2], c[3], now)
 
-static func d_evac_scene(ctx: Canvas2D, evac: Dictionary, now: float) -> void:
-	# Background + base reused from the siege scene so the player sees
-	# Fort Omega in the same posture they're used to.
-	ctx.save()
-	ctx.clear_rect(0.0, 0.0, CW, CH)
-	CineBg.d_bg(ctx, 0.0, now)
-	CineBase.d_base(ctx, Js.nz(Js.g(evac, "baseHp"), 200.0), Js.nz(Js.g(evac, "baseMaxHp"), 200.0), now)
-	var elapsed: float = now - (Js.or_(Js.g(evac, "startedAt"), now))
-	schedule_evac_audio(evac, elapsed, now)
-	var heli_x: Variant = null
-	var door_open: bool = false
-	if elapsed < PHASE_ARRIVE:
-		# Arriving — slide in from off-screen left
-		var t: float = elapsed / PHASE_ARRIVE
-		var ease: float = 1.0 - pow(1.0 - t, 2.0)
-		heli_x = -140.0 + ((HOVER_X - -140.0) * ease)
-	elif elapsed < PHASE_BOARD:
-		# Hovering — gentle bob
-		heli_x = HOVER_X + (sin(elapsed / 320.0) * 1.5)
-		door_open = true
-	else:
-		# Leaving — accelerate to the right, slight rise
-		var t: float = minf(1.0, (elapsed - PHASE_BOARD) / (EVAC_DURATION - PHASE_BOARD))
-		var ease: float = t * t
-		heli_x = HOVER_X + (((CW + 160.0) - HOVER_X) * ease)
-	var heli_y: float = HOVER_Y + ((-((elapsed - PHASE_BOARD) / 100.0) if elapsed > PHASE_BOARD else sin(elapsed / 240.0) * 1.2))
-	# Civilians: queued near the wall during arrive + board, climbing one
-	# by one into the chopper during board. Once boarded they vanish.
-	var civ_count: Variant = Js.or_(Js.g(evac, "civCount"), 0.0)
-	var i: float = 0.0
-	while i < civ_count:
-		var base_x: float = 18.0 + (i * 16.0)
-		var base_y: float = GY - 3.0
-		if elapsed < PHASE_ARRIVE:
-			# Just stand near the wall
-			d_evac_civilian(ctx, base_x, base_y, now, i, false)
-		elif elapsed < PHASE_BOARD:
-			# Stagger each civilian's climb across the boarding window
-			var window: float = PHASE_BOARD - PHASE_ARRIVE
-			var slot_dur: float = window / civ_count
-			var my_start: float = PHASE_ARRIVE + (i * slot_dur)
-			if elapsed < my_start:
-				d_evac_civilian(ctx, base_x, base_y, now, i, false)
-			else:
-				var climb_t: float = minf(1.0, (elapsed - my_start) / slot_dur)
-				if climb_t >= 0.95:
-					i += 1.0
-					continue
-				# boarded
-				# Cargo door is on the rear-left of the body (local x = -12..+2).
-				var door_x: float = heli_x - 5.0
-				var door_y: float = heli_y + 4.0
-				var cx: float = base_x + ((door_x - base_x) * climb_t)
-				var cy: float = base_y + ((door_y - base_y) * climb_t)
-				d_evac_civilian(ctx, cx, cy, now, i, true)
-				# Rope from helicopter cargo door
-				ctx.stroke_style = Canvas2D.rgba(200, 200, 160, 0.55)
-				ctx.line_width = 1.0
-				ctx.begin_path()
-				ctx.move_to(door_x, door_y)
-				ctx.line_to(cx, cy - (36.0 * EVAC_CIV_SC))
-				ctx.stroke()
-		i += 1.0
-	# After PHASE_BOARD: civilians are aboard, no more sprites
-	# Ground shadow of the helicopter, scaled by altitude (faded the
-	# higher the chopper is) and positioned right under the body.
-	var ground_y: float = GY - 1.0
-	var altitude: float = ground_y - heli_y
-	var shadow_a: float = maxf(0.05, 0.32 - (altitude / 600.0))
-	ctx.fill_style = Canvas2D.rgba(0, 0, 0, shadow_a)
-	ctx.begin_path()
-	ctx.ellipse(heli_x, ground_y, 50.0 - (altitude * 0.04), 4.0, 0.0, 0.0, TAU)
-	ctx.fill()
-	# Helicopter on top. Engine exhaust glow shows when running hot
-	# (i.e. during the arrive and depart phases).
-	var engine_glow: Variant = Js.or_(elapsed < PHASE_ARRIVE, elapsed >= PHASE_BOARD)
-	d_helicopter(ctx, heli_x, heli_y, now, {doorOpen = door_open, engineGlow = engine_glow})
-	# Spotlight cone (only while hovering)
-	if (elapsed >= PHASE_ARRIVE) and (elapsed < (PHASE_BOARD + 200.0)):
-		ctx.save()
-		var grd: VecCanvas.Grad = ctx.linear_gradient(heli_x, heli_y + 14.0, heli_x, GY)
-		grd.add_stop(0.0, Canvas2D.rgba(255, 235, 160, 0.20))
-		grd.add_stop(1.0, Canvas2D.rgba(255, 235, 160, 0))
-		ctx.fill_style = grd
-		ctx.begin_path()
-		ctx.move_to(heli_x - 6.0, heli_y + 14.0)
-		ctx.line_to(heli_x + 6.0, heli_y + 14.0)
-		ctx.line_to(heli_x + 36.0, GY)
-		ctx.line_to(heli_x - 36.0, GY)
-		ctx.close_path()
-		ctx.fill()
-		ctx.restore()
-	# Top banner: status text
-	ctx.fill_style = Canvas2D.rgba(0, 0, 0, 0.74)
-	ctx.fill_rect(0.0, 0.0, CW, 38.0)
-	ctx.stroke_style = C.uib
-	ctx.line_width = 1.0
-	ctx.stroke_rect(0.0, 0.0, CW, 38.0)
-	ctx.fill_style = Color("#88ddff")
-	ctx.font = "bold 13px monospace"
-	var status: String = (I18n.t("🚁 INBOUND — Stand clear of the LZ") if elapsed < PHASE_ARRIVE else ((I18n.t("🚁 BOARDING — {n} civilian extracting", {n = civ_count}) if civ_count == 1.0 else I18n.t("🚁 BOARDING — {n} civilians extracting", {n = civ_count})) if elapsed < PHASE_BOARD else I18n.t("🚁 DEPARTING — Safe transit confirmed")))
-	ctx.fill_text(status, 14.0, 24.0)
-	# Reward tally on the right
-	ctx.fill_style = Color("#cce6ff")
-	ctx.font = "11px monospace"
-	var r: Variant = Js.or_(Js.g(evac, "reward"), {})
-	ctx.fill_text(("+" + Canvas2D.s(Js.or_(Js.g(r, "food"), 0.0)) + " 🥫  +" + Canvas2D.s(Js.or_(Js.g(r, "medicine"), 0.0)) + " 💊  +" + Canvas2D.s(Js.or_(Js.g(r, "sniperAmmo"), 0.0)) + " 🎯  +" + Canvas2D.s(Js.or_(Js.g(r, "materials"), 0.0)) + " 🔧"), CW - 320.0, 24.0)
-	# Radio chatter subtitle for the pilot / ground callouts.
-	CineRadio.d_radio_subtitle(ctx, evac, now)
-	ctx.restore()
 
+## The machine at `t` ms: position, tilt (nose down positive), door.
+static func flight(t: float) -> Dictionary:
+	var bob := Vector2(sin(t / 320.0) * 2.4, sin(t / 240.0) * 2.6)
+	if t < PHASE_ARRIVE:
+		var k := CineAir.ease_out(t / PHASE_ARRIVE, 2.4)
+		# Nose up as it brakes.
+		var flare := sin(clampf((t - 300.0) / 1200.0, 0.0, 1.0) * PI)
+		return {p = Vector2(lerpf(-330.0, HOVER.x, k), lerpf(96.0, HOVER.y, CineAir.ease(t / PHASE_ARRIVE))) + bob * k, tilt = lerpf(0.10, 0.0, k) - 0.17 * flare, door = t > 900.0}
+	if t < PHASE_BOARD:
+		return {p = HOVER + bob, tilt = 0.012 * sin(t / 410.0), door = true}
+	var u := minf(1.0, (t - PHASE_BOARD) / (EVAC_DURATION - PHASE_BOARD))
+	return {p = HOVER + bob * (1.0 - u) + Vector2((CW + 330.0 - HOVER.x) * u * u, -120.0 * u - 40.0 * u * u), tilt = 0.20 * CineAir.ease(u * 2.2), door = u < 0.35}
+
+
+static func draw(st: CineStage, evac: Dictionary, now: float) -> void:
+	var t: float = maxf(0.0, now - float(evac["startedAt"]))
+	schedule_evac_audio(evac, t, now)
+	var hp := float(evac.get("baseHp", 200.0) if evac.get("baseHp") != null else 200.0) / maxf(1.0, float(evac.get("baseMaxHp", 200.0) if evac.get("baseMaxHp") != null else 200.0))
+	var F := flight(t)
+	var p: Vector2 = F["p"]
+	var leave := CineAir.ease((t - PHASE_BOARD) / 1400.0)
+	st.camera(Vector2(lerpf(lerpf(404, 388, CineAir.ease(t / 2000.0)), 470, leave), lerpf(286, 262, leave)), lerpf(lerpf(1.10, 1.17, CineAir.ease(t / 2400.0)), 1.02, leave))
+	st.handheld(now, 1.4)
+	var low := clampf(1.0 - (HOVER.y - p.y) / 200.0, 0.0, 1.0) * clampf(1.0 - absf(p.x - HOVER.x) / 420.0, 0.0, 1.0)
+	st.siege("evac", now, hp)
+	# The searchlight on the apron.
+	var lamp := p + Vector2(34, 32) * HAWK_SC
+	var aim := (Vector2(WX - 60.0 + 26.0 * sin(now / 700.0), GY) - lamp).angle()
+	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(v)
+		CineAir.beam(ci, lamp, aim, 0.13, 330, Color(1.0, 0.95, 0.80, 0.42 * low), 6.0)
+		Scenery.light(ci, Vector2(WX - 40, GY + 6), 150, 26, Color(1.0, 0.93, 0.76, 0.42 * low)))
+	var n := int(evac.get("civCount", 0) if evac.get("civCount") != null else 0)
+	var slot := (PHASE_BOARD - PHASE_ARRIVE) / maxf(1.0, n)
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(v)
+		# Its shadow on the street.
+		Fx.glow_ellipse(ci, Vector2(p.x, GY + 6), 150, 13, Fx.SHADOW, Color(1, 1, 1, 0.75 * low))
+		# Two of the garrison keep the street while they climb.
+		var cover := CineCast.last_shot(now, 150.0, 3, 700.0, 0.2)
+		for i in 2:
+			var s := CineCast.who(["Alpha", "Bravo"][i], {id = i + 1, state = "shoot" if i == 0 and now - cover < 230.0 else "idle", shootAt = cover if i == 0 else 0.0, facing = 1.0})
+			CineCast.soldier(ci, v, s, WX + 300.0 + i * 74.0, World.lane_y(i), World.lane_sc(i), now)
+		for i in range(n - 1, -1, -1):
+			var x := 28.0 + i * (19.0 if n < 8 else 130.0 / n)
+			var who := CineCast.who("evac%d" % i, {id = 9000 + i, civilian = true, unarmed = true, npc = true, walkPhase = i * 1.7})
+			var start := PHASE_ARRIVE + i * slot
+			var u := (t - start) / slot
+			if u >= 0.94 or t >= PHASE_BOARD:
+				continue
+			if u <= 0.0:
+				# Bent under the wind of the rotor, waving, then ready.
+				CineCast.soldier(ci, v, who, x, GY + (i % 2) * 5.0 - 2.0, 0.96, now)
+				continue
+			var foot := p + CineVehicles.DOOR * HAWK_SC + Vector2(0, 118)
+			if u < 0.38:
+				who["state"] = "walk"
+				CineCast.soldier(ci, v, who, lerpf(x, foot.x, u / 0.38), GY, 0.96, now * 2.1)
+				continue
+			# The hoist takes them up to the door.
+			var k := CineAir.ease((u - 0.38) / 0.56)
+			var door := p + CineVehicles.DOOR * HAWK_SC
+			var q := Vector2(foot.x, GY).lerp(door + Vector2(0, 14), k) + Vector2(sin(now / 170.0) * 5.0 * (1.0 - k), 0)
+			ci.draw_set_transform_matrix(v)
+			ci.draw_line(door + Vector2(6, -26), q + Vector2(3, -52 * lerpf(0.96, 0.62, k)), Color(0.80, 0.80, 0.70, 0.9), 1.3, true)
+			var lk := People.soldier_look(who)
+			CineCast.puppet(ci, CineCast.at(v, q.x, q.y - 24.0 * lerpf(0.96, 0.62, k), lerpf(0.96, 0.62, k), 1.0, 0.10 * sin(now / 210.0)), lk, {lean = 0.04, turn = -0.3, legs = "sprawl", near = Vector2(4, -17), far = Vector2(5, -17), bend = -1.0, far_bend = -1.0, mood = "shut"}))
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
+		CineVehicles.hawk(ci, v, p.x, p.y, HAWK_SC, F["tilt"], now, F["door"], 1.0, [CineCast.who("Dust", {id = 41})] if F["door"] else []))
+	# The wind of the rotor: dust thrown out along the ground, litter.
+	st.plain(func(ci: CanvasItem, v: Transform2D) -> void: CineAir.downwash(ci, v, now, p.x, GY + 8.0, low, Color(0.52, 0.45, 0.38)))
+	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		CineAir.embers(ci, Rect2(-20, 60, 940, 440), now, 22, 1.4 + 2.0 * low, 0.8), 0.0)
+	var L := Lighting.siege_lights({cameraX = 0.0, baseHp = hp * 200.0, baseMaxHp = 200.0, soldiers = [], turrets = [], humans = [], bullets = [], effects = []}, now)
+	st.grade({ambient = L["ambient"], tint = L["tint"], scatter = 0.32, vignette = 0.50})
+	for l: Array in L["lights"]:
+		st.light(Vector2(l[0], l[1]), l[2], l[3], l[4])
+	for c: Array in L["cones"]:
+		st.cone(Vector2(c[0], c[1]), c[2], c[3], c[4], c[5], c[6])
+	st.cone(lamp, aim, 0.17, 420, 1.25 * low, Lighting.FLOOD)
+	st.light(p + Vector2(-8, 4), 110, 0.8 if F["door"] else 0.0, Lighting.WARM)
+	if fposmod(now, 1000.0) < 130.0:
+		st.light(p + Vector2(-156, -46), 170, 0.9, Vector3(1.0, 0.15, 0.1))
+	_words(st, evac, t, n)
+	CineRadio.panel(st, evac, now)
+
+
+static func _words(st: CineStage, evac: Dictionary, t: float, n: int) -> void:
+	var g := st.hud
+	CineTitles.letterbox(g, t + 260.0)
+	var status := I18n.t("🚁 INBOUND — Stand clear of the LZ")
+	if t >= PHASE_BOARD:
+		status = I18n.t("🚁 DEPARTING — Safe transit confirmed")
+	elif t >= PHASE_ARRIVE:
+		status = I18n.t("🚁 BOARDING — {n} civilian extracting", {n = n}) if n == 1 else I18n.t("🚁 BOARDING — {n} civilians extracting", {n = n})
+	CineTitles.text(g, status, 24.0, 24.0, 13.0, Color("#8edcff"), 1.0, "left", 0.6)
+	# What the pilots leave behind.
+	var r: Dictionary = evac.get("reward", {}) if evac.get("reward") is Dictionary else {}
+	var s := ""
+	for q: Array in [["food", "🥫"], ["medicine", "💊"], ["sniperAmmo", "🎯"], ["materials", "🔧"]]:
+		s += "+%d %s  " % [roundi(float(r.get(q[0], 0) if r.get(q[0]) != null else 0)), q[1]]
+	CineTitles.text(g, s.strip_edges(), CW - 24.0, 24.0, 11.0, Color("#cfe8ff"), 1.0, "right")
+	CineTitles.progress(g, t / EVAC_DURATION, Canvas2D.rgba(142, 220, 255, 0.5))
+	CineTitles.skip_button(g, evac, CineTitles.EVAC_SKIP)
+	CineTitles.black(g, 1.0 - (EVAC_DURATION - t) / 240.0)

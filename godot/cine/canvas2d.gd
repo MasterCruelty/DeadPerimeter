@@ -1,8 +1,8 @@
 class_name Canvas2D
 extends RefCounted
 ## Immediate-mode work-alike of the browser's Canvas 2D context, drawing
-## straight into canvas items through the RenderingServer, so the React
-## cinematics (src/render/intro.js, defeat.js, ...) port line by line.
+## straight into canvas items through the RenderingServer: the HUD of the
+## sorties and the lettering of the cinematics port line by line.
 ##
 ## VecCanvas (render/vec_canvas.gd) has the same method names but turns
 ## a drawing into an image; this one draws every frame as GPU geometry:
@@ -56,6 +56,9 @@ var font: String = "10px monospace":
 		font = v
 		_parse_font(v)
 
+## Extra space between letters, in user units (measure_text and fill_text).
+var letter_spacing: float = 0.0
+
 ## Feathered fill edges (see _submit): on everything drawn into a
 ## retained group, and on curved shapes drawn every frame when the
 ## screen has under 1.75 pixels per logical pixel (above that the
@@ -104,12 +107,9 @@ static var _groups: Dictionary[String, Dictionary] = {}
 ## The retained items that exist (a freed RID still says it is valid).
 static var _live: Dictionary[RID, bool] = {}
 static var _frame_id: int = 0
-## Rehearsal: a dry canvas draws nothing and builds no path; the retained
-## groups and baked layers it meets that do not exist yet go to `jobs`,
-## so a cinematic can prepare its next shot a little at a time.
+## A dry canvas draws nothing and builds no path: a cinematic rehearsing
+## a coming moment runs its lettering code on one.
 var dry: bool = false
-static var jobs: Array[Callable] = []
-static var _queued: Dictionary[String, bool] = {}
 static var _scale_seen: float = 0.0
 
 
@@ -172,11 +172,6 @@ static func clear_groups() -> void:
 	for k: String in _groups:
 		_free_group(_groups[k])
 	_groups.clear()
-	for k: String in _bakes:
-		var b: Dictionary = _bakes[k]
-		(b["ctx"] as Canvas2D).free_items()
-		(b["vp"] as Node).queue_free()
-	_bakes.clear()
 
 
 static func _free_group(g: Dictionary) -> void:
@@ -880,7 +875,23 @@ func measure_text(text: String) -> float:
 		else:
 			# Measured at a large size for sub-pixel precision.
 			w += f.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * _font_px / 64.0
-	return w
+	return w + letter_spacing * maxi(0, text.length() - 1)
+
+
+## The font with its letters `px` pixels further apart.
+static var _spaced: Dictionary[int, FontVariation] = {}
+
+
+static func _spaced_font(bold: bool, px: int) -> Font:
+	if px == 0:
+		return _font(bold)
+	var key := px * 2 + int(bold)
+	var fv: FontVariation = _spaced.get(key)
+	if fv == null:
+		fv = (_font(bold) as FontVariation).duplicate()
+		fv.spacing_glyph = px
+		_spaced[key] = fv
+	return fv
 
 
 func fill_text(text: String, x: float, y: float) -> void:
@@ -901,6 +912,7 @@ func fill_text(text: String, x: float, y: float) -> void:
 	var k := _scale_of(_ctm) * SpriteCache.screen_scale()
 	var fs := maxi(1, roundi(_font_px * k))
 	var kk := float(fs) / _font_px    # actual texels per user unit
+	f = _spaced_font(_font_bold, roundi(letter_spacing * kk))
 	if text_baseline == "middle":
 		y += (f.get_ascent(fs) - f.get_descent(fs)) * 0.5 / kk
 	elif text_baseline == "top":
@@ -929,7 +941,7 @@ func fill_text(text: String, x: float, y: float) -> void:
 				sc.a *= global_alpha * 0.45 / steps
 				f.draw_string_outline(rid, pos, s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(rad * 2.0), sc)
 		f.draw_string(rid, pos, s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-		cx += f.get_string_size(s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * _font_px / 64.0
+		cx += _font(_font_bold).get_string_size(s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * _font_px / 64.0 + letter_spacing * s_txt.length()
 	RenderingServer.canvas_item_add_set_transform(rid, Transform2D.IDENTITY)
 
 
@@ -980,9 +992,6 @@ func draw_texture_region(tex: Texture2D, r: Rect2, src: Rect2, modulate: Color =
 ## own drawing are kept.
 func group(key: String, painter: Callable, tint: Color = Color.WHITE) -> void:
 	if dry:
-		if not _groups.has(key) and not _queued.has(key):
-			_queued[key] = true
-			jobs.append(_prepare_group.bind(key, painter))
 		return
 	var g: Dictionary = _groups.get(key, {})
 	if g.is_empty():
@@ -1033,24 +1042,6 @@ static func _paint_copy(g: Dictionary, painter: Callable) -> void:
 	(g["ctxs"] as Array[Canvas2D]).append(c)
 
 
-static func _prepare_group(key: String, painter: Callable) -> void:
-	_queued.erase(key)
-	if not _groups.has(key):
-		_paint_copy(_new_group(key), painter)
-
-
-static func _prepare_bake(key: String, rect: Rect2, painter: Callable) -> void:
-	_queued.erase(key)
-	if not _bakes.has(key):
-		_bake(key, rect, painter)
-
-
-## Forgets the jobs not run yet (the cinematic is over).
-static func drop_jobs() -> void:
-	jobs.clear()
-	_queued.clear()
-
-
 const DISK_R := 64.0
 
 
@@ -1059,63 +1050,3 @@ static func _paint_disk(g: Canvas2D) -> void:
 	g.begin_path()
 	g.arc(0.0, 0.0, DISK_R, 0.0, TAU)
 	g.fill()
-
-
-## Where baked groups render (a node in the tree: the Cine autoload).
-static var bake_host: Node
-static var _bakes: Dictionary[String, Dictionary] = {}
-const BAKE_MAX_PX := 4096
-
-
-## Like group(), for big static layers (the sky, the city, the road):
-## the painter renders once into an off-screen texture at screen
-## resolution, which is then one textured quad per frame instead of
-## thousands of retained shapes. `rect` bounds what the painter draws.
-## Until the texture is ready (the frame after) it shows as a group.
-func baked(key: String, rect: Rect2, painter: Callable) -> void:
-	var can := bake_host != null and bake_host.is_inside_tree() and DisplayServer.get_name() != "headless"
-	if dry:
-		if can and not _bakes.has(key) and not _queued.has(key):
-			_queued[key] = true
-			jobs.append(_prepare_bake.bind(key, rect, painter))
-		elif not can:
-			group(key, painter)
-		return
-	var b: Dictionary = _bakes.get(key, {})
-	if b.is_empty():
-		if not can:
-			group(key, painter)
-			return
-		b = _bake(key, rect, painter)
-	if Engine.get_frames_drawn() <= int(b["frame"]) + 1:
-		group(key, painter)
-		return
-	var vpn: SubViewport = b["vp"]
-	var mode := global_composite_operation
-	global_composite_operation = "premul"
-	draw_texture(vpn.get_texture(), b["rect"])
-	global_composite_operation = mode
-
-
-static func _bake(key: String, rect: Rect2, painter: Callable) -> Dictionary:
-	var k := minf(SpriteCache.screen_scale(), minf(BAKE_MAX_PX / rect.size.x, BAKE_MAX_PX / rect.size.y))
-	var vp := SubViewport.new()
-	vp.size = Vector2i(ceili(rect.size.x * k), ceili(rect.size.y * k))
-	vp.transparent_bg = true
-	vp.disable_3d = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
-	var holder := Node2D.new()
-	holder.transform = Transform2D(0.0, Vector2(k, k), 0.0, -rect.position * k)
-	vp.add_child(holder)
-	bake_host.add_child(vp)
-	var c := Canvas2D.new(holder.get_canvas_item())
-	c._owner_groups = false
-	c._hair = 1.0 / k
-	c.begin_frame()
-	c._hair = 1.0 / k
-	painter.call(c)
-	c.end_frame()
-	var b := {vp = vp, ctx = c, frame = Engine.get_frames_drawn(), rect = rect}
-	_bakes[key] = b
-	return b
