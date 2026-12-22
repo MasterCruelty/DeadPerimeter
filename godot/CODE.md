@@ -679,7 +679,10 @@ use few faces (`CineCast.crowd`) and every other frame of the walk.
 evacuation, a cleared wave its transmission; never during a fight, so
 the defeat is not prepared). That compiles the shaders (`shader_warm.gd`) and paints the
 first 3 s one job at a time, resting four times as long after each, with
-at most about 28 MB of scenery; `forget_prepared` lets it go. A page at
+at most about 28 MB of scenery; `forget_prepared` lets it go. It starts
+once the title or end scene has been in view for a second (`settled()`)
+and stops for 1.5 s after any input, so buttons and hover never wait for
+a large picture. A page at
 another scale than the cinematic (phones) paints on `SpriteCache`'s shelf,
 taken over when the scale changes at `Cine.started`.
 

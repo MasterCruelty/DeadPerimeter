@@ -258,6 +258,21 @@ func test_prepared_beforehand() -> void:
 	eq(Scenery.memory("cine|"), 0, "let go")
 
 
+## A hand on the mouse or the keys: nothing is painted for a while.
+func test_preparing_waits_for_the_player() -> void:
+	cine.set("manual_clock", false)
+	cine.call("prepare", "intro")
+	for i in 8:
+		cine.set("_rest_ms", 0.0)
+		(Engine.get_main_loop() as SceneTree).root.push_input(InputEventMouseMotion.new())
+		check(float(cine.get("_rest_ms")) >= 1000.0, "it rests")
+		var painted := SpriteCache.drawn + Scenery.painted
+		await _frame()
+		eq(SpriteCache.drawn + Scenery.painted, painted, "nothing painted")
+	cine.set("manual_clock", true)
+	cine.call("forget_prepared")
+
+
 ## A page on a phone draws at another scale: what it prepares is kept
 ## apart and found when the cinematic changes the scale.
 func test_shelf_for_another_scale() -> void:

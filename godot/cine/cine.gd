@@ -290,6 +290,9 @@ const FILL_MS := 1600.0
 const READY_MS := 3000.0
 const READY_BYTES := 28 << 20
 const READY_REST := 4.0
+## Nothing is painted for this long after the player did something (ms):
+## one large picture can hold a frame for half a second.
+const READY_QUIET := 1500.0
 
 ## True while the scene code runs for a later moment: it must not speak.
 var rehearsing: bool = false
@@ -333,6 +336,12 @@ func prepare(cine_name: String, params: Dictionary = {}) -> void:
 	_ready_shelf = _shelf()
 	_rest_ms = 600.0
 	_set_ahead(cine_name, _first_state(cine_name, params), 0.0)
+
+
+## A hand on the mouse, the keys or the screen: preparing waits.
+func _input(_e: InputEvent) -> void:
+	if _ready_key != "" and not _ready_done:
+		_rest_ms = maxf(_rest_ms, READY_QUIET)
 
 
 func forget_prepared() -> void:

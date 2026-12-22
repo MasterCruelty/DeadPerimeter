@@ -76,6 +76,12 @@ static func fmt_play_time(state: Dictionary) -> String:
 	return "%dh %dm" % [floori(mins / 60.0), mins % 60]
 
 
+## The page is up and its scene in view (main.gd then prepares the next
+## cinematic).
+func settled() -> bool:
+	return _page.scene.settled()
+
+
 func size_small() -> bool:
 	return size.x < 600
 

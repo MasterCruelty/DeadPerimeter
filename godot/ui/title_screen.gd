@@ -34,6 +34,12 @@ func _ready() -> void:
 	_on_resize()
 
 
+## The page is up and its scene in view (main.gd then prepares the next
+## cinematic).
+func settled() -> bool:
+	return _page.scene.settled()
+
+
 func _on_resize() -> void:
 	# Icons are textures at screen resolution: fetch them again.
 	if is_inside_tree():

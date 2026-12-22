@@ -35,6 +35,7 @@ var now: float = 100000.0
 var _jobs: Array[Callable] = []
 var _shown: bool = false
 var _alpha: float = 0.0
+var _full_at: int = 0
 var _rnd := RandomNumberGenerator.new()
 var _back: Control
 var _world: Control
@@ -166,6 +167,8 @@ func _process(delta: float) -> void:
 		return
 	if _alpha < 1.0:
 		_alpha = minf(1.0, _alpha + delta / 0.9) if not _still else 1.0
+		if _alpha >= 1.0:
+			_full_at = Time.get_ticks_msec()
 		if picture != null:
 			picture.modulate.a = _alpha
 	_held += delta * 1000.0
@@ -185,6 +188,11 @@ func _process(delta: float) -> void:
 
 func is_shown() -> bool:
 	return _shown
+
+
+## In view for a while: the page can spare time for other work.
+func settled() -> bool:
+	return _shown and _alpha >= 1.0 and Time.get_ticks_msec() - _full_at > 1000
 
 
 func redraw() -> void:
