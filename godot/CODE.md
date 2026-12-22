@@ -183,6 +183,21 @@ tusk, acid, mask, nojaw, skull...). Marks of a type are look keys read by
 `paint_zombie`: `spine`, `boils`, `sac`, `gorget`, `flayed`, `extra` (what a
 boss carries).
 
+Standing (`idle_frame`): six poses picked by a clock of each zombie's own,
+over a live sway. Dying: `FALLS` = back, back in another pose, face down;
+`way_of(z)` picks one per zombie and `_lying_xf` turns and stretches the
+body a little, so corpses of one look differ. `death_jobs` lists the frames.
+Anything picked from an id goes through `Humanoid.scatter`: `hash_of` of
+neighbouring ids differs by one and would pick in step.
+
+**Raiders** (bandit, knifeman, gunman): `Humanoid._raider` dresses the
+kind's colours in street clothes and scrap (`gear`, `shoulder`, `taped`,
+`print`, `jeans`).
+
+**Blast** (`SiegeFx._d_blast`): a few unequal masses (`_blast_masses`), each
+stamped once per layer of `FIRE_LAYERS`, coolest first, so they melt into
+one fire; smoke behind and, later, in front.
+
 **Painting time.** Recording a frame costs more than rasterising it. Paths
 already outlined are filled again with `VecCanvas.use_path`, the shades of a
 colour are written once (`Paint._tones`), and pieces that do not change

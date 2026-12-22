@@ -150,6 +150,52 @@ func _build() -> void:
 			for m: String in ["bat", "axe", "machete"]:
 				_human(_sol(5, {state = "knife", shootAt = now - 60.0, melee = {type = m, dur = 9}}), now)
 			_human(_sol(6, {kneel = true, weapon = "sniper"}), now)
+		"corpses":
+			# Neighbours of one look, lying as they fell; then the falls.
+			_cw = 150.0
+			_ox = 78.0
+			_cols = 6
+			_ch = 44.0
+			for t: String in ["runner", "walker", "tank", "brute"]:
+				var want := str(Zombies.zombie_look(t, {id = 3})["key"])
+				var n := 0
+				for id in range(3, 900):
+					if n < 6 and Zombies.zombie_look(t, {id = id})["key"] == want:
+						n += 1
+						_zombie({id = id, type = t, state = "dead", walkPhase = 0.0, deadAt = 1.0}, now)
+		"prone":
+			_cw = 110.0
+			_ox = 40.0
+			for t: String in ["walker", "runner", "tank"]:
+				var l := Zombies.zombie_look(t, {id = 3})
+				for f in 8:
+					_add(func(xf: Transform2D) -> void: LivePaint.blit(self, Zombies.frame_sprite(t, l, "fall_f", f) if f < 6 else Zombies.corpse(t, l, 2), xf))
+		"idlers":
+			# Six standing zombies (rows) over four seconds.
+			_cols = 10
+			_cw = 80.0
+			for id: int in [3, 4, 5, 7, 9, 12]:
+				for f in 10:
+					var z := {id = id, type = ["walker", "walker", "walker", "runner", "tank", "spitter"][[3, 4, 5, 7, 9, 12].find(id)], state = "idle", walkPhase = 0.0, hurtTimer = 0.0}
+					_zombie(z, now + f * 420.0)
+		"raiders":
+			_cols = 8
+			for i in 8:
+				_human(_sol(i, {bandit = true, weapon = ["dbarrel", "ak", "revolver", "smg"][i % 4]}), now)
+			for i in 16:
+				var h := {id = 40 + i, type = "gunman" if i % 2 else "knifeman", state = "attack" if i % 4 > 1 else "walk", facing = 1, walkPhase = 0.0, lastShot = 0.0, hurtTimer = 0.0}
+				_add(func(xf: Transform2D) -> void: People.draw_hostile_body(self, h, now, xf))
+		"blast":
+			# Four blasts (rows), twelve moments of each.
+			_cols = 12
+			_cw = 120.0
+			_ch = 110.0
+			_ox = 60.0
+			for k in 4:
+				for f in 12:
+					var fx := {type = "blast", x = 40.0 + k * 97.0, y = -6.0, at = 5000.0 + k * 1371.0, r = 90.0, dur = 720.0}
+					var t2 := float(fx["at"]) + 720.0 * (f + 0.3) / 12.0
+					_add(func(xf: Transform2D) -> void: SiegeFx.d_fx(self, xf * Transform2D(0.0, Vector2(-float(fx["x"]), 0.0)), fx, t2, 0.0))
 		"effects":
 			# Film strips: blood, spark, blast, flashes, casing.
 			_cols = 9
