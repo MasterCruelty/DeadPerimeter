@@ -74,6 +74,12 @@ func set_graphics(id: String) -> void:
 	_set_value("graphics", _level(id))
 
 
+## The next level of the graphics button: auto, high, medium, low.
+func next_graphics() -> String:
+	var all := ["auto", "high", "medium", "low"]
+	return all[(all.find(graphics) + 1) % all.size()]
+
+
 func _level(v: Variant) -> String:
 	return str(v) if str(v) in ["auto", "high", "medium", "low"] else "auto"
 

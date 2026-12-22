@@ -4,11 +4,17 @@ extends Control
 
 var screen: Control
 var _hook_t: float = 0.0
+var _fit: Dictionary = {}
+var _pad: TouchPad = null
+var _cine: bool = false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	get_tree().root.size_changed.connect(_update_scale)
+	# Deferred: the window is still applying its own size when it tells us,
+	# and would put the old proportions back over the new view (seen when
+	# a phone is turned).
+	get_tree().root.size_changed.connect(_update_scale, CONNECT_DEFERRED)
 	_update_scale()
 	Gfx.choose(Settings.graphics)
 	Settings.changed.connect(func(key: String) -> void:
@@ -30,14 +36,58 @@ func _ready() -> void:
 	show_title()
 
 
-## Screen pixels per logical pixel (the viewport is World.CW x World.CH,
-## stretched to the window keeping the aspect).
+## Fits the logical view to the window for the current screen
+## (ScreenFit), and the sprite cache to the resulting scale.
 func _update_scale() -> void:
-	var win := Vector2(get_tree().root.size)
-	SpriteCache.set_screen_scale(minf(win.x / World.CW, win.y / World.CH))
+	var root := get_tree().root
+	var win := Vector2(root.size)
+	var page := _is_page(screen) and not Cine.is_playing()
+	_fit = ScreenFit.fit(win, ScreenFit.dpr(), page, ScreenFit.touch() and screen != null and screen.has_method("touch_buttons") and not Cine.is_playing())
+	var size: Vector2 = _fit["size"]
+	ScreenFit.small_page = page and size != ScreenFit.CANVAS
+	if Vector2(root.content_scale_size) != size:
+		root.content_scale_size = Vector2i(size)
+	SpriteCache.set_screen_scale(ScreenFit.scale_of(win, size))
+	_place_screen()
+
+
+## Pages fill the view; the siege and the sortie are the 900 x 530
+## canvas, with the touch buttons around it when there is room.
+static func _is_page(s: Control) -> bool:
+	return s == null or not (s is SiegeScreen or s is SortieScreen)
+
+
+func _place_screen() -> void:
+	if screen == null or not screen.is_inside_tree() or _is_page(screen):
+		_drop_pad()
+		return
+	var r: Rect2 = _fit["canvas"]
+	screen.set_anchors_preset(PRESET_TOP_LEFT)
+	screen.position = r.position
+	screen.size = r.size
+	var pads: Array = _fit["pads"]
+	screen.clip_contents = not pads.is_empty()
+	screen.call("show_bar", pads.is_empty())
+	if pads.is_empty():
+		_drop_pad()
+		return
+	if _pad == null:
+		_pad = TouchPad.new()
+		add_child(_pad)
+	_pad.setup(screen, pads)
+
+
+func _drop_pad() -> void:
+	if _pad != null:
+		_pad.queue_free()
+		_pad = null
 
 
 func _process(delta: float) -> void:
+	# A cinematic plays on the plain canvas, whatever screen is under it.
+	if Cine.is_playing() != _cine:
+		_cine = Cine.is_playing()
+		_update_scale()
 	_hook_t -= delta
 	if _hook_t <= 0.0:
 		_hook_t = 0.25
@@ -58,7 +108,11 @@ func _swap(next: Control) -> void:
 			remove_child(screen)
 		screen.queue_free()
 	screen = next
+	# The view is right before the screen builds itself for it.
+	_drop_pad()
+	_update_scale()
 	add_child(next)
+	_place_screen()
 
 
 func show_title() -> void:
@@ -146,6 +200,10 @@ func start_wave() -> void:
 		Game.state["wave"] = int(test_wave)
 		Game.state["day"] = int(test_wave)
 	Siege.start_wave(Game.state)
+	if ScreenFit.small_page:
+		# Nothing was drawn ahead on the page (another scale).
+		Prewarm.clear()
+		Prewarm.queue_siege(Game.state)
 	var s := SiegeScreen.new(Game.state)
 	s.ended.connect(_on_siege_ended)
 	_swap(s)

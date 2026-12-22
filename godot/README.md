@@ -5,13 +5,11 @@ renderer), stage by stage. The React game in `src/` stays the published
 one until the port reaches parity; meanwhile every push to `main` also
 publishes this build at **https://mastercruelty.github.io/DeadPerimeter/godot/**.
 
-What works today: title screen (English / Italian, music switch, field
-manual, donate link), the cinematics, the sound, save / continue (a save
-of the React build at the site root carries over), and the siege: every
-wave with its conditions, events, mini-bosses and raids, the HUD, the
-HD light pass and barricade / turret placement, between waves a minimal
-command center. The full command center, city, sorties and finale
-follow in the next stages (see [`CODE.md`](./CODE.md)).
+The whole game is here, English and Italian: title and cinematics, the
+siege, the command center, the city map and sorties, the Compact, jobs
+and story, the vaccine finale and its endings, sound and music. A save of
+the React build at the site root carries over. See
+[`CODE.md`](./CODE.md) for how it is built and what differs.
 
 ## Open and run
 

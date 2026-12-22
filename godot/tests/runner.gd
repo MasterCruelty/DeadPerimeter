@@ -5,22 +5,28 @@ extends SceneTree
 ##
 ## Runs every test_*.gd in res://tests (or the files named after --),
 ## prints one line per test and exits with the number of failures, so
-## CI fails on any. Tests write only under user://tests/.
+## CI fails on any. Tests write only under user://tests/. A test may
+## await frames; one that leaves a script error behind fails even when
+## its checks pass (an error does not stop a GDScript test by itself).
 
 var _frames := 0
-var _failed := 0
 
 
 func _process(_delta: float) -> bool:
 	_frames += 1
 	if _frames == 2:
 		# Autoloads are in the tree from the first frame, not in _init.
-		_failed = _run()
-		# Sounds the tests started are released over the next frames.
-		(root.get_node("Audio") as Node).call("stop_all")
-	elif _frames == 5:
-		quit(_failed)
+		_all()
 	return false
+
+
+func _all() -> void:
+	var failed: int = await _run()
+	# Sounds the tests started are released over the next frames.
+	(root.get_node("Audio") as Node).call("stop_all")
+	for i in 3:
+		await process_frame
+	quit(mini(failed, 100))
 
 
 func _run() -> int:
@@ -34,6 +40,8 @@ func _run() -> int:
 			if only.is_empty() or only.has(f.get_basename()):
 				files.append(f)
 	files.sort()
+	var log: Logger = (load("res://tests/error_log.gd") as GDScript).new()
+	OS.add_logger(log)
 	var passed := 0
 	var failed := 0
 	for f in files:
@@ -49,8 +57,14 @@ func _run() -> int:
 			var t: TestCase = script.new()
 			t.begin("%s::%s" % [f.get_basename(), name])
 			t.before_each()
-			t.call(name)
+			var errors: PackedStringArray = log.get("errors")
+			var before := errors.size()
+			await t.call(name)
 			t.after_each()
+			errors = log.get("errors")
+			for i in range(before, errors.size()):
+				if not t.expects_error(errors[i]):
+					t.check(false, "error: " + errors[i])
 			if t.failures.is_empty():
 				passed += 1
 				print("ok   %s::%s" % [f.get_basename(), name])

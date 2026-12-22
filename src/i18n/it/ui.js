@@ -355,5 +355,14 @@ export default {
   // ── Godot build (godot/): screens that exist only there for now ──
   'THE SIEGE IS BEING REBUILT': "L'ASSEDIO È IN RICOSTRUZIONE",
   'This build reaches the wall in the next update. Your operation is saved: CONTINUE picks it up from here.': "Questa versione arriva al muro col prossimo aggiornamento. La tua operazione è salvata: CONTINUA la riprende da qui.",
+  '🌆 GRAPHICS: {level}': '🌆 GRAFICA: {level}',
+  'Graphics level: auto lowers it when frames get slow': 'Livello grafico: auto lo abbassa quando il gioco rallenta',
+  'gfx|AUTO': 'AUTO',
+  'gfx|HIGH': 'ALTA',
+  'gfx|MEDIUM': 'MEDIA',
+  'gfx|LOW': 'BASSA',
+  'Deploying…': 'Schieramento…',
+  'BUILD HERE': 'COSTRUISCI QUI',
+  '← → move · Enter builds': '← → sposta · Invio costruisce',
   '◂ TITLE SCREEN': '◂ SCHERMATA DEL TITOLO',
 };

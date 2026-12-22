@@ -8,6 +8,7 @@ extends this file.
 1. Layout · 2. Screen and resolution · 3. Core services · 4. Drawing
 5. Screens · 6. Tests and tools · 7. Web build · 8. Porting rules · 9. Stages
 10. Cinematics · 11. Audio · 12. Siege · 13. Command center · 14. Sortie
+15. Small screens and touch · 16. Whole runs and parity
 
 ---
 
@@ -497,6 +498,13 @@ transmission lines are also sent on `Cine.radio_logged` for the radio
 log. While a cinematic plays, the current scene is hidden (it is
 covered, and drawing it costs GPU time).
 
+**Rehearsal.** A new shot used to paint its characters and backdrops in
+its first frame (about 1.8 s in the web build at the intro's crowd).
+`Cine._look_ahead` now plays the scene up to 6 s ahead on a dry Canvas2D
+with a copy of the state: missing sprite frames (`SpriteCache.later`),
+groups and bakes (`Canvas2D.jobs`) are listed and painted, about 7 ms per
+frame. Scene code that speaks checks `Cine.rehearsing`.
+
 **Canvas2D** (`cine/canvas2d.gd`) is the immediate-mode twin of
 VecCanvas: the same Canvas 2D names, drawn every frame straight into
 canvas items. Paths are flattened (circles, arcs and curves by one
@@ -812,3 +820,57 @@ plays a sortie out and back to the van.
 (the wave-7 siege: 18) with 3.5–6 ms of script per frame; in Chromium
 with SwiftShader at 1280×754, 15–16 fps (the siege in the same run:
 13), 7 ms of script.
+
+## 15. Small screens and touch
+
+`ScreenFit` (`ui/screen_fit.gd`) decides the logical view; `main.gd`
+applies it on every resize (deferred: the window is still applying its
+own size) and screen change. Normally 900×530, scaled. On a window
+smaller than that the pages (title, command, expedition, end screens)
+get the window in CSS pixels as their view and reflow as the HTML did:
+below 600 px headers stack, paddings shrink and `CUI.reflow` wraps lines
+that would not fit. The siege and the sortie keep the canvas; when a
+finger is the main pointer the view grows by the part of the window the
+canvas leaves free, and `TouchPad` (`ui/touch_pad.gd`) puts the screen's
+`touch_buttons()` there: under it in portrait, on both sides in
+landscape. Every finger counts (walk with one, fire or press with
+another). Without that room the bar inside the view stays.
+
+Pages scroll by dragging, also from a button. Keys go through
+`ui/keys.gd`: the letter on the key as in React, its position on
+layouts without Latin letters. Keys held when the window loses the focus
+are let go. In placement ← → / A D move the ghost and Enter builds.
+The graphics level (`Settings.graphics`) has a button next to MUSIC on
+the title and in the command center: auto, high, medium, low.
+
+## 16. Whole runs and parity
+
+`tests/bot.gd` is a scripted player (styles: careful, reckless,
+homebody, shepherd, escort, idle); `tests/campaign.gd` plays it on
+`main.tscn` from BEGIN to an end screen and checks every day: numbers in
+range, no broken text, the save loading back unchanged.
+`godot/tools/campaign.gd` runs many of them (styles, seeds, language,
+finale steered to a given ending, going on from a save) and reports what
+was seen, script errors, strings without Italian and memory.
+
+`tools/compare/campaign-ref.mjs` plays the same policy on the React
+modules. With `--replay 1` both draw from the same random stream, and a
+run agrees on every day in every number, kills and random draws
+included, up to the ending. `--sorties N` compares single sorties;
+`--trace` and `--siege` print the steps to find where two runs part. Keep it that way: a
+change to the simulation that shifts a draw shows up in
+`tests/test_play.gd` (`fixtures/campaign_ref.json`, written by
+`--fixture 1`).
+
+Where the Godot build differs from React on purpose:
+
+- soldiers shoot the targets of their own lane first (the sign of the
+  lane bonus in `siege.js` sends them to the other lanes);
+- crate runners and the like are picked with a fair shuffle, not a sort
+  on a coin toss;
+- a transmission not yet seen and the briefing after wave 30 survive
+  closing the page (React lost the supply drop, and the wave);
+- the radio picks its lines with a generator of its own.
+
+The runner awaits tests that need frames, and fails a test that leaves a
+script or engine error behind (`expected_errors` lists wanted ones).

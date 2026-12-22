@@ -28,6 +28,8 @@ var _dicts: Dictionary[String, Dictionary] = {}
 var _dict: Dictionary = {}
 static var _param_re: RegEx
 static var _ctx_re: RegEx
+## Test runs set this to {} to collect the strings with no translation.
+var missing: Variant = null
 
 
 func _init() -> void:
@@ -96,6 +98,8 @@ func speech_lang() -> String:
 
 func t(s: String, params: Dictionary = {}) -> String:
 	var d: Variant = _dict.get(s)
+	if missing != null and lang != "en" and not (d is String):
+		missing[s] = true
 	return fill(d if d is String else bare(s), params)
 
 

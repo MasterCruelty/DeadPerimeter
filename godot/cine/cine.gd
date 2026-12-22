@@ -112,6 +112,7 @@ func play(cine_name: String, params: Dictionary = {}, on_done: Callable = Callab
 	_layer.visible = true
 	_view.begin()
 	_hide_scene(true)
+	_start_ahead()
 	_render()
 
 
@@ -169,6 +170,8 @@ func _tick() -> void:
 		return
 	if elapsed >= duration():
 		_finish(false)
+	elif not manual_clock:
+		_look_ahead()
 
 
 func elapsed() -> float:
@@ -186,16 +189,11 @@ func _render() -> void:
 	ctx.begin_frame()
 	ctx.fill_style = Color.BLACK
 	ctx.fill_rect(0, 0, World.CW, World.CH)
-	match _name:
-		"intro": CineIntro.d_intro_scene(ctx, _state, now)
-		"defeat": CineDefeat.d_defeat_scene(ctx, _state, now)
-		"evac": CineEvac.d_evac_scene(ctx, _state, now)
-		"extraction":
-			CineExtraction.d_extraction_scene(ctx, _state, now)
-			_speak_script(_state.get("script", []), now)
-		"transmission":
-			CineTransmission.d_transmission_scene(ctx, _state, now)
-			_speak_transmission(now)
+	_scene(ctx, _state, now)
+	if _name == "extraction":
+		_speak_script(_state.get("script", []), now)
+	elif _name == "transmission":
+		_speak_transmission(now)
 	if _name == "evac":
 		_evac_skip(ctx)
 	ctx.end_frame()
@@ -206,6 +204,83 @@ func _render() -> void:
 			Audio.play(e)
 	q.clear()
 	_dev_render_ms = lerpf(_dev_render_ms, (Time.get_ticks_usec() - u0) / 1000.0, 0.2)
+
+
+func _scene(ctx: Canvas2D, state: Dictionary, now: float) -> void:
+	match _name:
+		"intro": CineIntro.d_intro_scene(ctx, state, now)
+		"defeat": CineDefeat.d_defeat_scene(ctx, state, now)
+		"evac": CineEvac.d_evac_scene(ctx, state, now)
+		"extraction": CineExtraction.d_extraction_scene(ctx, state, now)
+		"transmission": CineTransmission.d_transmission_scene(ctx, state, now)
+
+
+# ── Rehearsal ──────────────────────────────────────────────────────
+#
+# A new shot brings characters and backdrops nobody has painted yet;
+# painting them all in its first frame held the picture for seconds. So
+# the scene is played ahead on a dry canvas (its own copy of the state,
+# no sound, nothing drawn), which lists what the coming seconds need,
+# and that is painted a few milliseconds per frame.
+
+## How far ahead (ms), the step between the moments looked at, and the
+## time per frame to spend on it.
+const LOOK_AHEAD := 6000.0
+const LOOK_STEP := 90.0
+const LOOK_BUDGET_MS := 7.0
+
+## True while the scene code runs for a later moment: it must not speak.
+var rehearsing: bool = false
+var _ahead: Dictionary = {}
+var _ahead_ctx: Canvas2D
+var _ahead_t: float = 0.0
+var _sprite_jobs: Array[Callable] = []
+
+
+func _start_ahead() -> void:
+	_drop_ahead()
+	_ahead = _state.duplicate(true)
+	_ahead_t = 0.0
+
+
+func _drop_ahead() -> void:
+	_ahead = {}
+	_sprite_jobs.clear()
+	Canvas2D.drop_jobs()
+	SpriteCache.forget_asked()
+
+
+func _look_ahead() -> void:
+	if _ahead.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	var at := elapsed()
+	if _ahead_t < at:
+		_ahead_t = at + LOOK_STEP
+	while (Time.get_ticks_usec() - t0) / 1000.0 < LOOK_BUDGET_MS:
+		if not Canvas2D.jobs.is_empty():
+			(Canvas2D.jobs.pop_front() as Callable).call()
+		elif not _sprite_jobs.is_empty():
+			(_sprite_jobs.pop_front() as Callable).call()
+		elif _ahead_t < minf(at + LOOK_AHEAD, duration()):
+			_rehearse(_ahead_t)
+			_ahead_t += LOOK_STEP
+		else:
+			return
+
+
+func _rehearse(at_ms: float) -> void:
+	if _ahead_ctx == null:
+		_ahead_ctx = Canvas2D.new()
+		_ahead_ctx.dry = true
+		_ahead_ctx._owner_groups = false
+	rehearsing = true
+	SpriteCache.later = _sprite_jobs
+	_ahead_ctx.begin_frame()
+	_scene(_ahead_ctx, _ahead, _start_ms + at_ms)
+	SpriteCache.later = null
+	rehearsing = false
+	(_ahead.get("soundQ", []) as Array).clear()
 
 
 ## Fires each scripted line the first time its offset is reached
@@ -290,6 +365,7 @@ func _finish(skipped: bool) -> void:
 	_name = ""
 	_on_done = Callable()
 	_state = {}
+	_drop_ahead()
 	# A skip mid-scene would otherwise leave the rotor / wind / static
 	# loops running; the radio voice stops too.
 	for e: Dictionary in STOP_LOOPS:
