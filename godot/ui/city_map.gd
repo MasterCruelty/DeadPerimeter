@@ -195,7 +195,7 @@ func _gui_input(e: InputEvent) -> void:
 	if mb != null and not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and mb.global_position.distance_to(_press_at) < 8:
 		var m := (e as InputEventMouseButton).position / _k
 		var best := -1
-		var bd := 18.0
+		var bd := maxf(18.0, 20.0 / _k)   # a fingertip on a small map
 		for i in dests.size():
 			var l := DCity.location(dests[i]["locId"])
 			var d := m.distance_to(Vector2(float(l["x"]), float(l["y"])))

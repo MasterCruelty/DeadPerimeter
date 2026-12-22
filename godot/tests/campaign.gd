@@ -32,6 +32,9 @@ var trace: bool = false
 ## Same random stream as campaign-ref.mjs --replay: nothing else may draw
 ## from it (no save checks), and every day prints its numbers.
 var replay: bool = false
+## The replay's line per day, printed unless quiet.
+var rows: Array = []
+var quiet: bool = false
 ## Prints every step of this wave (campaign-ref.mjs --siege N).
 var trace_siege: int = 0
 
@@ -187,7 +190,9 @@ func day() -> void:
 		reserve = (gs["reserve"] as Array).size(), kills = int(gs["kills"]), lost = int(gs["soldiersLost"]) + int(gs["civiliansLost"])})
 	if replay:
 		var hp: float = (gs["soldiers"] as Array).reduce(func(a: float, s: Dictionary) -> float: return a + float(s["hp"]), 0.0)
-		print(JSON.stringify([int(gs["wave"]), Rng.draws(), int(r["ammo"]), int(r["food"]), int(r["medicine"]), int(r["materials"]), int(r["sniperAmmo"]), int(r["turretAmmo"]), int(gs["baseHp"]), Command.alive_count(gs), (gs["reserve"] as Array).size(), int(gs["kills"]), int(gs["score"]), roundi(hp)]))
+		rows.append([int(gs["wave"]), Rng.draws(), int(r["ammo"]), int(r["food"]), int(r["medicine"]), int(r["materials"]), int(r["sniperAmmo"]), int(r["turretAmmo"]), int(gs["baseHp"]), Command.alive_count(gs), (gs["reserve"] as Array).size(), int(gs["kills"]), int(gs["score"]), roundi(hp)])
+		if not quiet:
+			print(JSON.stringify(rows[-1]))
 	(screen() as CommandScreen).build()
 	if not press("Deploy"):
 		# Nobody left to defend the fort: React leaves the player here too.
@@ -228,7 +233,7 @@ func sorties() -> void:
 			return
 		note("assault" if dest.get("faction", false) else "sortie")
 		var ssc := screen() as SortieScreen
-		if replay:
+		if replay and not quiet:
 			print("T", JSON.stringify([int(gs["wave"]), n, "out", dest["locId"], pre, Rng.draws(), party.size(), (ssc.m["zombies"] as Array).size(), (ssc.m["pickups"] as Array).size(), (dest.get("quests", []) as Array).map(func(q: Dictionary) -> Variant: return q["id"]), dest["cond"], dest["side"], roundi(float(dest["infest"]) * 10000), roundi(float(dest["lootLeft"]) * 10000)]))
 		await sortie(ssc)
 		await frames(1)
@@ -295,7 +300,7 @@ func sortie(sc: SortieScreen) -> void:
 		if (sc.get("_end") as Node).get_child_count() > 0:
 			break
 	check_text("sortie end")
-	if replay:
+	if replay and not quiet:
 		var c: Dictionary = m["collected"]
 		print("T", JSON.stringify([int(sc.gs["wave"]), "back", m["state"], Rng.draws(), int(m["killedCount"]), roundi(float(m["endedAt"]) - float(m["startedAt"])), int(c["ammo"]), int(c["materials"]), c["quests"], int(c["rescuedCivs"]), (c["gear"] as Array).size()]))
 	if sc.campaign.is_empty():

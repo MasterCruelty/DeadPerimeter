@@ -14,6 +14,7 @@ var _center: CenterContainer
 var _pulse: Control
 var _title: GlowText
 var _music: Button
+var _graphics: Button
 var _bg: ColorRect
 var _t: float = 0.0
 
@@ -60,6 +61,8 @@ func _on_resize() -> void:
 func _on_setting(key: String) -> void:
 	if key == "music" and _music != null:
 		_style_music()
+	if key == "graphics" and _graphics != null:
+		_set_icon_text(_graphics, graphics_label(), Vector2i(13, 13))
 
 
 func _process(delta: float) -> void:
@@ -282,6 +285,13 @@ func _bottom_row() -> Control:
 	_music.pressed.connect(func() -> void: Settings.set_music(not Settings.music))
 	_style_music()
 	row.add_child(_music)
+	_graphics = Button.new()
+	_graphics.name = "Graphics"
+	Style.mbtn(_graphics)
+	_graphics.tooltip_text = I18n.t(GRAPHICS_TIP)
+	_graphics.pressed.connect(func() -> void: Settings.set_graphics(Settings.next_graphics()))
+	_set_icon_text(_graphics, graphics_label(), Vector2i(13, 13))
+	row.add_child(_graphics)
 	var donate := Button.new()
 	donate.name = "Donate"
 	_set_icon_text(donate, I18n.t("🍺 Buy me a beer"), Vector2i(14, 14))
@@ -290,6 +300,14 @@ func _bottom_row() -> Control:
 	donate.pressed.connect(func() -> void: Links.open(Links.DONATE_URL))
 	row.add_child(donate)
 	return row
+
+
+const GRAPHICS_TIP := "Graphics level: auto lowers it when frames get slow"
+
+
+## "GRAPHICS: AUTO": the level the light, shadows and effects run at.
+static func graphics_label() -> String:
+	return I18n.t("🌆 GRAPHICS: {level}", {level = I18n.t("gfx|" + Settings.graphics.to_upper())})
 
 
 func _style_music() -> void:

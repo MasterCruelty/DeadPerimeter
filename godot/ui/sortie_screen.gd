@@ -286,8 +286,8 @@ func touch_buttons() -> Array:
 	for k: Array in [["Up", "▲", "up"], ["Down", "▼", "down"]]:
 		var key: String = k[2]
 		out.append({id = k[0], text = k[1], hold = func(d: bool) -> void: _hold[key] = d})
-	for k: Array in [["Door", "🚪 E", "inputInteract", 0], ["Jump", "⤒ C", "inputJump", 0], ["Roll", "🤸", "inputRoll", 0],
-			["Nade", "💣", "inputGrenade", 1], ["Melee", "🔪", "inputMelee", 1], ["Reload", "⟳ R", "inputReload", 1], ["Swap", "⇄ Q", "inputSwap", 1]]:
+	for k: Array in [["Door", "🚪 E", "inputInteract", 0], ["Jump", "↑ C", "inputJump", 0], ["Roll", "🤸", "inputRoll", 0],
+			["Nade", "💣", "inputGrenade", 1], ["Melee", "🔪", "inputMelee", 1], ["Reload", "↻ R", "inputReload", 1], ["Swap", "⇄ Q", "inputSwap", 1]]:
 		out.append({id = k[0], text = k[1], side = k[3], press = _press_move.bind(k[2])})
 	out.append({id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), side = 1, on = paused, press = toggle_pause})
 	return out

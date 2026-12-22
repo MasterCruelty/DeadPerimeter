@@ -151,10 +151,10 @@ func _header() -> void:
 		h.add_child(CUI.spacer())
 	var right := CUI.vbox(5)
 	var w := CUI.txt(I18n.t("WAVE {n}/{max}", {n = gs["wave"], max = B["maxWaves"]}), 20, C.dng, true)
-	w.size_flags_horizontal = Control.SIZE_SHRINK_END
+	w.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if small else Control.SIZE_SHRINK_END
 	right.add_child(w)
-	var ctl := CUI.hbox(6)
-	ctl.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var ctl: Container = CUI.flow(6) if small else CUI.hbox(6)
+	ctl.size_flags_horizontal = Control.SIZE_FILL if small else Control.SIZE_SHRINK_END
 	ctl.add_child(TitleScreen.lang_select(true))
 	var mute := CUI.mbtn(I18n.t("🔊 SOUND") if Settings.sound else I18n.t("🔇 MUTED"))
 	mute.name = "Mute"
@@ -166,6 +166,11 @@ func _header() -> void:
 	mus.content.modulate.a = 1.0 if Settings.music else 0.6
 	mus.pressed.connect(func() -> void: Settings.set_music(not Settings.music))
 	ctl.add_child(mus)
+	var gfx := CUI.mbtn(TitleScreen.graphics_label())
+	gfx.name = "Graphics"
+	gfx.tooltip_text = I18n.t(TitleScreen.GRAPHICS_TIP)
+	gfx.pressed.connect(func() -> void: Settings.set_graphics(Settings.next_graphics()))
+	ctl.add_child(gfx)
 	right.add_child(ctl)
 	h.add_child(right)
 	_box.add_child(h)

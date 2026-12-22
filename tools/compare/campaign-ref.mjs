@@ -10,13 +10,15 @@
 //       --styles careful --seeds 1,2,3 --json godot.json
 //   node tools/compare/campaign-ref.mjs --diff react.json godot.json
 //
+// --fixture 1 writes godot/tests/fixtures/campaign_ref.json (test_play.gd).
 // --replay 1 --siege N prints every step of wave N (to find where two
 // replays part). --saves writes the React save object of every day (import tests).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
-const opt = { styles: 'careful', seeds: '1', json: '', saves: '', until: '31', retries: '2', assist: '1', sorties: '', trace: '', wave: '2', replay: '', siege: '' };
+const opt = { styles: 'careful', seeds: '1', json: '', saves: '', until: '31', retries: '2', assist: '1', sorties: '', trace: '', wave: '2', replay: '', siege: '', fixture: '' }
+;
 for (let i = 0; i < args.length - 1; i++) if (args[i].startsWith('--') && args[i] !== '--diff') opt[args[i].slice(2)] = args[i + 1];
 
 const KEYS = ['ammo', 'food', 'medicine', 'materials', 'sniperAmmo', 'turretAmmo', 'wall', 'alive', 'reserve', 'kills', 'lost'];
@@ -58,7 +60,7 @@ const quiet = Math.random;
 const replay = seed => { const r = mulberry32(seed); return () => (new Error().stack.includes('/radio.js') ? quiet() : r()); };
 
 // ... and shuffle as Godot does where the React code sorts on a coin toss.
-if (opt.replay) {
+if (opt.replay || opt.fixture) {
   const sort = Array.prototype.sort;
   Array.prototype.sort = function (f) {
     // siege.js puts the targets of the other lanes first (its lane bonus
@@ -310,8 +312,9 @@ function playMission(m, gs, bot) {
   }
 }
 
+const rows = [];   // the line per day of --replay
 function run(style, seed) {
-  Math.random = opt.replay ? replay(seed) : mulberry32(seed);
+  Math.random = opt.replay || opt.fixture ? replay(seed) : mulberry32(seed);
   const gs = newGame(), bot = new Bot(style), days = [];
   for (;;) {
     if (gs.phase === 'gameover') return { style, seed, end: 'gameover', wave: gs.wave, kills: gs.kills, score: gs.score, days };
@@ -352,7 +355,8 @@ function run(style, seed) {
       if (gs.wave >= 2) Q.refreshOffers(gs);   // then the command center the job board
     }
     const R = gs.resources;
-    if (opt.replay) console.log(JSON.stringify([gs.wave, draws, R.ammo, R.food, R.medicine, R.materials, R.sniperAmmo, R.turretAmmo, gs.baseHp, aliveN(gs), gs.reserve.length, gs.kills, gs.score, Math.round(gs.soldiers.reduce((a, s) => a + s.hp, 0))]));
+    rows.push([gs.wave, draws, R.ammo, R.food, R.medicine, R.materials, R.sniperAmmo, R.turretAmmo, gs.baseHp, aliveN(gs), gs.reserve.length, gs.kills, gs.score, Math.round(gs.soldiers.reduce((a, s) => a + s.hp, 0))]);
+    if (opt.replay) console.log(JSON.stringify(rows.at(-1)));
     days.push({ wave: gs.wave, ammo: R.ammo, food: R.food, medicine: R.medicine, materials: R.materials, sniperAmmo: R.sniperAmmo, turretAmmo: R.turretAmmo, wall: gs.baseHp,
       alive: aliveN(gs), reserve: gs.reserve.length, kills: gs.kills, lost: (gs.soldiersLost || 0) + (gs.civiliansLost || 0) });
     if (!aliveN(gs)) { gs.phase = 'gameover'; continue; }
@@ -370,16 +374,29 @@ function run(style, seed) {
 
 
 const out = [];
-if (opt.sorties || opt.trace) {
-  // One city sortie per seed from a new game (at --wave N, 2): what it brings home.
-  for (const style of opt.styles.split(',')) for (let seed = +opt.trace || 1; seed <= (+opt.trace || +opt.sorties); seed++) {
-    Math.random = replay(seed);
-    const gs = newGame(); gs.wave = gs.day = +opt.wave; gs.resources.food = 200; gs.resources.ammo = 400;
-    const bot = new Bot(style), p = bot.party(gs), d = bot.dest(gs, p.length), m = launch(gs, p, d, 3);
-    Math.random = replay(seed);
-    playMission(m, gs, bot);
-    console.log(JSON.stringify([style, seed, d.locId, m.state, Math.round((m.endedAt - m.startedAt) / 1000), m.killedCount, m.zombies.length, m.collected.ammo, m.collected.medicine, m.collected.food, m.collected.materials, m.obstacles.filter(o => o.searched && !o._preLooted).length, m.pickups.filter(p => p.collected).length, m.pickups.length]));
+function oneSortie(style, seed) {
+  // One city sortie from a new game (at --wave N, 2): what it brings home.
+  Math.random = replay(seed);
+  const gs = newGame(); gs.wave = gs.day = +opt.wave; gs.resources.food = 200; gs.resources.ammo = 400;
+  const bot = new Bot(style), p = bot.party(gs), d = bot.dest(gs, p.length), m = launch(gs, p, d, 3);
+  Math.random = replay(seed);
+  playMission(m, gs, bot);
+  return [style, seed, d.locId, m.state, Math.round((m.endedAt - m.startedAt) / 1000), m.killedCount, m.zombies.length, m.collected.ammo, m.collected.medicine, m.collected.food, m.collected.materials, m.obstacles.filter(o => o.searched && !o._preLooted).length, m.pickups.filter(p => p.collected).length, m.pickups.length];
+}
+if (opt.fixture) {
+  opt.wave = '17';
+  const fx = { wave: 17, sorties: [], runs: [] };
+  for (const style of ['careful', 'reckless']) for (let s = 1; s <= 6; s++) fx.sorties.push(oneSortie(style, s));
+  for (const [style, seed, until] of [['idle', 3, 31], ['careful', 1, 9]]) {
+    opt.until = String(until); rows.length = 0; run(style, seed);
+    fx.runs.push({ style, seed, until, days: [...rows] });
   }
+  writeFileSync(new URL('../../godot/tests/fixtures/campaign_ref.json', import.meta.url), JSON.stringify(fx) + '\n');
+  console.log('wrote godot/tests/fixtures/campaign_ref.json');
+  process.exit(0);
+}
+if (opt.sorties || opt.trace) {
+  for (const style of opt.styles.split(',')) for (let seed = +opt.trace || 1; seed <= (+opt.trace || +opt.sorties); seed++) console.log(JSON.stringify(oneSortie(style, seed)));
   process.exit(0);
 }
 for (const style of opt.styles.split(',')) for (const seed of opt.seeds.split(',').map(Number)) {
