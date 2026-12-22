@@ -44,6 +44,7 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true) -
 		var s: Dictionary = m["soldier"]
 		var fork: Variant = m.get("fork")
 		var in_fork: bool = fork is Dictionary and float(s["x"]) >= float(fork["startX"]) - 240 and float(s["x"]) <= float(fork["endX"])
+		ci.draw_rect(Rect2(0, CH - 20, 428, 20), KEYS_BACK)
 		HudKit.hints(ci, 10, CH - 8, I18n.t("A/D MOVE · W/S PICK A ROAD (back or front) · SPACE FIRE · ESC PAUSE") if in_fork else I18n.t("A/D MOVE · W/S DEPTH · SPACE FIRE · C JUMP · E STAIRS/DOORS · ESC PAUSE"), 8, 412)
 	if m["state"] == "won" or m["state"] == "lost":
 		_end_overlay(ci, m, now)
@@ -421,8 +422,13 @@ static func d_moves_hud(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	HudKit.squeezed(ci, rx + 17, y + 49, rl, 8, x + w - 6 - rx - 17, HudKit.BAD if dry else HudKit.TXT, dry)
 
 
+## Keeps the dark shapes in front of the street behind the key hints.
+const KEYS_BACK := Color(0.02, 0.028, 0.02, 0.88)
+
+
 ## The second row of key hints, above the walking keys.
 static func d_move_keys(ci: CanvasItem) -> void:
+	ci.draw_rect(Rect2(0, CH - 38, 428, 18), KEYS_BACK)
 	HudKit.hints(ci, 10, CH - 25, I18n.t("SHIFT ROLL · G GRENADE · F MELEE · R RELOAD · Q GUN/MELEE"), 8, 412)
 
 
