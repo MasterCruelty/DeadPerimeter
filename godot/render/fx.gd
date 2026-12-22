@@ -95,8 +95,11 @@ static func muzzle_flash(ci: CanvasItem, mx: float, my: float, fr: float, fa: fl
 	var kind: String = FLASH_KINDS.get(weapon, "star")
 	var big := fr * (0.6 if kind == "plume" else 1.6 if kind == "cone" else 1.3)
 	glow_ellipse(ci, Vector2(mx + fr * 0.4, my), big, big * 0.8, HALO, Color(1, 1, 1, fa * 0.8))
-	var f := flash_frame(kind, int(seed) % 3)
-	var k := fr / 15.0 * (0.75 + 0.4 * fa)
+	# White and full for the first moment, then another tongue pattern,
+	# shorter, burning out.
+	var late := fa < 0.62
+	var f := flash_frame(kind, (int(seed) + int(late)) % 3)
+	var k := fr / 15.0 * (0.5 + 0.55 * fa if late else 1.15)
 	var flip := -1.0 if int(seed / 3.0) % 2 else 1.0
 	var r := f.rect()
 	ci.draw_texture_rect_region(f.tex, Rect2(mx + r.position.x * k, my + r.position.y * k, r.size.x * k, r.size.y * k),
@@ -124,6 +127,82 @@ static func puff_frame(v: int) -> SpriteCache.Frame:
 			var rad := 9.0 if i == 0 else r.randf_range(5.0, 8.0)
 			g.fill_style = g.radial_gradient(c.x, c.y, 0.0, c.x, c.y, rad).add_stop(0.0, Color(1, 1, 1, 0.42)).add_stop(0.6, Color(1, 1, 1, 0.18)).add_stop(1.0, Color(1, 1, 1, 0.0))
 			g.fill_rect(c.x - rad, c.y - rad, rad * 2.0, rad * 2.0), 1.0)
+
+
+## Blood leaving a wound towards +x: a ragged crown of tongues with drops
+## torn off their tips. Drawn wet: dark body, lit upper edges.
+static func splat_frame(v: int) -> SpriteCache.Frame:
+	return SpriteCache.frame("splat|%d" % v, Rect2(-8, -16, 40, 32), func(g: VecCanvas) -> void:
+		var r := RandomNumberGenerator.new()
+		r.seed = 77 + v * 13
+		var ts: Array = []
+		for i in 8:
+			ts.append([-0.95 + i * 0.27 + r.randf_range(-0.09, 0.09), r.randf_range(8.0, 24.0) * (1.0 - 0.35 * absf(i - 3.5) / 3.5), r.randf_range(1.0, 2.1)])
+		for pass_: Array in [[1.0, 1.0, Color("#4a0606")], [0.86, 0.66, Color("#7c0c0a")], [0.6, 0.26, Color("#b8281e")]]:
+			g.fill_style = pass_[2]
+			for t: Array in ts:
+				var u := Vector2(cos(t[0]), sin(t[0]))
+				var n := Vector2(-u.y, u.x)
+				var l := float(t[1]) * float(pass_[0])
+				var w := float(t[2]) * float(pass_[1])
+				var up := Vector2(0, -0.35) if pass_[1] < 0.5 else Vector2.ZERO
+				g.begin_path()
+				g.move_to(up.x, up.y)
+				var c1 := u * l * 0.5 + n * w + up
+				var c2 := u * l * 0.5 - n * w + up
+				g.quad_to(c1.x, c1.y, u.x * l + up.x, u.y * l + up.y)
+				g.quad_to(c2.x, c2.y, up.x, up.y)
+				g.fill()
+				# The drop beyond the tip.
+				var d := u * (float(t[1]) + 2.4) + up
+				g.begin_path()
+				g.ellipse(d.x, d.y, 1.5 * w, 0.8 * w, float(t[0]), 0.0, TAU)
+				g.fill(), 2.0)
+
+
+## A ball of burning fuel: dark red licks round an orange body and a
+## white-yellow heart, broken into lobes.
+static func fire_frame(v: int) -> SpriteCache.Frame:
+	return SpriteCache.frame("fire|%d" % v, Rect2(-22, -24, 44, 44), func(g: VecCanvas) -> void:
+		var r := RandomNumberGenerator.new()
+		r.seed = 5 + v * 31
+		var lobes: Array = []
+		for i in 9:
+			var a := i / 9.0 * TAU + r.randf_range(-0.2, 0.2)
+			var d := r.randf_range(6.0, 11.5)
+			lobes.append([Vector2(cos(a) * d, sin(a) * d * 0.9 - 1.0), r.randf_range(4.6, 8.2)])
+		lobes.append([Vector2.ZERO, 10.0])
+		for pass_: Array in [[1.0, Color(0.24, 0.05, 0.02, 0.5)], [0.84, Color(0.78, 0.2, 0.04, 0.8)], [0.64, Color(1.0, 0.5, 0.1, 0.9)], [0.4, Color(1.0, 0.82, 0.38, 0.95)], [0.2, Color(1.0, 0.97, 0.82, 1.0)]]:
+			var k: float = pass_[0]
+			for l: Array in lobes:
+				var c := (l[0] as Vector2) * (0.55 + 0.45 * k) + Vector2(0, 2.0 * (1.0 - k))
+				var rad := float(l[1]) * k
+				var col: Color = pass_[1]
+				g.fill_style = g.radial_gradient(c.x, c.y, 0.0, c.x, c.y, rad).add_stop(0.0, col).add_stop(0.72, col).add_stop(1.0, Color(col, 0.0))
+				g.fill_rect(c.x - rad, c.y - rad, rad * 2.0, rad * 2.0), 1.6)
+
+
+## Heavy smoke: billows lit from above, black underneath. The tint sets
+## its colour, white being pale ash.
+static func smoke_frame(v: int) -> SpriteCache.Frame:
+	return SpriteCache.frame("smoke|%d" % v, Rect2(-20, -20, 40, 40), func(g: VecCanvas) -> void:
+		var r := RandomNumberGenerator.new()
+		r.seed = 211 + v * 17
+		for i in 10:
+			var a := i / 10.0 * TAU * 1.7
+			var d := (1.0 - i / 10.0) * 11.0
+			var c := Vector2(cos(a) * d, sin(a) * d + (3.0 - i * 0.6))
+			var rad := r.randf_range(6.4, 8.8)
+			var lum := 0.34 + 0.05 * i
+			g.fill_style = g.radial_gradient(c.x + 1.2, c.y - rad * 0.55, 0.0, c.x, c.y, rad).add_stop(0.0, Color(lum + 0.3, lum + 0.28, lum + 0.26, 0.9)).add_stop(0.6, Color(lum, lum * 0.96, lum * 0.92, 0.7)).add_stop(1.0, Color(lum * 0.5, lum * 0.48, lum * 0.46, 0.0))
+			g.fill_rect(c.x - rad, c.y - rad, rad * 2.0, rad * 2.0), 1.4)
+
+
+## Draws a square effect frame of radius r at c, turned by `rot`.
+static func stamp(ci: CanvasItem, f: SpriteCache.Frame, base: Transform2D, c: Vector2, r: float, rot: float, col: Color) -> void:
+	var k := r * 2.0 / f.w
+	ci.draw_set_transform_matrix(base * Transform2D(rot, Vector2(k, k), 0.0, c))
+	ci.draw_texture_rect(f.tex, f.rect(), false, col)
 
 
 ## Draws a puff of radius r at c in the current transform.
@@ -160,20 +239,21 @@ static func contact_shadow(ci: CanvasItem, x: float, y: float, sc: float = 1.0, 
 ## from the moon behind the street, and away from the strongest lamp or
 ## gun flash near it (Lighting.caster_at). `xf` is the actor's transform
 ## (feet at its origin); needs the actors' material.
-static func cast_shadow(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D) -> void:
+## `local` places a part (a head) in the actor's space; k = its strength.
+static func cast_shadow(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, local: Transform2D = Transform2D.IDENTITY, k: float = 1.0) -> void:
 	var p := xf.origin
 	var side := signf(xf.x.x) if xf.x.x != 0.0 else 1.0
 	if Lighting.moon > 0.0:
 		var lean := clampf((p.x - Lighting.MOON_POS.x) / 520.0, -0.9, 0.9)
-		_shadow_quad(ci, f, xf, lean * side, 0.34, 0.6 * Lighting.moon)
+		_shadow_quad(ci, f, xf, lean * side, 0.34, 0.6 * Lighting.moon * k, local)
 	if Gfx.level == Gfx.LOW:
 		return
 	var c := Lighting.caster_at(p)
 	if float(c["k"]) > 0.08:
-		_shadow_quad(ci, f, xf, float(c["dir"]) * 1.25 * side, 0.13, 0.7 * float(c["k"]))
+		_shadow_quad(ci, f, xf, float(c["dir"]) * 1.25 * side, 0.13, 0.7 * float(c["k"]) * k, local)
 
 
-static func _shadow_quad(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, lean: float, squash: float, a: float) -> void:
-	ci.draw_set_transform_matrix(xf * Transform2D(Vector2(1, 0), Vector2(-lean, -squash), Vector2.ZERO))
+static func _shadow_quad(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, lean: float, squash: float, a: float, local: Transform2D) -> void:
+	ci.draw_set_transform_matrix(xf * Transform2D(Vector2(1, 0), Vector2(-lean, -squash), Vector2.ZERO) * local)
 	var ts := f.tex.get_size()
 	ci.draw_texture_rect_region(f.tex, f.rect(), Rect2(ts.x * 6.0, 0.0, ts.x, ts.y), Color(0.0, 0.0, 0.02, a), false, false)
