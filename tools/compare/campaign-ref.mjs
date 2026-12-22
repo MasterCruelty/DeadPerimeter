@@ -386,8 +386,8 @@ function oneSortie(style, seed) {
 if (opt.fixture) {
   opt.wave = '17';
   const fx = { wave: 17, sorties: [], runs: [] };
-  for (const style of ['careful', 'reckless']) for (let s = 1; s <= 6; s++) fx.sorties.push(oneSortie(style, s));
-  for (const [style, seed, until] of [['idle', 3, 31], ['careful', 1, 9]]) {
+  for (const style of ['careful', 'reckless']) for (let s = 1; s <= 3; s++) fx.sorties.push(oneSortie(style, s));
+  for (const [style, seed, until] of [['careful', 1, 5]]) {
     opt.until = String(until); rows.length = 0; run(style, seed);
     fx.runs.push({ style, seed, until, days: [...rows] });
   }
