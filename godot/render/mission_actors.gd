@@ -297,6 +297,8 @@ static func _d_nest(ci: CanvasItem, xf: Transform2D, sd: Dictionary, now: float)
 	# The pulse (260 ms period) and the pustules (300 ms) in cached steps.
 	var step := int(floor(fmod(now / 260.0, TAU) / TAU * NEST_STEPS))
 	var hurt: bool = sd.get("hurtAt") != null and now - float(sd["hurtAt"]) < 120
+	ci.draw_set_transform_matrix(xf)
+	_ground_shadow(ci, x, 58.0)
 	_blit(ci, _frame("nest|%d|%s" % [step, hurt], BOX, func(g: VecCanvas) -> void: _paint_nest(g, step, hurt)), xf, x)
 	ci.draw_set_transform_matrix(xf)
 	ci.draw_rect(Rect2(x - 30, MGY - 66, 60, 5), Color("#1a1a1a"))
@@ -307,31 +309,50 @@ static func _d_nest(ci: CanvasItem, xf: Transform2D, sd: Dictionary, now: float)
 static func _paint_nest(g: VecCanvas, step: int, hurt: bool) -> void:
 	var a := TAU * (step + 0.5) / NEST_STEPS
 	var p := 1 + 0.06 * sin(a)
-	g.fill_style = g.radial_gradient(0, -22, 4, 0, -18, 40 * p).add_stop(0, Css.c("#ffb0a0" if hurt else "#9a3a4a")).add_stop(0.5, Css.c("#5a1e2c")).add_stop(1, Css.c("#22080e"))
-	g.begin_path()
-	g.move_to(-40, 0)
-	g.quad_to(-44 * p, -34 * p, -10, -46 * p)
-	g.quad_to(18, -54 * p, 36 * p, -26)
-	g.quad_to(46, -6, 40, 0)
-	g.close_path()
-	g.fill()
-	g.stroke_style = Css.c("rgba(10,2,4,0.8)")
-	g.line_width = 1.5
-	g.stroke()
-	for i in 5:
-		var ang := i * 1.3
-		var r := 3.0 + (i % 3)
-		g.fill_style = Color(200 / 255.0, (90 + i * 15) / 255.0, 80 / 255.0, 0.6 + 0.3 * sin(a * 260.0 / 300.0 + i))
+	var skin := Color("#ffb0a0") if hurt else Color("#7a2c3a")
+	var ink := Color(0.05, 0.015, 0.02)
+	# Tendrils over the ground.
+	for t: Array in [[-1, 30, 66, -6], [1, 28, 62, -9], [-1, 22, 50, 2], [1, 24, 54, 3]]:
+		for w: Array in [[6.4, ink], [3.8, Color("#5a1c2a")], [1.2, Color("#a04a56")]]:
+			g.stroke_style = w[1]
+			g.line_width = w[0]
+			g.line_cap = "round"
+			g.begin_path()
+			g.move_to(int(t[0]) * int(t[1]), -4)
+			g.quad_to(int(t[0]) * (int(t[1]) + int(t[2])) / 2.0, float(t[3]) - 6 + sin(a + int(t[2])) * 3, int(t[0]) * int(t[2]), 1)
+			g.stroke()
+	# The mass, in lobes.
+	for l: Array in [[-20, -16, 21, 19], [19, -14, 21, 17], [-2, -26, 25, 22]]:
 		g.begin_path()
-		g.arc(-20 + i * 10, -24 - sin(ang) * 12, r, 0, TAU)
-		g.fill()
-	g.stroke_style = Css.c("#3a1018")
-	g.line_width = 2
-	for i: int in [-1, 1]:
-		g.begin_path()
-		g.move_to(i * 30, -4)
-		g.quad_to(i * 52, -10 + sin(a * 260.0 / 400.0) * 4, i * 64, 0)
+		g.ellipse(l[0], l[1], float(l[2]) * p, float(l[3]) * p, 0, 0, TAU)
+		g.relief_volume(Vector2(l[0], l[1]), Vector2(l[0], l[1]), float(l[2]) * 0.8, float(l[2]))
+		g.stroke_style = ink
+		g.line_width = 2.8
 		g.stroke()
+		g.fill_style = g.radial_gradient(float(l[0]) + 5, float(l[1]) - 8, 2, l[0], l[1], float(l[2]) * 1.15).add_stop(0, Paint.shade(skin, 0.18)).add_stop(0.5, Paint.shade(skin, -0.2)).add_stop(1, Paint.shade(skin, -0.7))
+		g.fill()
+	for v: Array in [[-30, -8, -22, -30, -6, -40], [28, -6, 24, -26, 8, -42], [-8, -4, 2, -20, -4, -44]]:
+		g.stroke_style = Color(0.24, 0.05, 0.10, 0.8)
+		g.line_width = 1.5
+		g.begin_path()
+		g.move_to(v[0], v[1])
+		g.quad_to(v[2], v[3], v[4], v[5])
+		g.stroke()
+	# Pustules, lit from within.
+	for i in 6:
+		var ang := i * 1.3
+		var r := 3.2 + (i % 3) * 1.2
+		var x := -24.0 + i * 9.6
+		var y := -24 - sin(ang) * 12
+		var k := 0.6 + 0.4 * sin(a * 260.0 / 300.0 + i)
+		g.fill_style = ink
+		g.begin_path()
+		g.arc(x, y, r + 1.0, 0, TAU)
+		g.fill()
+		g.fill_style = g.radial_gradient(x + 1, y - 1, 0.4, x, y, r).add_stop(0, Color(1.0, 0.86, 0.5)).add_stop(0.55, Color(0.95, 0.42 + 0.2 * k, 0.24)).add_stop(1, Color(0.62, 0.16, 0.16))
+		g.begin_path()
+		g.arc(x, y, r, 0, TAU)
+		g.fill()
 
 
 static func _d_van(ci: CanvasItem, xf: Transform2D, now: float) -> void:

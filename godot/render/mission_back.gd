@@ -123,7 +123,10 @@ static func draw(g: Canvas2D, m: Dictionary, now: float, key: String) -> void:
 		for old: String in _worlds:
 			if old != street and old != pre:
 				Scenery.release(old)
-		_worlds = [street] if street == pre else [street, pre]
+		_worlds.clear()
+		_worlds.append(street)
+		if street != pre:
+			_worlds.append(pre)
 		_shown = pre
 	if plan["kind"] != "room":
 		_distance(g, m, plan, pre, cam)
@@ -569,7 +572,7 @@ static func flashlight(g: Canvas2D, m: Dictionary, _now: float) -> void:
 	g.scale(f, 1)
 	g.rotate(0.05)
 	g.global_composite_operation = "lighter"
-	g.draw_texture(_beam_tex(), Rect2(0, -100, BEAM_L, 200), Color(1, 1, 1, 0.95 if dark else 0.75))
+	g.draw_texture(_beam_tex(), Rect2(0, -100, BEAM_L, 200), Color(1, 1, 1, 0.70 if dark else 0.58))
 	g.global_composite_operation = "source-over"
 	g.restore()
 

@@ -39,7 +39,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 		var c: Color = l["col"] if not fully_indoor else Color(Places.INTERIORS[plan["interior"]]["lamp"])
 		var col := Vector3(c.r, c.g, c.b)
 		var drop := float(l["drop"])
-		push.call(lx, float(l["y"]) + 4, drop * 2.1, 0.85 * on, col)
+		push.call(lx, float(l["y"]) + 4, drop * 2.0, 0.66 * on, col)
 		if (fully_indoor or roof) and cones.size() < 4:
 			_cone(cones, lx - cam, float(l["y"]), PI / 2, 0.66, drop * 2.0, 0.60 * on, col)
 	for f: Dictionary in plan["fires"]:
@@ -55,7 +55,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 			push.call(ex, MGY - 40, 110, 0.55, Vector3(1.0, 0.78, 0.48))
 		if str(b["sign"]) != "" and str(plan["theme"]["neon"]) != "":
 			var nc := Color(plan["theme"]["neon"])
-			push.call((float(b["x0"]) + float(b["x1"])) / 2, Places.CUT_Y - 30, 210, 0.5, Vector3(nc.r, nc.g, nc.b))
+			push.call((float(b["x0"]) + float(b["x1"])) / 2, Places.CUT_Y - 30, 210, 0.28, Vector3(nc.r, nc.g, nc.b))
 	for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
 		push.call(float(d["x"]), MGY - 66, 96, 0.6, Vector3(1.0, 0.85, 0.6))
 	if m.get("room") != null:
@@ -71,7 +71,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 		var lead_in := CityMission.is_indoor_at(m, float(lead["x"]))
 		var y := MGY - 30 + Depth.dep(lead) + Depth.sy(lead) + Depth.jy(lead)
 		var f := Sortie.f(lead, "facing", 1.0)
-		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.31, 560.0, 1.55 if lead_in or m.get("cond") == "night" else 1.3, Vector3(1.0, 0.96, 0.85))
+		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.31, 540.0, 0.92 if lead_in or m.get("cond") == "night" else 0.80, Vector3(1.0, 0.96, 0.85))
 		push.call(float(lead["x"]), y, 70, 0.25, Vector3(1.0, 0.95, 0.85))
 	for h: Dictionary in m.get("humans", []):
 		if h["state"] != "dead" and now - Sortie.f(h, "lastShot", -1e9) < 75:
