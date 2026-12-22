@@ -10,6 +10,7 @@
 //   node tools/web-smoke.mjs [--dir dist/godot] [--out smoke-out]
 //   node tools/web-smoke.mjs --dir dist --base godot/   (as on Pages)
 //   options: --locale it-IT (browser language), --dpr 2 (device pixel ratio),
+//   --size 390x844 (the window),
 //   --quality high|medium|low (graphics level of the perf run; default automatic)
 //
 // Screenshots: <out>/title-en.png, title-it.png, command.png, siege.png,
@@ -28,7 +29,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
 
-const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '', quality: '' };
+const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '', quality: '', size: '1280x754' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length - 1; i++) if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[i + 1];
 const out = resolve(opt.out);
@@ -49,7 +50,7 @@ let failed = false;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed = true; };
 
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 754 }, deviceScaleFactor: Number(opt.dpr), locale: opt.locale });
+  const ctx = await browser.newContext({ viewport: { width: Number(opt.size.split('x')[0]), height: Number(opt.size.split('x')[1]) }, deviceScaleFactor: Number(opt.dpr), locale: opt.locale });
   const page = await ctx.newPage();
   page.on('console', m => { logs.push(`[${m.type()}] ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
