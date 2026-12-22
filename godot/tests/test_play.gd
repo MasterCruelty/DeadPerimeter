@@ -151,6 +151,8 @@ func test_placement_by_keyboard() -> void:
 		s.call("_process", 0.05)
 	s.call("_unhandled_key_input", _key(KEY_RIGHT, false))
 	check(float(s.placement()["mouseWorldX"]) > x0 + 100, "the arrow moves the ghost")
+	# main.gd swaps the screen inside the signal; no error may follow.
+	s.placement_done.connect(func(_built: bool) -> void: _tree().root.remove_child(s))
 	s.call("_unhandled_key_input", _key(KEY_ENTER))
 	eq((Game.state["barricades"] as Array).size(), 1, "Enter builds")
 	s.queue_free()

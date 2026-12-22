@@ -315,12 +315,12 @@ func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		var p := mb.position
 		if mode == "placement":
+			accept_event()
 			if mb.button_index == MOUSE_BUTTON_RIGHT:
 				_cancel_placement()
 			elif mb.button_index == MOUSE_BUTTON_LEFT and p.y >= 38:
 				_place["mouseWorldX"] = p.x + float(_place.get("cameraX", 0.0))
 				_confirm_placement()
-			accept_event()
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			Siege.set_zoom(gs, Siege.zoom_of(gs) * (1.12 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.12), p.x)
@@ -365,11 +365,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_hold["right"] = false
 		return
 	if code == KEY_ESCAPE:
+		# First: cancelling takes this screen out of the tree.
+		get_viewport().set_input_as_handled()
 		if mode == "placement":
 			_cancel_placement()
 		elif not k.echo:
 			toggle_pause()
-		get_viewport().set_input_as_handled()
 		return
 	var digit := Keys.digit(k)
 	if left:
@@ -378,9 +379,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_hold["right"] = true
 	elif mode == "placement":
 		if (code == KEY_ENTER or code == KEY_KP_ENTER or code == KEY_SPACE) and not k.echo:
+			get_viewport().set_input_as_handled()
 			_confirm_placement()
-		else:
-			return
+		return
 	elif code == KEY_F:
 		if not k.echo:
 			Siege.toggle_speed(gs)
