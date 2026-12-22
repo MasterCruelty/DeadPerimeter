@@ -594,8 +594,11 @@ camera, drawn with the painters of the game (`render/`) and lit by
 
 Callbacks run when the items draw: capture values, do not read the clock.
 Text goes on `plain`, `top` or `hud`, never on a premultiplied layer.
-Without the screen pass (low) the stage lays a dark sheet and the three
-strongest lights over the picture. `closeup` paints the figures at 2, 3
+Without the screen pass (low) the stage tints the picture and lays the
+two strongest lights over it. Low also draws the distance coarser and
+less often, no near smoke, single banks of haze and smaller crowds
+(`CineAir.few`, `CineAir.smoke`). The world is clipped to the space
+between the bars. `closeup` paints the figures at 2, 3
 or 4.5 times their size in play (`SpriteCache.closeup`), so a face that
 fills the screen is sharp; a negative value fixes it for a shot that
 moves in.
@@ -619,10 +622,25 @@ copy of the state: missing frames (`SpriteCache.later`) and plates
 plate at most. Scene code that speaks checks `Cine.rehearsing`. Crowds
 use few faces (`CineCast.crowd`) and every other frame of the walk.
 
-**Opening.** The first pictures are painted behind black, with the clock
-of the cinematic held. Then the scene is drawn under the black for a few
-frames, so first uses of shaders and textures are not seen, and on "auto"
-a machine too slow for the graphics level steps down there.
+**Opening.** The screen before calls `Cine.prepare(name, params)`
+(`main.gd`, `_prepare_cine`: title and end screens the intro, command the
+evacuation, the siege a transmission or, with the base nearly gone, the
+defeat). That compiles the shaders (`shader_warm.gd`) and paints the
+first 3 s one job at a time, resting four times as long after each, with
+at most about 28 MB of scenery; `forget_prepared` lets it go. A page at
+another scale than the cinematic (phones) paints on `SpriteCache`'s shelf,
+taken over when the scale changes at `Cine.started`.
+
+What is still missing at `play` is painted behind a dark screen with the
+clock held: SKIP works from its first frame and after 0.4 s a radio dial
+moves (`CineTitles.waiting`). Then the scene is drawn under the dark for
+a few frames, so first uses of shaders and textures are not seen, and on
+"auto" a machine too slow for the graphics level steps down there. After
+`MAX_WAIT` (2.2 s) the picture comes up whatever is missing, and the rest
+fills in (`CineStage.fill`).
+
+`Cine` must not name `Prewarm`: that closes a circle of scripts which the
+engine frees twice at exit.
 
 **Canvas2D** (`cine/canvas2d.gd`) is the immediate-mode twin of
 VecCanvas, for lettering and panels: the same Canvas 2D names, drawn
@@ -635,14 +653,15 @@ keep static pieces cheap.
 
 Tests: `tests/test_cine.gd` (every cinematic to its end with no script
 error and one `on_done`; skips; extraction tiers; supply drop; graphics
-levels; opening; plates released). They await frames, as the layers draw
+levels; opening, its cap and SKIP; preparation; plates released). They await frames, as the layers draw
 at the end of one.
 Tools: `tools/cine_capture.gd` saves a frame every N ms of a cinematic
 (`--name --every --from --to --out --params --lang --quality`, `--run 1`
 to play it and print the slow frames); `tools/cine_canvas_check.gd`
 draws a Canvas2D test card. In the web build `?cine=<name>&at=<ms>`
 plays a cinematic on load and publishes `window.dpCine`
-(`{fps, t, level, black, cpu}`; cpu = ms of script per frame).
+(`{fps, t, level, black, cpu}`; cpu = ms of script per frame);
+`?cinestats=1` publishes it for cinematics reached by playing.
 
 ## 12. Siege
 

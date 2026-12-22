@@ -444,7 +444,7 @@ func grade(o: Dictionary) -> void:
 ## and the strongest lights get a soft spot.
 func _low_light() -> void:
 	var amb: Vector3 = (_scene["tint"] as Vector3) * float(_scene["ambient"])
-	var keep := clampf(amb.dot(Vector3(0.299, 0.587, 0.114)) * 1.65, 0.36, 1.0)
+	var keep := clampf(amb.dot(Vector3(0.299, 0.587, 0.114)) * 1.65, 0.46, 1.0)
 	_root.modulate = Color(keep, keep, keep)
 	var ls: Array = (_scene["lights"] as Array).duplicate()
 	ls.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) * float(a[3]) > float(b[2]) * float(b[3]))
@@ -452,5 +452,5 @@ func _low_light() -> void:
 	_layer(BACK, func(ci: CanvasItem, _v: Transform2D) -> void:
 		for l: Array in ls:
 			var c: Vector3 = l[4]
-			var a := 0.24 * minf(1.5, float(l[3])) / keep
+			var a := 0.13 * minf(1.5, float(l[3])) / keep
 			Scenery.light(ci, Vector2(l[0], l[1]), float(l[2]) * 0.5, float(l[2]) * 0.5, Color(c.x, c.y, c.z, a)), Transform2D.IDENTITY, 0.0)

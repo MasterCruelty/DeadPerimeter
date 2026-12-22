@@ -358,7 +358,7 @@ func _shelf() -> float:
 
 func _prepare_frame(delta_ms: float) -> void:
 	_rest_ms -= delta_ms
-	if _ready_done or _rest_ms > 0.0 or Prewarm.busy():
+	if _ready_done or _rest_ms > 0.0 or Engine.get_process_frames() - SpriteCache.queue_ran < 3:
 		return
 	if _shelf() != _ready_shelf:
 		# The window changed size: from the start.

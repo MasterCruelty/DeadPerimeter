@@ -236,7 +236,8 @@ static func dragged(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		# His own headlights behind them, through the smoke.
-		CineAir.bank(ci, Rect2(-60, 280, 1100, 150), now, 480, 20, Color(0.42, 0.34, 0.32), 0.6)
+		if Gfx.level > Gfx.LOW:
+			CineAir.bank(ci, Rect2(-60, 280, 1100, 150), now, 480, 20, Color(0.42, 0.34, 0.32), 0.6)
 		CineAir.beam(ci, Vector2(292, 384), 0.02, 0.17, 760, Color(1.0, 0.92, 0.72, 0.50), 12.0)
 		Scenery.light(ci, Vector2(292, 384), 64, 44, Color(1.0, 0.94, 0.78, 0.95)), 0.86)
 	var lk := People.look_of("police", Humanoid.hash_of("0451|5"))
@@ -304,10 +305,12 @@ static func defender(st: CineStage, t: float, ms: float, now: float) -> void:
 			CineCast.zombie(ci, v, CineCast.crowd(80 + i), "tank" if i == 6 else "walker", x, 414 + fposmod(i * 19.0, 34.0), 1.5, now, {walkPhase = (80 + i) * 0.7, facing = -1.0}), 0.86, 1.8)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
-		CineAir.fire_glow(ci, Vector2(150, 330), 300, 190, now, 0.6)
+		if Gfx.level > Gfx.LOW:
+			CineAir.fire_glow(ci, Vector2(150, 330), 300, 190, now, 0.6)
 		CineAir.fire_row(ci, 70, 250, 348, 150, now, 1.0, 6)
 		CineAir.smoke(ci, Vector2(160, 300), Vector2(260, -80), 90, 280, 120, now, 1.0, Color(0.50, 0.20, 0.08, 0.85), Color(0.07, 0.05, 0.06, 0.9))
-		CineAir.bank(ci, Rect2(420, 290, 640, 140), now, 420, -30, Color(0.60, 0.28, 0.16), 0.62), 0.86)
+		if Gfx.level > Gfx.LOW:
+			CineAir.bank(ci, Rect2(420, 290, 640, 140), now, 420, -30, Color(0.60, 0.28, 0.16), 0.62), 0.86)
 	# He gives ground a step at a time.
 	var x0 := 386.0 - 30.0 * t
 	var man := CineCast.who("Last", {id = 7, weapon = "rifle", state = "shoot" if age < 230.0 else "idle", shootAt = now - age if age < 1e6 else 0.0})
@@ -342,7 +345,8 @@ static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.bank(ci, Rect2(-40, -20, 980, 260), now, 820, 6, Color(0.26, 0.17, 0.17), 0.8, Scenery.CLOUDS)
-		CineAir.bank(ci, Rect2(-40, 150, 980, 150), now + 5e4, 560, 10, Color(0.62, 0.34, 0.24), 0.5, Scenery.CLOUDS), 0.08)
+		if Gfx.level > Gfx.LOW:
+			CineAir.bank(ci, Rect2(-40, 150, 980, 150), now + 5e4, 560, 10, Color(0.62, 0.34, 0.24), 0.5, Scenery.CLOUDS), 0.08)
 	st.plate("dead|far", Rect2(-80, 140, 1300, 246), func(p: Scenery.Pen) -> void:
 		Skyline.row(p, 47, -90, 1220, 384, CineSets.pal(Color("#8a5648"), Color("#744438"), Color(1.0, 0.74, 0.52, 0.35), 0.0, 0), {w0 = 28.0, w1 = 62.0, h0 = 60.0, h1 = 210.0, gap = 34.0, wave = 0.013}, [[620, 800]])
 		Skyline.crane(p, 560, 384, 210, 80, Color("#744438"), Color(1.0, 0.74, 0.52, 0.4))
@@ -352,7 +356,7 @@ static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 		p.vgrad(-80, 290, 1400, 96, Color(0.40, 0.24, 0.20, 0), Color(0.44, 0.26, 0.21, 0.6)), 0.45, 0.9)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
-		for i in 4:
+		for i in (4 if Gfx.level > Gfx.LOW else 2):
 			Scenery.smoke(ci, Vector2(90 + i * 250, 340), Vector2(170 + i * 250, -20), 26, 130, 90, now, i * 1.1, Color(0.18, 0.12, 0.12, 0.7), Color(0.16, 0.12, 0.13, 0.75)), 0.45)
 	st.near()
 	st.plate("dead|street", Rect2(-60, 210, 1040, 360), func(p: Scenery.Pen) -> void:
@@ -385,7 +389,8 @@ static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 		CineVehicles.hawk(ci, v, hx, hy, lerpf(0.42, 0.18, CineAir.ease(t)), 0.12, now, false, 1.0), 0.2)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-		CineAir.bank(ci, Rect2(-20, 360, 940, 130), now, 700, 14, Color(0.60, 0.42, 0.36), 0.26)
+		if Gfx.level > Gfx.LOW:
+			CineAir.bank(ci, Rect2(-20, 360, 940, 130), now, 700, 14, Color(0.60, 0.42, 0.36), 0.26)
 		CineAir.ash(ci, now, 110, Color(0.62, 0.56, 0.54), 0.6), 0.0)
 	st.grade({ambient = 0.80, tint = Vector3(1.0, 0.86, 0.82), moon = 0.0, scatter = 0.42, vignette = 0.6, sat = 0.84})
 	st.light(Vector2(712, 318), 620, 0.9, Vector3(1.0, 0.66, 0.40), 0.4)

@@ -16,10 +16,7 @@ func _ready() -> void:
 	# a phone is turned).
 	get_tree().root.size_changed.connect(_update_scale, CONNECT_DEFERRED)
 	_update_scale()
-	Cine.started.connect(func(_n: String) -> void:
-		# At once, not a frame later: the cache is kept for this scale.
-		_cine = true
-		_update_scale())
+	Cine.started.connect(_on_cine_started)
 	Gfx.choose(Settings.graphics)
 	Settings.changed.connect(func(key: String) -> void:
 		if key == "graphics":
@@ -104,6 +101,12 @@ func _process(delta: float) -> void:
 			Audio.set_music(m[0], m[1], m[2])
 		else:
 			Audio.set_music("title" if screen is TitleScreen else "none")
+
+
+## At once, not a frame later: what was painted ahead is for this scale.
+func _on_cine_started(_cine_name: String) -> void:
+	_cine = true
+	_update_scale()
 
 
 ## The cinematic this screen may lead to, painted ahead while it runs.

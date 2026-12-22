@@ -9,14 +9,6 @@ class_name Prewarm
 static var _jobs: Array[Callable] = []
 
 
-static var _ran: int = -9
-
-
-## A screen is working through the queue.
-static func busy() -> bool:
-	return not _jobs.is_empty() and Engine.get_process_frames() - _ran < 3
-
-
 static func pending() -> int:
 	return _jobs.size()
 
@@ -29,7 +21,7 @@ static func clear() -> void:
 static func run(budget_ms: float) -> void:
 	if _jobs.is_empty():
 		return
-	_ran = Engine.get_process_frames()
+	SpriteCache.queue_ran = Engine.get_process_frames()
 	var t0 := Time.get_ticks_usec()
 	while not _jobs.is_empty():
 		var j: Callable = _jobs.pop_front()

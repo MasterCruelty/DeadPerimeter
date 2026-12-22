@@ -38,6 +38,10 @@ const NORMAL_K := 0.5
 
 static var _frames: Dictionary[String, Frame] = {}
 static var _screen: float = 1.0
+## The process frame Prewarm last worked in: others wait for it. Kept here
+## because Cine naming Prewarm closes a circle of scripts that the engine
+## frees twice at exit.
+static var queue_ran: int = -9
 static var drawn: int = 0     # frames rasterised so far (stats / tests)
 
 
@@ -47,11 +51,15 @@ static func set_screen_scale(s: float) -> void:
 	if q == _screen:
 		return
 	_screen = q
-	clear()
-	if q == _shelf_scale:
-		# Painted beforehand for this scale.
-		_frames = _shelf
-		_shelf = {}
+	if q != _shelf_scale:
+		clear()
+		return
+	# Painted beforehand for this scale: these stay, under their own names.
+	for key: String in _frames.keys():
+		var f := _frames[key]
+		_frames.erase(key)
+		if key.begins_with(SHELF):
+			_frames[key.substr(SHELF.length())] = f
 	_shelf_scale = 0.0
 
 
@@ -61,10 +69,10 @@ static func step_of(s: float) -> float:
 
 
 # A page on a phone draws at another scale than the cinematic it leads
-# to. What is painted ahead for that one waits on a shelf of its own.
-static var _shelf: Dictionary[String, Frame] = {}
+# to. What is painted ahead for that one waits under a marked name.
+const SHELF := "shelf|"
+static var _mark: String = ""
 static var _shelf_scale: float = 0.0
-static var _page: Dictionary[String, Frame] = {}
 static var _page_scale: float = 0.0
 
 
@@ -72,18 +80,14 @@ static var _page_scale: float = 0.0
 static func use_shelf(s: float) -> void:
 	if s > 0.0:
 		if s != _shelf_scale:
-			_shelf = {}
+			drop_shelf()
 			_shelf_scale = s
-		_page = _frames
 		_page_scale = _screen
-		_frames = _shelf
 		_screen = s
-	elif _page_scale > 0.0:
-		_shelf = _frames
-		_frames = _page
+		_mark = SHELF
+	elif _mark != "":
 		_screen = _page_scale
-		_page = {}
-		_page_scale = 0.0
+		_mark = ""
 
 
 static func shelf_scale() -> float:
@@ -91,8 +95,12 @@ static func shelf_scale() -> float:
 
 
 static func drop_shelf() -> void:
-	_shelf = {}
+	if _shelf_scale == 0.0:
+		return
 	_shelf_scale = 0.0
+	for key: String in _frames.keys():
+		if key.begins_with(SHELF):
+			_frames.erase(key)
 
 
 static func screen_scale() -> float:
@@ -100,6 +108,7 @@ static func screen_scale() -> float:
 
 
 static func clear() -> void:
+	_shelf_scale = 0.0
 	_frames.clear()
 
 
@@ -108,7 +117,7 @@ static func count() -> int:
 
 
 static func has(key: String) -> bool:
-	return _frames.has(key)
+	return _frames.has(_mark + key)
 
 
 ## Which frame of an animation to draw now: `f` if it is painted, or if
@@ -119,6 +128,7 @@ static func has(key: String) -> bool:
 static func ready_frame(prefix: String, f: int, n: int) -> int:
 	if closeup > 0.0 or later is Array:
 		return f
+	prefix = _mark + prefix
 	if _frames.has(prefix + str(f)):
 		return f
 	var tick := Engine.get_process_frames()
@@ -150,6 +160,7 @@ const LOW_CLOSEUP := 3.0
 ## `box`, which saves memory and fill) and gets a normal map unless the
 ## graphics level is low.
 static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit: bool = false) -> Frame:
+	key = _mark + key
 	var near := closeup > res
 	if near:
 		res = closeup

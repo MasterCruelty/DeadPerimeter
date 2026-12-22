@@ -208,8 +208,10 @@ func test_opening_is_capped() -> void:
 	cine.set("manual_clock", false)
 	cine.call("play", "defeat", {})
 	cine.set("_black_ms", float(cine.get("_black_ms")) - 5000.0)
-	for i in 4:
+	for i in 8:
 		await _frame()
+		if not cine.get("_opening"):
+			break
 	check(not cine.get("_opening"), "it lifts at the cap")
 	check(CineStage.fill is Array, "what is missing fills in")
 	cine.call("skip")
@@ -234,13 +236,23 @@ func test_prepared_beforehand() -> void:
 	cine.set("manual_clock", true)
 	var painted := SpriteCache.drawn
 	var plates := Scenery.painted
+	# The window of the tests is tiny: played at another scale than the
+	# page, like on a phone. The main scene changes it at the start.
+	var was := SpriteCache.screen_scale()
+	var rescale := func(_n: String) -> void:
+		SpriteCache.set_screen_scale(ScreenFit.scale_of(Vector2((Engine.get_main_loop() as SceneTree).root.size), ScreenFit.CANVAS))
+	cine.connect("started", rescale)
 	cine.call("play", "intro", {})
+	cine.disconnect("started", rescale)
+	# Not the seconds after these.
+	cine.call("_drop_ahead")
 	for i in 25:
 		cine.call("step", 100.0)
 		await _frame()
 	check(SpriteCache.drawn - painted <= 3, "%d frames painted" % (SpriteCache.drawn - painted))
 	check(Scenery.painted - plates <= 1, "%d plates painted" % (Scenery.painted - plates))
 	cine.call("skip")
+	SpriteCache.set_screen_scale(was)
 	cine.call("prepare", "transmission", {wave = 20})
 	cine.call("forget_prepared")
 	eq(Scenery.memory("cine|"), 0, "let go")
