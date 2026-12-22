@@ -152,3 +152,119 @@ func test_shadow_falls_away_from_the_light() -> void:
 	check(float(Lighting.caster_at(Vector2(40, 400))["dir"]) < 0.0, "left of it")
 	eq(float(Lighting.caster_at(Vector2(700, 400))["k"]), 0.0, "out of reach")
 	Lighting.strong = []
+
+
+## Every gun is held where it is made to be held, in every pose and at
+## every moment: the trigger hand on the grip, the other on the fore-end,
+## or on its way to the pouch or the bolt while loading.
+func test_hands_stay_on_the_gun() -> void:
+	var now := 100000.0
+	for w: String in Weapons.WSCALE:
+		for who in 4:
+			var s := {name = "Soldier%d" % who, id = 300 + who, weapon = w, state = "idle", walkPhase = 0.0, hurtTimer = 0.0}
+			var cases := {idle = {}, aim = {shootAt = now - 1000.0}, shot = {state = "shoot", shootAt = now - 15.0}, walk = {state = "walk"}, kneel = {kneel = true}, hurt = {hurtTimer = 190.0}}
+			for t in 12:
+				cases["idle%d" % t] = {_now = now + t * 730.0}
+				cases["walk%d" % t] = {state = "walk", _now = now + t * 160.0}
+				cases["cycle%d" % t] = {state = "shoot", shootAt = now - t * 75.0}
+				cases["reload%d" % t] = {state = "reload", reloadStart = now - t * 160.0}
+			for c: String in cases:
+				var m: Dictionary = cases[c]
+				var P := People.armed_pose(s.merged(m, true), float(m.get("_now", now)))
+				var far: Humanoid.Arm = P["far"]
+				var near: Humanoid.Arm = P["near"]
+				check(far.hand.distance_to(P["far_at"]) < 0.6, "%s %s: trigger hand off by %.1f" % [w, c, far.hand.distance_to(P["far_at"])])
+				check(near.hand.distance_to(P["near_at"]) < 1.0, "%s %s: support hand off by %.1f" % [w, c, near.hand.distance_to(P["near_at"])])
+				for a: Humanoid.Arm in [far, near]:
+					check(absf(a.elbow.distance_to(a.hand) - 10.0) < 0.05 and absf(a.root.distance_to(a.elbow) - 10.5) < 0.05, "%s %s: bones keep their length" % [w, c])
+
+
+func test_blade_is_in_both_fists() -> void:
+	for m: String in ["knife", "bat", "machete", "axe"]:
+		for t: float in [10.0, 90.0, 180.0, 290.0]:
+			var P := People.armed_pose({name = "Echo", id = 205, weapon = "rifle", state = "knife", shootAt = 5000.0 - t, melee = {type = m, dur = 5}}, 5000.0)
+			check((P["near"] as Humanoid.Arm).hand.distance_to(P["near_at"]) < 0.6, "%s at %d" % [m, int(t)])
+			check(P["knife"] != null, "swings the blade")
+
+
+## The gun fires from the same place whatever the stance: only idle poses
+## differ between people.
+func test_stances_share_the_aim() -> void:
+	var seen := {}
+	for i in 24:
+		var s := {name = "Soldier%d" % i, id = i, weapon = "rifle", state = "shoot", shootAt = 9990.0}
+		seen[People.soldier_look(s)["stance"]] = true
+		eq(People.armed_pose(s, 10000.0)["anchor"], People.armed_pose({name = "Alpha", id = 201, weapon = "rifle", state = "shoot", shootAt = 9990.0}, 10000.0)["anchor"])
+	eq(seen.size(), 4, "every stance is used")
+
+
+func _face_of(look: Dictionary) -> String:
+	var o := ""
+	for key: String in ["skin", "hair", "beard", "beardStyle", "eyeCol", "browK", "age", "scarKind", "paint", "plaster", "grime", "nose", "jaw", "mask", "eyewear", "soft", "stubble"]:
+		o += "%s=%s;" % [key, look.get(key)]
+	return o
+
+
+## The radio shows the face of the man in the field.
+func test_portrait_is_the_field_face() -> void:
+	for i in 12:
+		var s := {name = "Soldier%d" % i, id = 40 + i, weapon = "rifle"}
+		if i > 8:
+			s["civilian"] = true
+		var made: Dictionary = (Portrait.look_for({soldier = s})[1] as Callable).call()
+		eq(_face_of(made), _face_of(People.soldier_look(s)), str(s["name"]))
+		var field := SpriteCache.render(People.BOX_HEAD, func(T: VecCanvas) -> void: Humanoid.paint_skull(T, People.head_rig(), People.soldier_look(s)), 2.0)
+		var radio := SpriteCache.render(People.BOX_HEAD, func(T: VecCanvas) -> void: Humanoid.paint_skull(T, People.head_rig(), made), 2.0)
+		check(field.get_data() == radio.get_data(), "same pixels")
+
+
+func test_faces_tell_people_apart() -> void:
+	var seen := {}
+	for i in 24:
+		seen[_face_of(Humanoid.human_look("recruit", Humanoid.hash_of("Soldier%d|%d" % [i, i])))] = true
+	eq(seen.size(), 24, "no two alike")
+
+
+func test_moods_change_the_face() -> void:
+	Gfx.level = Gfx.LOW
+	var look := People.soldier_look({name = "Alpha", id = 201})
+	var seen := {}
+	for m: String in Humanoid.MOODS:
+		seen[People.head_frame(look, m).tex.get_image().get_data().hex_encode().hash()] = true
+	eq(seen.size(), Humanoid.MOODS.size())
+
+
+## Any day's pool of walkers shows every body type once.
+func test_walker_pool_has_every_body() -> void:
+	for day in range(1, 31):
+		Zombies.set_walker_pool(day)
+		var bodies := {}
+		for i in 200:
+			bodies[int(str(Zombies.zombie_look("walker", {id = i})["key"]).get_slice("|", 1)) % Zombies.BODIES.size()] = true
+		eq(bodies.size(), Zombies.BODIES.size(), "day %d" % day)
+	Zombies.set_walker_pool(1)
+
+
+## Nothing painted is cut by the frame's box.
+func test_paint_stays_in_the_box() -> void:
+	Gfx.level = Gfx.LOW
+	var scale := SpriteCache.screen_scale()
+	SpriteCache.set_screen_scale(1.5)
+	var looks := []
+	for v in 8:
+		looks.append(["walker", Zombies.zombie_look("walker", {id = v})])
+	for t: String in ["runner", "spitter", "tank", "brute"]:
+		looks.append([t, Zombies.zombie_look(t, {id = 3})])
+	for b: String in ["THE BUTCHER", "GOLIATH", "THE WARDEN", "MOTHER", "THE OX"]:
+		looks.append(["brute", Zombies.zombie_look("brute", {id = 1, bossName = b})])
+	for l: Array in looks:
+		for a: Array in [["walk", 3], ["walk", 11], ["attack", 2], ["attack", 6]]:
+			var r := Zombies.frame_sprite(l[0], l[1], a[0], a[1]).rect()
+			check(Zombies.BOX.grow(-0.6).encloses(r), "%s %s: %s" % [l[1]["key"], a, r])
+	for i in 6:
+		var look := People.soldier_look({name = "Soldier%d" % i, id = i})
+		check(People.BOX_HEAD.grow(-0.5).encloses(People.head_frame(look, "shout").rect()), "head %d" % i)
+		for a: Array in [["walk", 4], ["melee", 2], ["hurt", 0], ["throw", 0], ["brace", 1]]:
+			var r := People.trunk_frame(look, a[0], a[1]).rect()
+			check(People.BOX_STAND.grow(-0.5).encloses(r), "trunk %s %s" % [a, r])
+	SpriteCache.set_screen_scale(scale)

@@ -616,7 +616,7 @@ static func armed_pose(s: Dictionary, now: float) -> Dictionary:
 		P["turn"] += 0.1
 	# Long guns bring the near shoulder forward behind the fore-end.
 	var sh_far := G.shoulder + Vector2(-1.5, 0.5)
-	var sh_near := G.shoulder + (Vector2(1.0, 1.0) if is_pistol or is_knife or throwing else Vector2(2.6, 1.2))
+	var sh_near := G.shoulder + (Vector2(1.0, 1.0) if is_pistol or is_knife or throwing else Vector2(3.2, 1.2))
 	var far_t: Vector2
 	var near_t: Vector2
 	if is_knife:

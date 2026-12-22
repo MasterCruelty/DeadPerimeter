@@ -17,7 +17,7 @@ const WPOINTS := {
 	shotgun = {butt = Vector2(-26, 0), grip = Vector2(9, 10), fore = Vector2(21, 2), muzzle = Vector2(50, -10)},
 	sniper = {butt = Vector2(-30, -1), grip = Vector2(-1, 8), fore = Vector2(18, -1), muzzle = Vector2(78, -4)},
 	pistol = {butt = Vector2(-4, 6), grip = Vector2(2.5, 9), fore = Vector2(3.5, 11), muzzle = Vector2(42, -9)},
-	ak = {butt = Vector2(-27, -1), grip = Vector2(5, 9), fore = Vector2(27, -1.5), muzzle = Vector2(68, -7)},
+	ak = {butt = Vector2(-27, -1), grip = Vector2(5, 9), fore = Vector2(25.5, -1.5), muzzle = Vector2(68, -7)},
 	smg = {butt = Vector2(-19, -2), grip = Vector2(4, 9), fore = Vector2(25, 2.5), muzzle = Vector2(44, -6)},
 	revolver = {butt = Vector2(-4, 6), grip = Vector2(2.5, 9), fore = Vector2(3.5, 11), muzzle = Vector2(44, -8)},
 	hunting = {butt = Vector2(-31, -1), grip = Vector2(-1, 8), fore = Vector2(20, 1.5), muzzle = Vector2(78, -4)},

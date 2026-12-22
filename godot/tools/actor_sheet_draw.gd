@@ -149,6 +149,25 @@ func _build() -> void:
 			for m: String in ["bat", "axe", "machete"]:
 				_human(_sol(5, {state = "knife", shootAt = now - 60.0, melee = {type = m, dur = 9}}), now)
 			_human(_sol(6, {kneel = true, weapon = "sniper"}), now)
+		"effects":
+			# Film strips: blood, spark, blast, flashes, casing.
+			_cols = 9
+			_cw = 110.0
+			_ch = 90.0
+			_ox = 50.0
+			var drops := []
+			for d in 7:
+				drops.append({x = 0.0, y = 0.0, vx = 1.0 + sin(d * 2.1) * 1.6, vy = -1.2 + cos(d * 1.7) * 1.3, r = 1.2 + d % 3})
+			for e: Dictionary in [{type = "blood", dur = 680.0, drops = drops}, {type = "hit", dur = 200.0}, {type = "blast", r = 90.0, dur = 720.0}]:
+				for f in 9:
+					var fx := e.merged({x = 0.0, y = -30.0 if e["type"] != "blast" else -6.0, at = 5000.0})
+					var t := 5000.0 + float(e["dur"]) * (f + 0.4) / 9.0
+					_add(func(xf: Transform2D) -> void: SiegeFx.d_fx(self, xf, fx, t, 0.0))
+			for g: String in ["rifle", "pistol", "shotgun", "sniper"]:
+				for f in 4 if g != "sniper" else 6:
+					_add(func(xf: Transform2D) -> void:
+						draw_set_transform_matrix(xf)
+						Fx.muzzle_flash(self, 0.0, -30.0, 15.0, 1.0 - (f + 0.3) / 6.0, g, 7.0))
 		"guns":
 			_cols = 3
 			_cw = 48.0
