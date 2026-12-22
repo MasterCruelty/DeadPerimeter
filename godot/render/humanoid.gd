@@ -433,10 +433,19 @@ static func paint_torso(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 			Paint.shape(T, [P.call(-6.2 - bk2, 2.6), P.call(-2.9 - bk2, 2.6), _q(P.call(-2.5 - bk2, -2.0), P.call(-3.2 - bk2, -2.8)), _q(P.call(-5.0 - bk2, -3.4), P.call(-6.2 - bk2, -2.4))], Paint.shade(_c(look, "packCol") if look.has("packCol") else shirt, 0.08))
 			Paint.line(T, [P.call(-6.1 - bk2, 0.6), P.call(-2.8 - bk2, 0.6)] as Array[Vector2], Paint.INNER, 0.7)
 			Paint.line(T, [P.call(-4.5 - bk2, 2.6), P.call(-4.6 - bk2, -2.6)] as Array[Vector2], Paint.INNER, 0.5)
-	# Collar opening at the throat.
+	T.z = 0.0
+
+
+## Collar, scarf: they stand in front of the neck, so they are painted
+## after it (paint_neck).
+static func _paint_collar(T: VecCanvas, G: Rig, look: Dictionary) -> void:
+	var P := func(v: float, u: float) -> Vector2: return torso_point(G, v, u)
 	if look.get("collar", true):
+		var shirt := _c(look, "shirt")
 		T.z = 6.0
-		Paint.plate(T, [P.call(-3.4, 20.6), P.call(-2.8, 23.0), _q(P.call(0.6, 21.6), P.call(3.4, 21.6)), P.call(3.6, 19.6), _q(P.call(0.0, 20.0), P.call(-3.4, 20.6))], Paint.shade(shirt, -0.1), 6.0, 0.4)
+		# Stand of the collar round the nape, its wing open at the throat.
+		Paint.plate(T, [P.call(-4.6, 20.2), _q(P.call(-4.9, 23.4), P.call(-4.0, 25.4)), _q(P.call(-1.6, 24.2), P.call(0.8, 22.8)), P.call(3.8, 21.4), P.call(3.8, 19.2), _q(P.call(0.0, 19.6), P.call(-4.6, 20.2))], Paint.shade(shirt, -0.1), 6.0, 0.45)
+		Paint.plate(T, [P.call(0.4, 22.9), P.call(3.9, 21.5), P.call(5.6, 18.2), P.call(3.0, 17.8), P.call(1.4, 19.8)], Paint.shade(shirt, 0.08), 6.6, 0.4)
 	if look.get("scarf") != null:
 		T.z = 7.0
 		var sc := _c(look, "scarf")
@@ -515,11 +524,11 @@ static func _paint_carrier(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 			_pouch(T, P, 1.4 + chest * 0.7, 6.6, 4.8, 11.4, Color("#5a5240"), Color("#6a6048"))
 			Paint.detail(T, func(g: VecCanvas) -> void:
 				var c: Vector2 = P.call(4.8 + chest * 0.7, 7.0)
-				g.fill_style = Color("#d8d2c0")
+				g.fill_style = Color("#2e6a44")
 				g.begin_path()
 				g.arc(c.x, c.y, 1.75, 0.0, TAU)
 				g.fill()
-				g.fill_style = Color("#a8281e")
+				g.fill_style = Color("#e6e2d4")
 				g.fill_rect(c.x - 0.4, c.y - 1.2, 0.8, 2.4)
 				g.fill_rect(c.x - 1.2, c.y - 0.4, 2.4, 0.8))
 		"shells":
@@ -588,6 +597,7 @@ static func paint_neck(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 	# The tendon that turns the head, and the jaw's shadow.
 	Paint.line(T, [Vector2(h.x - sin(a) * R * 0.4 - 2.2, h.y + cos(a) * R * 0.7), G.neck + Vector2(1.4, -0.6)] as Array[Vector2], Color(Paint.shade(neck_col, -0.6), 0.45), 0.7)
 	T.z = 0.0
+	_paint_collar(T, G, look)
 
 
 ## The head without its neck: the part People keeps as a frame of its own
@@ -855,7 +865,7 @@ static func _paint_beard(g: VecCanvas, R: float, beard: Color, style: int) -> vo
 		for i in n:
 			var t := (0.56 if style == 1 else 0.1) + i * (0.11 if style == 1 else 0.15)
 			var y := 0.62 + 0.08 * (i % 2)
-			_curve(g, p.call(t, y + (0.12 if i < 2 else 0.2)), p.call(t + 0.02, y + 0.3), p.call(t + 0.1, y + (0.76 if style == 3 else 0.46)), hi if i % 2 else lo, R * 0.05)
+			_curve(g, p.call(t, y + (0.12 if i < 2 else 0.2)), p.call(t + 0.02, y + 0.3), p.call(t + 0.1, y + (0.76 if style == 3 else 0.32 if style == 1 else 0.46)), hi if i % 2 else lo, R * 0.05)
 	# Moustache over the lip.
 	_fill(g, [p.call(1.0, 0.45), q.call(0.76, 0.42, 0.52, 0.66), q.call(0.48, 0.78, 0.56, 0.8), q.call(0.7, 0.62, 1.0, 0.56)], Paint.shade(beard, 0.06))
 	_curve(g, p.call(0.96, 0.48), p.call(0.76, 0.48), p.call(0.58, 0.7), hi, R * 0.045)
@@ -897,7 +907,7 @@ static func paint_upper(T: VecCanvas, look: Dictionary, back: bool, bone: float 
 		# Bare shoulder: the seam of the vest and the muscle under the skin.
 		Paint.line(T, [Vector2(bone * 0.3, 1.6 * k), Vector2(bone * 0.6, 1.0 * k)] as Array[Vector2], Color(Paint.shade(skin, -0.5), 0.6), 0.6)
 	elif kind == "short":
-		Paint.shape(T, [Vector2(-1.0, -3.4 * k), Vector2(bone * 0.62, -3.5 * k), Vector2(bone * 0.66, 3.3 * k), Vector2(-1.0, 3.3 * k), _q(Vector2(-4.2 * k, 0.0), Vector2(-1.0, -3.4 * k))], sleeve, false, false)
+		Paint.shape(T, [Vector2(-1.0, -3.4 * k), Vector2(bone * 0.62, -3.5 * k), Vector2(bone * 0.66, 3.3 * k), Vector2(-1.0, 3.3 * k), _q(Vector2(-6.4 * k, 0.0), Vector2(-1.0, -3.5 * k))], sleeve, false, false)
 		Paint.line(T, [Vector2(bone * 0.62, -3.5 * k), Vector2(bone * 0.66, 3.3 * k)] as Array[Vector2], Paint.OUTLINE, 0.7)
 		Paint.folds(T, Vector2(bone * 0.34, 0.4), Vector2.RIGHT, 2.8 * k, sleeve, 2, 2.2)
 	else:
@@ -1241,11 +1251,37 @@ static func cap(col: Color, visor: Color = Color("#1a1a1a"), badge: bool = false
 			g.begin_path()
 			g.arc(-R * 0.1, -R * 1.24, 0.6, 0.0, TAU)
 			g.fill()
+			# Stitched panel and eyelets.
+			_curve(g, Vector2(-0.8, -0.9) * R, Vector2(-0.5, -0.6) * R, Vector2(-0.56, -0.24) * R, Color(Paint.shade(col, -0.5), 0.45), 0.4)
+			_curve(g, Vector2(-0.6, -1.06) * R, Vector2(0.1, -1.2) * R, Vector2(0.7, -0.98) * R, Color(Paint.shade(col, 0.4), 0.5), 0.6)
+			_curve(g, Vector2(0.9, -0.5) * R, Vector2(1.36, -0.5) * R, Vector2(1.8, -0.24) * R, Color(Paint.shade(visor, 0.5), 0.45), 0.5)
 			if badge:
-				g.fill_style = Color("#c89a38")
-				g.begin_path()
-				g.ellipse(R * 0.8, -R * 0.82, 1.1, 1.4, 0.2, 0.0, TAU)
-				g.fill())
+				_badge(g, Vector2(0.72, -0.86) * R, 0.24 * R))
+
+
+## Metal cap badge: a tower on a shield, the mark of whoever holds a wall.
+static func _badge(g: VecCanvas, c: Vector2, r: float) -> void:
+	_fill(g, [c + Vector2(-0.9, -1.0) * r, c + Vector2(0.9, -1.0) * r, _q(c + Vector2(1.0, 0.7) * r, c + Vector2(0.0, 1.4) * r), _q(c + Vector2(-1.0, 0.7) * r, c + Vector2(-0.9, -1.0) * r)], Color("#6a4c14"))
+	_fill(g, [c + Vector2(-0.6, -0.8) * r, c + Vector2(0.6, -0.8) * r, _q(c + Vector2(0.7, 0.5) * r, c + Vector2(0.0, 1.0) * r), _q(c + Vector2(-0.7, 0.5) * r, c + Vector2(-0.6, -0.8) * r)], Color("#d8ae4c"))
+	g.fill_style = Color("#6a4c14")
+	g.fill_rect(c.x - r * 0.22, c.y - r * 0.45, r * 0.44, r * 0.9)
+
+
+## Service cap of the officers: stiff crown rising in front, band, short
+## polished visor.
+static func peaked(col: Color, band: Color) -> Callable:
+	return func(T: VecCanvas, _G: Rig, hx: float, hy: float, R: float, a: float) -> void:
+		var L := _head_space(hx, hy, a)
+		var P := func(x: float, y: float) -> Vector2: return L.call(x * R, y * R)
+		Paint.shape(T, [P.call(-1.06, -0.4), _q(P.call(-1.5, -0.9), P.call(-1.3, -1.12)), _q(P.call(-0.2, -1.2), P.call(0.7, -1.72)), _q(P.call(1.3, -1.72), P.call(1.26, -1.16)), P.call(1.04, -0.62)], col)
+		Paint.plate(T, [P.call(-1.1, -0.02), P.call(-1.1, -0.5), _q(P.call(0.0, -0.74), P.call(1.06, -0.84)), P.call(1.06, -0.42), _q(P.call(0.0, -0.36), P.call(-1.1, -0.02))], band, 7.0, 0.6)
+		Paint.shape(T, [P.call(0.78, -0.5), _q(P.call(1.4, -0.52), P.call(1.7, -0.06)), _q(P.call(1.2, -0.3), P.call(0.8, -0.32))], Color("#0c0c0e"))
+		Paint.detail(T, func(g: VecCanvas) -> void:
+			g.translate(hx, hy)
+			g.rotate(a)
+			_curve(g, Vector2(-1.0, -0.98) * R, Vector2(0.0, -1.1) * R, Vector2(0.9, -1.5) * R, Color(Paint.shade(col, 0.4), 0.5), 0.6)
+			_curve(g, Vector2(0.3, -0.46) * R, Vector2(0.8, -0.5) * R, Vector2(1.06, -0.46) * R, Color("#d0a850"), 0.8)
+			_badge(g, Vector2(0.98, -1.12) * R, 0.24 * R))
 
 
 static func boonie(col: Color) -> Callable:
@@ -1327,9 +1363,9 @@ static func hair_cut(col: Color, style: String) -> Callable:
 			# Cropped to the skull: colour over skin, no edge.
 			Paint.detail(T, func(g: VecCanvas) -> void:
 				_fill(g, pts, Color(col, 0.78))
-				g.stroke_style = Color(Paint.shade(col, 0.4), 0.35)
-				g.line_width = 0.5
-				g.stroke())
+				# Temple fade and the outline of the skull.
+				_curve(g, pts[1] if pts[1] is Vector2 else Vector2(pts[1].z, pts[1].w), Vector2(pts[2].x, pts[2].y), Vector2(pts[2].z, pts[2].w), Paint.OUTLINE, 0.7)
+				_curve(g, L.call(-R * 0.5, -R * 0.96), L.call(0.0, -R * 1.1), L.call(R * 0.5, -R * 0.94), Color(Paint.shade(col, 0.5), 0.4), 0.7))
 			return
 		Paint.shape(T, pts, col)
 		Paint.detail(T, func(g: VecCanvas) -> void:
@@ -1346,7 +1382,7 @@ static func hair_cut(col: Color, style: String) -> Callable:
 				var p1: Vector2 = L.call(float(l[4]) * R, float(l[5]) * R)
 				var off := Vector2(0.03, -0.09) * R
 				_curve(g, p0, c, p1, Color(Paint.shade(col, -0.55), 0.8), R * 0.075)
-				_curve(g, p0 + off, c + off, p1 + off, Color(Paint.shade(col, 0.42 if i < 3 else 0.25), 0.6), R * 0.09)
+				_curve(g, p0 + off, c + off, p1 + off, Color(Paint.shade(col, 0.24 if i < 3 else 0.14), 0.5), R * 0.1)
 				i += 1)
 
 
@@ -1387,8 +1423,17 @@ static func _civ_torso(top: Color, style: int) -> Callable:
 			var t: Vector2 = P.call(4.0, 20.0)
 			g.fill_rect(t.x - 1.0, t.y - 5.0, 2.0, 5.0)
 		if style == 2:
-			g.fill_style = Paint.rgba(230, 220, 200, 0.85)
-			_patch(g, P, -3.0, 0.0, 9.0, 14.0)
+			# Canvas apron: bib, neck strap, pocket, old stains.
+			g.fill_style = Color("#b8aa8c")
+			_patch(g, P, -2.0, -2.0, 10.0, 8.0)
+			_patch(g, P, 1.4, 8.0, 10.0, 15.6)
+			_curve(g, P.call(2.0, 15.4), P.call(1.4, 19.0), P.call(-2.4, 22.0), Color("#8a7c60"), 1.0)
+			_curve(g, P.call(-2.0, 7.8), P.call(-5.0, 8.2), P.call(-9.0, 7.4), Color("#8a7c60"), 0.9)
+			g.stroke_style = Paint.rgba(60, 48, 30, 0.6)
+			g.line_width = 0.5
+			_seg(g, P.call(1.4, 7.8), P.call(1.4, 15.6))
+			_seg(g, P.call(0.6, 6.4), P.call(6.6, 6.6))
+			_fill(g, [P.call(3.0, 11.4), _q(P.call(6.0, 12.6), P.call(6.4, 9.8)), _q(P.call(4.0, 8.6), P.call(3.0, 11.4))], Paint.rgba(90, 40, 20, 0.3))
 		if style == 3:
 			g.stroke_style = Color("#e0d040")
 			g.line_width = 1.6

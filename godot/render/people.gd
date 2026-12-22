@@ -254,7 +254,7 @@ const BOX_FALL := Rect2(-84, -76, 124, 86)
 const FALL_FRAMES := 6
 const BOX_WPN := Rect2(-17, -12, 60, 24)
 const BOX_HEAD := Rect2(-17, -20, 34, 40)
-const BOX_MELEE := Rect2(-7, -8, 34, 16)
+const BOX_MELEE := Rect2(-8, -8, 36, 19)
 const BOX_BAGS := Rect2(-26, -12, 50, 21)
 
 
@@ -451,62 +451,48 @@ static func melee_frame(type: String) -> SpriteCache.Frame:
 	return SpriteCache.frame("m|" + type, BOX_MELEE, func(T: VecCanvas) -> void: paint_melee(T, type), 2.0, true)
 
 
-## paintMelee / paintKnife of people.js at the origin, pointing +x.
+## Melee weapons in hand space: the grip around the origin, the business
+## end towards +x.
 static func paint_melee(T: VecCanvas, type: String) -> void:
-	Paint.detail(T, _melee_paths.bind(type))
+	T.z = 8.0
+	match type:
+		"bat":
+			# Ash bat with nails driven through and a taped handle.
+			for n: Array in [[17.0, -4.6, 17.6, 4.0], [20.4, -4.8, 19.8, 4.4], [22.6, -4.0, 23.2, 3.6]]:
+				Paint.line(T, [Vector2(n[0], n[1]), Vector2(n[2], n[3])] as Array[Vector2], Paint.OUTLINE, 1.2)
+				Paint.line(T, [Vector2(n[0], n[1]), Vector2(n[2], n[3])] as Array[Vector2], Color("#a8acb0"), 0.6)
+			Paint.shape(T, [Vector2(-5.4, -1.7), Vector2(-4.4, -1.2), Vector2(4.0, -1.2), Humanoid._q(Vector2(12.0, -2.8), Vector2(22.0, -2.9)), Humanoid._q(Vector2(26.2, 0.0), Vector2(22.0, 2.9)), Humanoid._q(Vector2(12.0, 2.8), Vector2(4.0, 1.2)), Vector2(-4.4, 1.2), Vector2(-5.4, 1.7)], Color("#b88a54"))
+			Paint.detail(T, func(g: VecCanvas) -> void:
+				for i in 6:
+					Humanoid._curve(g, Vector2(-3.8 + i * 1.3, -1.2), Vector2(-3.2 + i * 1.3, 0.0), Vector2(-3.2 + i * 1.3, 1.2), Color("#2a2622"), 0.9)
+				for y: float in [-1.2, 0.5]:
+					Humanoid._curve(g, Vector2(8.0, y * 0.8), Vector2(15.0, y * 1.5), Vector2(22.0, y), Paint.rgba(80, 46, 18, 0.5), 0.45)
+				Zombies._stain(g, Vector2(21.0, 0.6), 4.2, 0.85))
+		"machete":
+			Paint.shape(T, [Vector2(-5.4, -1.2), Vector2(1.0, -1.5), Vector2(1.0, 1.6), Humanoid._q(Vector2(-4.0, 1.6), Vector2(-6.0, 2.4))], Color("#3a2614"))
+			Paint.shape(T, [Vector2(1.0, -1.5), Vector2(18.0, -2.3), Humanoid._q(Vector2(24.0, -2.0), Vector2(23.0, 0.2)), Humanoid._q(Vector2(20.0, 3.6), Vector2(15.0, 2.8)), Humanoid._q(Vector2(8.0, 1.6), Vector2(1.0, 1.7))], Color("#878d94"))
+			_blade(T, [Vector2(1.6, 1.2), Vector2(8.0, 1.2), Vector2(15.0, 2.2), Vector2(19.6, 2.2), Vector2(22.4, 0.2)], Vector2(2.0, -1.0), Vector2(18.0, -1.7), Vector2(17.0, 1.4))
+		"axe":
+			Paint.shape(T, [Vector2(-5.6, -1.7), Humanoid._q(Vector2(4.0, -0.8), Vector2(20.4, -1.4)), Vector2(20.4, 1.3), Humanoid._q(Vector2(4.0, 1.9), Vector2(-5.6, 1.9))], Color("#8a5c30"))
+			Paint.shape(T, [Vector2(14.6, -2.6), Vector2(15.4, -4.0), Vector2(21.0, -2.6), Vector2(21.0, 1.6), Humanoid._q(Vector2(19.8, 4.6), Vector2(22.6, 8.0)), Humanoid._q(Vector2(17.4, 9.0), Vector2(12.6, 7.4)), Humanoid._q(Vector2(15.6, 4.0), Vector2(14.6, 1.6))], Color("#9a2c20"))
+			_blade(T, [Vector2(22.4, 7.9), Vector2(17.4, 8.4), Vector2(12.9, 7.2)], Vector2(16.0, -2.8), Vector2(20.4, -1.8), Vector2(17.4, 6.4))
+			Paint.detail(T, func(g: VecCanvas) -> void:
+				Humanoid._curve(g, Vector2(13.4, 6.4), Vector2(17.6, 7.2), Vector2(21.8, 6.7), Color("#c8ccd2"), 1.3)
+				Humanoid._curve(g, Vector2(-3.0, 0.4), Vector2(4.0, 0.6), Vector2(13.0, 0.0), Paint.rgba(60, 32, 10, 0.55), 0.4))
+		_:
+			# Combat knife: ribbed grip, guard, clip point with a saw back.
+			Paint.shape(T, [Vector2(-4.8, -1.3), Vector2(0.8, -1.2), Vector2(0.8, 1.3), Vector2(-4.8, 1.5)], Color("#2a2a26"))
+			Paint.shape(T, [Vector2(1.6, -1.2), Vector2(9.0, -1.2), Humanoid._q(Vector2(12.0, -0.8), Vector2(15.4, 0.6)), Humanoid._q(Vector2(11.0, 1.9), Vector2(1.6, 1.5))], Color("#9298a0"))
+			Paint.plate(T, [Vector2(0.6, -2.4), Vector2(1.9, -2.4), Vector2(1.9, 2.6), Vector2(0.6, 2.6)], Color("#6a6e74"), 3.0, 0.4)
+			_blade(T, [Vector2(2.2, 1.2), Vector2(10.4, 1.3), Vector2(14.8, 0.6)], Vector2(2.4, -0.6), Vector2(9.0, -0.6), Vector2(11.0, 0.8))
+	T.z = 0.0
 
 
-static func _melee_paths(g: VecCanvas, type: String) -> void:
-		match type:
-			"bat":
-				g.fill_style = Color("#1a1208")
-				g.fill_rect(-4, -1.6, 5, 3.2)
-				g.fill_style = g.linear_gradient(0, -2.5, 0, 2.5).add_stop(0, Color("#c8a070")).add_stop(1, Color("#7a5530"))
-				g.begin_path()
-				g.move_to(0, -1.4)
-				g.line_to(22, -2.8)
-				g.quad_to(25, 0, 22, 2.8)
-				g.line_to(0, 1.4)
-				g.fill()
-			"machete":
-				g.fill_style = Color("#2a1a0c")
-				g.fill_rect(-5, -1.6, 6, 3.2)
-				g.fill_style = g.linear_gradient(0, -2.4, 0, 2).add_stop(0, Color("#e8eaf0")).add_stop(1, Color("#7a7c86"))
-				g.begin_path()
-				g.move_to(1, -1.6)
-				g.line_to(19, -2.6)
-				g.quad_to(23, -1, 21, 1.6)
-				g.line_to(1, 1.4)
-				g.fill()
-			"axe":
-				g.fill_style = Color("#6a4424")
-				g.fill_rect(-4, -1.3, 24, 2.6)
-				g.fill_style = Color("#b02a20")
-				g.begin_path()
-				g.move_to(15, -1.3)
-				g.line_to(22, -6.5)
-				g.quad_to(25, -1, 22, 4.5)
-				g.line_to(15, 1.3)
-				g.fill()
-				g.fill_style = Color("#d8dce4")
-				g.begin_path()
-				g.move_to(22, -6.5)
-				g.quad_to(25, -1, 22, 4.5)
-				g.line_to(21, 4)
-				g.quad_to(23.5, -1, 21, -6)
-				g.fill()
-			_:
-				g.fill_style = Color("#3a1a08")
-				g.fill_rect(-4, -1.4, 5, 2.8)
-				g.fill_style = Color("#7a7a82")
-				g.fill_rect(1, -2, 1.2, 4)
-				g.fill_style = g.linear_gradient(0, -1.5, 0, 1.5).add_stop(0, Color("#e8eaf0")).add_stop(1, Color("#8a8c96"))
-				g.begin_path()
-				g.move_to(2, -1.3)
-				g.line_to(14, -0.4)
-				g.line_to(16, 0.4)
-				g.line_to(2, 1.4)
-				g.fill()
+## Honed edge, a light along the flat, blood dried near the point.
+static func _blade(T: VecCanvas, edge: Array[Vector2], a: Vector2, b: Vector2, stain: Vector2) -> void:
+	Paint.line(T, edge, Color("#e6eaee"), 0.8)
+	Paint.line(T, [a, b] as Array[Vector2], Color(1, 1, 1, 0.45), 0.5)
+	Paint.detail(T, func(g: VecCanvas) -> void: Zombies._stain(g, stain, 3.0, 0.8))
 
 
 static func _death(ci: CanvasItem, look: Dictionary, dead_at: float, now: float, xf: Transform2D, w: String = "") -> void:
