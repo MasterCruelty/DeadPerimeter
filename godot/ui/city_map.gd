@@ -23,6 +23,8 @@ var jobs: Array = []
 var _k: Vector2 = Vector2.ONE
 var _m: float = 1.0
 var _hover: int = -1
+## Where the names were put by the last drawing.
+var labels: Array[Rect2] = []
 static var _roads: Array = []
 static var _halo: GradientTexture2D
 
@@ -329,6 +331,7 @@ func _draw() -> void:
 			draw_line(a, b, Color(0.05, 0.07, 0.03, 0.9), 6.0 * m, true)
 			draw_dashed_line(a, b, Color("#ffe27a"), 3.0 * m, 7.0 * m, true)
 
+	labels.clear()
 	# Everything a label must keep off, and the marks themselves.
 	var taken: Array[Rect2] = []
 	var fp := _p(DCity.FORT_POS["x"], DCity.FORT_POS["y"])
@@ -461,6 +464,7 @@ func _label(p: Vector2, r: float, text: String, col: Color, bold: bool, taken: A
 	if cost == INF:
 		return
 	taken.append(best)
+	labels.append(best)
 	draw_rect(best, Color(0.035, 0.05, 0.03, 0.86))
 	draw_rect(Rect2(best.position, Vector2(2, best.size.y)), Color(col, 0.7))
 	for i in lines.size():

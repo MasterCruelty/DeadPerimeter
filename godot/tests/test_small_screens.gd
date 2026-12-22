@@ -37,15 +37,15 @@ func test_pages_reflow() -> void:
 		ScreenFit.small_page = true
 		for lang: String in ["en", "it"]:
 			I18n.set_lang(lang)
-			for kind: String in ["title", "command", "expedition", "result", "briefing", "victory", "gameover"]:
+			for kind: String in ["title", "command", "late", "expedition", "result", "briefing", "victory", "gameover"]:
 				Rng.seed(7, true)
-				var gs: Dictionary = Fixture.state("rich")
+				var gs: Dictionary = Fixture.state("late" if kind == "late" else "rich")
 				var s: Control
 				match kind:
 					"title":
 						s = TitleScreen.new()
 						s.set("show_help", true)
-					"command":
+					"command", "late":
 						s = CommandScreen.new(gs)
 						s.set("upg_open_id", gs["soldiers"][0]["id"])
 						s.set("skill_open_id", gs["soldiers"][1]["id"])
