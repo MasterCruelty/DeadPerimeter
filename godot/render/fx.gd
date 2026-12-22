@@ -47,21 +47,102 @@ static func glow_ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, stops
 	ci.draw_texture_rect(radial(stops), Rect2(c.x - rx, c.y - ry, rx * 2.0, ry * 2.0), false, modulate)
 
 
-## Gun muzzle flash in weapon space at (mx, my): forward-biased cone of
-## flame, white core, four sparks (dSoldier). fa = 1..0 over 90 ms.
-static func muzzle_flash(ci: CanvasItem, mx: float, my: float, fr: float, fa: float) -> void:
-	var a := Color(1, 1, 1, fa)
-	glow_ellipse(ci, Vector2(mx + fr * 0.35, my), fr, fr * 0.6, FLASH, a)
-	ci.draw_colored_polygon(PackedVector2Array([Vector2(mx, my - 2), Vector2(mx + fr * 1.1, my), Vector2(mx, my + 2)]), Color(1, 0.965, 0.816, fa))
-	for sp in 4:
-		var ang := (sp - 1.5) * 0.5 + (fa - 0.5) * 0.3
-		ci.draw_rect(Rect2(mx + cos(ang) * fr * 0.8, my + sin(ang) * fr * 0.8, 1.5, 1.5), Color(1, 0.533, 0, fa))
+## Painted flash shapes: long star of a rifle (vented flash hider), short
+## bloom of a pistol, wide ragged cone of a shotgun, the thin plume that
+## escapes a suppressor. Three of each, picked by the shot.
+const FLASH_KINDS := {rifle = "star", ak = "star", smg = "star", mg = "star", pistol = "ball", revolver = "ball", shotgun = "cone", dbarrel = "cone", sniper = "plume", hunting = "star"}
+
+
+static func flash_frame(kind: String, v: int) -> SpriteCache.Frame:
+	return SpriteCache.frame("fl|%s|%d" % [kind, v], Rect2(-10, -16, 44, 32), func(g: VecCanvas) -> void:
+		var r := RandomNumberGenerator.new()
+		r.seed = Humanoid.hash_of(kind) + v
+		# [angle, length, half width] of each tongue
+		var ts: Array = []
+		match kind:
+			"star":
+				ts = [[0.0, 25.0, 3.4], [0.62, 12.0, 2.0], [-0.62, 12.0, 2.0], [1.35, 8.0, 1.6], [-1.35, 8.0, 1.6]]
+			"cone":
+				for i in 7:
+					ts.append([-0.5 + i * 0.167, 19.0 + r.randf() * 9.0, 2.9])
+			"plume":
+				ts = [[0.0, 11.0, 1.4], [0.35, 6.0, 1.0], [-0.35, 6.0, 1.0]]
+			_:
+				ts = [[0.0, 13.0, 3.6], [0.8, 8.0, 2.2], [-0.8, 8.0, 2.2]]
+		for pass_: Array in [[1.0, 1.0, Paint.rgba(255, 96, 20, 0.75)], [0.8, 0.72, Paint.rgba(255, 176, 60, 0.95)], [0.55, 0.42, Color("#fff6d8")]]:
+			g.fill_style = pass_[2]
+			for t: Array in ts:
+				var a: float = float(t[0]) + r.randf_range(-0.09, 0.09)
+				var l: float = float(t[1]) * float(pass_[0]) * r.randf_range(0.82, 1.1)
+				var w: float = float(t[2]) * float(pass_[1])
+				var u := Vector2(cos(a), sin(a))
+				var n := Vector2(-u.y, u.x)
+				g.begin_path()
+				g.move_to(0, 0)
+				var c1 := u * l * 0.4 + n * w
+				var c2 := u * l * 0.4 - n * w
+				g.quad_to(c1.x, c1.y, u.x * l, u.y * l)
+				g.quad_to(c2.x, c2.y, 0, 0)
+				g.fill()
+		g.fill_style = g.radial_gradient(1.0, 0.0, 0.0, 1.0, 0.0, 5.0).add_stop(0.0, Color(1, 1, 1, 1)).add_stop(0.5, Paint.rgba(255, 230, 150, 0.9)).add_stop(1.0, Paint.rgba(255, 150, 40, 0.0))
+		g.fill_rect(-5, -6, 12, 12), 2.0)
+
+
+## Gun muzzle flash in weapon space at (mx, my): fa = 1..0 over 90 ms, fr
+## the size. `weapon` picks the shape, `seed` (the shot's time) the
+## variant and the tilt.
+static func muzzle_flash(ci: CanvasItem, mx: float, my: float, fr: float, fa: float, weapon: String = "rifle", seed: float = 0.0) -> void:
+	var kind: String = FLASH_KINDS.get(weapon, "star")
+	var big := fr * (0.6 if kind == "plume" else 1.6 if kind == "cone" else 1.3)
+	glow_ellipse(ci, Vector2(mx + fr * 0.4, my), big, big * 0.8, HALO, Color(1, 1, 1, fa * 0.8))
+	var f := flash_frame(kind, int(seed) % 3)
+	var k := fr / 15.0 * (0.75 + 0.4 * fa)
+	var flip := -1.0 if int(seed / 3.0) % 2 else 1.0
+	var r := f.rect()
+	ci.draw_texture_rect_region(f.tex, Rect2(mx + r.position.x * k, my + r.position.y * k, r.size.x * k, r.size.y * k),
+		Rect2(Vector2(0, 0 if flip > 0 else f.tex.get_height()), Vector2(f.tex.get_width(), f.tex.get_height() * flip)), Color(1, 1, 1, minf(1.0, fa * 1.5)))
 
 
 ## Round flash with a white core (turret, rooftop sniper).
 static func round_flash(ci: CanvasItem, c: Vector2, r: float, core: float, fa: float) -> void:
-	glow(ci, c, r, FLASH, Color(1, 1, 1, fa))
-	ci.draw_circle(c, core, Color(1, 1, 1, fa))
+	glow(ci, c, r * 1.4, HALO, Color(1, 1, 1, fa * 0.8))
+	muzzle_flash(ci, c.x - core, c.y, r, fa, "mg", fa * 90.0)
+
+
+const HALO := [[0.0, Color(1.0, 0.78, 0.4, 0.75)], [0.35, Color(1.0, 0.5, 0.15, 0.32)], [1.0, Color(1.0, 0.35, 0.08, 0.0)]]
+
+
+## A soft, lumpy puff (smoke, dust, blood mist), tinted when drawn.
+static func puff_frame(v: int) -> SpriteCache.Frame:
+	return SpriteCache.frame("puff|%d" % v, Rect2(-16, -16, 32, 32), func(g: VecCanvas) -> void:
+		var r := RandomNumberGenerator.new()
+		r.seed = 31 + v
+		for i in 7:
+			var a := i / 7.0 * TAU + r.randf()
+			var d := 0.0 if i == 0 else r.randf_range(4.0, 7.5)
+			var c := Vector2(cos(a), sin(a)) * d
+			var rad := 9.0 if i == 0 else r.randf_range(5.0, 8.0)
+			g.fill_style = g.radial_gradient(c.x, c.y, 0.0, c.x, c.y, rad).add_stop(0.0, Color(1, 1, 1, 0.42)).add_stop(0.6, Color(1, 1, 1, 0.18)).add_stop(1.0, Color(1, 1, 1, 0.0))
+			g.fill_rect(c.x - rad, c.y - rad, rad * 2.0, rad * 2.0), 1.0)
+
+
+## Draws a puff of radius r at c in the current transform.
+static func puff(ci: CanvasItem, v: int, c: Vector2, r: float, col: Color) -> void:
+	var f := puff_frame(absi(v) % 4)
+	ci.draw_texture_rect(f.tex, Rect2(c.x - r, c.y - r, r * 2.0, r * 2.0), false, col)
+
+
+## Smoke drifting off a barrel for half a second after the shot, in the
+## actor's upright space (c = the muzzle).
+static func barrel_smoke(ci: CanvasItem, c: Vector2, age: float, weapon: String, seed: float) -> void:
+	var n := 4 if FLASH_KINDS.get(weapon, "star") == "cone" else 2
+	n = ceili(n * Gfx.particles())
+	for i in n:
+		var t := (age - 40.0 - i * 60.0) / 620.0
+		if t <= 0.0 or t >= 1.0:
+			continue
+		var drift := Vector2(5.0 + i * 5.0 + 9.0 * t, -3.0 * t - 12.0 * t * t)
+		puff(ci, int(seed) + i, c + drift, 3.0 + 7.0 * t, Color(0.62, 0.62, 0.6, 0.34 * (1.0 - t) * minf(1.0, t * 6.0)))
 
 
 const FLASH := [[0.0, Color(1, 230 / 255.0, 80 / 255.0, 1)], [0.4, Color(1, 100 / 255.0, 0, 0.7)], [1.0, Color(1, 50 / 255.0, 0, 0)]]
@@ -71,3 +152,28 @@ const SHADOW := [[0.0, Color(0, 0, 0, 0.55)], [1.0, Color(0, 0, 0, 0)]]
 ## Soft contact shadow under an actor's feet (dContactShadow).
 static func contact_shadow(ci: CanvasItem, x: float, y: float, sc: float = 1.0, w: float = 16.0) -> void:
 	glow_ellipse(ci, Vector2(x, y), w * sc, w * sc * 0.28, SHADOW)
+	# Tight and dark where the feet touch.
+	glow_ellipse(ci, Vector2(x, y + 1.0 * sc), w * sc * 0.6, w * sc * 0.13, SHADOW)
+
+
+## The shadow an actor's frame throws on the ground: towards the viewer
+## from the moon behind the street, and away from the strongest lamp or
+## gun flash near it (Lighting.caster_at). `xf` is the actor's transform
+## (feet at its origin); needs the actors' material.
+static func cast_shadow(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D) -> void:
+	var p := xf.origin
+	var side := signf(xf.x.x) if xf.x.x != 0.0 else 1.0
+	if Lighting.moon > 0.0:
+		var lean := clampf((p.x - Lighting.MOON_POS.x) / 520.0, -0.9, 0.9)
+		_shadow_quad(ci, f, xf, lean * side, 0.34, 0.6 * Lighting.moon)
+	if Gfx.level == Gfx.LOW:
+		return
+	var c := Lighting.caster_at(p)
+	if float(c["k"]) > 0.08:
+		_shadow_quad(ci, f, xf, float(c["dir"]) * 1.25 * side, 0.13, 0.7 * float(c["k"]))
+
+
+static func _shadow_quad(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, lean: float, squash: float, a: float) -> void:
+	ci.draw_set_transform_matrix(xf * Transform2D(Vector2(1, 0), Vector2(-lean, -squash), Vector2.ZERO))
+	var ts := f.tex.get_size()
+	ci.draw_texture_rect_region(f.tex, f.rect(), Rect2(ts.x * 6.0, 0.0, ts.x, ts.y), Color(0.0, 0.0, 0.02, a), false, false)

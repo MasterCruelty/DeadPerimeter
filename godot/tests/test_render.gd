@@ -24,7 +24,7 @@ func test_canvas_paths() -> void:
 	c.fill()
 	var svg := c.to_svg(20, 20)
 	check(svg.contains('fill="#ff0000"'), "fill colour")
-	check(svg.contains("M15.0 0.0"), "arc starts at (r, 0), translated")
+	check(svg.contains("M15.00 0.00"), "arc starts at (r, 0), translated")
 	eq(svg.count("C"), 4, "full circle = 4 cubic segments")
 	var img := c.rasterize(20, 20)
 	eq(img.get_size(), Vector2i(20, 20))

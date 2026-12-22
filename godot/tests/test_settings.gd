@@ -21,6 +21,7 @@ func test_defaults() -> void:
 	eq(s.lang, "", "no language chosen yet")
 	eq(s.sound, true)
 	eq(s.music, true)
+	eq(s.graphics, "auto")
 	s.free()
 
 
@@ -39,3 +40,14 @@ func test_persists() -> void:
 	eq(again.music, false)
 	eq(again.sound, false)
 	again.free()
+
+
+func test_graphics_level() -> void:
+	var s := _fresh()
+	s.set_graphics("medium")
+	var again := _fresh()
+	eq(again.graphics, "medium", "kept")
+	again.free()
+	s.set_graphics("ultra")
+	eq(s.graphics, "auto", "unknown levels fall back")
+	s.free()
