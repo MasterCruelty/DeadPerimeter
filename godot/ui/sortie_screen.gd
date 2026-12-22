@@ -181,6 +181,13 @@ func _ready() -> void:
 	add_child(_end)
 	if OS.has_feature("web"):
 		Moves.reduce_motion = bool(JavaScriptBridge.eval("!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)", true))
+	# Perf check switches (window.dpTest = {hide: "back,actors,front,hud"}).
+	var hide: Variant = WebHooks.test_option("hide")
+	if hide is String:
+		for id: String in (hide as String).split(","):
+			var n: Node = {back = _back, actors = _actors, front = _front, hud = _hud}.get(id)
+			if n != null:
+				(n as CanvasItem).visible = false
 	_queue_prewarm()
 	_warm_until = Time.get_ticks_msec() + 1500.0
 	Audio.pause(false)
@@ -479,7 +486,10 @@ func _publish() -> void:
 	var st := {fps = roundf(1000.0 * n / maxf(1.0, sum)), worstMs = worst, scriptMs = snappedf(script_ms, 0.1), zombies = live, humans = (m.get("humans", []) as Array).size(),
 		state = m["state"], objective = m["objective"], x = roundf(float(s["x"])), depth = Depth.dep(s), sy = Depth.sy(s), room = m.get("room") != null,
 		W = m["W"], hp = s["hp"], ammo = s["ammo"], grenades = Moves.nades_of(m), kills = m["killedCount"], frames = SpriteCache.count(),
-		hd = _post.visible, act = int(campaign.get("currentIndex", -1)) if campaign.size() > 0 else -1}
+		hd = _post.visible, act = int(campaign.get("currentIndex", -1)) if campaign.size() > 0 else -1,
+		doors = (m.get("rdoors", []) as Array).map(func(d: Dictionary) -> float: return float(d["x"])) if m.get("rdoors") is Array else [],
+		ladders = (m.get("ladders", []) as Array).map(func(l: Dictionary) -> float: return float(l["x"])) if m.get("ladders") is Array else [],
+		nades = (m.get("nades", []) as Array).size() if m.get("nades") is Array else 0, blasts = (m["effects"] as Array).filter(func(e: Dictionary) -> bool: return e["type"] == "blast").size()}
 	JavaScriptBridge.eval("window.dpSortie = %s" % JSON.stringify(st))
 
 

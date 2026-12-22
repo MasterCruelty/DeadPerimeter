@@ -17,6 +17,7 @@ class_name MissionBack
 
 const MGY := Depth.MGY
 const CH := 530.0
+const CHUNK := 900.0
 
 
 static func _rect(g: Canvas2D, col: Variant, x: float, y: float, w: float, h: float) -> void:
@@ -68,13 +69,20 @@ static func draw(g: Canvas2D, m: Dictionary, now: float, key: String) -> void:
 	var stars_to := W
 	if m.get("segs") == null and m.get("indoorBiomeKey") != null and float(m.get("entranceX", 0)) > 0:
 		stars_to = float(m["entranceX"])
+	# The sky and the backdrop are baked into textures, CHUNK px of world
+	# a piece (one quad each instead of hundreds of translucent shapes).
+	var cam := float(m.get("cameraX", 0.0))
+	var c0 := int(floor(maxf(0.0, cam - 20) / CHUNK))
+	var c1 := int(floor(minf(W, cam + 920) / CHUNK))
 	if outdoor:
-		g.group(key + "|sky", func(c: Canvas2D) -> void: _sky(c, W, biome, stars_to))
+		for ci in range(c0, c1 + 1):
+			g.baked("%s|sky|%d" % [key, ci], Rect2(ci * CHUNK, 0, CHUNK, MGY - 80), func(c: Canvas2D) -> void: _sky(c, W, biome, stars_to))
 		_stars(g, m, W, stars_to)
 	var doors_state := ""
 	for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
 		doors_state += "1" if d.get("visited", false) else "0"
-	g.group(key + "|bd", func(c: Canvas2D) -> void: _backdrop(c, m, biome))
+	for ci in range(c0, c1 + 1):
+		g.baked("%s|bd|%d" % [key, ci], Rect2(ci * CHUNK, 0, CHUNK, CH), func(c: Canvas2D) -> void: _backdrop(c, m, biome))
 	d_band(g, m, biome)
 	g.group(key + "|st|" + doors_state, func(c: Canvas2D) -> void: _structure(c, m))
 	if m.get("room") == null:

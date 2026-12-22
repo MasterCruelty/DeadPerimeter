@@ -211,4 +211,8 @@ func start_dev_sortie(dest: String) -> void:
 	if s == null:
 		show_title()
 		return
+	# window.dpTest = {wake: true}: every zombie awake (a busy street, perf).
+	if WebHooks.test_option("wake"):
+		for z: Dictionary in s.m["zombies"]:
+			z["activated"] = true
 	show_sortie(s, func(_r: Variant) -> void: show_title())
