@@ -176,7 +176,7 @@ arm (`test_hands_stay_on_the_gun`).
 
 **The dead.** `Zombies.BODIES` gives eight builds (thin and tall, fat,
 hunchback, broken neck...) by variant number, so any day's pool of eight
-has each of them once. `Zombies.face(eye, o)` paints over the skull outline
+has each of them once; `BOSS_BODIES` does it for the bosses. `Zombies.face(eye, o)` paints over the skull outline
 of looks with `dead = true`; `o` picks what makes a face its own (scream,
 tusk, acid, mask, nojaw, skull...). Marks of a type are look keys read by
 `paint_zombie`: `spine`, `boils`, `sac`, `gorget`, `flayed`, `extra` (what a
