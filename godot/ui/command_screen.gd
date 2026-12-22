@@ -133,11 +133,13 @@ func _build() -> void:
 	_box.add_child(CUI.pad(CUI.bar(f, C.acc if f > 0.6 else C.wrn if f > 0.3 else C.dng, 6), 0, 0, 0, 14))
 	_box.add_child(CUI.hr())
 	_footer()
+	CUI.reflow(_box, size.x)
 
 
 func _header() -> void:
 	var B := DDifficulty.BALANCE
-	var h := CUI.hbox(8)
+	var small := size.x < 600
+	var h: Container = CUI.vbox(8) if small else CUI.hbox(8)
 	var left := CUI.vbox(0)
 	left.add_child(CUI.h1(I18n.t("COMMAND CENTER")))
 	left.add_child(CUI.pad(CUI.txt(I18n.t("DAY {day} — Wave {n}/{max} incoming", {day = gs["day"], n = gs["wave"], max = B["maxWaves"]}), 10, Color(C.txt, 0.5)), 0, 3, 0, 0))
@@ -145,7 +147,8 @@ func _header() -> void:
 	var line := I18n.t("🗺 SORTIE DAY — {left}/{max} sorties", {left = Quests.sorties_left_today(gs), max = DQuests.sorties_per_day(gs)}) if sortie_day else "🏠 " + next_sortie_note(gs)
 	left.add_child(CUI.pad(CUI.txt(line, 10, C.acc if sortie_day else Color("#88aacc")), 0, 2, 0, 0))
 	h.add_child(left)
-	h.add_child(CUI.spacer())
+	if not small:
+		h.add_child(CUI.spacer())
 	var right := CUI.vbox(5)
 	var w := CUI.txt(I18n.t("WAVE {n}/{max}", {n = gs["wave"], max = B["maxWaves"]}), 20, C.dng, true)
 	w.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -705,7 +708,7 @@ func _armory() -> void:
 
 func _arm_row(title: String, info: String, key: String, list: Array, on_equip: Callable) -> Control:
 	var c := CUI.box(CUI.CARD_BG, C.uib, 8, 4)
-	var h := CUI.hbox(8)
+	var h: Container = CUI.flow(8) if size.x < 600 else CUI.hbox(8)
 	c.add_child(h)
 	var t := CUI.txt(title, 9, C.acc, true)
 	t.custom_minimum_size = Vector2(110, 0)
@@ -852,7 +855,7 @@ func _reserve() -> void:
 		return
 	var civs := Command.reserve_civ_count(gs)
 	var cool := Command.evac_cooldown_left(gs)
-	var head := CUI.hbox(8)
+	var head: Container = CUI.flow(8) if size.x < 600 else CUI.hbox(8)
 	head.add_child(CUI.h2(I18n.t("🛏 RESERVE ROSTER ({n}/{max})", {n = reserve.size(), max = B["maxReserveSoldiers"]})))
 	head.add_child(CUI.spacer())
 	if civs > 0:

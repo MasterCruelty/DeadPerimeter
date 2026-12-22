@@ -81,13 +81,17 @@ func _big_icon(emoji: String) -> Control:
 	return t
 
 
+func size_small() -> bool:
+	return size.x < 600
+
+
 func _center(c: Control) -> Control:
 	c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return c
 
 
 func _stats(items: Array, size: int) -> Control:
-	var row := CUI.hbox(7)
+	var row: Container = CUI.flow(7) if size_small() else CUI.hbox(7)
 	for it: Array in items:
 		row.add_child(CUI.stat(it[0], Report.num(it[1]), size))
 	return row
@@ -101,6 +105,7 @@ func build() -> void:
 		"briefing": _briefing()
 		"victory": _victory()
 		_: _gameover()
+	CUI.reflow(_box, size.x)
 
 
 func _briefing() -> void:

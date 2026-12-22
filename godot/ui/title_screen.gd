@@ -87,7 +87,9 @@ func build() -> void:
 		_center.remove_child(c)
 		c.queue_free()
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Style.panel_box())
+	# On a phone (size.x in CSS pixels) lines wrap and the padding shrinks.
+	var small := size.x < 600
+	panel.add_theme_stylebox_override("panel", Style.panel_box(14 if small else 34))
 	panel.custom_minimum_size = Vector2(minf(520 + 68, size.x - 12), 0)
 	panel.mouse_filter = MOUSE_FILTER_PASS
 	_center.add_child(panel)
@@ -107,8 +109,9 @@ func build() -> void:
 	v.add_child(Style.gap(2))
 	_title = GlowText.new()
 	_title.text = "DEAD PERIMETER"
-	_title.font_size = 34
-	_title.font = Style.font(true, 0.16, 34)
+	var fs := clampi(int((size.x - 60) / 10.5), 20, 34)
+	_title.font_size = fs
+	_title.font = Style.font(true, 0.16, fs)
 	_title.color = C.acc
 	_title.glow = Color(114 / 255.0, 188 / 255.0, 64 / 255.0, 0.45)
 	v.add_child(_title)
@@ -128,6 +131,10 @@ func build() -> void:
 	if _confirm != null and is_instance_valid(_confirm):
 		_confirm.queue_free()
 		_confirm = null
+	if small:
+		for l: Node in panel.find_children("*", "Label", true, false):
+			if not (l.get_parent() is HBoxContainer):
+				(l as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# A finger that starts on a button can still scroll the page.
 	for b: Node in panel.find_children("*", "Control", true, false):
 		if (b as Control).mouse_filter == MOUSE_FILTER_STOP:
@@ -139,7 +146,7 @@ func _intro() -> RichTextLabel:
 	r.bbcode_enabled = true
 	r.fit_content = true
 	r.scroll_active = false
-	r.autowrap_mode = TextServer.AUTOWRAP_OFF
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if size.x < 600 else TextServer.AUTOWRAP_OFF
 	r.mouse_filter = MOUSE_FILTER_IGNORE
 	r.add_theme_font_override("normal_font", Style.regular())
 	r.add_theme_font_size_override("normal_font_size", 12)
@@ -178,6 +185,8 @@ func _actions() -> Control:
 		b.add_child(inner)
 		# The two lines size the button once their fonts are known.
 		var fit := func() -> void:
+			if not is_instance_valid(b):
+				return
 			var m := inner.get_combined_minimum_size()
 			b.custom_minimum_size = Vector2(maxf(280.0, m.x + 48.0), m.y + 20.0)
 		inner.minimum_size_changed.connect(fit)
@@ -248,7 +257,7 @@ func _manual() -> Control:
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 10)
 			var k := Style.label(I18n.t(row[0]), 10, C.acc, false, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
-			k.custom_minimum_size = Vector2(120, 19)
+			k.custom_minimum_size = Vector2(120 if size.x >= 600 else 96, 19)
 			k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			var d := Style.label(I18n.t(row[1]), 10, Color(C.txt, 0.85), false, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 			d.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -339,7 +348,11 @@ func _icon_label(text: String, font_size: int, color: Color, spacing: float) -> 
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		icon.modulate = Color(1, 1, 1, 0.45)
 		h.add_child(icon)
-	h.add_child(Style.label(parts[1], font_size, color, false, spacing))
+	var l := Style.label(parts[1], font_size, color, false, spacing)
+	h.add_child(l)
+	if size.x < 600:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = SIZE_EXPAND_FILL
 	return h
 
 
@@ -355,7 +368,7 @@ func _ask_new_game() -> void:
 	cc.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	dim.add_child(cc)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Style.panel_box())
+	p.add_theme_stylebox_override("panel", Style.panel_box(14 if size.x < 600 else 34))
 	p.custom_minimum_size = Vector2(minf(380, size.x - 12), 0)
 	cc.add_child(p)
 	var v := VBoxContainer.new()

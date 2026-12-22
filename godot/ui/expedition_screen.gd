@@ -116,13 +116,15 @@ func build() -> void:
 	var B := DDifficulty.BALANCE
 	var sortie_day := Quests.sortie_day(gs)
 	var left := Quests.sorties_left_today(gs)
-	var h := CUI.hbox(8)
+	var small := size.x < 600
+	var h: Container = CUI.flow(8) if small else CUI.hbox(8)
 	var hl := CUI.vbox(0)
 	hl.add_child(CUI.h1(I18n.t("🗺 EXPEDITION")))
 	var sub := I18n.t("DAY {day} — {left}/{max} sorties left before nightfall", {day = gs["day"], left = left, max = DQuests.sorties_per_day(gs)}) if sortie_day else I18n.t("DAY {day} — no sorties today", {day = gs["day"]})
 	hl.add_child(CUI.pad(CUI.txt(sub, 10, Color(C.txt, 0.5)), 0, 3, 0, 0))
 	h.add_child(hl)
-	h.add_child(CUI.spacer())
+	if not small:
+		h.add_child(CUI.spacer())
 	h.add_child(CUI.txt(I18n.t("WAVE {n}/{max}", {n = gs["wave"], max = B["maxWaves"]}), 20, C.dng, true))
 	_box.add_child(h)
 	_box.add_child(CUI.hr())
@@ -141,6 +143,7 @@ func build() -> void:
 	dep.pressed.connect(func() -> void: deploy_requested.emit())
 	row.add_child(dep)
 	_box.add_child(row)
+	CUI.reflow(_box, size.x)
 
 
 func _picker() -> void:

@@ -31,5 +31,16 @@ func eq(got: Variant, want: Variant, what: String = "") -> bool:
 	return same
 
 
+## Errors a test provokes on purpose: parts of their text.
+var expected_errors: PackedStringArray = PackedStringArray()
+
+
+func expects_error(text: String) -> bool:
+	for e in expected_errors:
+		if text.contains(e):
+			return true
+	return false
+
+
 func begin(name: String) -> void:
 	_current = name

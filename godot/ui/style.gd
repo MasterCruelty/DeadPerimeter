@@ -81,8 +81,8 @@ static func box(bg: Color, border: Color = Color.TRANSPARENT, border_w: int = 1,
 
 
 ## panel: dark translucent box with the green border.
-static func panel_box() -> StyleBoxFlat:
-	var s := box(C.ui, C.uib, 1, 34, 26)
+static func panel_box(pad: float = 34) -> StyleBoxFlat:
+	var s := box(C.ui, C.uib, 1, pad, minf(26, pad))
 	s.shadow_color = Color(114 / 255.0, 188 / 255.0, 64 / 255.0, 0.08)
 	s.shadow_size = 40
 	return s

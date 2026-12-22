@@ -1,0 +1,100 @@
+extends TestCase
+## Small screens: the logical view (ScreenFit), the pages reflowed at a
+## phone's width, and the touch buttons of the siege and the sortie.
+
+const Fixture := preload("res://tests/screens_fixture.gd")
+
+
+func after_each() -> void:
+	I18n.set_lang("en")
+
+
+func test_fit() -> void:
+	var f := ScreenFit.fit(Vector2(1800, 1060), 1.0, true, false)
+	eq(f["size"], Vector2(900, 530), "a desktop window scales the canvas")
+	f = ScreenFit.fit(Vector2(1170, 2532), 3.0, true, true)
+	eq(f["size"], Vector2(390, 844), "a phone's page is laid out in CSS pixels")
+	f = ScreenFit.fit(Vector2(1170, 2532), 3.0, false, false)
+	eq(f["size"], Vector2(900, 530), "no touch buttons for a mouse")
+	f = ScreenFit.fit(Vector2(1170, 2532), 3.0, false, true)
+	eq(f["canvas"], Rect2(0, 0, 900, 530), "portrait: the canvas on top")
+	eq((f["pads"] as Array).size(), 1, "and one pad under it")
+	f = ScreenFit.fit(Vector2(2532, 1170), 3.0, false, true)
+	eq((f["pads"] as Array).size(), 2, "landscape: a pad on each side")
+	check((f["canvas"] as Rect2).position.x > 60, "the canvas between them")
+	f = ScreenFit.fit(Vector2(900, 540), 1.0, false, true)
+	eq((f["pads"] as Array).size(), 0, "no room: the bar stays in the view")
+
+
+## Every page at a phone's width: nothing sticks out on the right.
+func test_pages_reflow() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var host := Control.new()
+	tree.root.add_child(host)
+	for w: float in [390.0, 360.0]:
+		host.size = Vector2(w, 800)
+		for lang: String in ["en", "it"]:
+			I18n.set_lang(lang)
+			for kind: String in ["title", "command", "expedition", "result", "briefing", "victory", "gameover"]:
+				Rng.seed(7, true)
+				var gs: Dictionary = Fixture.state("rich")
+				var s: Control
+				match kind:
+					"title":
+						s = TitleScreen.new()
+						s.set("show_help", true)
+					"command":
+						s = CommandScreen.new(gs)
+						s.set("upg_open_id", gs["soldiers"][0]["id"])
+						s.set("skill_open_id", gs["soldiers"][1]["id"])
+						s.set("radio_open", true)
+					"expedition", "result":
+						var e := ExpeditionScreen.new(gs)
+						if kind == "result":
+							e.result = Fixture.result(gs)
+						s = e
+					_:
+						s = EndScreen.new(gs, kind, {tier = "silver", scenariosCleared = 3, vaccineDelivered = true})
+				host.add_child(s)
+				if kind == "expedition":
+					(s as ExpeditionScreen).dest_idx = 0
+					(s as ExpeditionScreen).build()
+				for i in 4:
+					await tree.process_frame
+				var worst := 0.0
+				var widest := 0.0
+				var who := ""
+				for n: Node in s.find_children("*", "Control", true, false):
+					var c := n as Control
+					if not c.is_visible_in_tree() or c is ScrollBar:
+						continue
+					var over := c.get_global_rect().end.x - w
+					worst = maxf(worst, over)
+					# What asks for the width: a leaf wider than the page.
+					if not (c is Container) and c.get_combined_minimum_size().x > maxf(w - 26, widest):
+						widest = c.get_combined_minimum_size().x
+						who = "%s %s %d" % [c.get_class(), str(c.get("text")).left(40), int(widest)]
+				if worst > 1.0 and who == "":
+					for n: Node in s.find_children("*", "Container", true, false):
+						if (n as Control).get_combined_minimum_size().x > w - 24:
+							who = str(s.get_path_to(n)).right(120)
+				check(worst <= 1.0, "%s %s at %d px: %d px too wide (%s)" % [kind, lang, int(w), int(worst), who])
+				host.remove_child(s)
+				s.queue_free()
+	host.queue_free()
+
+
+func test_touch_pad() -> void:
+	var gs := Ent.mk_gs()
+	Siege.start_wave(gs)
+	var s := SiegeScreen.new(gs)
+	var specs: Array = s.touch_buttons()
+	for pads: Array in [[Rect2(0, 530, 900, 1400)], [Rect2(0, 0, 110, 530), Rect2(1010, 0, 110, 530)]]:
+		var boxes := TouchPad.layout(specs, pads)
+		for i in boxes.size():
+			check(boxes[i].size.x > 40 and boxes[i].size.y > 40, "%s is big enough" % specs[i]["id"])
+			var side: int = specs[i].get("side", 0) if pads.size() == 2 else 0
+			check((pads[side] as Rect2).encloses(boxes[i]), "%s inside its pad" % specs[i]["id"])
+			for j in i:
+				check(not boxes[i].intersects(boxes[j]), "%s over %s" % [specs[i]["id"], specs[j]["id"]])
+	s.free()

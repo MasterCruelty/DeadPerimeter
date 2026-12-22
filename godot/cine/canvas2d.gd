@@ -101,6 +101,8 @@ static var _materials: Dictionary[String, ShaderMaterial] = {}
 static var _strips: Dictionary[int, ImageTexture] = {}
 static var _fonts: Array[Font] = []
 static var _groups: Dictionary[String, Dictionary] = {}
+## The retained items that exist (a freed RID still says it is valid).
+static var _live: Dictionary[RID, bool] = {}
 static var _frame_id: int = 0
 static var _scale_seen: float = 0.0
 
@@ -130,7 +132,8 @@ func begin_frame() -> void:
 	_draw_index = 0
 	_keep.clear()
 	for r in _shown:
-		if r.is_valid():
+		# A resize or a full cache may have freed the group since.
+		if _live.has(r):
 			RenderingServer.canvas_item_set_visible(r, false)
 	_shown.clear()
 	calls = 0
@@ -174,6 +177,7 @@ static func _free_group(g: Dictionary) -> void:
 	for c: Canvas2D in g["ctxs"]:
 		c.free_items()
 	for r: RID in g["rids"]:
+		_live.erase(r)
 		RenderingServer.free_rid(r)
 
 
@@ -955,6 +959,7 @@ func group(key: String, painter: Callable, tint: Color = Color.WHITE) -> void:
 	var used: int = g["used"]
 	if used >= rids.size():
 		var nr := RenderingServer.canvas_item_create()
+		_live[nr] = true
 		var c := Canvas2D.new(nr)
 		c._owner_groups = false
 		c.begin_frame()
