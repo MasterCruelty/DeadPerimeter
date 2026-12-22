@@ -261,8 +261,13 @@ func test_paint_stays_in_the_box() -> void:
 		for a: Array in [["walk", 3], ["walk", 11], ["attack", 2], ["attack", 6]]:
 			var r := Zombies.frame_sprite(l[0], l[1], a[0], a[1]).rect()
 			check(Zombies.BOX.grow(-0.6).encloses(r), "%s %s: %s" % [l[1]["key"], a, r])
+		for f: int in [1, 3, 5]:
+			check(Zombies.BOX_FALL.grow(-0.6).encloses(Zombies.frame_sprite(l[0], l[1], "fall", f).rect()), "%s falls %d" % [l[1]["key"], f])
+		check(Zombies.BOX_DEAD.grow(-0.6).encloses(Zombies.corpse(l[0], l[1]).rect()), "%s lies" % l[1]["key"])
 	for i in 6:
 		var look := People.soldier_look({name = "Soldier%d" % i, id = i})
+		check(People.BOX_DEAD.grow(-0.5).encloses(People.corpse_frame(look).rect()), "corpse %d" % i)
+		check(People.BOX_FALL.grow(-0.5).encloses(People.fall_frame(look, 2).rect()), "fall %d" % i)
 		check(People.BOX_HEAD.grow(-0.5).encloses(People.head_frame(look, "shout").rect()), "head %d" % i)
 		for a: Array in [["walk", 4], ["melee", 2], ["hurt", 0], ["throw", 0], ["brace", 1]]:
 			var r := People.trunk_frame(look, a[0], a[1]).rect()

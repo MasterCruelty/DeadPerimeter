@@ -346,7 +346,8 @@ static func _veil(T: VecCanvas, _G: Humanoid.Rig, P: Callable, R: float, col: Co
 # ── Looks ──────────────────────────────────────────────────────────
 
 const BOX := Rect2(-44, -80, 106, 94)
-const BOX_DEAD := Rect2(-94, -42, 130, 56)
+const BOX_DEAD := Rect2(-104, -58, 146, 80)
+const BOX_FALL := Rect2(-104, -84, 164, 106)
 const FR := {walk = 16, attack = 9, idle = 4, fall = 6}
 const FALL_MS := 480.0
 ## What each walker variant lost, by variant number.
@@ -475,6 +476,18 @@ static func _rect_torso(skin: Color, a: Vector2, b: Vector2) -> Callable:
 	return func(g: VecCanvas, P: Callable) -> void:
 		g.fill_style = skin
 		Humanoid._rect_pp(g, P.call(a.x, a.y), P.call(b.x, b.y))
+
+
+## Builds of the named bosses: the butcher all belly, GOLIATH a tower, the
+## warden stiff at attention, MOTHER thin-limbed round her womb, THE OX
+## bent double behind its horns.
+const BOSS_BODIES := {
+	"THE BUTCHER": {limbK = 1.5, bulk = 4.4, belly = 9.5, hunch = 3.4, neckK = 2.3, dims = {thigh = 10.8, shin = 11.2, torso = 19.4, upper = 12.0, fore = 12.4}, pose = {lean = 0.1, head = 0.12, gait = "waddle", arm = 0.62}},
+	"GOLIATH": {limbK = 1.62, bulk = 4.4, belly = 1.6, chestOut = 5.4, hunch = 6.4, dims = {thigh = 13.4, shin = 13.2, torso = 20.6, upper = 14.0, fore = 14.6}, pose = {lean = 0.28, head = 0.1, gait = "stomp"}},
+	"THE WARDEN": {limbK = 1.36, bulk = 2.8, belly = 1.0, chestOut = 3.6, hunch = 2.0, neckK = 1.6, dims = {thigh = 13.0, shin = 13.0, torso = 20.4, upper = 12.4, fore = 12.4}, pose = {lean = 0.06, head = 0.14, gait = "stomp"}},
+	"MOTHER": {limbK = 1.02, bulk = 1.6, belly = 11.0, chestOut = 1.0, hunch = 4.4, neckK = 1.0, armK = 1.0, dims = {thigh = 13.0, shin = 13.0, torso = 20.0, upper = 14.6, fore = 15.6}, pose = {lean = 0.18, head = 0.3, gait = "shuffle", arm = 1.0, reach = true}},
+	"THE OX": {limbK = 1.6, bulk = 5.0, belly = 2.0, chestOut = 4.0, hunch = 8.4, neckK = 2.5, dims = {thigh = 11.6, shin = 11.4, torso = 20.4, upper = 13.4, fore = 13.6}, pose = {lean = 0.68, head = -0.56, gait = "stomp"}},
+}
 
 
 ## The named mini-bosses each get a look (BOSS_LOOKS).
@@ -650,6 +663,7 @@ static func zombie_look(type: String, z: Dictionary) -> Dictionary:
 					limbK = 1.55, bulk = 4.0, belly = 9.0 if boss == "MOTHER" else 7.0 if boss == "THE BUTCHER" else 3.0, chestOut = 4.0, vest = B.get("vest"), kit = "none", torsoDetail = B["torso"], headgear = bh,
 					face = face(B["eye"], B.get("faceO", {bloat = true})), dead = true, extra = B.get("extra", ""), armK = 1.16, skullShape = Vector2(5.8, 6.2), neckK = 2.0, nose = 0.3, jaw = 1.24, jawDrop = 0.1, collar = false, hunch = 5.6, browShade = false, wound = "none", dims = {upper = 13.0, fore = 13.5}, spikes = boss == "THE OX" or boss == "GOLIATH", prop = B.get("prop"), skirt = B.get("skirt"), ragged = true,
 					pose = {lean = 0.34, head = -0.05, gait = "stomp"}}
+				l.merge(BOSS_BODIES.get(boss, {}), true)
 			else:
 				l = {skin = bskin, shirt = bskin, sleeves = "none", pants = Color("#2c261c"), boots = Color("#100e0c"), barefoot = true, ripPants = true, limbK = 1.55, bulk = 4.0, belly = 3.0, chestOut = 4.0,
 					torsoDetail = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
@@ -1183,7 +1197,7 @@ static func _res(type: String) -> float:
 
 
 static func frame_sprite(type: String, look: Dictionary, anim: String, f: int) -> SpriteCache.Frame:
-	return SpriteCache.frame("z|%s|%s|%d" % [look["key"], anim, f], People.BOX_FALL if anim == "fall" else BOX, func(T: VecCanvas) -> void:
+	return SpriteCache.frame("z|%s|%s|%d" % [look["key"], anim, f], BOX_FALL if anim == "fall" else BOX, func(T: VecCanvas) -> void:
 		paint_zombie(T, look, pose_for(type, look, anim, f)), _res(type), true)
 
 

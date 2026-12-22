@@ -249,8 +249,8 @@ static func paint_layers(T: VecCanvas, layers: Array) -> void:
 # tilts for a reload or swings a blade, as in the React build. `xf` maps
 # actor space (feet at the origin, facing +x) to the canvas item.
 
-const BOX_DEAD := Rect2(-84, -32, 116, 42)
-const BOX_FALL := Rect2(-84, -76, 124, 86)
+const BOX_DEAD := Rect2(-90, -40, 126, 54)
+const BOX_FALL := Rect2(-90, -80, 136, 94)
 const FALL_FRAMES := 6
 const BOX_WPN := Rect2(-17, -12, 60, 24)
 const BOX_HEAD := Rect2(-17, -20, 34, 40)

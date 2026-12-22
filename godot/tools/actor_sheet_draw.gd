@@ -107,7 +107,8 @@ func _build() -> void:
 					_zombie({id = 5, type = t, state = "walk", walkPhase = 0.0}, (f + 0.5) / 10.0 * TAU * sp)
 		"bosses":
 			_cols = 5
-			_cw = 90.0
+			_cw = 96.0
+			_ox = 44.0
 			for a: String in ["walk", "attack", "dead"]:
 				for b: String in ["THE BUTCHER", "GOLIATH", "THE WARDEN", "MOTHER", "THE OX"]:
 					_zombie({id = 5, type = "brute", boss = true, bossName = b, state = a, walkPhase = 0.0, deadAt = 1.0}, now)
@@ -174,7 +175,7 @@ func _build() -> void:
 			_ch = 24.0
 			_ox = 14.0
 			for w: String in guns:
-				_add(func(xf: Transform2D) -> void: LivePaint.blit(self, People.weapon_frame(w), xf * Transform2D(0.0, Vector2(0, 8.0))))
+				_add(func(xf: Transform2D) -> void: LivePaint.blit(self, People.weapon_frame(w), xf * Transform2D(0.0, Vector2(0, 0.0))))
 
 
 func _portrait(who: Dictionary, xf: Transform2D, size: float) -> void:
