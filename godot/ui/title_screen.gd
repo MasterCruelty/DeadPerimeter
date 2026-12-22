@@ -1,8 +1,11 @@
 class_name TitleScreen
 extends Control
-## Title screen (port of `scr === 'menu'` in DeadPerimeter.jsx): CRT
-## backdrop, title, CONTINUE when a save exists, BEGIN / NEW OPERATION,
-## the field manual, language, music and the donate link.
+## Title screen (`scr === 'menu'` in DeadPerimeter.jsx): the fort under
+## attack behind it (TitleScene), the logo, and the orders panel:
+## CONTINUE when a save exists, BEGIN / NEW OPERATION, the field manual,
+## language, music, graphics and the donate link. Wide windows put the
+## logo over the sky and the panel on the right; upright ones put the
+## scene on top and the panel under the logo.
 
 signal begin_requested
 signal continue_requested
@@ -10,9 +13,12 @@ signal continue_requested
 var show_help: bool = false
 var _confirm: Control
 var _scroll: ScrollContainer
-var _center: CenterContainer
+var _center: MarginContainer
 var _pulse: Control
-var _title: GlowText
+var _title: Logo
+var _scene: TitleScene
+var _stage: Control
+var _shade: TextureRect
 var _music: Button
 var _graphics: Button
 var _bg: ColorRect
@@ -28,17 +34,27 @@ func _ready() -> void:
 	mat.shader = preload("res://ui/crt.gdshader")
 	_bg.material = mat
 	add_child(_bg)
+	_stage = Control.new()
+	_stage.name = "Stage"
+	_stage.clip_contents = true
+	_stage.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_stage)
+	_scene = TitleScene.new()
+	_stage.add_child(_scene)
+	_shade = TextureRect.new()
+	_shade.mouse_filter = MOUSE_FILTER_IGNORE
+	_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	add_child(_shade)
 	_scroll = ScrollContainer.new()
+	_scroll.name = "Scroll"
 	_scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var bar := _scroll.get_v_scroll_bar()
-	bar.add_theme_stylebox_override("scroll", Style.box(Color(0, 0, 0, 0.4), Color.TRANSPARENT, 0, 3, 0))
-	bar.add_theme_stylebox_override("grabber", Style.box(C.uib, Color.TRANSPARENT, 0, 3, 0, 2))
-	bar.add_theme_stylebox_override("grabber_highlight", Style.box(Color("#2e5a1e"), Color.TRANSPARENT, 0, 3, 0, 2))
-	bar.add_theme_stylebox_override("grabber_pressed", Style.box(C.acc, Color.TRANSPARENT, 0, 3, 0, 2))
+	_scroll.scroll_deadzone = 8
+	CUI.scroll_look(_scroll)
 	add_child(_scroll)
-	_center = CenterContainer.new()
+	_center = MarginContainer.new()
 	_center.size_flags_horizontal = SIZE_EXPAND_FILL
+	_center.mouse_filter = MOUSE_FILTER_PASS
 	_scroll.add_child(_center)
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: build())
@@ -48,14 +64,44 @@ func _ready() -> void:
 	_on_resize()
 
 
+## Taller than wide: a phone held upright.
+func upright() -> bool:
+	return size.x < 600.0
+
+
 func _on_resize() -> void:
 	_center.custom_minimum_size = Vector2(0, size.y)
 	var mat := _bg.material as ShaderMaterial
 	mat.set_shader_parameter("size", size)
 	mat.set_shader_parameter("px", maxf(1.0, roundf(SpriteCache.screen_scale())))
+	# The scene covers the view; upright, its upper part.
+	var room := Vector2(size.x, size.y * 0.60) if upright() else size
+	var k := maxf(room.x / World.CW, room.y / World.CH) * (1.0 if upright() else 1.2)
+	_stage.position = Vector2.ZERO
+	_stage.size = room
+	_scene.scale = Vector2(k, k)
+	# The street in front of the lanes is what falls out of the view.
+	_scene.position = Vector2(-14.0 * k, room.y - World.CH * k) if upright() else Vector2(0, -4)
+	_shade.size = room + Vector2(0, 1)
+	_shade.texture = _shadow(upright())
 	# Icons are textures at screen resolution: fetch them again.
 	if is_inside_tree():
 		build.call_deferred()
+
+
+## The dark the texts stand on: from the right, or rising from below.
+static func _shadow(up: bool) -> GradientTexture2D:
+	var g := Gradient.new()
+	var ink := Color(0.012, 0.022, 0.012)
+	g.offsets = PackedFloat32Array([0.0, 0.42, 0.62, 1.0] if not up else [0.0, 0.3, 0.72, 1.0])
+	g.colors = PackedColorArray([Color(ink, 0.10), Color(ink, 0.12), Color(ink, 0.5), Color(ink, 0.82)] if not up else [Color(ink, 0.45), Color(ink, 0.10), Color(ink, 0.35), Color(ink, 1.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 8 if up else 128
+	t.height = 128 if up else 8
+	t.fill_from = Vector2.ZERO
+	t.fill_to = Vector2(0, 1) if up else Vector2(1, 0)
+	return t
 
 
 func _on_setting(key: String) -> void:
@@ -67,8 +113,10 @@ func _on_setting(key: String) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if Motion.reduced():
+		return
 	if _pulse != null:
-		_pulse.modulate.a = 0.8 * (0.55 + 0.45 * (0.5 - 0.5 * cos(TAU * _t / 2.4)))
+		_pulse.modulate.a = (0.6 + 0.4 * (0.5 - 0.5 * cos(TAU * _t / 2.4)))
 	if _title != null:
 		_title.modulate.a = flicker(fmod(_t, 6.0) / 6.0)
 
@@ -89,54 +137,68 @@ func build() -> void:
 	for c in _center.get_children():
 		_center.remove_child(c)
 		c.queue_free()
+	var up := upright()
+	var low := size.y < 480.0
+	for q: Array in [["left", 26 if not up else 6], ["right", 14 if not up else 6], ["top", 8 if not up else 14], ["bottom", 8]]:
+		_center.add_theme_constant_override("margin_" + str(q[0]), int(q[1]))
+	var lay: BoxContainer = CUI.vbox(0) if up else CUI.hbox(18)
+	_center.add_child(lay)
+
+	# The logo with its line, over the sky.
+	var head := CUI.vbox(0)
+	head.size_flags_horizontal = SIZE_EXPAND_FILL
+	_title = Logo.new()
+	_title.fit(minf(size.x - 60.0, 330.0) if up else 300.0 if low else 384.0)
+	_title.size_flags_horizontal = SIZE_SHRINK_CENTER if up else SIZE_SHRINK_BEGIN
+	if not up:
+		head.add_child(Style.gap(2 if low else 14))
+	head.add_child(_title)
+	head.add_child(Style.gap(8))
+	var tag := Style.label(I18n.t("FORT OMEGA · 30 WAVES · ONE WALL"), 11, Color("#dcebcc"), true, 0.12, HORIZONTAL_ALIGNMENT_CENTER if up else HORIZONTAL_ALIGNMENT_LEFT)
+	tag.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.01, 0.8))
+	tag.add_theme_constant_override("outline_size", 6)
+	head.add_child(tag)
+	lay.add_child(head)
+	if up:
+		var air := Style.gap(maxf(24.0, size.y * 0.50 - 250.0))
+		air.size_flags_vertical = SIZE_EXPAND_FILL
+		lay.add_child(air)
+
 	var panel := PanelContainer.new()
-	# On a phone (size.x in CSS pixels) lines wrap and the padding shrinks.
-	var small := size.x < 600
-	panel.add_theme_stylebox_override("panel", Style.panel_box(14 if small else 34))
-	panel.custom_minimum_size = Vector2(minf(520 + 68, size.x - 12), 0)
+	panel.name = "Panel"
+	panel.add_theme_stylebox_override("panel", Style.panel_box(14 if up else 18))
+	panel.custom_minimum_size = Vector2(0 if up else 396, 0)
+	panel.size_flags_vertical = SIZE_SHRINK_CENTER
 	panel.mouse_filter = MOUSE_FILTER_PASS
-	_center.add_child(panel)
+	lay.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	panel.add_child(v)
 
-	_pulse = Style.label(I18n.t("● PRIORITY CHANNEL — CENTRAL COMMAND"), 10, C.dng, false, 0.35)
+	_pulse = Style.label(I18n.t("● PRIORITY CHANNEL — CENTRAL COMMAND"), 10, CUI.BAD, true, 0.1)
+	_pulse.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
 	v.add_child(_pulse)
-	v.add_child(Style.gap(10))
-	var z := TextureRect.new()
-	z.texture = Icons.texture("zombie", Vector2i(64, 64))
-	z.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	z.custom_minimum_size = Vector2(0, 64)
-	z.mouse_filter = MOUSE_FILTER_IGNORE
-	v.add_child(z)
-	v.add_child(Style.gap(2))
-	_title = GlowText.new()
-	_title.text = "DEAD PERIMETER"
-	var fs := clampi(int((size.x - 60) / 10.5), 20, 34)
-	_title.font_size = fs
-	_title.font = Style.font(true, 0.16, fs)
-	_title.color = C.acc
-	_title.glow = Color(114 / 255.0, 188 / 255.0, 64 / 255.0, 0.45)
-	v.add_child(_title)
-	v.add_child(Style.gap(6))
-	v.add_child(Style.label(I18n.t("FORT OMEGA · 30 WAVES · ONE WALL"), 10, Color(C.txt, 0.55), false, 0.3))
-	v.add_child(Style.gap(2))
-	v.add_child(Style.hr())
+	v.add_child(Style.gap(7))
+	var rule := ColorRect.new()
+	rule.color = Color("#35552a")
+	rule.custom_minimum_size = Vector2(0, 1)
+	v.add_child(rule)
+	v.add_child(Style.gap(9))
 	v.add_child(_intro())
-	v.add_child(Style.gap(10))
+	v.add_child(Style.gap(12))
 	v.add_child(_actions())
 	if show_help:
 		v.add_child(_manual())
-	v.add_child(Style.gap(8))
+	v.add_child(Style.gap(12))
 	v.add_child(_bottom_row())
-	v.add_child(Style.gap(6))
-	v.add_child(_icon_label("🔊 click once to enable audio · auto-saves between waves", 9, Color("#4a5a40"), 0.05))
+	v.add_child(Style.gap(8))
+	v.add_child(_icon_label("🔊 click once to enable audio · auto-saves between waves", 9, Color(C.txt, 0.75), 0.0))
 	if _confirm != null and is_instance_valid(_confirm):
 		_confirm.queue_free()
 		_confirm = null
-	if small:
+	if up:
 		for l: Node in panel.find_children("*", "Label", true, false):
-			if not (l.get_parent() is HBoxContainer):
+			if not (l.get_parent() is HBoxContainer or l.get_parent().get_parent() is Button):
 				(l as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# A finger that starts on a button can still scroll the page.
 	for b: Node in panel.find_children("*", "Control", true, false):
@@ -149,15 +211,14 @@ func _intro() -> RichTextLabel:
 	r.bbcode_enabled = true
 	r.fit_content = true
 	r.scroll_active = false
-	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if size.x < 600 else TextServer.AUTOWRAP_OFF
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	r.mouse_filter = MOUSE_FILTER_IGNORE
 	r.add_theme_font_override("normal_font", Style.regular())
-	r.add_theme_font_size_override("normal_font_size", 12)
-	r.add_theme_color_override("default_color", C.txt)
-	r.add_theme_constant_override("line_separation", 8)
-	var acc := C.acc.to_html(false)
-	r.text = "[center]%s [color=#%s]Fort Omega[/color] %s\n%s\n%s [color=#88aaff]%s[/color] %s[/center]" % [
-		_esc(I18n.t("Hold")), acc, _esc(I18n.t("across three depth lanes.")),
+	r.add_theme_font_size_override("normal_font_size", 13 if ScreenFit.small_page else 12)
+	r.add_theme_color_override("default_color", Color("#d2e0c6"))
+	r.add_theme_constant_override("line_separation", 4)
+	r.text = "[center]%s [color=#a6e070]Fort Omega[/color] %s %s %s [color=#9ab8ff]%s[/color] %s[/center]" % [
+		_esc(I18n.t("Hold")), _esc(I18n.t("across three depth lanes.")),
 		_esc(I18n.t("Scavenge the dead city between waves, build, research —")),
 		_esc(I18n.t("and get the")), _esc(I18n.t("vaccine")), _esc(I18n.t("out when the 30th night ends."))]
 	return r
@@ -175,23 +236,23 @@ func _actions() -> Control:
 	if not sv.is_empty():
 		var b := Button.new()
 		b.name = "Continue"
-		Style.btn(b, Color("#1a3a18"), C.acc)
+		Style.btn(b, Color("#3a721b"), Color("#a8e070"))
 		_bigger(b)
 		var inner := VBoxContainer.new()
 		inner.add_theme_constant_override("separation", 3)
 		inner.mouse_filter = MOUSE_FILTER_IGNORE
 		inner.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), Balance.MAX_WAVES), max = Balance.MAX_WAVES}), 13, Color("#e8f0e0"), true, 0.05))
+		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), Balance.MAX_WAVES), max = Balance.MAX_WAVES}), 15, Color.WHITE, true, 0.03))
 		inner.add_child(Style.label(I18n.t("day {day} · {alive} soldiers · {kills} kills · saved {ago}",
-			{day = sv["day"], alive = sv["alive"], kills = sv["kills"], ago = fmt_ago(sv["savedAt"])}), 9, Color("#e8f0e0", 0.7)))
+			{day = sv["day"], alive = sv["alive"], kills = sv["kills"], ago = fmt_ago(sv["savedAt"])}), 10, Color("#e4f4d4")))
 		b.add_child(inner)
 		# The two lines size the button once their fonts are known.
 		var fit := func() -> void:
 			if not is_instance_valid(b):
 				return
 			var m := inner.get_combined_minimum_size()
-			b.custom_minimum_size = Vector2(maxf(280.0, m.x + 48.0), m.y + 20.0)
+			b.custom_minimum_size = Vector2(minf(maxf(300.0, m.x + 28.0), size.x - 40.0), m.y + 18.0)
 		inner.minimum_size_changed.connect(fit)
 		fit.call_deferred()
 		b.pressed.connect(func() -> void: continue_requested.emit())
@@ -199,9 +260,9 @@ func _actions() -> Control:
 	var begin := Button.new()
 	begin.name = "Begin"
 	begin.text = "⚔ " + (I18n.t("NEW OPERATION") if not sv.is_empty() else I18n.t("BEGIN OPERATION"))
-	Style.btn(begin, Color("#1c2414") if not sv.is_empty() else Color("#243e12"))
+	Style.btn(begin, Color("#1c2b15") if not sv.is_empty() else Color("#3a721b"), Color("#5a8a40") if not sv.is_empty() else Color("#a8e070"))
 	_bigger(begin)
-	begin.custom_minimum_size = Vector2(280, 0)
+	begin.custom_minimum_size = Vector2(300, CUI.touch_h())
 	begin.pressed.connect(func() -> void:
 		if sv.is_empty():
 			begin_requested.emit()
@@ -212,6 +273,7 @@ func _actions() -> Control:
 	help.name = "Manual"
 	help.text = I18n.t("▴ HIDE FIELD MANUAL") if show_help else I18n.t("▾ FIELD MANUAL (controls)")
 	Style.mbtn(help)
+	help.custom_minimum_size = Vector2(0, CUI.touch_h())
 	help.pressed.connect(func() -> void:
 		show_help = not show_help
 		build())
@@ -252,7 +314,7 @@ func _manual() -> Control:
 	var first := true
 	for sec: Array in sections:
 		if not first:
-			m.add_child(Style.gap(16))
+			m.add_child(Style.gap(11))
 		first = false
 		m.add_child(Style.label(I18n.t(sec[0]), 12, C.acc, true, 0.05))
 		m.add_child(Style.gap(7))
@@ -260,7 +322,7 @@ func _manual() -> Control:
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 10)
 			var k := Style.label(I18n.t(row[0]), 10, C.acc, false, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
-			k.custom_minimum_size = Vector2(120 if size.x >= 600 else 96, 19)
+			k.custom_minimum_size = Vector2(108 if size.x >= 600 else 96, 18)
 			k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			var d := Style.label(I18n.t(row[1]), 10, Color(C.txt, 0.85), false, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 			d.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -281,6 +343,7 @@ func _bottom_row() -> Control:
 	_music = Button.new()
 	_music.name = "Music"
 	Style.mbtn(_music)
+	_music.custom_minimum_size = Vector2(0, CUI.touch_h())
 	_music.tooltip_text = I18n.t("Music on / off")
 	_music.pressed.connect(func() -> void: Settings.set_music(not Settings.music))
 	_style_music()
@@ -288,6 +351,7 @@ func _bottom_row() -> Control:
 	_graphics = Button.new()
 	_graphics.name = "Graphics"
 	Style.mbtn(_graphics)
+	_graphics.custom_minimum_size = Vector2(0, CUI.touch_h())
 	_graphics.tooltip_text = I18n.t(GRAPHICS_TIP)
 	_graphics.pressed.connect(func() -> void: Settings.set_graphics(Settings.next_graphics()))
 	_set_icon_text(_graphics, graphics_label(), Vector2i(13, 13))
@@ -296,6 +360,7 @@ func _bottom_row() -> Control:
 	donate.name = "Donate"
 	_set_icon_text(donate, I18n.t("🍺 Buy me a beer"), Vector2i(14, 14))
 	Style.style_button(donate, Color("#2a2410"), Color("#7a6420"), Color("#e8c860"), 11, false, 12, 5, 0.04)
+	donate.custom_minimum_size = Vector2(0, CUI.touch_h())
 	donate.tooltip_text = "paypal.me/mastercruelty"
 	donate.pressed.connect(func() -> void: Links.open(Links.DONATE_URL))
 	row.add_child(donate)
@@ -333,15 +398,16 @@ static func lang_select(compact: bool = false) -> Control:
 		b.text = id.to_upper() if compact else str(l["label"])
 		b.icon = Icons.texture("flag_" + id, Vector2i(16, 11))
 		b.tooltip_text = str(l["label"])
+		b.custom_minimum_size = Vector2(0, CUI.touch_h())
 		Style.style_button(b, Color("#2e4a1e") if on else Color("#11180c"), Color.TRANSPARENT,
-			Color("#d8f0c0") if on else Color("#7a8a70"), 11, on, 8 if compact else 12, 4 if compact else 5, 0.04)
+			Color("#d8f0c0") if on else Color("#a8b89c"), 11, on, 8 if compact else 12, 4 if compact else 5, 0.04)
 		if on:
 			b.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		b.pressed.connect(func() -> void: I18n.set_lang(id))
 		h.add_child(b)
 		if i < I18n.langs.size() - 1:
 			var sep := ColorRect.new()
-			sep.color = Color("#3a4a30")
+			sep.color = Color.TRANSPARENT
 			sep.custom_minimum_size = Vector2(1, 0)
 			h.add_child(sep)
 	return frame
@@ -355,23 +421,10 @@ static func _set_icon_text(b: Button, text: String, icon_size: Vector2i) -> void
 
 
 func _icon_label(text: String, font_size: int, color: Color, spacing: float) -> Control:
-	var parts := Icons.split(I18n.t(text))
-	var h := HBoxContainer.new()
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 4)
-	h.mouse_filter = MOUSE_FILTER_IGNORE
-	if parts[0] != "":
-		var icon := TextureRect.new()
-		icon.texture = Icons.texture(parts[0], Vector2i(font_size + 2, font_size + 2))
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		icon.modulate = Color(1, 1, 1, 0.45)
-		h.add_child(icon)
-	var l := Style.label(parts[1], font_size, color, false, spacing)
-	h.add_child(l)
-	if size.x < 600:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.size_flags_horizontal = SIZE_EXPAND_FILL
-	return h
+	var r := Rich.make(font_size, color, false, true, spacing).add(I18n.t(text))
+	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	r.size_flags_horizontal = SIZE_EXPAND_FILL
+	return r
 
 
 ## The browser's confirm(): new operation over a saved one.

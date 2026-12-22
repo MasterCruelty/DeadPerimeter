@@ -374,7 +374,7 @@ static func _tower(p: Scenery.Pen, top: float) -> void:
 ## dBase: the wall in world space (view = world -> canvas item), on the
 ## backdrop's item (premultiplied colours). `lamps`: how bright the
 ## floodlights are.
-static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now: float, lamps: float = 1.0) -> void:
+static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now: float, lamps: float = 1.0, bar: bool = true) -> void:
 	var pct := clampf(hp / maxf(1.0, mhp), 0.0, 1.0)
 	ci.draw_set_transform_matrix(view)
 	ci.draw_texture_rect(texture(stage_of(pct)), BOX, false)
@@ -391,6 +391,9 @@ static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now
 			Scenery.light(ci, fp, 62, 54, Color(1.0, 0.40, 0.10, 0.5 * fl))
 			for j in 3:
 				Scenery.flames(ci, fp + Vector2((j - 1) * 11.0, 9), 22, 36 + 9 * (j % 2), now, i * 0.5 + j * 0.37)
+	if not bar:
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
 	var bw := World.WX + 12.0
 	var hp_pct := hp / maxf(1.0, mhp)
 	var y := World.GY - 196.0
