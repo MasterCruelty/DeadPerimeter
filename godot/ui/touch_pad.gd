@@ -59,7 +59,7 @@ static func layout(specs: Array, pads: Array) -> Array[Rect2]:
 		var cols := 6 if specs.size() > 5 else maxi(1, specs.size())
 		var rows := ceili(specs.size() / float(cols))
 		var w := (r.size.x - GAP * (cols - 1)) / cols
-		var h := minf(110.0, (r.size.y - GAP * (rows - 1)) / rows)
+		var h := minf(150.0, (r.size.y - GAP * (rows - 1)) / rows)
 		for i in specs.size():
 			out[i] = Rect2(r.position + Vector2((i % cols) * (w + GAP), (i / cols) * (h + GAP)), Vector2(w, h))
 	elif pads.size() == 2:
