@@ -141,6 +141,70 @@ func test_siege_controls() -> void:
 	await _tree().process_frame
 
 
+func test_siege_mouse() -> void:
+	var s := _siege()
+	var gs := s.gs
+	s.click(Hud.HUD_RADAR.position + Vector2(Hud.HUD_RADAR.size.x * 0.9, 5))
+	check(float(gs["cameraX"]) > 600, "the radar moves the camera")
+	var sound := Settings.sound
+	s.click(Hud.HUD_MUTE.get_center())
+	check(Settings.sound != sound, "the HUD speaker mutes")
+	s.click(Hud.HUD_MUTE.get_center())
+	s.click(Hud.HUD_SPEED.get_center())
+	eq(int(gs["speed"]), 2, "the HUD speed button")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = Vector2(300, 300)
+	var under := Siege.screen_to_world(gs, wheel.position).x
+	s.call("_gui_input", wheel)
+	check(Siege.zoom_of(gs) > 1.0, "the wheel zooms in")
+	check(absf(Siege.screen_to_world(gs, wheel.position).x - under) < 1.0, "around the pointer")
+	for k: Key in [KEY_PLUS, KEY_MINUS, KEY_MINUS, KEY_MINUS, KEY_MINUS]:
+		s.call("_unhandled_key_input", _key(k))
+	check(Siege.zoom_of(gs) <= 1.0, "the keys zoom out again")
+	s.queue_free()
+	await _tree().process_frame
+
+
+## The trader's dialog: Y / N on the keyboard, the two buttons.
+func test_trade_dialog() -> void:
+	var offer: Dictionary = DExpeditions.TRADE_OFFERS[0]
+	var res: String = (offer["give"] as Dictionary).keys()[0]
+	var price := int(offer["give"][res])
+	for how: String in ["Y", "N", "click"]:
+		Rng.seed(3, true)
+		Game.new_game()
+		Game.state["wave"] = 2
+		var s := SortieScreen.start(Game.state, [Game.state["soldiers"][0]["id"]], "conv", 2, {free = true})
+		_tree().root.add_child(s)
+		s.frozen = true
+		var m := s.m
+		m["encounter"] = {type = "trader", x = 400.0, resolved = false, humanIds = [901], offer = offer}
+		m["humans"] = [{id = 901, x = 400.0, depth = 20.0, hp = 50.0, maxHp = 50.0, weapon = "pistol", maxAmmo = 12, ammo = 8, state = "idle", hostile = false, facing = -1, activated = false, walkPhase = 0.0, hurtTimer = 0.0, civilian = false, bandit = false, lastShot = 0.0, reloadStart = 0.0, deadAt = 0.0}]
+		m["dialog"] = {type = "trade", offer = m["encounter"]["offer"]}
+		for i in 100:
+			await _tree().process_frame
+			if (m["dialog"] as Dictionary).has("_buttons"):
+				break
+		Game.state["resources"][res] = 100
+		if how == "click":
+			var mb := InputEventMouseButton.new()
+			mb.button_index = MOUSE_BUTTON_LEFT
+			mb.pressed = true
+			mb.position = ((m["dialog"]["_buttons"] as Dictionary)["accept"] as Rect2).get_center()
+			s.call("_gui_input", mb)
+		else:
+			s.call("_unhandled_key_input", _key(KEY_Y if how == "Y" else KEY_N))
+		eq(m["dialog"], null, "%s closes the dialog" % how)
+		eq(int(Game.state["resources"][res]), 100 if how == "N" else 100 - price, "%s: the price" % how)
+		eq((m["humans"] as Array).size(), 1 if how == "N" else 0, "%s: the camp" % how)
+		if how == "N":
+			check(m["humans"][0]["hostile"], "refused: they turn hostile")
+		s.queue_free()
+		await _tree().process_frame
+
+
 func test_placement_by_keyboard() -> void:
 	Game.new_game()
 	var s := SiegeScreen.new(Game.state, "barricade")
