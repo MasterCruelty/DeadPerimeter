@@ -7,7 +7,7 @@ extends this file.
 
 1. Layout · 2. Screen and resolution · 3. Core services · 4. Drawing
 5. Screens · 6. Tests and tools · 7. Web build · 8. Porting rules · 9. Stages
-10. Cinematics · 11. Audio · 12. Siege
+10. Cinematics · 11. Audio · 12. Siege · 13. Command center
 
 ---
 
@@ -27,9 +27,11 @@ godot/
 │                        background.gd, base.gd, siege_fx.gd, siege_view.gd, fx.gd,
 │                        lighting.gd, prewarm.gd, actor/postfx .gdshader
 ├── ui/                  style.gd, icons.gd, icons_siege.gd, rich_line.gd, hud.gd,
-│                        title_screen.gd, siege_screen.gd, command_stub.gd, …
+│                        title_screen.gd, siege_screen.gd, command_screen.gd,
+│                        expedition_screen.gd, end_screen.gd, city_map.gd, …
 ├── scenes/              main.tscn / main.gd (screen switcher, wave flow)
-├── sim/                 siege.gd, siege_events.gd, entities.gd, radio.gd, report.gd
+├── sim/                 siege.gd, siege_events.gd, entities.gd, radio.gd, report.gd,
+│                        command.gd, quests.gd, faction.gd, volunteers.gd
 ├── audio/               audio.gd (autoload Audio), sounds.json, sfx/ and music/ (Ogg,
 │                        rendered by tools/audio/render.mjs — do not edit)
 ├── cine/                cinematics: Cine autoload, Canvas2D, the five scenes, stand_in/
@@ -130,7 +132,7 @@ pixel difference ≈ 0.1/255 for the idle rifleman).
 
 `scenes/main.gd` swaps one full-rect `Control` at a time:
 `TitleScreen` (`ui/title_screen.gd`, port of `scr === 'menu'`), the
-`CommandStub` between waves, and the `SiegeScreen` (§12). Screens are built in code from `Style` (`ui/style.gd`: `btn`,
+management screens between waves (§13), and the `SiegeScreen` (§12). Screens are built in code from `Style` (`ui/style.gd`: `btn`,
 `mbtn`, `panel_box`, `hr`, fonts with CSS letter-spacing) and rebuild on
 `I18n.lang_changed` and on window resize (their icon textures follow
 the screen scale).
@@ -213,7 +215,8 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
    export, CI.
 2. ✅ Siege (lanes, wave flow, soldiers, zombies, turrets, barricades,
    HUD, lighting; §12).
-3. Command center (management panels).
+3. ✅ Command center, expedition screen (city map), briefing, victory and
+   game-over screens (§13).
 4. City map and sorties (depth band, rooms, floors / stairs, moves).
 5. Survivors, the Compact, quests, radio, cinematics, finale, reports.
 6. ✅ Audio (synthesized at build time into files, with variations;
@@ -494,3 +497,89 @@ round trip with the React shape and the React-save import.
 `--perf <wave> --only perf [--nofx 1]` measures a crowded wave
 (`window.dpTest`).
 
+
+
+## 13. Command center
+
+The HTML screens of the React build around the canvas, as Control
+pages: `CommandScreen` (`ui/command_screen.gd`, `scr === 'management'`
+with RadioLog, CompactPanel, ReportCard, Face), `ExpeditionScreen`
+(`ui/expedition_screen.gd`, the expedition screen with `CityMap` and the
+sortie result panel) and `EndScreen` (`ui/end_screen.gd`: `briefing`
+= vaccine-briefing, `victory`, `gameover`).
+
+**Rules** live in `sim/`, React names kept: `Command` (the handlers of
+DeadPerimeter.jsx: recruit, repair_wall, build_workbench, craft,
+build_research_lab, start / cancel_research, bench_soldier,
+activate_reserve, evac_plan / apply_evac, heal_soldier,
+upgrade_soldier, equip_gun / equip_melee, learn_skill, ask_vols,
+sortie_ammo_cost, and `launch_sortie` = the stash side of playMission),
+`Quests` (update/quests.js), `Faction` (update/faction.js: trade,
+envoy, assault_outcome), `Volunteers` (update/volunteers.js), and in
+`data/`: `DCity.city_dests / today_of / apply_city_visit`,
+`DQuests.side_job`. A handler returns whether it changed anything; the
+screen then saves (`Game.save_game`) and rebuilds, as each React handler
+called saveGame and setUi. `Report.report_rows` gives the rows of any
+report (wave, sortie, campaign).
+
+**Pages.** `CUI.page(host, max_w)` = the React `wrap` + `panel`: a
+scroll container, the panel centred, `max_w` (820 / 660 / 640 / 620)
+being the content width as in CSS (padding on top). The page is rebuilt
+whole after an action, on the next frame, keeping the scroll (≈ 30-40 ms
+in the web build at wave 2, ≈ 65 ms natively for a crowded wave-7 state);
+nothing is drawn per frame. Pieces (`ui/cmd_ui.gd`): `card`, `flow`
+(flex-wrap rows), `h1`, `h2`, `lbl`, `val`, `bar`, `btn` / `sbtn`
+(`RichButton`: a Button whose face is a text block), `report_card`,
+`radio_log`, `compact_panel`, `stat`, `donate`. Text with emoji is a
+`Rich` block (`ui/rich.gd`, a RichTextLabel with the emoji as inline
+icons), plain text a Label. Disabled buttons are the whole button at
+38% (index.css). `Face` (`ui/face.gd`) is the portrait with scanlines.
+Icons of these screens: `ui/icons_command.gd` (looked up by `Icons`;
+`Icons.id_of` ignores U+FE0F; ⏱ ⏳ ⛽ are drawn as icons too).
+
+**City map** (`ui/city_map.gd`): the SVG of CityMap.jsx drawn with the
+Control's draw list at the panel's width (scale k = width / MAP_W, text
+at k × size so it stays sharp): grid, river, districts, roads, the fort,
+places with risk ring, infestation halo (a radial GradientTexture2D),
+loot bar, visits, job markers; a click emits `picked(i)` (index into
+`city_dests`).
+
+**Flow** (`scenes/main.gd`): command → EXPEDITION → `ExpeditionScreen`
+→ LAUNCH → `SortieBridge.start` → result panel → BACK; DEPLOY on either
+→ siege; barricade / turret → placement; evac → `Cine.play("evac")` then
+`Command.apply_evac`; wave 30 cleared (or a loaded save in
+`vaccine-briefing`) → briefing → MOVE OUT → `SortieBridge.start_finale`
+→ the save is cleared → `Cine.play("extraction")` → victory; defeat →
+`Cine.play("defeat")` → game-over stats; TRY AGAIN / NEW OPERATION →
+a new run (intro).
+
+**Sortie hand-off** (`ui/sortie_bridge.gd`). When a class
+`SortieScreen` exists: `SortieScreen.start(gs, party_ids, dest_id,
+mags, opts)` (static, or an instance method) returns the screen,
+`opts = {assault, dest (the city_dests entry), quests}`; the screen
+emits `finished(result)` with finalizeMission's result (outcome, reward
+{…, foodCost, returnedAmmo, lootLost, gear, levelUps}, recruit,
+destName, discovered, compact, quests, report, record) and does the
+stash side (`Command.launch_sortie`) and the bookkeeping
+(`DCity.apply_city_visit`, `Faction.assault_outcome`,
+`Quests.complete_after_sortie`, `Report.submit_record`, save) itself.
+Likewise `FinaleScreen.start(gs)` → `finished(result)` (finishVaccine
+Campaign + `report`). Until they exist the bridge plays stand-ins (a
+quiet sortie with the real launch costs and bookkeeping; a gold finale).
+
+**Tests** (`tests/test_command.gd`): every handler, the Compact
+prices and purchases, volunteers, job offers / texts / delivery /
+clearing, city destinations and a visit against the React modules
+(`fixtures/command_ref.json`, `node tools/compare/command-ref.mjs`,
+which runs the React modules and copies of the JSX handlers on one fixed
+state); launch costs; every screen builds; the glyphs of every screen in
+EN and IT; the screen flow through main.gd (workbench, lab, research
+ticking and finishing across waves, crafting with its bonus, deploy and
+back, expedition → result → command, evac, jobs and the journal, a
+Compact purchase, game over → try again, briefing → victory).
+`tools/screens_shot.gd` saves any of the screens at a prepared state
+(`--state rich|new|save:<React save.json>`, `--dump` writes that state
+as a React save for side-by-side shots). `tools/web-smoke.mjs` now walks
+the command center in both languages, an expedition and its result, and
+the three end screens (`window.dpTest.screen`), and logs the page build
+time.

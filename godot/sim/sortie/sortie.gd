@@ -1,6 +1,6 @@
 class_name Sortie
 ## Small helpers shared by the sortie modules (gear.js gearName /
-## gearIcon, constants.js voiceOf, volunteers.js sortieReady).
+## gearIcon, constants.js voiceOf).
 
 
 static func gear_name(item: Dictionary) -> String:
@@ -16,12 +16,6 @@ static func gear_icon(item: Dictionary) -> String:
 ## Stable 0..1 voice depth per enemy, so a raider keeps the same voice.
 static func voice_of(e: Dictionary) -> float:
 	return fmod(float(e.get("id", 0)) * 0.618034, 1.0)
-
-
-## Civilians in the squad man the wall but are not sent on sorties
-## unless they volunteered (volunteers.js).
-static func sortie_ready(s: Dictionary) -> bool:
-	return not s.get("civilian", false) or s.get("volunteer", false)
 
 
 static func f(d: Dictionary, k: String, def: float = 0.0) -> float:

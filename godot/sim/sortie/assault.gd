@@ -63,33 +63,3 @@ static func mk_trooper(weapon: String, x: float, hp: float) -> Dictionary:
 		walkPhase = Rng.rand() * PI * 2, lastShot = 0.0, reloadStart = 0.0, hurtTimer = 0.0, deadAt = 0.0,
 		activated = false,
 	}
-
-
-## After the assault sortie: did the Compact fall? null when the sortie
-## was not the assault.
-static func assault_outcome(gs: Dictionary, m: Dictionary) -> Variant:
-	if not m.get("compactAssault", false):
-		return null
-	var c := DFaction.ensure_compact(gs)
-	var troops: Array = (m.get("humans", []) as Array).filter(func(h: Dictionary) -> bool: return h.get("compact", false))
-	var dead := 0
-	var colonel := false
-	for h: Dictionary in troops:
-		var gone: bool = h["state"] == "dead" or float(h["hp"]) <= 0
-		if gone:
-			dead += 1
-			if h.get("colonel", false):
-				colonel = true
-	var name: String = DFaction.COMPACT["name"]
-	if m["state"] == "won" and (colonel or dead >= ceili(troops.size() * 0.8)):
-		c["status"] = "destroyed"
-		c["guns"] = 0
-		c["treasury"] = {materials = 0, food = 0, medicine = 0, ammo = 0}
-		var st: Variant = DCity.ensure_city(gs)["locs"].get(DFaction.COMPACT["locId"])
-		if st is Dictionary:
-			st["infest"] = 0.15
-			st["loot"] = 0.1
-		return {fallen = true, line = I18n.t("{name} is finished. Their armory is ours.", {name = name})}
-	c["status"] = "hostile"
-	c["nextRaidDay"] = int(gs.get("day", 1)) + 1
-	return {fallen = false, line = I18n.t("{name} survived the attack. Expect them at the wall.", {name = name})}

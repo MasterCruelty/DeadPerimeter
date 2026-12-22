@@ -177,9 +177,9 @@ func test_finalize_matches_react() -> void:
 		eq(diff(_pick(rep, ["won", "pts", "grade", "score", "time", "par", "kills", "dmg", "lost", "party", "side", "jobs", "loot"]), c["report"], "report"), "", "report " + str(c["name"]))
 		var result: Variant = MissionFinish.finish_mission(m, gs)
 		if result is Dictionary:
-			result["discovered"] = MissionFinish.apply_city_visit(gs, m)
-			result["compact"] = Assault.assault_outcome(gs, m)
-			result["quests"] = MissionFinish.complete_after_sortie(gs, m).map(func(q: Dictionary) -> Dictionary: return _pick(q, ["id", "title", "reward", "unlock"]))
+			result["discovered"] = DCity.apply_city_visit(gs, m)
+			result["compact"] = Faction.assault_outcome(gs, m)
+			result["quests"] = Quests.complete_after_sortie(gs, m).map(func(q: Dictionary) -> Dictionary: return _pick(q, ["id", "title", "reward", "unlock"]))
 		var want: Variant = c["result"]
 		if want == null:
 			eq(result, null, "result " + str(c["name"]))

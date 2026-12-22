@@ -1,8 +1,8 @@
 class_name MissionFinish
 ## After a sortie (port of src/expedition/missionFinish.js finishMission,
-## the sortie parts of src/data/city.js applyCityVisit / cityDests and
-## of src/update/quests.js completeAfterSortie, and finalizeMission of
-## DeadPerimeter.jsx, which runs them in order).
+## and finalizeMission of DeadPerimeter.jsx, which runs it with
+## DCity.apply_city_visit, Faction.assault_outcome and
+## Quests.complete_after_sortie, in order).
 
 
 ## finishMission: writes the party back onto gs.soldiers and banks the
@@ -167,217 +167,6 @@ static func _push_recruit(gs: Dictionary, kind: String) -> Variant:
 	return {name = name, weapon = weapon, hp = hp, civilian = not is_vet, veteran = is_vet}
 
 
-# ── City (src/data/city.js) ────────────────────────────────────────
-
-## Today's condition + side objective (stable for the whole day).
-static func _today_of(gs: Dictionary, st: Dictionary) -> Dictionary:
-	if not (st.get("today") is Dictionary) or st["today"].get("day") != gs.get("day"):
-		var ex := DMissionExtras.roll_mission_extras(DCity.risk_of(float(st["infest"])))
-		st["today"] = {day = gs.get("day"), cond = ex.get("cond"), side = ex.get("side")}
-	return st["today"]
-
-
-## Destination objects for every discovered location (cityDests), shaped
-## like the old DEST_POOL entries so mk_mission / the loadout keep working.
-static func city_dests(gs: Dictionary) -> Array:
-	DCity.ensure_city(gs)
-	var out: Array = []
-	for l: Dictionary in DCity.LOCATIONS:
-		var st: Dictionary = gs["city"]["locs"][l["id"]]
-		if not st.get("discovered", false):
-			continue
-		var risk := DCity.risk_of(float(st["infest"]))
-		var td := _today_of(gs, st)
-		var cp: Variant = gs.get("compact") if l.get("faction", false) else null
-		var faction: bool = cp is Dictionary and cp["status"] != "destroyed"
-		var quests: Array = []
-		var q: Variant = gs.get("quests")
-		for j: Dictionary in (q["active"] if q is Dictionary and q.get("active") is Array else []):
-			if j.get("loc") == l["id"]:
-				quests.append({id = j["id"], kind = j["kind"], item = j.get("item"), person = j.get("person"), title = j.get("title"), below = j.get("below")})
-		var size: String = l["size"]
-		out.append({
-			faction = faction, compactStatus = cp["status"] if cp is Dictionary else null,
-			compactInfo = {guns = cp["guns"], treasury = (cp["treasury"] as Dictionary).duplicate()} if faction else null,
-			locId = l["id"], name = ("%s (ruins)" % l["name"]) if cp is Dictionary and not faction else l["name"], icon = l.get("icon"), desc = l.get("desc"), loot = l.get("loot", []),
-			biome = l.get("street"), interiors = l.get("interiors"), W = DCity.SIZE_W[size], size = size,
-			risk = risk, riskColor = DCity.RISK_COLOR[risk],
-			zSpawn = 0.4 + float(st["infest"]) * 1.5,
-			solDmg = [0, 0], missionLen = DCity.SIZE_W[size],
-			valueMul = DRewards.dest_value_mul(float(st["infest"]), DCity.travel_cost(l)),
-			infest = st["infest"], lootLeft = st["loot"], seed = st["seed"], visits = st["visits"], lastDay = st["lastDay"],
-			travel = DCity.travel_cost(l), slots = DCity.travel_slots(l), district = l.get("district"),
-			cond = td.get("cond"), side = td.get("side"),
-			quests = quests, rewards = DExpeditions.loot_summary(l.get("loot", [])),
-		})
-	return out
-
-
-## After a sortie to a city location: record what was taken / killed and
-## reveal nearby places. Returns the newly discovered location names.
-static func apply_city_visit(gs: Dictionary, m: Dictionary) -> Array:
-	var dest: Dictionary = m.get("dest", {})
-	var id: Variant = dest.get("locId")
-	if not id:
-		return []
-	DCity.ensure_city(gs)
-	var st: Dictionary = gs["city"]["locs"][id]
-	st["visits"] = int(st["visits"]) + 1
-	st["lastDay"] = gs.get("day")
-	# The street plus every room the party went into.
-	var worlds: Array = [m]
-	for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
-		if d.get("world") is Dictionary:
-			worlds.append(d["world"])
-	var zs := 0
-	var pickups: Array = []
-	var boxes: Array = []
-	for w: Dictionary in worlds:
-		zs += (w.get("zombies", []) as Array).size()
-		for p: Dictionary in w.get("pickups", []):
-			if p["type"] != "grenade":
-				pickups.append(p)
-		for o: Dictionary in w.get("obstacles", []):
-			if o.get("searchable", false):
-				boxes.append(o)
-	var z_total := maxi(1, zs)
-	st["infest"] = maxf(0.1, float(st["infest"]) - 0.45 * minf(1.0, float(m.get("killedCount", 0)) / z_total))
-	var lootable := pickups.size() + boxes.size()
-	var taken := 0
-	for p: Dictionary in pickups:
-		if p["collected"]:
-			taken += 1
-	for o: Dictionary in boxes:
-		if o.get("searched", false) and not o.get("_preLooted", false):
-			taken += 1
-	if lootable > 0:
-		st["loot"] = maxf(0.05, float(st["loot"]) * (1 - 0.85 * taken / float(lootable)))
-	var here := DCity.location(str(id))
-	var found: Array = []
-	for l: Dictionary in DCity.LOCATIONS:
-		var s: Dictionary = gs["city"]["locs"][l["id"]]
-		if not s.get("discovered", false) and Vector2(float(l["x"]) - float(here["x"]), float(l["y"]) - float(here["y"])).length() <= DCity.SCOUT_RADIUS:
-			s["discovered"] = true
-			found.append(l["name"])
-	return found
-
-
-# ── Jobs (src/update/quests.js) ────────────────────────────────────
-
-static func ensure_quests(gs: Dictionary) -> Dictionary:
-	if not (gs.get("quests") is Dictionary):
-		gs["quests"] = {}
-	var q: Dictionary = gs["quests"]
-	for k: String in ["done", "active", "log"]:
-		if not (q.get(k) is Array):
-			q[k] = []
-	for k: String in ["offers", "unlocks", "nextSide"]:
-		if not (q.get(k) is Dictionary):
-			q[k] = {}
-	if not q.get("seq"):
-		q["seq"] = 0
-	return q
-
-
-static func reward_text(r: Variant, tr: bool = true) -> String:
-	var parts: Array = []
-	if r is Dictionary:
-		for k: String in r:
-			if r[k] and k != "xp" and k != "gear":
-				parts.append("+%s %s" % [Sortie.num(r[k]), I18n.t(k) if tr else k])
-		if r.get("gear"):
-			parts.append(I18n.t("a weapon") if tr else "a weapon")
-	return ", ".join(PackedStringArray(parts))
-
-
-static func _gun_text(w: Variant, tr: bool = true) -> String:
-	if w is String and DWeapons.WPN.has(w):
-		var n: String = DWeapons.WPN[w]["name"]
-		return " + " + (I18n.t(n) if tr else n)
-	return ""
-
-
-static func _unlock_name(k: Variant) -> Variant:
-	return I18n.t(DQuests.FORT_UNLOCKS[k]["name"]) if k and DQuests.FORT_UNLOCKS.has(k) else null
-
-
-static func _grant(gs: Dictionary, job: Dictionary) -> Dictionary:
-	var q := ensure_quests(gs)
-	q["active"] = (q["active"] as Array).filter(func(j: Dictionary) -> bool: return j["id"] != job["id"])
-	if not (q["done"] as Array).has(job["id"]):
-		q["done"].append(job["id"])
-	var r: Dictionary = job["reward"] if job.get("reward") is Dictionary else {}
-	var res: Dictionary = gs["resources"]
-	for k: String in r:
-		var v: Variant = r[k]
-		if k == "xp" or k == "gear" or not (v is int or v is float):
-			continue
-		res[k] = mini(99 if k == "sniperAmmo" else 999, int(res.get(k, 0)) + int(v))
-	var gun: Variant = null
-	if r.get("gear"):
-		gun = DWeapons.FOUND_GUNS[Rng.pick(DWeapons.FOUND_GUNS.size())]
-		Ent.stash_gear(gs, {kind = "gun", w = gun})
-	var xp := int(r.get("xp", job.get("xp", 0)) if r.get("xp") else job.get("xp", 0))
-	if xp:
-		for s: Dictionary in gs["soldiers"]:
-			if s["state"] != "dead":
-				DProgression.add_xp(s, Js.rnd(xp / 2.0))
-	var unlock: Variant = job.get("unlock")
-	if unlock:
-		q["unlocks"][unlock] = true
-		if unlock == "radio":
-			var st: Variant = DCity.ensure_city(gs)["locs"].get("compound")
-			if st is Dictionary:
-				st["discovered"] = true
-		if unlock == "cole":
-			var alive := 0
-			for s: Dictionary in gs["soldiers"]:
-				if s["state"] != "dead":
-					alive += 1
-			if alive >= int(DDifficulty.BALANCE["maxActiveSoldiers"]):
-				if not (gs.get("reserve") is Array):
-					gs["reserve"] = []
-				gs["reserve"].append({name = "Cole", weapon = "ak", veteran = true, hp = 120})
-			else:
-				var cole := Ent.mk_soldier("Cole", "ak", 270, 120, 1, false, false, {veteran = true})
-				cole["ammo"] = 0
-				cole["level"] = 3
-				cole["xp"] = 180
-				cole["skillPts"] = 2
-				gs["soldiers"].append(cole)
-			if gs.get("usedNames") is Array and not (gs["usedNames"] as Array).has("Cole"):
-				gs["usedNames"].append("Cole")
-	if not job.get("story", false):
-		q["nextSide"][job["npc"]] = int(gs.get("day", 1)) + 1
-	q["log"].push_front({day = int(gs.get("day", 1)), npc = job["npc"], title = job["title"], story = bool(job.get("story", false)),
-		reward = reward_text(r, false) + _gun_text(gun, false), res = r, gun = gun, unlock = unlock if unlock else null})
-	if (q["log"] as Array).size() > 30:
-		q["log"].resize(30)
-	var thanks: Array = DQuests.SIDE_THANKS.get(job["npc"], ["Good work out there."])
-	var line: String = job["done"] if job.get("done") else thanks[Rng.pick(3) % thanks.size()]
-	return {id = job["id"], npc = job["npc"], title = I18n.t(job["title"]), line = I18n.t(line),
-		reward = reward_text(r) + _gun_text(gun), unlock = _unlock_name(unlock)}
-
-
-## After a sortie: items / people brought back, places cleared.
-static func complete_after_sortie(gs: Dictionary, m: Dictionary) -> Array:
-	var q := ensure_quests(gs)
-	var out: Array = []
-	if m["state"] == "won":
-		var got: Array = (m["collected"].get("quests", []) as Array).duplicate()
-		for r: Dictionary in m.get("rescuables", []):
-			if r.get("questId") != null and r["state"] == "following" and float(r["hp"]) > 0 and float(r["x"]) < 420:
-				got.append(r["questId"])
-		for j: Dictionary in (q["active"] as Array).duplicate():
-			if got.has(j["id"]):
-				out.append(_grant(gs, j))
-	var city := DCity.ensure_city(gs)
-	for j: Dictionary in (q["active"] as Array).duplicate():
-		if j["kind"] == "clear" and city["locs"].has(j["loc"]) and float(city["locs"][j["loc"]]["infest"]) < float(j["below"]):
-			out.append(_grant(gs, j))
-	return out
-
-
 # ── finalizeMission ────────────────────────────────────────────────
 
 ## Everything finalizeMission did, in its order: the report (before
@@ -389,9 +178,9 @@ static func finalize(m: Dictionary, gs: Dictionary) -> Variant:
 	Rooms.leave_room_if_inside(m)
 	var result: Variant = finish_mission(m, gs)
 	if result is Dictionary:
-		result["discovered"] = apply_city_visit(gs, m)
-		result["compact"] = Assault.assault_outcome(gs, m)
-		result["quests"] = complete_after_sortie(gs, m)
+		result["discovered"] = DCity.apply_city_visit(gs, m)
+		result["compact"] = Faction.assault_outcome(gs, m)
+		result["quests"] = Quests.complete_after_sortie(gs, m)
 		result["report"] = report
 		result["record"] = Report.submit_record(SortieReport.record_key(m), report) if SortieReport.record_key(m) != "" else null
 	return result

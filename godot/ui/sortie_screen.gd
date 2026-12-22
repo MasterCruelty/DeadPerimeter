@@ -63,62 +63,57 @@ static var _seq: int = 0
 
 # ── Starting ───────────────────────────────────────────────────────
 
-## sortiesLeftToday of update/quests.js.
-static func sorties_left_today(state: Dictionary) -> int:
-	if not DDifficulty.is_sortie_wave(int(state.get("wave", 1))):
-		return 0
-	return maxi(0, DQuests.sorties_per_day(state) - int(state.get("expeditionsToday", 0)))
-
-
 ## playMission: null when the sortie can't go (no slots, nobody able,
-## no such place, not enough food for the trip). opts: {free: true}
+## no such place, not enough food for the trip). The stash side (slots,
+## rations, magazines) is Command.launch_sortie. dest_id is a city
+## location id (or opts.dest, the city_dests entry). opts: {free: true}
 ## skips the day's slot and ration checks (dev entry); {vaccine: true}
 ## starts the finale instead.
 static func start(state: Dictionary, party_ids: Array, dest_id: Variant, mags_per_soldier: int = 2, opts: Dictionary = {}) -> SortieScreen:
 	if opts.get("vaccine", false):
 		return start_vaccine(state, mags_per_soldier if mags_per_soldier > 2 else 3)
-	var free: bool = opts.get("free", false)
-	if not free and sorties_left_today(state) <= 0:
-		return null
-	var party: Array = []
-	for id: Variant in party_ids:
-		for s: Dictionary in state["soldiers"]:
-			if s["id"] == id and s["state"] != "dead" and Sortie.sortie_ready(s):
-				party.append(s)
-	if party.is_empty():
-		return null
-	var dest: Variant = dest_id if dest_id is Dictionary else null
+	var dest: Variant = opts.get("dest") if opts.get("dest") is Dictionary else dest_id if dest_id is Dictionary else null
 	if dest == null:
-		for d: Dictionary in MissionFinish.city_dests(state):
+		for d: Dictionary in DCity.city_dests(state):
 			if d["locId"] == dest_id:
 				dest = d
 	if dest == null:
 		return null
-	if not free and int(dest.get("slots", 1)) > sorties_left_today(state):
-		return null
-	var res: Dictionary = state["resources"]
-	var rations: int = int(dest.get("travel", 0)) * party.size()
-	if not free and int(res.get("food", 0)) < rations:
-		return null
-	res["food"] = int(res.get("food", 0)) - (0 if free else rations)
+	var idxs: Array = []
+	var sols: Array = state["soldiers"]
+	for id: Variant in party_ids:
+		for i in sols.size():
+			if sols[i]["id"] == id:
+				idxs.append(i)
 	var mags := clampi(mags_per_soldier, 1, 4)
-	for s: Dictionary in party:
-		var key := DWeapons.ammo_pool(s["weapon"])
-		var give_loaded := mini(maxi(0, int(s["maxAmmo"]) - int(s.get("ammo", 0))), int(res.get(key, 0)))
-		res[key] = int(res.get(key, 0)) - give_loaded
-		s["ammo"] = int(s.get("ammo", 0)) + give_loaded
-		var give_spare := mini((mags - 1) * int(s["maxAmmo"]), int(res.get(key, 0)))
-		res[key] = int(res.get(key, 0)) - give_spare
-		s["_sortieMags"] = 1 + int(floor(float(give_spare) / int(s["maxAmmo"])))
-		s["onExpedition"] = true
+	var party: Array
+	if opts.get("free", false):
+		# Dev entry: any day, no rations; magazines issued as playMission.
+		party = []
+		var res: Dictionary = state["resources"]
+		for i: int in idxs:
+			var sol: Dictionary = sols[i]
+			if sol["state"] == "dead" or not Volunteers.sortie_ready(sol):
+				continue
+			var key := DWeapons.ammo_pool(sol["weapon"])
+			var give_loaded := mini(maxi(0, int(sol["maxAmmo"]) - int(sol.get("ammo", 0))), int(res.get(key, 0)))
+			res[key] = int(res.get(key, 0)) - give_loaded
+			sol["ammo"] = int(sol.get("ammo", 0)) + give_loaded
+			var give_spare := mini((mags - 1) * int(sol["maxAmmo"]), int(res.get(key, 0)))
+			res[key] = int(res.get(key, 0)) - give_spare
+			sol["_sortieMags"] = 1 + int(floor(float(give_spare) / int(sol["maxAmmo"])))
+			sol["onExpedition"] = true
+			party.append(sol)
+	else:
+		party = Command.launch_sortie(state, idxs, dest, mags)
+	if party.is_empty():
+		return null
 	var research: Array = state["research"].get("completed", []) if state.get("research") is Dictionary else []
 	var mission := Mission.mk_mission(party, dest, int(state.get("wave", 1)), mags, research)
 	if dest.get("faction", false):
 		Radio.push_radio(mission, "deploy", {line = "This is Colonel Voss. Turn back, Omega, or be buried with the dead.", from = "voss", cooldown = 0.0})
 	else:
 		Radio.push_radio(mission, "sortieOut", {from = "hale", cooldown = 0.0})
-	if not free:
-		state["expeditionsToday"] = int(state.get("expeditionsToday", 0)) + int(dest.get("slots", 1))
 	var sc := SortieScreen.new()
 	sc.gs = state
 	sc.m = mission

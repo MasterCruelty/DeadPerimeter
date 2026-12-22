@@ -9,7 +9,7 @@ static func draw(ctx: Canvas2D, emoji: String, x: float, y: float, size: float) 
 	if not p.is_valid():
 		# The other emoji: the UI icons (ui/icons.gd), as a texture at
 		# screen resolution.
-		var id: String = Icons.EMOJI.get(emoji, IconsSiege.EMOJI.get(emoji, IconsSortie.EMOJI.get(emoji, "")))
+		var id: String = Icons.id_of(emoji)
 		if id == "" or not Icons.has(id):
 			return
 		var px := maxi(8, ceili(size * ctx._scale_of(ctx.get_transform())))

@@ -18,7 +18,7 @@ static func _runs(text: String) -> Array:
 				runs.append(cur)
 				cur = ""
 			var e := text.substr(i, j - i)
-			runs.append({icon = Icons.EMOJI.get(e, IconsSiege.EMOJI.get(e, IconsSortie.EMOJI.get(e, "")))})
+			runs.append({icon = Icons.id_of(e)})
 			i = j
 			continue
 		if c != 0xFE0F:
