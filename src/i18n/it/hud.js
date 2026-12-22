@@ -35,6 +35,8 @@ export default {
   // src/update/siege.js
   "{boss} incoming, middle lane! Focus fire!": "{boss} in arrivo, corsia centrale! Concentrate il fuoco!",
   "RELOAD!": "RICARICA!",
+  "DRY!": "A SECCO!",
+  "DEAD": "MORTO",
   "DESCENDING!": "SCENDO!",
   "{w} BROKE": "{w} ROTTO",
   "★ {name} LV {lv}": "★ {name} LV {lv}",

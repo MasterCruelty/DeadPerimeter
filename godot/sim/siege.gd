@@ -962,7 +962,6 @@ static func ensure_next_wave_mod(gs: Dictionary) -> Variant:
 ## event and walks the squad to the wall. gs.phase becomes "siege".
 static func start_wave(gs: Dictionary) -> void:
 	var r := _res(gs)
-	gs["speed"] = 1
 	for s: Dictionary in gs["soldiers"]:
 		if not _alive(s):
 			continue
@@ -1150,6 +1149,10 @@ static func view_xform(gs: Dictionary) -> Transform2D:
 ## Composition of the upcoming wave for the command-center intel line
 ## (waveIntel): {human, boss (name or ""), parts: [[count, label], ...]}.
 static func wave_intel(n: int, mod: Variant = null) -> Dictionary:
+	return Rng.aside(_wave_intel.bind(n, mod))
+
+
+static func _wave_intel(n: int, mod: Variant) -> Dictionary:
 	if DHumans.is_human_wave_number(n):
 		var q := Ent.mk_human_wave(n)
 		var g := q.filter(func(x: Dictionary) -> bool: return x["type"] == "gunman").size()

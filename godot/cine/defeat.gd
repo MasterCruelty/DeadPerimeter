@@ -720,7 +720,8 @@ static func schedule_command_voices(defeat: Dictionary, ph: Dictionary) -> void:
 		if local < Js.g(l, "at"):
 			continue
 		Js.g(defeat, "_cvfired")[i] = true
-		Audio.speak(Js.g(l, "text"), {}, {npc = "command", pitch = Js.g(l, "pitch")})
+		if not Cine.rehearsing:
+			Audio.speak(Js.g(l, "text"), {}, {npc = "command", pitch = Js.g(l, "pitch")})
 
 static func d_defeat_scene(ctx: Canvas2D, defeat: Dictionary, now: float) -> void:
 	var elapsed: float = now - (Js.or_(Js.g(defeat, "startedAt"), now))

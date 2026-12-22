@@ -61,7 +61,8 @@ static func push_radio(state: Dictionary, category: String, opts: Dictionary, no
 	var voice := who.duplicate()
 	voice["pitch"] = pitch
 	voice["urgent"] = opts.get("urgent", false)
-	Audio.speak(text, opts.get("params", {}), voice)
+	if not Cine.rehearsing:
+		Audio.speak(text, opts.get("params", {}), voice)
 
 
 static func _speaker(m: Dictionary) -> Dictionary:

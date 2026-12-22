@@ -14,6 +14,7 @@ var _center: CenterContainer
 var _pulse: Control
 var _title: GlowText
 var _music: Button
+var _graphics: Button
 var _bg: ColorRect
 var _t: float = 0.0
 
@@ -60,6 +61,8 @@ func _on_resize() -> void:
 func _on_setting(key: String) -> void:
 	if key == "music" and _music != null:
 		_style_music()
+	if key == "graphics" and _graphics != null:
+		_set_icon_text(_graphics, graphics_label(), Vector2i(13, 13))
 
 
 func _process(delta: float) -> void:
@@ -87,8 +90,11 @@ func build() -> void:
 		_center.remove_child(c)
 		c.queue_free()
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Style.panel_box())
-	panel.custom_minimum_size = Vector2(520 + 68, 0)
+	# On a phone (size.x in CSS pixels) lines wrap and the padding shrinks.
+	var small := size.x < 600
+	panel.add_theme_stylebox_override("panel", Style.panel_box(14 if small else 34))
+	panel.custom_minimum_size = Vector2(minf(520 + 68, size.x - 12), 0)
+	panel.mouse_filter = MOUSE_FILTER_PASS
 	_center.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
@@ -106,8 +112,9 @@ func build() -> void:
 	v.add_child(Style.gap(2))
 	_title = GlowText.new()
 	_title.text = "DEAD PERIMETER"
-	_title.font_size = 34
-	_title.font = Style.font(true, 0.16, 34)
+	var fs := clampi(int((size.x - 60) / 10.5), 20, 34)
+	_title.font_size = fs
+	_title.font = Style.font(true, 0.16, fs)
 	_title.color = C.acc
 	_title.glow = Color(114 / 255.0, 188 / 255.0, 64 / 255.0, 0.45)
 	v.add_child(_title)
@@ -116,17 +123,25 @@ func build() -> void:
 	v.add_child(Style.gap(2))
 	v.add_child(Style.hr())
 	v.add_child(_intro())
-	v.add_child(Style.gap(16))
+	v.add_child(Style.gap(10))
 	v.add_child(_actions())
 	if show_help:
 		v.add_child(_manual())
-	v.add_child(Style.gap(14))
+	v.add_child(Style.gap(8))
 	v.add_child(_bottom_row())
-	v.add_child(Style.gap(10))
+	v.add_child(Style.gap(6))
 	v.add_child(_icon_label("🔊 click once to enable audio · auto-saves between waves", 9, Color("#4a5a40"), 0.05))
 	if _confirm != null and is_instance_valid(_confirm):
 		_confirm.queue_free()
 		_confirm = null
+	if small:
+		for l: Node in panel.find_children("*", "Label", true, false):
+			if not (l.get_parent() is HBoxContainer):
+				(l as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A finger that starts on a button can still scroll the page.
+	for b: Node in panel.find_children("*", "Control", true, false):
+		if (b as Control).mouse_filter == MOUSE_FILTER_STOP:
+			(b as Control).mouse_filter = MOUSE_FILTER_PASS
 
 
 func _intro() -> RichTextLabel:
@@ -134,7 +149,7 @@ func _intro() -> RichTextLabel:
 	r.bbcode_enabled = true
 	r.fit_content = true
 	r.scroll_active = false
-	r.autowrap_mode = TextServer.AUTOWRAP_OFF
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if size.x < 600 else TextServer.AUTOWRAP_OFF
 	r.mouse_filter = MOUSE_FILTER_IGNORE
 	r.add_theme_font_override("normal_font", Style.regular())
 	r.add_theme_font_size_override("normal_font_size", 12)
@@ -167,12 +182,14 @@ func _actions() -> Control:
 		inner.mouse_filter = MOUSE_FILTER_IGNORE
 		inner.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = sv["wave"], max = Balance.MAX_WAVES}), 13, Color("#e8f0e0"), true, 0.05))
+		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), Balance.MAX_WAVES), max = Balance.MAX_WAVES}), 13, Color("#e8f0e0"), true, 0.05))
 		inner.add_child(Style.label(I18n.t("day {day} · {alive} soldiers · {kills} kills · saved {ago}",
 			{day = sv["day"], alive = sv["alive"], kills = sv["kills"], ago = fmt_ago(sv["savedAt"])}), 9, Color("#e8f0e0", 0.7)))
 		b.add_child(inner)
 		# The two lines size the button once their fonts are known.
 		var fit := func() -> void:
+			if not is_instance_valid(b):
+				return
 			var m := inner.get_combined_minimum_size()
 			b.custom_minimum_size = Vector2(maxf(280.0, m.x + 48.0), m.y + 20.0)
 		inner.minimum_size_changed.connect(fit)
@@ -243,7 +260,7 @@ func _manual() -> Control:
 			var h := HBoxContainer.new()
 			h.add_theme_constant_override("separation", 10)
 			var k := Style.label(I18n.t(row[0]), 10, C.acc, false, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
-			k.custom_minimum_size = Vector2(120, 19)
+			k.custom_minimum_size = Vector2(120 if size.x >= 600 else 96, 19)
 			k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			var d := Style.label(I18n.t(row[1]), 10, Color(C.txt, 0.85), false, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 			d.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -256,9 +273,10 @@ func _manual() -> Control:
 
 
 func _bottom_row() -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 6)
 	row.add_child(lang_select())
 	_music = Button.new()
 	_music.name = "Music"
@@ -267,6 +285,13 @@ func _bottom_row() -> Control:
 	_music.pressed.connect(func() -> void: Settings.set_music(not Settings.music))
 	_style_music()
 	row.add_child(_music)
+	_graphics = Button.new()
+	_graphics.name = "Graphics"
+	Style.mbtn(_graphics)
+	_graphics.tooltip_text = I18n.t(GRAPHICS_TIP)
+	_graphics.pressed.connect(func() -> void: Settings.set_graphics(Settings.next_graphics()))
+	_set_icon_text(_graphics, graphics_label(), Vector2i(13, 13))
+	row.add_child(_graphics)
 	var donate := Button.new()
 	donate.name = "Donate"
 	_set_icon_text(donate, I18n.t("🍺 Buy me a beer"), Vector2i(14, 14))
@@ -275,6 +300,14 @@ func _bottom_row() -> Control:
 	donate.pressed.connect(func() -> void: Links.open(Links.DONATE_URL))
 	row.add_child(donate)
 	return row
+
+
+const GRAPHICS_TIP := "Graphics level: auto lowers it when frames get slow"
+
+
+## "GRAPHICS: AUTO": the level the light, shadows and effects run at.
+static func graphics_label() -> String:
+	return I18n.t("🌆 GRAPHICS: {level}", {level = I18n.t("gfx|" + Settings.graphics.to_upper())})
 
 
 func _style_music() -> void:
@@ -333,7 +366,11 @@ func _icon_label(text: String, font_size: int, color: Color, spacing: float) -> 
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		icon.modulate = Color(1, 1, 1, 0.45)
 		h.add_child(icon)
-	h.add_child(Style.label(parts[1], font_size, color, false, spacing))
+	var l := Style.label(parts[1], font_size, color, false, spacing)
+	h.add_child(l)
+	if size.x < 600:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = SIZE_EXPAND_FILL
 	return h
 
 
@@ -349,15 +386,15 @@ func _ask_new_game() -> void:
 	cc.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	dim.add_child(cc)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Style.panel_box())
-	p.custom_minimum_size = Vector2(380, 0)
+	p.add_theme_stylebox_override("panel", Style.panel_box(14 if size.x < 600 else 34))
+	p.custom_minimum_size = Vector2(minf(380, size.x - 12), 0)
 	cc.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
 	var msg := Style.label(I18n.t("Start a new operation? Your saved run will be overwritten."), 12, C.txt)
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	msg.custom_minimum_size = Vector2(300, 0)
+	msg.custom_minimum_size = Vector2(minf(300, size.x - 90), 0)
 	v.add_child(msg)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER

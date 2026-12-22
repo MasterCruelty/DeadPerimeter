@@ -72,6 +72,8 @@ static func style_button(b: Button, bg: Color, border: Color, fg: Color, size: i
 	b.add_theme_color_override("font_color", fg)
 	b.add_theme_color_override("font_hover_color", Color(minf(fg.r * 1.35, 1), minf(fg.g * 1.35, 1), minf(fg.b * 1.35, 1), fg.a))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	# A finger that starts on a button can still scroll the page.
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 ## A box with a background, a 1 px border and padding.
@@ -419,6 +421,29 @@ static func stat(label: String, value: String, size: int = 20) -> Control:
 	return c
 
 
+## Narrow windows (a phone: the page is laid out in CSS pixels): lines
+## that would not fit wrap, as they did in the browser.
+static func reflow(box: Control, page_w: float) -> void:
+	if page_w >= 600:
+		return
+	var room := page_w - 34.0
+	for n: Node in box.find_children("*", "Control", true, false):
+		if n is Label or n is RichTextLabel:
+			var c := n as Control
+			var button := n.get_parent() as RichButton
+			var limit := room - (44.0 if button != null else 0.0)
+			if c.get_combined_minimum_size().x <= limit:
+				continue
+			c.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
+			if c.size_flags_horizontal == Control.SIZE_SHRINK_CENTER:
+				c.set("horizontal_alignment", HORIZONTAL_ALIGNMENT_CENTER)
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if button != null:
+				c.custom_minimum_size.x = limit
+			elif c.custom_minimum_size.x > limit:
+				c.custom_minimum_size.x = 0
+
+
 ## The scrolling page every management screen sits on (wrap + panel):
 ## returns [scroll, panel content box]. The panel is `max_w` wide at
 ## most (94% of the view) plus the panel padding, centred.
@@ -445,14 +470,18 @@ static func page(host: Control, max_w: float) -> Array:
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
 	panel.add_theme_stylebox_override("panel", Style.box(C.ui, C.uib, 1, 34, 26))
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.scroll_deadzone = 8
 	center.add_child(panel)
 	var content := vbox(0)
 	panel.add_child(content)
 	var fit := func() -> void:
 		# CSS content-box: max-width / width are the content's, the
-		# padding (34 px a side) comes on top.
-		var w := minf(minf(max_w, host.size.x * 0.94), host.size.x - 68)
-		panel.custom_minimum_size = Vector2(w + 68, 0)
+		# padding (34 px a side, less on a phone) comes on top.
+		var px := 34.0 if host.size.x >= 560 else 12.0
+		panel.add_theme_stylebox_override("panel", Style.box(C.ui, C.uib, 1, px, minf(26.0, px)))
+		var w := minf(minf(max_w, host.size.x * 0.94), host.size.x - px * 2 - (0.0 if px > 12 else 8.0))
+		panel.custom_minimum_size = Vector2(w + px * 2, 0)
 		content.custom_minimum_size = Vector2(w, 0)
 		center.custom_minimum_size = Vector2(0, host.size.y - 20)
 	host.resized.connect(fit)

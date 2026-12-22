@@ -28,16 +28,23 @@ static func seed_mulberry(s: int) -> void:
 	_id = 200
 
 
+## Numbers drawn since seed_mulberry (to find where two replays part).
+static func draws() -> int:
+	return _mb.n if _mb != null else 0
+
+
 ## mulberry32 of the React code (cityMission.js, rooms.js): the seeded
 ## stream that lays out a city location and its rooms.
 class Mulberry:
 	extends RefCounted
 	var a: int
+	var n: int = 0
 
 	func _init(s: int) -> void:
 		a = s & 0xFFFFFFFF
 
 	func next() -> float:
+		n += 1
 		a = (a + 0x6D2B79F5) & 0xFFFFFFFF
 		var t := Rng.imul(a ^ (a >> 15), 1 | a)
 		t = ((t + Rng.imul(t ^ (t >> 7), 61 | t)) & 0xFFFFFFFF) ^ t
@@ -57,6 +64,20 @@ static func rand() -> float:
 		return _mb.next()
 	var v := _r.randf()
 	return v if v < 1.0 else 0.0
+
+
+## Runs `f` without touching the game's stream: counting what a wave will
+## hold (a preview on screen) must not change what comes next.
+static func aside(f: Callable) -> Variant:
+	var keep := _r
+	var keep_mb := _mb
+	_r = RandomNumberGenerator.new()
+	_r.seed = 1
+	_mb = null
+	var out: Variant = f.call()
+	_r = keep
+	_mb = keep_mb
+	return out
 
 
 ## rng(a, b) of constants.js: integer in [a, b].

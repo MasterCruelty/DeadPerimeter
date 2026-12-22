@@ -50,6 +50,8 @@ var _ctx_back: Canvas2D
 var _ctx_front: Canvas2D
 var _ctx_hud: Canvas2D
 var _shake := Vector2.ZERO
+## Fingers on the street: touch index -> the hold it drives.
+var _fingers: Dictionary = {}
 var _world_key: String = ""
 var _amb: String = ""
 var _warm_until: float = 0.0
@@ -238,9 +240,7 @@ func _build_bar() -> void:
 			["Melee", "🔪", "inputMelee"], ["Reload", "R", "inputReload"], ["Swap", "⇄", "inputSwap"]]:
 		var k: String = spec[2]
 		var b := _btn(spec[0], spec[1])
-		b.pressed.connect(func() -> void:
-			if m["state"] == "active" and m.get("dialog") == null and not paused:
-				m[k] = true)
+		b.pressed.connect(_press_move.bind(k))
 	_btn("Pause", "⏸").pressed.connect(toggle_pause)
 	var snd := _btn("Sound", "🔊" if Settings.sound else "🔇")
 	snd.pressed.connect(func() -> void:
@@ -270,6 +270,34 @@ func _set_btn_text(b: Button, text: String) -> void:
 		b.text = text
 
 
+var _bar_on: bool = true
+
+
+## The bar in the view, or none when TouchPad has the buttons.
+func show_bar(on: bool) -> void:
+	_bar_on = on
+
+
+## The same controls for a touch screen (TouchPad).
+func touch_buttons() -> Array:
+	if m["state"] != "active":
+		return []
+	var out := []
+	for k: Array in [["Up", "▲", "up"], ["Down", "▼", "down"]]:
+		var key: String = k[2]
+		out.append({id = k[0], text = k[1], hold = func(d: bool) -> void: _hold[key] = d})
+	for k: Array in [["Door", "🚪 E", "inputInteract", 0], ["Jump", "↑ C", "inputJump", 0], ["Roll", "🤸", "inputRoll", 0],
+			["Nade", "💣", "inputGrenade", 1], ["Melee", "🔪", "inputMelee", 1], ["Reload", "↻ R", "inputReload", 1], ["Swap", "⇄ Q", "inputSwap", 1]]:
+		out.append({id = k[0], text = k[1], side = k[3], press = _press_move.bind(k[2])})
+	out.append({id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), side = 1, on = paused, press = toggle_pause})
+	return out
+
+
+func _press_move(k: String) -> void:
+	if m["state"] == "active" and m.get("dialog") == null and not paused:
+		m[k] = true
+
+
 func toggle_pause() -> void:
 	if m["state"] != "active" or m.get("dialog") != null:
 		return
@@ -280,6 +308,9 @@ func toggle_pause() -> void:
 ## The frames this street will draw, rasterised over the first frames
 ## (and idle time after): its dead, the squad, survivors, guns, props.
 func _queue_prewarm() -> void:
+	# The next wave's frames, still waiting from the command center, would
+	# go first and use up the pause this street gets.
+	Prewarm.clear()
 	for job: Callable in MissionBack.prewarm_jobs(m, _key()):
 		Prewarm.add(job)
 	var seen := {}
@@ -292,7 +323,8 @@ func _queue_prewarm() -> void:
 		for anim: String in ["walk", "attack", "idle"]:
 			for f in int(Zombies.FR[anim]):
 				Prewarm.add(Zombies.frame_sprite.bind(z["type"], look, anim, f))
-		Prewarm.add(Zombies.corpse.bind(z["type"], look))
+		for j in Zombies.death_jobs(z["type"], look):
+			Prewarm.add(j)
 	var people: Array = [m["soldier"]] + (m.get("followers", []) as Array)
 	for p: Dictionary in people:
 		var look := People.soldier_look(p)
@@ -335,7 +367,7 @@ func _process(delta: float) -> void:
 
 func _tick(delta: float) -> void:
 	_end.visible = m["state"] != "active"
-	_bar.visible = m["state"] == "active"
+	_bar.visible = m["state"] == "active" and _bar_on
 	if campaign.size() > 0 and m["state"] == "won" and m.get("_caseLost") == null:
 		m["_caseLost"] = VaccineCampaign.act_failure(campaign) == "case"
 	if m["state"] != "active" and _end.get_child_count() == 0 and Time.get_ticks_msec() > 0:
@@ -589,6 +621,7 @@ func _switch_act(nm: Dictionary) -> void:
 	m = nm
 	_world_key = ""
 	paused = false
+	_fingers.clear()
 	for k: String in _hold:
 		_hold[k] = false
 	_checkpoint_banner()
@@ -602,24 +635,12 @@ func _switch_act(nm: Dictionary) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		var t := event as InputEventScreenTouch
-		if m["state"] != "active":
-			return
-		if t.pressed:
-			if t.position.y < 40:
-				return
-			if t.position.x < World.CW * 0.33:
-				_hold["tleft"] = true
-			elif t.position.x > World.CW * 0.66:
-				_hold["tright"] = true
-			else:
-				_hold["tshoot"] = true
-		else:
-			_hold["tleft"] = false
-			_hold["tright"] = false
-			_hold["tshoot"] = false
+		_touch(event as InputEventScreenTouch)
 		accept_event()
 		return
+	# The mouse event the engine makes from a touch: taps on the trade
+	# dialog go through, the thirds of the view are _touch's.
+	var emulated := event.device == InputEvent.DEVICE_ID_EMULATION
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var mb := event as InputEventMouseButton
 		var dl: Variant = m.get("dialog")
@@ -631,25 +652,37 @@ func _gui_input(event: InputEvent) -> void:
 				Mission.resolve_trade(m, gs, "refuse")
 			accept_event()
 			return
-		if mb.pressed and m["state"] == "active" and mb.position.y > 40:
+		if mb.pressed and m["state"] == "active" and mb.position.y > 40 and not emulated:
 			_hold["mouse"] = true
 		elif not mb.pressed:
 			_hold["mouse"] = false
 		accept_event()
 
 
+## Left third: walk left, right third: walk right, middle: fire. Each
+## finger lets go of its own (React cleared all three at the last one).
+func _touch(t: InputEventScreenTouch) -> void:
+	if t.pressed and m["state"] == "active" and m.get("dialog") == null and t.position.y >= 40:
+		_fingers[t.index] = "tleft" if t.position.x < World.CW * 0.33 else "tright" if t.position.x > World.CW * 0.66 else "tshoot"
+	else:
+		_fingers.erase(t.index)
+	for k: String in ["tleft", "tright", "tshoot"]:
+		_hold[k] = _fingers.values().has(k)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null:
 		return
-	var code := k.physical_keycode
+	var code := Keys.code(k)
 	var down := k.pressed
-	if down and (code == KEY_ESCAPE):
-		toggle_pause()
+	if down and code == KEY_ESCAPE:
+		if not k.echo:
+			toggle_pause()
 		get_viewport().set_input_as_handled()
 		return
 	if down and m.get("dialog") is Dictionary:
-		if code == KEY_Y or code == KEY_ENTER:
+		if code == KEY_Y or code == KEY_ENTER or code == KEY_KP_ENTER:
 			Mission.resolve_trade(m, gs, "accept")
 		elif code == KEY_N:
 			Mission.resolve_trade(m, gs, "refuse")
@@ -670,6 +703,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if act != "":
 			m[act] = true
 	get_viewport().set_input_as_handled()
+
+
+## Keys and buttons held when the window loses the focus never report
+## their release.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_fingers.clear()
+		for k: String in _hold:
+			_hold[k] = false
 
 
 # ── Layers drawn on CanvasItems ────────────────────────────────────

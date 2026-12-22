@@ -264,6 +264,10 @@ func test_paint_stays_in_the_box() -> void:
 		for f: int in [1, 3, 5]:
 			check(Zombies.BOX_FALL.grow(-0.6).encloses(Zombies.frame_sprite(l[0], l[1], "fall", f).rect()), "%s falls %d" % [l[1]["key"], f])
 		check(Zombies.BOX_DEAD.grow(-0.6).encloses(Zombies.corpse(l[0], l[1]).rect()), "%s lies" % l[1]["key"])
+		for f: int in [2, 5]:
+			check(Zombies.BOX_FALL_F.grow(-0.6).encloses(Zombies.frame_sprite(l[0], l[1], "fall_f", f).rect()), "%s pitches forward %d" % [l[1]["key"], f])
+		check(Zombies.BOX_DEAD.grow(-0.6).encloses(Zombies.corpse(l[0], l[1], 1).rect()), "%s lies otherwise" % l[1]["key"])
+		check(Zombies.BOX_DEAD_F.grow(-0.6).encloses(Zombies.corpse(l[0], l[1], 2).rect()), "%s lies prone" % l[1]["key"])
 	for i in 6:
 		var look := People.soldier_look({name = "Soldier%d" % i, id = i})
 		check(People.BOX_DEAD.grow(-0.5).encloses(People.corpse_frame(look).rect()), "corpse %d" % i)
@@ -273,3 +277,62 @@ func test_paint_stays_in_the_box() -> void:
 			var r := People.trunk_frame(look, a[0], a[1]).rect()
 			check(People.BOX_STAND.grow(-0.5).encloses(r), "trunk %s %s" % [a, r])
 	SpriteCache.set_screen_scale(scale)
+
+
+## Standing zombies move, and not together: over ten seconds neighbours
+## show the same pose no more often than chance has it.
+func test_idlers_keep_their_own_time() -> void:
+	var together := 0
+	var moments := 0
+	for id in 20:
+		var poses := {}
+		for k in 100:
+			var now := 50000.0 + k * 100.0
+			var f := Zombies.idle_frame(id, now)
+			check(f >= 0 and f < int(Zombies.FR["idle"]), "a painted frame")
+			poses[f] = true
+			if f != 0:
+				moments += 1
+				together += int(f == Zombies.idle_frame(id + 1, now))
+		check(poses.size() >= 4, "zombie %d moves (%d poses)" % [id, poses.size()])
+	check(together < moments * 0.45, "out of step (%d of %d)" % [together, moments])
+
+
+## A row of one look falls in different ways, each always the same.
+func test_corpses_differ() -> void:
+	var ways := {}
+	var rests := {}
+	for id in 12:
+		ways[Zombies.way_of({id = id})] = true
+		rests[Zombies._lying_xf({id = id})] = true
+		eq(Zombies.way_of({id = id}), Zombies.way_of({id = id}))
+	eq(ways.size(), Zombies.FALLS.size(), "every way to fall")
+	check(rests.size() >= 10, "and to lie (%d)" % rests.size())
+	# The way must not follow the look: runners pick theirs from the id too.
+	for v in 3:
+		var seen := {}
+		for id in 90:
+			if str(Zombies.zombie_look("runner", {id = id})["key"]).get_slice("|", 1) == str(v):
+				seen[Zombies.way_of({id = id})] = true
+		eq(seen.size(), 3, "runner %d" % v)
+
+
+## Raiders spawned in a row do not wear the same clothes.
+func test_raiders_differ() -> void:
+	for kind: String in ["knifeman", "gunman"]:
+		var seen := {}
+		for id in range(40, 60):
+			var l := Humanoid.human_look(kind, Humanoid.hash_of("h%d" % id), {color = "#7a5a3a"})
+			eq(l["shirt"], Color("#7a5a3a"), "the kind keeps its colour")
+			seen["%s|%s|%s|%s|%s" % [l["gear"], l["shoulder"], l["pants"], l["taped"], l["pack"]]] = true
+		check(seen.size() >= 14, "%s: %d outfits of 20" % [kind, seen.size()])
+
+
+## A blast is lopsided and no two are the same shape.
+func test_blast_shapes() -> void:
+	var seen := {}
+	for i in 12:
+		var m := SiegeFx._blast_masses({at = 1000.0 + i * 313.0, x = 100.0 + i * 41.0})
+		check(float(m[0][2]) > float(m[1][2]) * 1.2, "one mass carries the fire")
+		seen[str(m)] = true
+	eq(seen.size(), 12)

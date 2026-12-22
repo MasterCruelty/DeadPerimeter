@@ -29,8 +29,10 @@ static func run(budget_ms: float) -> void:
 			break
 
 
-## Everything the next wave of `gs` will draw.
+## Everything the next wave of `gs` will draw. Replaces what an earlier
+## screen still had waiting: queues used to pile up over a run.
 static func queue_siege(gs: Dictionary) -> void:
+	_jobs.clear()
 	var mod: Variant = gs.get("waveMod") if gs.get("phase") == "siege" else gs.get("nextWaveMod")
 	for id: String in Background.LAYERS:
 		_jobs.append(Background.layer.bind(id, mod))
@@ -53,6 +55,7 @@ static func queue_siege(gs: Dictionary) -> void:
 	_jobs.append(Decals._texture)
 	for v in 4:
 		_jobs.append(Fx.puff_frame.bind(v))
+	_jobs.append(Fx.fire_frame.bind(3))
 	for v in 3:
 		for fr: Callable in [Fx.splat_frame, Fx.fire_frame, Fx.smoke_frame]:
 			_jobs.append(fr.bind(v))

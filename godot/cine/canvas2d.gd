@@ -101,7 +101,15 @@ static var _materials: Dictionary[String, ShaderMaterial] = {}
 static var _strips: Dictionary[int, ImageTexture] = {}
 static var _fonts: Array[Font] = []
 static var _groups: Dictionary[String, Dictionary] = {}
+## The retained items that exist (a freed RID still says it is valid).
+static var _live: Dictionary[RID, bool] = {}
 static var _frame_id: int = 0
+## Rehearsal: a dry canvas draws nothing and builds no path; the retained
+## groups and baked layers it meets that do not exist yet go to `jobs`,
+## so a cinematic can prepare its next shot a little at a time.
+var dry: bool = false
+static var jobs: Array[Callable] = []
+static var _queued: Dictionary[String, bool] = {}
 static var _scale_seen: float = 0.0
 
 
@@ -130,7 +138,8 @@ func begin_frame() -> void:
 	_draw_index = 0
 	_keep.clear()
 	for r in _shown:
-		if r.is_valid():
+		# A resize or a full cache may have freed the group since.
+		if _live.has(r):
 			RenderingServer.canvas_item_set_visible(r, false)
 	_shown.clear()
 	calls = 0
@@ -174,6 +183,7 @@ static func _free_group(g: Dictionary) -> void:
 	for c: Canvas2D in g["ctxs"]:
 		c.free_items()
 	for r: RID in g["rids"]:
+		_live.erase(r)
 		RenderingServer.free_rid(r)
 
 
@@ -286,11 +296,15 @@ func _flush_sub() -> void:
 
 
 func move_to(x: float, y: float) -> void:
+	if dry:
+		return
 	_flush_sub()
 	_cur.append(_ctm * Vector2(x, y))
 
 
 func line_to(x: float, y: float) -> void:
+	if dry:
+		return
 	var p := _ctm * Vector2(x, y)
 	if _cur.is_empty():
 		_cur.append(p)
@@ -312,6 +326,8 @@ func _steps(len_dev: float) -> int:
 
 
 func quad_to(cx: float, cy: float, x: float, y: float) -> void:
+	if dry:
+		return
 	if _cur.is_empty():
 		move_to(cx, cy)
 	_quad_dev(_last(), _ctm * Vector2(cx, cy), _ctm * Vector2(x, y))
@@ -344,6 +360,8 @@ static func _quad_basis(n: int) -> PackedVector2Array:
 ## that best matches it (an error well under a pixel for the curves
 ## the cinematics draw).
 func bezier_to(c1x: float, c1y: float, c2x: float, c2y: float, x: float, y: float) -> void:
+	if dry:
+		return
 	if _cur.is_empty():
 		move_to(c1x, c1y)
 	var p0 := _last()
@@ -361,11 +379,15 @@ func bezier_to(c1x: float, c1y: float, c2x: float, c2y: float, x: float, y: floa
 
 
 func close_path() -> void:
+	if dry:
+		return
 	if _cur.size() > 0:
 		_cur_closed = true
 
 
 func rect(x: float, y: float, w: float, h: float) -> void:
+	if dry:
+		return
 	_flush_sub()
 	_cur.append(_ctm * Vector2(x, y))
 	_cur.append(_ctm * Vector2(x + w, y))
@@ -381,6 +403,8 @@ func arc(x: float, y: float, r: float, a0: float, a1: float, ccw: bool = false) 
 
 
 func ellipse(cx: float, cy: float, rx: float, ry: float, rot: float, a0: float, a1: float, ccw: bool = false) -> void:
+	if dry:
+		return
 	rx = absf(rx)
 	ry = absf(ry)
 	var sweep := a1 - a0
@@ -484,6 +508,8 @@ func _item() -> RID:
 ## Clips to the current path's bounds (only rectangles are used by the
 ## cinematics: the radio console's waveform box).
 func clip() -> void:
+	if dry:
+		return
 	_flush_sub()
 	if _subs.is_empty():
 		return
@@ -498,6 +524,8 @@ func clip() -> void:
 # ── Fill ───────────────────────────────────────────────────────────
 
 func fill() -> void:
+	if dry:
+		return
 	_flush_sub()
 	if _disk_at == 1 and _subs.size() == 1 and fill_style is Color and _owner_groups and not _has_clip \
 			and global_composite_operation == "source-over":
@@ -516,6 +544,8 @@ func fill() -> void:
 
 
 func fill_rect(x: float, y: float, w: float, h: float) -> void:
+	if dry:
+		return
 	if w == 0.0 or h == 0.0:
 		return
 	var pts := PackedVector2Array([_ctm * Vector2(x, y), _ctm * Vector2(x + w, y), _ctm * Vector2(x + w, y + h), _ctm * Vector2(x, y + h)])
@@ -692,6 +722,8 @@ static func _sample(stops: Array, t: float) -> Color:
 # ── Stroke ─────────────────────────────────────────────────────────
 
 func stroke() -> void:
+	if dry:
+		return
 	_flush_sub()
 	var col := _stroke_color()
 	if col.a <= 0.0:
@@ -780,6 +812,8 @@ func _stroke_dashed(rid: RID, pts: PackedVector2Array, col: Color, w: float) -> 
 
 
 func stroke_rect(x: float, y: float, w: float, h: float) -> void:
+	if dry:
+		return
 	begin_path()
 	rect(x, y, w, h)
 	stroke()
@@ -850,6 +884,8 @@ func measure_text(text: String) -> float:
 
 
 func fill_text(text: String, x: float, y: float) -> void:
+	if dry:
+		return
 	if text.is_empty():
 		return
 	var col: Color = fill_style if fill_style is Color else _sample((fill_style as VecCanvas.Grad).stops, 0.5)
@@ -902,6 +938,8 @@ func fill_text(text: String, x: float, y: float) -> void:
 ## Draws a SpriteCache frame with its origin at the current transform's
 ## origin (blit() in src/render/actors/paint.js).
 func blit(f: SpriteCache.Frame, alpha: float = 1.0) -> void:
+	if dry:
+		return
 	var rid := _item()
 	calls += 1
 	_keep.append(f.tex)
@@ -911,6 +949,8 @@ func blit(f: SpriteCache.Frame, alpha: float = 1.0) -> void:
 
 
 func draw_texture(tex: Texture2D, r: Rect2, modulate: Color = Color.WHITE) -> void:
+	if dry:
+		return
 	var rid := _item()
 	calls += 1
 	_keep.append(tex)
@@ -921,6 +961,8 @@ func draw_texture(tex: Texture2D, r: Rect2, modulate: Color = Color.WHITE) -> vo
 
 
 func draw_texture_region(tex: Texture2D, r: Rect2, src: Rect2, modulate: Color = Color.WHITE) -> void:
+	if dry:
+		return
 	var rid := _item()
 	calls += 1
 	_keep.append(tex)
@@ -937,14 +979,14 @@ func draw_texture_region(tex: Texture2D, r: Rect2, src: Rect2, modulate: Color =
 ## through the item's modulate; composite and clip inside the group's
 ## own drawing are kept.
 func group(key: String, painter: Callable, tint: Color = Color.WHITE) -> void:
+	if dry:
+		if not _groups.has(key) and not _queued.has(key):
+			_queued[key] = true
+			jobs.append(_prepare_group.bind(key, painter))
+		return
 	var g: Dictionary = _groups.get(key, {})
 	if g.is_empty():
-		g = {rids = [] as Array[RID], ctxs = [] as Array[Canvas2D], frame = -1, used = 0}
-		if _groups.size() >= MAX_GROUPS:
-			var old: String = _groups.keys()[0]
-			_free_group(_groups[old])
-			_groups.erase(old)
-		_groups[key] = g
+		g = _new_group(key)
 	elif g["frame"] != _frame_id:
 		_groups.erase(key)   # LRU touch, once a frame
 		_groups[key] = g
@@ -954,14 +996,7 @@ func group(key: String, painter: Callable, tint: Color = Color.WHITE) -> void:
 	var rids: Array[RID] = g["rids"]
 	var used: int = g["used"]
 	if used >= rids.size():
-		var nr := RenderingServer.canvas_item_create()
-		var c := Canvas2D.new(nr)
-		c._owner_groups = false
-		c.begin_frame()
-		painter.call(c)
-		c.end_frame()
-		rids.append(nr)
-		(g["ctxs"] as Array[Canvas2D]).append(c)
+		_paint_copy(g, painter)
 	var r: RID = rids[used]
 	g["used"] = used + 1
 	_seg = RID()   # what follows goes on top of the group
@@ -973,6 +1008,47 @@ func group(key: String, painter: Callable, tint: Color = Color.WHITE) -> void:
 	RenderingServer.canvas_item_set_visible(r, true)
 	calls += 1
 	_shown.append(r)
+
+
+static func _new_group(key: String) -> Dictionary:
+	var g := {rids = [] as Array[RID], ctxs = [] as Array[Canvas2D], frame = -1, used = 0}
+	if _groups.size() >= MAX_GROUPS:
+		var old: String = _groups.keys()[0]
+		_free_group(_groups[old])
+		_groups.erase(old)
+	_groups[key] = g
+	return g
+
+
+## One more retained copy of a group (not shown until group() places it).
+static func _paint_copy(g: Dictionary, painter: Callable) -> void:
+	var nr := RenderingServer.canvas_item_create()
+	_live[nr] = true
+	var c := Canvas2D.new(nr)
+	c._owner_groups = false
+	c.begin_frame()
+	painter.call(c)
+	c.end_frame()
+	(g["rids"] as Array[RID]).append(nr)
+	(g["ctxs"] as Array[Canvas2D]).append(c)
+
+
+static func _prepare_group(key: String, painter: Callable) -> void:
+	_queued.erase(key)
+	if not _groups.has(key):
+		_paint_copy(_new_group(key), painter)
+
+
+static func _prepare_bake(key: String, rect: Rect2, painter: Callable) -> void:
+	_queued.erase(key)
+	if not _bakes.has(key):
+		_bake(key, rect, painter)
+
+
+## Forgets the jobs not run yet (the cinematic is over).
+static func drop_jobs() -> void:
+	jobs.clear()
+	_queued.clear()
 
 
 const DISK_R := 64.0
@@ -997,31 +1073,20 @@ const BAKE_MAX_PX := 4096
 ## thousands of retained shapes. `rect` bounds what the painter draws.
 ## Until the texture is ready (the frame after) it shows as a group.
 func baked(key: String, rect: Rect2, painter: Callable) -> void:
+	var can := bake_host != null and bake_host.is_inside_tree() and DisplayServer.get_name() != "headless"
+	if dry:
+		if can and not _bakes.has(key) and not _queued.has(key):
+			_queued[key] = true
+			jobs.append(_prepare_bake.bind(key, rect, painter))
+		elif not can:
+			group(key, painter)
+		return
 	var b: Dictionary = _bakes.get(key, {})
 	if b.is_empty():
-		if bake_host == null or not bake_host.is_inside_tree() or DisplayServer.get_name() == "headless":
+		if not can:
 			group(key, painter)
 			return
-		var k := minf(SpriteCache.screen_scale(), minf(BAKE_MAX_PX / rect.size.x, BAKE_MAX_PX / rect.size.y))
-		var vp := SubViewport.new()
-		vp.size = Vector2i(ceili(rect.size.x * k), ceili(rect.size.y * k))
-		vp.transparent_bg = true
-		vp.disable_3d = true
-		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
-		var holder := Node2D.new()
-		holder.transform = Transform2D(0.0, Vector2(k, k), 0.0, -rect.position * k)
-		vp.add_child(holder)
-		bake_host.add_child(vp)
-		var c := Canvas2D.new(holder.get_canvas_item())
-		c._owner_groups = false
-		c._hair = 1.0 / k
-		c.begin_frame()
-		c._hair = 1.0 / k
-		painter.call(c)
-		c.end_frame()
-		b = {vp = vp, ctx = c, frame = Engine.get_frames_drawn(), rect = rect}
-		_bakes[key] = b
+		b = _bake(key, rect, painter)
 	if Engine.get_frames_drawn() <= int(b["frame"]) + 1:
 		group(key, painter)
 		return
@@ -1030,3 +1095,27 @@ func baked(key: String, rect: Rect2, painter: Callable) -> void:
 	global_composite_operation = "premul"
 	draw_texture(vpn.get_texture(), b["rect"])
 	global_composite_operation = mode
+
+
+static func _bake(key: String, rect: Rect2, painter: Callable) -> Dictionary:
+	var k := minf(SpriteCache.screen_scale(), minf(BAKE_MAX_PX / rect.size.x, BAKE_MAX_PX / rect.size.y))
+	var vp := SubViewport.new()
+	vp.size = Vector2i(ceili(rect.size.x * k), ceili(rect.size.y * k))
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	var holder := Node2D.new()
+	holder.transform = Transform2D(0.0, Vector2(k, k), 0.0, -rect.position * k)
+	vp.add_child(holder)
+	bake_host.add_child(vp)
+	var c := Canvas2D.new(holder.get_canvas_item())
+	c._owner_groups = false
+	c._hair = 1.0 / k
+	c.begin_frame()
+	c._hair = 1.0 / k
+	painter.call(c)
+	c.end_frame()
+	var b := {vp = vp, ctx = c, frame = Engine.get_frames_drawn(), rect = rect}
+	_bakes[key] = b
+	return b

@@ -101,6 +101,13 @@ static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit
 		_frames.erase(key)   # LRU touch: move to the back
 		_frames[key] = f
 		return f
+	if later is Array:
+		if not _asked.has(key):
+			_asked[key] = true
+			(later as Array).append(func() -> void:
+				_asked.erase(key)
+				frame(key, box, draw, res, lit))
+		return _blank()
 	var k := minf(res * _screen, MAX_K)
 	if lit:
 		f = _lit_frame(box, draw, k)
@@ -116,6 +123,28 @@ static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit
 	f.k = k
 	_store(key, f)
 	return f
+
+
+## While this is an Array, a missing frame is not painted: the job that
+## paints it goes in here and an empty frame comes back (a cinematic
+## rehearsing its next shot).
+static var later: Variant = null
+static var _asked: Dictionary[String, bool] = {}
+static var _empty: Frame
+
+
+static func forget_asked() -> void:
+	_asked.clear()
+
+
+static func _blank() -> Frame:
+	if _empty == null:
+		_empty = Frame.new()
+		_empty.tex = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+		_empty.w = 1.0
+		_empty.h = 1.0
+		_empty.k = 1.0
+	return _empty
 
 
 static func _store(key: String, f: Frame) -> void:
