@@ -16,6 +16,7 @@ void fragment() {
 	float t = threshold * 0.62;
 	b1 *= smoothstep(t, t + 0.4, max(max(b1.r, b1.g), b1.b));
 	b2 *= smoothstep(t * 0.4, t * 0.4 + 0.4, max(max(b2.r, b2.g), b2.b));
-	col += (b1 * 0.55 + b2 * 0.8) * bloom;
+	// Added like light on film: what is bright already gains little.
+	col += (b1 * 0.55 + b2 * 0.8) * bloom * max(vec3(1.0) - col * 0.85, vec3(0.0));
 	COLOR = vec4(grade(col, UV, FRAGCOORD.xy), 1.0);
 }

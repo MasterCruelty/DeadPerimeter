@@ -5,18 +5,56 @@ class_name Rng
 
 static var _r: RandomNumberGenerator = RandomNumberGenerator.new()
 static var _id: int = 200
+## Replay mode: rand() draws from mulberry32 instead (seed_mulberry).
+static var _mb: Mulberry = null
 
 
 ## Seeds the generator; with ids too, uid() restarts at 200 (replays).
 static func seed(s: int, ids: bool = false) -> void:
+	_mb = null
 	_r.seed = s
 	_r.state = s
 	if ids:
 		_id = 200
 
 
+## Replay mode for comparisons with the React build: rand() becomes
+## mulberry32(s), the generator the React reference scripts put in place
+## of Math.random (tools/compare/sortie-ref.mjs), and ids restart at 200
+## as on a page load, so the same calls give the same numbers in both.
+## seed() leaves it.
+static func seed_mulberry(s: int) -> void:
+	_mb = Mulberry.new(s)
+	_id = 200
+
+
+## mulberry32 of the React code (cityMission.js, rooms.js): the seeded
+## stream that lays out a city location and its rooms.
+class Mulberry:
+	extends RefCounted
+	var a: int
+
+	func _init(s: int) -> void:
+		a = s & 0xFFFFFFFF
+
+	func next() -> float:
+		a = (a + 0x6D2B79F5) & 0xFFFFFFFF
+		var t := Rng.imul(a ^ (a >> 15), 1 | a)
+		t = ((t + Rng.imul(t ^ (t >> 7), 61 | t)) & 0xFFFFFFFF) ^ t
+		return float((t ^ (t >> 14)) & 0xFFFFFFFF) / 4294967296.0
+
+
+## Math.imul on unsigned 32-bit values (result unsigned).
+static func imul(a: int, b: int) -> int:
+	a &= 0xFFFFFFFF
+	b &= 0xFFFFFFFF
+	return ((a & 0xFFFF) * b + ((((a >> 16) * b) & 0xFFFF) << 16)) & 0xFFFFFFFF
+
+
 ## Math.random(): [0, 1).
 static func rand() -> float:
+	if _mb != null:
+		return _mb.next()
 	var v := _r.randf()
 	return v if v < 1.0 else 0.0
 

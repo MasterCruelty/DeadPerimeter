@@ -23,11 +23,13 @@ static func face(eye: Color = Color("#ff3a1c"), o: Dictionary = {}) -> Callable:
 		# Socket: a dark pit, wider than the eye.
 		g.fill_style = g.radial_gradient(R * 0.62, -R * 0.16, 0.0, R * 0.6, -R * 0.16, R * 0.44).add_stop(0.0, Paint.rgba(16, 4, 4, 1.0)).add_stop(0.6, Paint.rgba(20, 6, 6, 0.85)).add_stop(1.0, Paint.rgba(20, 8, 6, 0.0))
 		g.fill_rect(R * 0.14, -R * 0.62, R * 0.94, R * 0.9)
-		g.fill_style = eye
+		# The glow goes out when the thing is dead for good.
+		var out: bool = expr.get("dead", false)
+		g.fill_style = Color("#8c8672") if out else eye
 		g.begin_path()
-		g.arc(R * 0.68, -R * 0.15, R * 0.15, 0.0, TAU)
+		g.arc(R * 0.68, -R * 0.15, R * (0.11 if out else 0.15), 0.0, TAU)
 		g.fill()
-		g.fill_style = Paint.rgba(255, 240, 200, 0.95)
+		g.fill_style = Paint.rgba(30, 24, 18, 1.0) if out else Paint.rgba(255, 240, 200, 0.95)
 		g.begin_path()
 		g.arc(R * 0.71, -R * 0.18, R * 0.05, 0.0, TAU)
 		g.fill()
@@ -273,8 +275,8 @@ static func hair_for(col: Color, style: String) -> Callable:
 
 # ── Looks ──────────────────────────────────────────────────────────
 
-const BOX := Rect2(-34, -76, 80, 80)
-const BOX_DEAD := Rect2(-84, -32, 116, 42)
+const BOX := Rect2(-40, -76, 98, 83)
+const BOX_DEAD := Rect2(-94, -42, 130, 56)
 const FR := {walk = 16, attack = 9, idle = 4, fall = 6}
 const FALL_MS := 480.0
 ## What each walker variant lost, by variant number.
@@ -288,7 +290,7 @@ const WALKER_VARIANTS := 24
 ## wave paints about as many frames while the days look different.
 const POOL := 8
 const HAIR_COLS := ["#2a1c10", "#5a3a1a", "#141414", "#7a6040", "#8a8a80", "#3a2410"]
-const ZSKINS := ["#8a8a6a", "#6a7a5a", "#7a8a6a", "#5a6a50", "#8a8270", "#6a7058"]
+const ZSKINS := ["#a39a80", "#5f7350", "#86907c", "#6e6a78", "#94805c", "#55624c"]
 const ARCHETYPES := [
 	{shirts = ["#b8b2a0", "#8a8678", "#a89a7a"], pants = ["#3a4a66", "#2a3448"], tears = [[3, 8, 3.5, 2.6], [-3, 15, 2.6, 3]], ribs = true},
 	{shirts = ["#7a2a24", "#2a4a7a", "#4a5a2a"], pants = ["#4a3a28", "#33333a"], stripes = "rgba(20,10,10,0.45)"},
@@ -351,13 +353,14 @@ static func archetype_detail(W: Dictionary, skin: Color) -> Callable:
 			for u: float in [6.0, 15.0]:
 				Humanoid._seg(g, P.call(-10.0, u), P.call(11.0, u))
 		if W.get("apron", false):
-			g.fill_style = Paint.rgba(240, 236, 224, 0.9)
-			Humanoid._rect_pp(g, P.call(-6.0, 0.0), P.call(8.0, 16.0))
-			g.fill_style = Paint.rgba(120, 10, 10, 0.55)
-			var c: Vector2 = P.call(2.0, 7.0)
-			g.begin_path()
-			g.ellipse(c.x, c.y, 4.0, 3.0, 0.4, 0.0, TAU)
-			g.fill()
+			g.fill_style = Paint.rgba(206, 200, 184, 0.95)
+			Humanoid._patch(g, P, -3.0, 0.0, 10.0, 15.0)
+			g.stroke_style = Paint.rgba(60, 50, 36, 0.6)
+			g.line_width = 0.6
+			Humanoid._seg(g, P.call(-3.0, 0.0), P.call(-3.0, 15.0))
+			Humanoid._seg(g, P.call(-3.0, 12.0), P.call(-9.0, 10.0))
+			_stain(g, P.call(3.0, 8.0), 6.0, 0.85)
+			_stain(g, P.call(6.0, 3.0), 4.0, 0.7)
 		if W.get("badge", false):
 			var b: Vector2 = P.call(4.0, 15.0)
 			g.fill_style = Color("#dfb84a")
@@ -385,25 +388,26 @@ static func boss_look(name: String, skin: Color) -> Dictionary:
 		"THE BUTCHER":
 			return {skin = Paint.mix(skin, Color("#9a8a7a"), 0.35), shirt = Color("#d8d0c0"), sleeves = "none", pants = Color("#2a2420"), eye = Color("#ff2a10"), hair = [Color.BLACK, "bald"], prop = "cleaver",
 				torso = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
-					g.fill_style = Color("#5a3a24")
-					Humanoid._rect_pp(g, P.call(-8.0, -2.0), P.call(9.0, 20.0))
-					g.fill_style = Paint.rgba(130, 8, 8, 0.8)
-					for e: Array in [[2, 6, 5, 4], [-3, 13, 4, 6], [5, 16, 3, 3]]:
-						var c: Vector2 = P.call(float(e[0]), float(e[1]))
-						g.begin_path()
-						g.ellipse(c.x, c.y, e[2], e[3], 0.3, 0.0, TAU)
-						g.fill()
+					# Rubber apron with its straps, soaked down the front.
+					g.fill_style = Color("#4e3220")
+					Humanoid._patch(g, P, -2.0, -3.0, 16.0, 16.0)
 					g.stroke_style = Color("#2a1a10")
-					g.line_width = 1.0
-					Humanoid._seg(g, P.call(-6.0, 20.0), P.call(6.0, 22.0))}
+					g.line_width = 1.3
+					Humanoid._seg(g, P.call(-2.0, 16.0), P.call(-6.0, 23.0))
+					Humanoid._seg(g, P.call(-2.0, 6.0), P.call(-15.0, 5.0))
+					Humanoid._seg(g, P.call(-2.0, -3.0), P.call(-2.0, 16.0))
+					for e: Array in [[4, 6, 9], [7, 12, 7], [1, 2, 6], [-7, 13, 5]]:
+						_stain(g, P.call(float(e[0]), float(e[1])), float(e[2]), 0.95)}
 		"GOLIATH":
 			var sk := Paint.mix(skin, Color("#6a7a5a"), 0.2)
 			return {skin = sk, shirt = Color("#3a4a66"), sleeves = "none", pants = Color("#3a4a66"), eye = Color("#ffcc22"), hair = [Color("#3a2410"), "long"], prop = "chain",
 				torso = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
-					g.fill_style = skin
-					Humanoid._rect_pp(g, P.call(-8.0, 14.0), P.call(9.0, 23.0))
-					g.stroke_style = Color("#2a3a56")
-					g.line_width = 2.2
+					# Dungarees over a bare chest.
+					g.fill_style = sk
+					Humanoid._patch(g, P, -18.0, 12.5, 18.0, 30.0)
+					_stain(g, P.call(6.0, 17.0), 7.0, 0.7)
+					g.stroke_style = Color("#24324c")
+					g.line_width = 2.4
 					Humanoid._seg(g, P.call(-4.0, 14.0), P.call(-5.0, 23.0))
 					Humanoid._seg(g, P.call(5.0, 14.0), P.call(6.0, 23.0))
 					g.fill_style = Color("#c8b060")
@@ -438,8 +442,11 @@ static func boss_look(name: String, skin: Color) -> Dictionary:
 		_:
 			return {skin = Paint.mix(skin, Color("#5a4a3a"), 0.35), shirt = Color("#4a3a26"), sleeves = "none", pants = Color("#4a3a26"), eye = Color("#ff6a10"), hair = [Color.BLACK, "bald"], horns = true,
 				torso = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
-					g.fill_style = skin
-					Humanoid._rect_pp(g, P.call(-8.0, 15.0), P.call(9.0, 23.0))
+					g.fill_style = Paint.mix(skin, Color("#5a4a3a"), 0.35)
+					Humanoid._patch(g, P, -18.0, 8.0, 18.0, 30.0)
+					g.fill_style = Color("#2a1c10")
+					Humanoid._patch(g, P, -18.0, 6.0, 18.0, 8.4)
+					_stain(g, P.call(4.0, 15.0), 6.0, 0.7)
 					g.stroke_style = Paint.rgba(160, 60, 50, 0.85)
 					g.line_width = 0.9
 					for seg: Array in [[Vector2(-3, 20), Vector2(4, 17)], [Vector2(0, 18), Vector2(6, 21)], [Vector2(-5, 6), Vector2(2, 9)]]:
@@ -477,11 +484,11 @@ static func zombie_look(type: String, z: Dictionary) -> Dictionary:
 			else:
 				head = hair_for(Color(W["hair"][0]), W["hair"][1])
 			l = {skin = skin, shirt = Color(W["shirt"]), sleeves = "long" if W.get("suit") or W.get("coat") or W.get("badge") or W.get("hood") else "short",
-				pants = Color(W["pants"]), boots = Color("#2a2018"), barefoot = bool(W.get("barefoot", false)), ripPants = true,
+				pants = Color(W["pants"]), boots = Color(["#2a2018", "#1a1a1c", "#463626", "#3a3a3e"][(h2 >> 14) % 4]), barefoot = bool(W.get("barefoot", false)), ripPants = true,
 				torsoDetail = archetype_detail(W, skin), headgear = head, face = face(Color("#ff3a1c"), {bone = wound == "bone"}), belt = null, collar = false, ragged = true, browShade = W.has("hat") or bool(W.get("hood", false)),
 				limbK = [0.86, 0.94, 1.04][h2 % 3], bulk = [-1.2, -0.4, 0.9][(h2 >> 2) % 3], belly = [0.0, 0.0, 2.6, 0.0][(h2 >> 4) % 4], hunch = [0.6, 1.8, 3.0][(h2 >> 6) % 3], neckK = 0.8, jawDrop = 0.3 if wound == "jaw" else 0.1, nose = 0.35,
 				wound = wound, rag = Color(W["shirt"]),
-				pose = {lean = [0.14, 0.24, 0.34][(h2 >> 8) % 3], head = [0.18, 0.4, -0.12][(h2 >> 10) % 3], reach = v % 2 == 0, gait = GAITS[(h2 >> 12) % 4]}}
+				pose = {lean = [0.14, 0.24, 0.34][(h2 >> 8) % 3], head = [0.18, 0.4, -0.12][(h2 >> 10) % 3], arm = [1.35, 1.1, 0.7, 1.5, 0.35][(h2 >> 16) % 5], reach = v % 2 == 0, gait = GAITS[(h2 >> 12) % 4]}}
 		"runner":
 			var skin2 := Paint.mix(base, Color("#c0b080"), 0.15)
 			var R: Dictionary = [
@@ -627,7 +634,8 @@ static func pose_for(type: String, look: Dictionary, anim: String, f: int) -> Di
 						pose["lean"] = lean + sin(w) * 0.04
 						pose["head"] = head + sin(w + 1.2) * 0.07
 				# Arms hang from the shoulders and lag behind the trunk.
-				af = Vector2(1.25 + sin(w - 0.9) * 0.16, -0.22 + sin(w - 1.4) * 0.14)
+				var up: float = P.get("arm", 1.25)
+				af = Vector2(up + sin(w - 0.9) * 0.16, -0.22 + sin(w - 1.4) * 0.14)
 				ab = Vector2(1.05 + sin(w + 0.4) * 0.16, -0.16) if P.get("reach", false) else Vector2(0.18 - sin(w) * 0.34, 0.22 + sin(w - 0.7) * 0.12)
 	elif anim == "attack":
 		# Rear up, claws high, then the whole body comes down on the prey.
@@ -657,9 +665,10 @@ static func _lie(look: Dictionary) -> Dictionary:
 static func _fall(look: Dictionary, t: float) -> Dictionary:
 	var P: Dictionary = look["pose"]
 	var from := Humanoid.stand_pose(0.0, {lean = float(P["lean"]) + 0.05, head = float(P["head"]) + 0.15, legF = Vector2(0.12, 0.15), legB = Vector2(-0.1, 0.1)})
-	var r := People.fall_rig(from, Vector2(0.9, 0.2), Vector2(0.6, 0.25), _lie(look), t, _dims(look))
+	var r := People.fall_rig(from, Vector2(0.9, 0.2), Vector2(0.6, 0.25), _lie(look), t, _dims(look), maxf(0.0, float(look.get("bulk", 0.0))) + float(look.get("hunch", 0.0)) * 0.8)
 	r["open"] = 0.7
 	r["w"] = t * 3.0
+	r["dead"] = t > 0.55
 	return r
 
 
@@ -684,7 +693,7 @@ static func paint_zombie(T: VecCanvas, look: Dictionary, P: Dictionary) -> void:
 		_hem(T, G, rag, w, look)
 	if wound == "gut":
 		_guts(T, G, w)
-	Humanoid.paint_head(T, G, look, {open = P["open"]})
+	Humanoid.paint_head(T, G, look, {open = P["open"], dead = P.get("dead", false)})
 	if wound == "neck":
 		var nk := G.neck + G.up * 2.6
 		Paint.detail(T, func(g: VecCanvas) -> void:
@@ -909,7 +918,7 @@ const FLINCH := {walker = 0.17, runner = 0.2, spitter = 0.15, tank = 0.06, brute
 
 
 ## drawZombieBody: in zombie-local space via xf.
-static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Transform2D) -> void:
+static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Transform2D, shadow: bool = false) -> void:
 	var type: String = z.get("type", "walker")
 	var look := zombie_look(type, z)
 	var hurt := minf(1.0, float(z["hurtTimer"]) / 180.0) if float(z.get("hurtTimer", 0.0)) > 0 else 0.0
@@ -921,6 +930,8 @@ static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Tran
 			LivePaint.blit(ci, corpse(type, look), xf)
 		return
 	var af := anim_frame(z, now)
+	if shadow:
+		Fx.cast_shadow(ci, frame_sprite(type, look, af["anim"], af["frame"]), xf)
 	# A hit throws the body back for a moment; the heavier, the less.
 	if hurt > 0.0:
 		xf = xf * Transform2D(-hurt * hurt * float(FLINCH.get(type, 0.16)), Vector2.ZERO)

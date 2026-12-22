@@ -27,7 +27,7 @@ vec3 light_at(vec2 uv) {
 
 vec3 light_up(vec3 sc, vec3 light) {
 	float mx = max(max(sc.r, sc.g), sc.b);
-	vec3 l = mix(light, max(light, vec3(1.0)), smoothstep(0.62, 0.92, mx));
+	vec3 l = mix(light, vec3(1.0), smoothstep(0.62, 0.92, mx));
 	// Haze: the air glows where there is more light than the night's.
 	vec3 extra = max(light - amb, vec3(0.0));
 	return sc * l + extra * extra * scatter_k * 0.16 + extra * scatter_k * 0.055;
@@ -37,11 +37,11 @@ vec3 grade(vec3 col, vec2 uv, vec2 px) {
 	col += vec3(1.0, 0.85, 0.6) * flash;
 	// Filmic shoulder, then a cold toe and warm lights: shadows keep a
 	// little blue light so shapes stay readable in them.
-	col = col / (1.0 + col * 0.22) * 1.16;
+	col = col / (1.0 + col * 0.42) * 1.42;
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(vec3(luma), col, sat * 1.06);
 	float toe = 1.0 - smoothstep(0.0, 0.3, luma);
-	col += vec3(-0.004, 0.006, 0.020) * toe;
+	col += vec3(0.000, 0.008, 0.022) * toe;
 	col += vec3(0.022, 0.008, -0.014) * smoothstep(0.4, 1.0, luma);
 	vec2 d = (uv - 0.5) * vec2(1.0, 0.9);
 	col *= 1.0 - vignette * smoothstep(0.28, 0.80, length(d));

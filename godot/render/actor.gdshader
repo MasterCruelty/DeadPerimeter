@@ -45,7 +45,7 @@ vec3 shade(vec3 c, float k) {
 // viewer).
 vec3 lit(vec3 c, vec3 n) {
 	if (shape <= 0.0) return c;
-	vec3 num = amb * (0.70 + 0.52 * max(dot(n, moon_dir), 0.0));
+	vec3 num = amb * (0.92 + 0.62 * max(dot(n, moon_dir), 0.0));
 	vec3 den = amb;
 	for (int i = 0; i < MAX_L; i++) {
 		if (i >= n_lights) break;
@@ -59,7 +59,7 @@ vec3 lit(vec3 c, vec3 n) {
 	}
 	// Moonlight catching the edge turned to it.
 	float edge = smoothstep(0.45, 1.0, dot(n.xy, normalize(moon_dir.xy)));
-	vec3 o = c * num / mix(den, vec3(1.0), direct) + rim_col * edge * (0.25 + 0.75 * c);
+	vec3 o = c * num / mix(den, vec3(1.0), direct) + rim_col * edge * (0.42 + 0.9 * c);
 	// Pale cloth and skin stay under the brightness the screen pass takes
 	// for a lamp; saturated bright colours (eyes) glow on purpose.
 	float mx = max(max(c.r, c.g), c.b);
@@ -101,6 +101,6 @@ void fragment() {
 		COLOR = vec4(lit(c, to_canvas(p * 0.85)), vcol.a);
 	} else if (UV.y >= 4.0 && UV.y < 6.0) {
 		float a = texture(TEXTURE, UV - vec2(0.0, 4.0)).a;
-		COLOR = vec4(1.0, 0.231, 0.165, a * vcol.a);
+		COLOR = vec4(0.60, 0.07, 0.05, a * vcol.a * 1.3);
 	}
 }

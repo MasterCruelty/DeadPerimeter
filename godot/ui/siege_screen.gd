@@ -66,11 +66,8 @@ func _ready() -> void:
 	mat.shader = preload("res://render/postfx.gdshader")
 	_post.material = mat
 	add_child(_post)
-	var want: Variant = WebHooks.test_option("quality")
-	if want is String and want != "":
-		Gfx.choose(want)
-	elif not Gfx.settled:
-		Gfx.choose(Settings.graphics)
+	Gfx.settle()
+	Decals.reset()
 	_post.visible = Gfx.screen_pass() and not WebHooks.test_option("nofx")
 	_hud = HudLayer.new()
 	_hud.screen = self

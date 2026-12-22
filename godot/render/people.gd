@@ -284,14 +284,14 @@ static func _rot_arm(a: Humanoid.Arm, th: float, dx: float, dy: float) -> Humano
 static func lie_pose(h: int) -> Dictionary:
 	match h % 3:
 		0: return {pose = {lean = 0.0, head = 0.12, legF = Vector2(0.1, 0.16), legB = Vector2(-0.06, 0.04), drop = 0.0}, af = Vector2(2.75, 0.25), ab = Vector2(-0.12, 0.15)}
-		1: return {pose = {lean = 0.1, head = 0.3, legF = Vector2(0.62, 1.05), legB = Vector2(0.2, 0.5), drop = 0.0}, af = Vector2(1.15, -0.5), ab = Vector2(0.5, 0.5)}
-	return {pose = {lean = -0.06, head = -0.16, legF = Vector2(0.44, 0.8), legB = Vector2(-0.04, 0.02), drop = 0.0}, af = Vector2(0.62, 0.5), ab = Vector2(2.2, 0.5)}
+		1: return {pose = {lean = 0.1, head = 0.3, legF = Vector2(0.62, 1.05), legB = Vector2(0.2, 0.5), drop = 0.0}, af = Vector2(0.42, 2.2), ab = Vector2(-0.12, 0.2)}
+	return {pose = {lean = -0.06, head = -0.16, legF = Vector2(0.44, 0.8), legB = Vector2(-0.04, 0.02), drop = 0.0}, af = Vector2(0.06, 0.12), ab = Vector2(2.7, 0.3)}
 
 
 ## A body falling, t = 0..1: from the pose `from` (arms: shoulder and
 ## elbow angles) the knees give, the trunk goes over backwards about the
 ## feet, the arms fly up late, and it settles as `lie` on the ground.
-static func fall_rig(from: Dictionary, af: Vector2, ab: Vector2, lie: Dictionary, t: float, dims: Dictionary = Humanoid.BODY) -> Dictionary:
+static func fall_rig(from: Dictionary, af: Vector2, ab: Vector2, lie: Dictionary, t: float, dims: Dictionary = Humanoid.BODY, thick: float = 0.0) -> Dictionary:
 	var to: Dictionary = lie["pose"]
 	var turn := t * t * (1.9 - 0.9 * t)
 	# A small bounce as the back meets the ground.
@@ -309,7 +309,8 @@ static func fall_rig(from: Dictionary, af: Vector2, ab: Vector2, lie: Dictionary
 	var a1 := af.lerp(lie["af"], k) + Vector2(0.9, -0.5) * fly
 	var a2 := ab.lerp(lie["ab"], k) + Vector2(1.1, -0.3) * fly
 	var th := -PI / 2.0 * (turn - bounce)
-	var dy := -7.0 * turn
+	# Thick backs lie higher off the ground.
+	var dy := -(7.0 + thick) * turn
 	return {G = rotate_geom(G0, th, 0.0, dy), armF = _rot_arm(Humanoid.fk_arm(G0, a1.x, a1.y), th, 0.0, dy), armB = _rot_arm(Humanoid.fk_arm(G0, a2.x, a2.y), th, 0.0, dy)}
 
 
@@ -428,11 +429,14 @@ static func _death(ci: CanvasItem, look: Dictionary, dead_at: float, now: float,
 
 
 ## drawSoldierBody: returns {anchor, tilt, rcl} for the muzzle flash, or
-## {} when no gun is shown.
-static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Transform2D) -> Dictionary:
+## {} when no gun is shown. `shadow` also casts the body's shadow.
+static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Transform2D, shadow: bool = false) -> Dictionary:
 	var look := soldier_look(s)
 	if s.get("state") == "dead":
 		_death(ci, look, float(s.get("deadAt", 0.0)), now, xf)
+		return {}
+	if float(s.get("rollT", 0.0)) > 0:
+		_roll(ci, s, look, now, xf)
 		return {}
 	var state: String = s.get("state", "idle")
 	var is_walk := state == "walk"
@@ -448,12 +452,16 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 	var pose := pose_of(anim, frame)
 	var G := Humanoid.rig(pose)
 	var hurt := minf(1.0, float(s["hurtTimer"]) / 200.0) if float(s.get("hurtTimer", 0.0)) > 0 else 0.0
+	if shadow:
+		Fx.cast_shadow(ci, body_frame(look, anim, frame), xf)
+	if hurt > 0.0:
+		xf = xf * Transform2D(-hurt * hurt * 0.1, Vector2.ZERO)
 	if s.get("unarmed", false):
 		# Rescuable civilians: wave for help, swing arms while walking.
 		var wave := sin(now / 160.0 + float(s.get("walkPhase", 0.0)))
 		var sw: float = pose["swing"]
-		var near := Humanoid.fk_arm(G, sw * 0.55, -0.45) if is_walk else Humanoid.fk_arm(G, 2.75 + wave * 0.25, 0.35)
-		var far := Humanoid.fk_arm(G, -sw * 0.55, -0.45) if is_walk else Humanoid.fk_arm(G, 2.55 - wave * 0.2, 0.3)
+		var near := Humanoid.fk_arm(G, sw * 0.55, -0.45) if is_walk else Humanoid.fk_arm(G, 2.2 + wave * 0.22, 0.55 + wave * 0.12)
+		var far := Humanoid.fk_arm(G, -sw * 0.55, -0.45) if is_walk else Humanoid.fk_arm(G, 2.65 - wave * 0.18, 0.25)
 		ci.draw_set_transform_matrix(xf)
 		LivePaint.arm(ci, G, far, look, true, xf)
 		LivePaint.blit(ci, body_frame(look, anim, frame), xf, hurt)
@@ -521,8 +529,9 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 			var spin := (rlp - 0.25) * 6.0
 			var m0: Vector2 = to_world.call(Vector2(16, 12) * ws)
 			ci.draw_set_transform_matrix(xf * Transform2D(spin, m0 + Vector2(0, drop)))
-			ci.draw_rect(Rect2(-1.6, -3.5, 3.2, 7), Color("#252018"))
-			ci.draw_rect(Rect2(-1.2, -3, 2.4, 1.4), Color("#3a3028"))
+			ci.draw_rect(Rect2(-1.5, -3.3, 3.0, 6.6), Color("#14120e"))
+			ci.draw_rect(Rect2(-1.0, -2.8, 2.0, 5.6), Color("#3a352a"))
+			ci.draw_rect(Rect2(-1.0, -2.8, 2.0, 1.1), Color("#8a6c30"))
 	ci.draw_set_transform_matrix(xf)
 	LivePaint.arm(ci, G, near_arm, look, false, xf)
 	if is_knife:
@@ -531,8 +540,26 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 	return {anchor = anchor, tilt = tilt, rcl = rcl}
 
 
+## Dodge roll (sortie): the tucked body turns one full forward
+## somersault around its middle, arms hugging the shins; the gun is slung.
+static func _roll(ci: CanvasItem, s: Dictionary, look: Dictionary, now: float, xf: Transform2D) -> void:
+	var p := minf(1.0, 1.0 - float(s["rollT"]) / 320.0)
+	var G := Humanoid.rig(Humanoid.roll_pose())
+	var knee: Vector2 = G.leg_f.knee
+	var D := Humanoid.BODY
+	var hug := func(dx: float, dy: float) -> Humanoid.Arm: return Humanoid.ik(G.shoulder, knee + Vector2(dx, dy), D["upper"], D["fore"], -1.0)
+	var spin := xf * Transform2D(0.0, Vector2(0, -13 - 6 * sin(p * PI))) * Transform2D(p * TAU, Vector2.ZERO) * Transform2D(0.0, Vector2(-14, 11))
+	var hurt := minf(1.0, float(s["hurtTimer"]) / 200.0) if float(s.get("hurtTimer", 0.0)) > 0 else 0.0
+	ci.draw_set_transform_matrix(spin)
+	LivePaint.arm(ci, G, hug.call(-1.0, 2.0), look, true, spin)
+	LivePaint.blit(ci, body_frame(look, "roll", 0), spin, hurt)
+	ci.draw_set_transform_matrix(spin)
+	LivePaint.arm(ci, G, hug.call(2.0, 4.0), look, false, spin)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 ## drawHostileBody: knifemen, gunmen and Compact raiders.
-static func draw_hostile_body(ci: CanvasItem, h: Dictionary, now: float, xf: Transform2D) -> void:
+static func draw_hostile_body(ci: CanvasItem, h: Dictionary, now: float, xf: Transform2D, shadow: bool = false) -> void:
 	var seed := Humanoid.hash_of("h%d" % int(h["id"]))
 	var kind := "gunman" if h["type"] == "gunman" else "knifeman"
 	var meta: Dictionary = DHumans.HTP[h["type"]]
@@ -552,6 +579,10 @@ static func draw_hostile_body(ci: CanvasItem, h: Dictionary, now: float, xf: Tra
 	var swing: float = pose["swing"] if moving else 0.0
 	var D := Humanoid.BODY
 	var body := body_frame(look, am["anim"], am["frame"])
+	if shadow:
+		Fx.cast_shadow(ci, body, xf)
+	if hurt > 0.0:
+		xf = xf * Transform2D(-hurt * hurt * 0.13, Vector2.ZERO)
 	if kind == "gunman":
 		var aiming: bool = h["state"] == "attack"
 		var last := float(h.get("lastShot", 0.0))
@@ -570,7 +601,8 @@ static func draw_hostile_body(ci: CanvasItem, h: Dictionary, now: float, xf: Tra
 		if last and now - last < 90:
 			var fa := 1.0 - (now - last) / 90.0
 			var mz := Weapons.wpt("pistol", "muzzle")
-			Fx.glow(ci, near.hand - grip + mz, 11.0, Fx.FLASH, Color(1, 1, 1, fa))
+			var mp := near.hand - grip + mz
+			Fx.muzzle_flash(ci, mp.x, mp.y, 11.0, fa, "pistol", last)
 	else:
 		var atk: bool = h["state"] == "attack"
 		var kf := maxf(0.0, sin(now / 140.0)) if atk else 0.0
@@ -602,15 +634,30 @@ static func fore_frame(look: Dictionary, back: bool) -> SpriteCache.Frame:
 ## Sandbags in front of the kneeling rooftop sniper (cached).
 static func bags_frame() -> SpriteCache.Frame:
 	return SpriteCache.frame("bags", BOX_BAGS, func(T: VecCanvas) -> void:
-		for b: Array in [[-12, 2, 12, 5, 0.0, "#5a4830"], [9, 2, 13, 5, 0.1, "#54442c"], [-2, -5, 12, 5, -0.1, "#625034"]]:
-			var x: float = b[0]
-			var y: float = b[1]
-			T.fill_style = Paint.rgba(8, 8, 6, 0.9)
-			T.begin_path()
-			T.ellipse(x, y, float(b[2]) + 1, float(b[3]) + 1, b[4], 0, TAU)
-			T.fill()
-			T.fill_style = T.linear_gradient(0, y - float(b[3]), 0, y + float(b[3])) \
-				.add_stop(0, Color("#8a7448")).add_stop(0.5, Color(b[5])).add_stop(1, Color("#2e2414"))
-			T.begin_path()
-			T.ellipse(x, y, b[2], b[3], b[4], 0, TAU)
-			T.fill(), 2.0)
+		for b: Array in [[-12, 2.4, 12, 5, 0.04, "#5a4c34"], [9, 2.4, 13, 5, -0.03, "#54462f"], [-2, -5, 12.5, 5, -0.05, "#625339"]]:
+			sandbag(T, float(b[0]), float(b[1]), float(b[2]), float(b[3]), float(b[4]), Color(b[5])), 2.0, true)
+
+
+## One filled sandbag: slumped sides, tied neck, weave and a seam.
+static func sandbag(T: VecCanvas, x: float, y: float, rx: float, ry: float, rot: float, col: Color) -> void:
+	T.save()
+	T.translate(x, y)
+	T.rotate(rot)
+	var q := func(cx: float, cy: float, px: float, py: float) -> Vector4: return Vector4(cx * rx, cy * ry, px * rx, py * ry)
+	Paint.shape(T, [Vector2(-rx * 0.9, ry * 0.7), q.call(-1.08, -0.1, -0.84, -0.7), q.call(-0.4, -1.12, 0.1, -0.96), q.call(0.7, -1.1, 0.9, -0.55), q.call(1.1, 0.1, 0.92, 0.72), q.call(0.3, 1.1, -0.9, 0.7)], col)
+	Paint.detail(T, func(g: VecCanvas) -> void:
+		g.stroke_style = Color(Paint.shade(col, -0.5), 0.6)
+		g.line_width = 0.5
+		g.begin_path()
+		g.move_to(-rx * 0.8, -ry * 0.2)
+		g.quad_to(0, ry * 0.1, rx * 0.86, -ry * 0.16)
+		g.stroke()
+		g.stroke_style = Color(Paint.shade(col, 0.35), 0.35)
+		g.line_width = 0.4
+		for i in 4:
+			var vx := rx * (-0.6 + i * 0.38)
+			g.begin_path()
+			g.move_to(vx, -ry * 0.72)
+			g.quad_to(vx + 0.8, -ry * 0.4, vx + 0.2, -ry * 0.1)
+			g.stroke())
+	T.restore()

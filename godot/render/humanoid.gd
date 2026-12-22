@@ -182,7 +182,8 @@ static func paint_leg(T: VecCanvas, G: Rig, L: Leg, look: Dictionary, back: bool
 ## Boot or bare foot, set on the leg's foot angle.
 static func _foot(T: VecCanvas, L: Leg, look: Dictionary, back: bool, skin: Color) -> void:
 	var fa := L.shin if L.foot == INF else L.foot
-	var k: float = 0.8 + 0.2 * float(look.get("limbK", 1.0))
+	var lk: float = look.get("limbK", 1.0)
+	var k := 0.5 + 0.5 * lk
 	var f := Vector2(cos(fa), -sin(fa)) * k
 	var a := L.ankle
 	var n := Vector2(-f.y, f.x)   # sole normal (down)
@@ -201,7 +202,8 @@ static func _foot(T: VecCanvas, L: Leg, look: Dictionary, back: bool, skin: Colo
 	var sf := Vector2(sh.y, -sh.x)
 	var top := a - sh * 5.2
 	# Shaft, heel, instep and toe cap in one outline.
-	Paint.shape(T, [top - sf * 2.5, top + sf * 2.6, _q(a + sf * 2.4 - sh * 1.0, a + f * 3.4 - n * 1.3),
+	sf *= lk
+	Paint.shape(T, [top - sf * 2.6, top + sf * 2.7, _q(a + sf * 2.4 - sh * 1.0, a + f * 3.4 - n * 1.3),
 		_q(a + f * 7.4 - n * 1.5, a + f * 7.5 + n * 0.9), a + f * 7.3 + n * 1.5, a - f * 2.9 + n * 1.5, _q(a - f * 3.4 - n * 1.0, a - sf * 2.4 - sh * 1.6)], boot)
 	Paint.detail(T, func(g: VecCanvas) -> void:
 		# Rubber sole with a heel step.
@@ -892,8 +894,8 @@ static func hood(col: Color) -> Callable:
 	return func(T: VecCanvas, _G: Rig, hx: float, hy: float, R: float, a: float) -> void:
 		var L := _head_space(hx, hy, a)
 		var P := func(x: float, y: float) -> Vector2: return L.call(x * R, y * R)
-		Paint.shape(T, [P.call(-1.0, 1.24), _q(P.call(-1.52, 0.4), P.call(-1.4, -0.5)), _q(P.call(-1.2, -1.5), P.call(-0.1, -1.44)), _q(P.call(1.0, -1.44), P.call(1.14, -0.5)),
-			_q(P.call(0.6, -0.62), P.call(0.34, -0.2)), _q(P.call(0.14, 0.5), P.call(0.3, 1.2)), _q(P.call(-0.3, 1.5), P.call(-1.0, 1.24))], col)
+		Paint.shape(T, [P.call(-0.9, 1.3), _q(P.call(-1.24, 0.5), P.call(-1.28, -0.3)), _q(P.call(-1.3, -1.02), P.call(-0.5, -1.22)), _q(P.call(0.5, -1.42), P.call(1.06, -0.56)),
+			_q(P.call(0.6, -0.62), P.call(0.34, -0.2)), _q(P.call(0.14, 0.5), P.call(0.3, 1.2)), _q(P.call(-0.3, 1.55), P.call(-0.9, 1.3))], col)
 		# Dark opening edge and a fold falling to the nape.
 		Paint.line(T, [P.call(1.08, -0.52), P.call(0.56, -0.5), P.call(0.28, -0.1), P.call(0.16, 0.5), P.call(0.28, 1.1)] as Array[Vector2], Color(Paint.shade(col, -0.6), 0.9), 0.9)
 		Paint.line(T, [P.call(-0.3, -1.1), P.call(-0.8, -0.4), P.call(-0.8, 0.6)] as Array[Vector2], Color(Paint.shade(col, -0.45), 0.6), 0.6)
@@ -933,6 +935,15 @@ static func _rect_pp(g: VecCanvas, a: Vector2, b: Vector2) -> void:
 	g.fill_rect(minf(a.x, b.x), minf(a.y, b.y), absf(b.x - a.x), absf(b.y - a.y))
 
 
+## A torso-space rectangle that leans with the body (an apron, a stripe).
+static func _patch(g: VecCanvas, P: Callable, v0: float, u0: float, v1: float, u1: float) -> void:
+	g.begin_path()
+	for q: Vector2 in [P.call(v0, u0), P.call(v1, u0), P.call(v1, u1), P.call(v0, u1)]:
+		g.line_to(q.x, q.y)
+	g.close_path()
+	g.fill()
+
+
 static func _seg(g: VecCanvas, a: Vector2, b: Vector2) -> void:
 	g.begin_path()
 	g.move_to(a.x, a.y)
@@ -951,7 +962,7 @@ static func _civ_torso(top: Color, style: int) -> Callable:
 			g.fill_rect(t.x - 1.0, t.y - 5.0, 2.0, 5.0)
 		if style == 2:
 			g.fill_style = Paint.rgba(230, 220, 200, 0.85)
-			_rect_pp(g, P.call(-6.0, 0.0), P.call(8.0, 14.0))
+			_patch(g, P, -3.0, 0.0, 9.0, 14.0)
 		if style == 3:
 			g.stroke_style = Color("#e0d040")
 			g.line_width = 1.6
@@ -1023,7 +1034,7 @@ static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dicti
 				shirt = Color("#d86a1a") if style == 3 else top, sleeves = "short" if (seed >> 6) & 1 else "long",
 				pants = Color(CIV_PANTS[(seed >> 9) % CIV_PANTS.size()]), boots = Color(["#2a2018", "#1a1a1a", "#4a3a2a"][(seed >> 12) % 3]),
 				vest = Paint.shade(top, -0.3) if style == 0 and (seed & 8) else null, torsoDetail = _civ_torso(top, style),
-				eyewear = "glasses" if ((seed >> 10) & 7) == 0 else null, headgear = head, browShade = hg <= 2,
+				eyewear = "glasses" if ((seed >> 10) & 7) == 0 else null, headgear = head, browShade = hg <= 2, nape = hg <= 1,
 				belt = null if style == 2 else Color("#2a2018"), pack = "bag" if (h2 >> 15) % 4 == 0 else null, packCol = Color(["#5a4632", "#3a4456", "#4a3030"][(h2 >> 17) % 3]),
 			}, true)
 		"bandit":
@@ -1077,7 +1088,7 @@ static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dicti
 				shirt = kc, sleeves = "long", pants = Color("#1a2238"), boots = Color("#0a0a0a"), headgear = hood(Paint.shade(kc, -0.15)),
 				torsoDetail = func(g: VecCanvas, P: Callable, _G: Rig) -> void:
 					g.fill_style = Paint.rgba(0, 0, 0, 0.22)
-					_rect_pp(g, P.call(-2.0, 6.0), P.call(6.0, 11.0)),
+					_patch(g, P, -2.0, 6.0, 6.0, 11.0),
 			}, true)
 		"gunman":
 			var gc: Color = Color(extra["color"]) if extra.get("color") else Color("#3a4858")
@@ -1107,7 +1118,7 @@ static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dicti
 				gloves = Color("#262a20") if (seed >> 10) & 1 else null,
 				torsoDetail = camo(shirt3), patch = Color("#56683a"),
 				mask = Color("#2a2a26") if ((seed >> 14) & 7) == 0 else null,
-				eyewear = "shades" if ((seed >> 15) & 7) == 1 else null, headgear = hg3, browShade = hv3 != 9,
+				eyewear = "shades" if ((seed >> 15) & 7) == 1 else null, headgear = hg3, browShade = hv3 != 9, nape = hv3 != 9 and look["nape"],
 				pack = [null, "assault", "radio", "roll", null][(h2 >> 15) % 5], packCol = Paint.shade(shirt3, -0.22), holster = (h2 >> 18) % 3 == 0,
 				elbowPad = (h2 >> 20) % 3 == 0, handset = (h2 >> 22) % 3 == 0, scarf = Color(["#5a5a42", "#6a5a40"][(h2 >> 24) % 2]) if (h2 >> 25) % 5 == 0 else null,
 			}, true)

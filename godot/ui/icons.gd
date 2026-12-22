@@ -35,14 +35,14 @@ static func split(text: String) -> Array[String]:
 
 
 static func _is_emoji(c: int) -> bool:
-	return (c >= 0x1F000 and c <= 0x1FAFF) or c == 0x2B50 or c == 0x23F8 or IconsCommand.EXTRA.has(c)
+	return (c >= 0x1F000 and c <= 0x1FAFF) or c == 0x2B50 or c == 0x23F8 or IconsCommand.EXTRA.has(c) or c == 0x231B or c == 0x26D3
 
 
 ## Icon id of an emoji ("" when none is drawn); the variation selector
 ## (U+FE0F) is ignored.
 static func id_of(emoji: String) -> String:
 	var e := emoji.replace("\uFE0F", "")
-	return EMOJI.get(e, IconsSiege.EMOJI.get(e, IconsCommand.EMOJI.get(e, "")))
+	return EMOJI.get(e, IconsSiege.EMOJI.get(e, IconsCommand.EMOJI.get(e, IconsSortie.EMOJI.get(e, ""))))
 
 
 static func has(id: String) -> bool:

@@ -12,6 +12,9 @@ static func draw_world(ci: CanvasItem, gs: Dictionary, now: float, view: Transfo
 	if mode == "placement":
 		_draw_placement(ci, gs, now, view, place)
 		return
+	for e: Dictionary in gs["effects"]:
+		SiegeFx.leave_mark(e, now, ground_under(float(e["y"])))
+	Decals.draw(ci, view)
 	var sel: Variant = gs.get("selectedSoldierId")
 	for lane: int in [2, 1, 0]:
 		for pass_dead: bool in [true, false]:
@@ -31,13 +34,27 @@ static func draw_world(ci: CanvasItem, gs: Dictionary, now: float, view: Transfo
 	for t: Dictionary in gs["turrets"]:
 		SiegeFx.d_turret(ci, view, t, now)
 	for e: Dictionary in gs["effects"]:
-		SiegeFx.d_fx(ci, view, e, now)
+		SiegeFx.d_fx(ci, view, e, now, ground_under(float(e["y"])))
 	for b: Dictionary in gs["bullets"]:
 		SiegeFx.d_blt(ci, view, b)
 	SiegeFx.d_siege_event(ci, view, gs, now)
+	SiegeFx.d_air(ci, view, cam, now)
 	SiegeFx.d_wave_condition(ci, view, gs, now)
 	SiegeFx.d_squad_marker(ci, view, gs.get("squadTarget"), gs.get("squadLane"), now)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## The ground line under an effect at height `y`: the lane whose guns and
+## chests are nearest to it.
+static func ground_under(y: float) -> float:
+	var best := World.lane_y(0)
+	var off := 1e9
+	for l in 3:
+		var d := absf(y - (World.lane_y(l) - 36.0 * World.lane_sc(l)))
+		if d < off:
+			off = d
+			best = World.lane_y(l)
+	return best
 
 
 static func _actor_xf(view: Transform2D, x: float, y: float, sx: float, sy: float) -> Transform2D:
@@ -64,10 +81,13 @@ static func d_zombie(ci: CanvasItem, view: Transform2D, z: Dictionary, now: floa
 	var dead: bool = z["state"] == "dead"
 	ci.draw_set_transform_matrix(view)
 	if boss and not dead:
-		var a := 0.22 + 0.1 * sin(now / 180.0)
+		var a := 0.13 + 0.06 * sin(now / 180.0)
 		Fx.glow(ci, Vector2(x, ly - 50 * sc), 70 * sc, [[0.0, Color(1, 60 / 255.0, 30 / 255.0, 1)], [1.0, Color(1, 40 / 255.0, 20 / 255.0, 0)]], Color(1, 1, 1, a))
 	Fx.contact_shadow(ci, x, ly + 1, sc * bulk, 26.0 if dead else 15.0)
-	Zombies.draw_zombie_body(ci, z, now, _actor_xf(view, x, ly, sc * bulk * float(z["facing"]), sc * bulk))
+	var walking: bool = z["state"] == "walk"
+	if walking and type in ["brute", "tank", "runner"]:
+		_step_dust(ci, x, ly, sc * bulk, float(z["facing"]), z, now)
+	Zombies.draw_zombie_body(ci, z, now, _actor_xf(view, x, ly, sc * bulk * float(z["facing"]), sc * bulk), true)
 	if dead or boss or float(z["hp"]) >= float(z["maxHp"]):
 		return
 	ci.draw_set_transform_matrix(view)
@@ -79,6 +99,18 @@ static func d_zombie(ci: CanvasItem, view: Transform2D, z: Dictionary, now: floa
 		_label(ci, x, bary - 4, I18n.t("★ BRUTE ★"), 8, Color("#cc4400"))
 
 
+## Dust kicked up at each landing foot.
+static func _step_dust(ci: CanvasItem, x: float, y: float, sc: float, facing: float, z: Dictionary, now: float) -> void:
+	var run: bool = z["type"] == "runner"
+	var cyc := (now / (230.0 if run else 420.0) + float(z.get("walkPhase", 0.0))) / PI
+	var t := fposmod(cyc - 0.55, 1.0)
+	var a := (1.0 - t) * minf(1.0, t * 8.0) * (0.16 if run else 0.24)
+	var k := int(floor(cyc)) + int(z["id"])
+	for i in ceili(2 * Gfx.particles()):
+		var d := (1.0 if i else -1.0) * (3.0 + 9.0 * t)
+		Fx.puff(ci, k + i, Vector2(x + facing * 4.0 * sc + d * sc, y - 3.0 * t * sc), (3.0 + 6.0 * t) * sc, Color(0.42, 0.38, 0.31, a))
+
+
 static func d_human(ci: CanvasItem, view: Transform2D, h: Dictionary, now: float) -> void:
 	var lane: int = h["lane"]
 	var ly := World.lane_y(lane)
@@ -87,7 +119,7 @@ static func d_human(ci: CanvasItem, view: Transform2D, h: Dictionary, now: float
 	var dead: bool = h["state"] == "dead"
 	ci.draw_set_transform_matrix(view)
 	Fx.contact_shadow(ci, x, ly + 1, sc, 26.0 if dead else 15.0)
-	People.draw_hostile_body(ci, h, now, _actor_xf(view, x, ly, sc * float(h["facing"]), sc))
+	People.draw_hostile_body(ci, h, now, _actor_xf(view, x, ly, sc * float(h["facing"]), sc), true)
 	if dead or float(h["hp"]) >= float(h["maxHp"]):
 		return
 	ci.draw_set_transform_matrix(view)
@@ -95,15 +127,21 @@ static func d_human(ci: CanvasItem, view: Transform2D, h: Dictionary, now: float
 
 
 static func _flash(ci: CanvasItem, actor: Transform2D, R: Dictionary, w: String, shoot_at: float, now: float, fr: float, round_flash: bool) -> void:
-	if R.is_empty() or now - shoot_at >= 90:
+	var age := now - shoot_at
+	if R.is_empty() or age >= 800.0 or age < 0.0:
 		return
-	var fa := 1.0 - (now - shoot_at) / 90.0
 	var mz := Weapons.wpt(w, "muzzle")
+	if age > 40.0:
+		ci.draw_set_transform_matrix(actor)
+		Fx.barrel_smoke(ci, (R["anchor"] as Vector2) + mz.rotated(float(R["tilt"])), age, w, shoot_at)
+	if age >= 90.0:
+		return
+	var fa := 1.0 - age / 90.0
 	ci.draw_set_transform_matrix(actor * Transform2D(float(R["tilt"]), R["anchor"]))
 	if round_flash:
 		Fx.round_flash(ci, Vector2(mz.x - float(R["rcl"]), mz.y), 16, 4, fa)
 	else:
-		Fx.muzzle_flash(ci, mz.x - float(R["rcl"]), mz.y, fr, fa)
+		Fx.muzzle_flash(ci, mz.x - float(R["rcl"]), mz.y, fr, fa, w, shoot_at)
 
 
 static func d_soldier(ci: CanvasItem, view: Transform2D, s: Dictionary, now: float, selected: bool) -> void:
@@ -118,8 +156,8 @@ static func d_soldier(ci: CanvasItem, view: Transform2D, s: Dictionary, now: flo
 	ci.draw_set_transform_matrix(view)
 	Fx.contact_shadow(ci, x, ly + 1, sc, 26.0 if dead else 15.0)
 	var actor := _actor_xf(view, x, ly, sc * float(s.get("facing", 1)), sc)
-	var R := People.draw_soldier_body(ci, s, now, actor)
-	if s["state"] == "shoot":
+	var R := People.draw_soldier_body(ci, s, now, actor, float(s.get("jumpY", 0.0) if s.get("jumpY") != null else 0.0) > -2.0)
+	if s.get("shootAt"):
 		_flash(ci, actor, R, s["weapon"], float(s.get("shootAt", 0.0)), now, 10.0 if Weapons.base_of(s["weapon"]) == "pistol" else 15.0, false)
 	ci.draw_set_transform_matrix(view)
 	if dead:

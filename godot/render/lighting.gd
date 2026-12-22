@@ -56,7 +56,7 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 			_push(lights, float(s["x"]) + 46, World.GY - 186, 200, 1.3, MUZZLE, cam)
 			continue
 		var sc := World.lane_sc(s["lane"])
-		_push(lights, float(s["x"]) + float(s.get("facing", 1)) * 42 * sc, World.lane_y(s["lane"]) - 43 * sc, 170 * sc, 1.2, MUZZLE, cam)
+		_push(lights, float(s["x"]) + float(s.get("facing", 1)) * 42 * sc, World.lane_y(s["lane"]) - 43 * sc, 170 * sc, 0.95, MUZZLE, cam)
 	for t: Dictionary in gs["turrets"]:
 		if now - float(t.get("lastShot", -1e9)) < 70:
 			_push(lights, float(t["x"]) + 36, float(t.get("y", World.GY - 50)) - 8, 160, 1.1, MUZZLE, cam)
@@ -81,8 +81,8 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 		bloom = 0.62, threshold = 0.6, scatter = 0.26, vignette = 0.38, grain = 0.035, sat = 0.92,
 		flash = 0.04 if float(gs.get("shakeTimer", 0.0)) > 220 else 0.0}
 	match mod:
-		"night": scene.merge({ambient = 0.58, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
-		"fog": scene.merge({ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
+		"night": scene.merge({moon = 0.35, ambient = 0.58, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
+		"fog": scene.merge({moon = 0.4, ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
 		"acid": scene.merge({tint = Vector3(0.78, 0.92, 0.72)}, true)
 	return scene
 
@@ -115,6 +115,9 @@ static var _map_mat: ShaderMaterial
 ## The strongest lights of the last scene, [x, y, r, intensity, colour] in
 ## view units: what shapes the actors and casts their shadows.
 static var strong: Array = []
+## How much moonlight there is (scene key "moon", 1 unless given): its
+## shadows and the cold rim on the figures. 0 indoors.
+static var moon: float = 1.0
 
 
 static func _light_map() -> SubViewport:
@@ -193,6 +196,7 @@ static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
 
 
 static func _apply_actors(scene: Dictionary, amb: Vector3) -> void:
+	moon = float(scene.get("moon", 1.0))
 	strong = (scene["lights"] as Array).duplicate()
 	strong.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) * float(a[3]) > float(b[2]) * float(b[3]))
 	if strong.size() > Gfx.actor_lights():
@@ -213,7 +217,7 @@ static func _apply_actors(scene: Dictionary, amb: Vector3) -> void:
 	mat.set_shader_parameter("amb", amb)
 	mat.set_shader_parameter("shape", 1.0 if Gfx.normal_maps() else 0.0)
 	mat.set_shader_parameter("cap", 0.62 if Gfx.screen_pass() else 1.0)
-	mat.set_shader_parameter("rim_col", scene.get("rim", RIM))
+	mat.set_shader_parameter("rim_col", RIM * moon + (scene["tint"] as Vector3) * 0.12 * (1.0 - moon))
 
 
 const RIM := Vector3(0.30, 0.40, 0.58)

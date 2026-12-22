@@ -123,4 +123,4 @@ static func blit(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, hurt: fl
 	if hurt > 0.0:
 		var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 		var uvs := PackedVector2Array([Vector2(0, 4), Vector2(1, 4), Vector2(1, 5), Vector2(0, 5)])
-		ci.draw_polygon(pts, PackedColorArray([Color(1, 1, 1, minf(1.0, hurt) * 0.45 * modulate.a)]), uvs, f.tex)
+		ci.draw_polygon(pts, PackedColorArray([Color(1, 1, 1, minf(1.0, hurt) * 0.32 * modulate.a)]), uvs, f.tex)

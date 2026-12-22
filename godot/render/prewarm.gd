@@ -43,6 +43,14 @@ static func queue_siege(gs: Dictionary) -> void:
 	_jobs.append(People.bags_frame)
 	_jobs.append(SiegeFx.crate_frame)
 	_jobs.append(SiegeFx.chute_frame)
+	for gun: bool in [true, false]:
+		_jobs.append(SiegeFx.turret_frame.bind(gun))
+	_jobs.append(Decals._texture)
+	for v in 4:
+		_jobs.append(Fx.puff_frame.bind(v))
+	for k: String in ["star", "ball", "cone", "plume"]:
+		for v in 3:
+			_jobs.append(Fx.flash_frame.bind(k, v))
 	for s: Dictionary in gs["soldiers"]:
 		if s["state"] == "dead":
 			continue
@@ -60,3 +68,8 @@ static func queue_siege(gs: Dictionary) -> void:
 	if DHumans.is_human_wave_number(int(gs["wave"])):
 		return
 	_jobs.append_array(Zombies.prewarm_jobs(int(gs.get("day", 1))))
+
+
+## Queues one job (another screen's needs, e.g. a sortie's frames).
+static func add(job: Callable) -> void:
+	_jobs.append(job)

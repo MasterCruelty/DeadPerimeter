@@ -4,8 +4,9 @@ extends SceneTree
 ##
 ##   xvfb-run -s "-screen 0 1920x1080x24" godot --path godot -s res://tools/siege_shot.gd -- \
 ##     --wave 7 --ms 30000 --seed 3 --out /tmp/siege.png [--zoom 1.5] [--cam 300] [--mod fog] [--pause 1] [--place barricade]
+##     [--quality high|medium|low] [--fight 1]   (a staged firefight: every gun firing, hits, blood, a blast)
 
-var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0"}
+var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", fight = "0"}
 var _t0 := 0
 var _f := 0
 
@@ -27,6 +28,8 @@ func _process(_d: float) -> bool:
 	if _f == 1:
 		change_scene_to_file("res://scenes/main.tscn")
 	elif _f == 4:
+		if ResourceLoader.exists("res://render/gfx.gd"):
+			(load("res://render/gfx.gd") as GDScript).call("choose", _o["quality"])
 		if _o["lang"] != "":
 			(root.get_node("I18n") as Node).call("set_lang", _o["lang"])
 		_cls("Rng").call("seed", int(_o["seed"]), true)
@@ -50,6 +53,8 @@ func _process(_d: float) -> bool:
 				gs["soundQ"].clear()
 			if _o["lineup"] != "":
 				_lineup(gs, JSON.parse_string(FileAccess.get_file_as_string(_o["lineup"])))
+			if _o["fight"] != "0":
+				_fight(gs, float(gs["simNow"]))
 			S.call("set_zoom", gs, float(_o["zoom"]), 450.0)
 			if float(_o["cam"]) >= 0:
 				gs["cameraX"] = S.call("clamp_cam", gs, float(_o["cam"]))
@@ -76,6 +81,52 @@ func _process(_d: float) -> bool:
 		print(error_string(img.save_png(_o["out"])), " ", _o["out"], " ", img.get_size())
 		quit()
 	return false
+
+
+# A moment of a firefight, for judging effects and light: the squad
+# firing, hits and blood on the nearest zombies, a blast, tracers.
+func _fight(gs: Dictionary, now: float) -> void:
+	gs["radioMsg"] = null
+	gs["spawnQueue"] = []
+	gs["turrets"] = [{id = 1000, x = 250.0, y = 350.0, lane = 0, lastShot = now - 25.0}]
+	gs["barricades"] = [{id = 999, x = 470.0, hp = 60.0, maxHp = 140.0}]
+	var guns := ["rifle", "shotgun", "pistol", "ak"]
+	var i := 0
+	for s: Dictionary in gs["soldiers"]:
+		if s.get("onRoof", false):
+			continue
+		s["x"] = [300.0, 340.0, 390.0, 320.0][i % 4]
+		s["lane"] = i % 3
+		s["weapon"] = guns[i % 4]
+		s["state"] = "shoot"
+		s["facing"] = 1
+		s["shootAt"] = now - [18.0, 30.0, 140.0, 40.0][i % 4]
+		i += 1
+	var types := ["walker", "walker", "runner", "walker", "tank", "spitter", "brute", "walker", "walker"]
+	var zs := []
+	for k in types.size():
+		zs.append({id = 40 + k * 7, type = types[k], x = 540.0 + k * 42.0, lane = [0, 1, 2][k % 3], hp = 40.0, maxHp = 60.0, spd = 0.0, state = "attack" if k == 0 else "walk",
+			facing = -1, walkPhase = k * 0.9, atkTimer = -1e12, hurtTimer = 160.0 if k in [1, 4] else 0.0, deadAt = 1.0})
+	for k in 4:
+		zs.append({id = 90 + k * 3, type = ["walker", "walker", "runner", "walker"][k], x = 520.0 + k * 75.0, lane = k % 3, hp = 0.0, maxHp = 60.0, spd = 0.0, state = "dead", facing = -1, walkPhase = 0.0, atkTimer = 0.0, hurtTimer = 0.0, deadAt = now - ([5000.0, 180.0, 5000.0, 300.0][k])})
+	gs["zombies"] = zs
+	gs["bullets"] = [{x = 430.0, y = 357.0, dx = 9.0, dy = 0.0, life = 60.0}, {x = 470.0, y = 330.0, dx = 9.0, dy = 0.1, life = 60.0}, {x = 600.0, y = 330.0, dx = -4.0, dy = 0.3, spit = true, life = 60.0}]
+	var fx := []
+	for k in 5:
+		var drops := []
+		for d in 7:
+			drops.append({x = 0.0, y = 0.0, vx = 1.0 + sin(d * 2.1) * 1.6, vy = -1.2 + cos(d * 1.7) * 1.3, r = 1.2 + d % 3})
+		var at := now - 90.0 - k * 90.0
+		fx.append({type = "blood", x = 585.0 + k * 42.0, y = [331.0, 306.0, 357.0][k % 3], drops = drops, at = at, dur = 680.0})
+		fx.append({type = "hit", x = 585.0 + k * 42.0, y = [331.0, 306.0, 357.0][k % 3], at = now - 40.0 - k * 30.0, dur = 200.0})
+		fx.append({type = "shell", x = 290.0 + k * 22.0, y = 357.0, vx = -1.8, at = now - 60.0 - k * 110.0, dur = 780.0})
+	fx.append({type = "slash", x = 540.0, y = 372.0, at = now - 60.0, dur = 230.0})
+	fx.append({type = "blast", x = 800.0, y = 398.0, r = 90.0, at = now - float(_o["fight"]), dur = 720.0, seed = 5.0})
+	gs["effects"] = fx
+	var D: GDScript = load("res://render/decals.gd")
+	for k in 26:
+		D.call("blood", 520.0 + (k * 53) % 330, 334.0 + (k * 29) % 72, 14.0 + (k * 7) % 14, k * 5)
+		D.call("casing", 270.0 + (k * 17) % 130, 336.0 + (k * 31) % 70, k * 3)
 
 
 # A fixed set of zombies for painter comparisons (tools: --lineup

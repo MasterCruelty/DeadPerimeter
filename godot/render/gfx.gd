@@ -43,6 +43,17 @@ static func choose(setting: String) -> void:
 		SpriteCache.clear()
 
 
+## For a world screen that opens: keeps the level the session has, or
+## takes the setting the first time (the browser tests may ask for one).
+static func settle() -> void:
+	var want: Variant = WebHooks.test_option("quality")
+	if want is String and want != "":
+		if not _forced:
+			choose(want)
+	elif not settled:
+		choose(Settings.graphics)
+
+
 ## Call once per frame with the frame time while the world is on screen.
 ## Returns true when the level just changed.
 static func adapt(dt_ms: float) -> bool:
