@@ -291,8 +291,8 @@ Sounds are rendered from `tools/audio/` into the files the game plays.
 See [`CODE.md`](./CODE.md) for the reference: how each part works and how
 to change it.
 
-Versions up to 0.8.0 were written in JavaScript (React, Canvas 2D). Runs
-saved with them carry over.
+Version 1 was written in JavaScript (React, Canvas 2D). Runs saved with it
+carry over.
 
 ### Third-party files
 

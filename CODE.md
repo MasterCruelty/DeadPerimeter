@@ -3,7 +3,7 @@
 Developer reference. The project is in `godot/`; paths here are relative
 to it unless they start with `tools/`, `docs/` or `.github/`.
 
-Until version 0.8.0 the game was a JavaScript build (React, Canvas 2D).
+Up to version 1 the game was a JavaScript build (React, Canvas 2D).
 Its rules were carried over module by module with their names (`C.acc`,
 `gs.wave`, `hash_of`), so "React" and `.js` / `.jsx` file names in this
 file and in the comments mean that build: `git show 65d8681:src/...`.
@@ -447,7 +447,7 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
 - **A saved field**: `Ent.mk_gs`, `Game.snapshot` and `Game.restore`, with
   a default for saves that do not have it.
 - `core/react_import.gd` stays: it brings in the runs players saved in
-  the browser with version 0.8.0 or earlier.
+  the browser with version 1.
 
 ## 10. Cinematics
 
@@ -997,7 +997,7 @@ range, no broken text, the save loading back unchanged.
 finale steered to a given ending, going on from a save) and reports what
 was seen, script errors, strings without Italian and memory.
 
-The simulation was checked against version 0.8.0 on the same random
+The simulation was checked against version 1 on the same random
 stream: whole runs agreed on every day in every number, random draws
 included. The reference numbers stay in `tests/fixtures/*_ref.json`
 (`campaign_ref.json` is played by `tests/test_play.gd`). A change that
@@ -1005,7 +1005,7 @@ shifts a draw fails those tests; when it is wanted, update the fixture
 and say so in the commit. `--replay 1` and `--sorties N` of the campaign
 tool print the numbers per day and per sortie.
 
-Where the rules differ from version 0.8.0 on purpose:
+Where the rules differ from version 1 on purpose:
 
 - soldiers shoot the targets of their own lane first (the sign of the
   lane bonus in `siege.js` sends them to the other lanes);
