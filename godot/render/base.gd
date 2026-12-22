@@ -6,7 +6,7 @@ class_name Base
 ## Fires burn on it below 25%. The wall is one baked texture per state
 ## (Scenery); beams, fires, lamps and the HP bar are live.
 
-const BOX := Rect2(-20, World.GY - 290, World.WX + 140, 420)
+const BOX := Rect2(-20, World.GY - 290, World.WX + 140, 312)
 ## Floodlight heads, and how their beams point (radians below the
 ## horizon, half width).
 const LAMPS := [30.0, 80.0, 130.0]
@@ -45,7 +45,6 @@ static func paint(p: Scenery.Pen, stage: int) -> void:
 	var WX := float(World.WX)
 	var top := GY - 160.0
 	_tower(p, top)
-	_apron(p)
 	# The wall, its top bitten when breached.
 	var edge := PackedVector2Array([Vector2(-20, top)])
 	if stage >= 2:
@@ -312,8 +311,9 @@ static func _sandbags(p: Scenery.Pen, GY: float, WX: float) -> void:
 			x += 20.5
 
 
-## The concrete in front of the wall, with stores lying on it.
-static func _apron(p: Scenery.Pen) -> void:
+## The concrete in front of the wall, with stores lying on it (painted
+## with the street: Background).
+static func apron(p: Scenery.Pen) -> void:
 	var GY := float(World.GY)
 	p.surf(Scenery.CONCRETE, -20, GY + 4, 176, World.CH - GY, Color("#45433f"), Vector2(0, 700))
 	p.poly(PackedVector2Array([Vector2(156, GY + 4), Vector2(170, GY + 4), Vector2(130, World.CH), Vector2(120, World.CH)]), Color("#343331"), false)
@@ -379,8 +379,14 @@ static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now
 	ci.draw_set_transform_matrix(view)
 	ci.draw_texture_rect(texture(stage_of(pct)), BOX, false)
 	if lamps > 0.0:
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var idx := PackedInt32Array()
 		for i in LAMPS.size():
-			_beam(ci, Vector2(LAMPS[i], LAMP_Y), beam_angle(i, now), 330.0 + i * 30.0, lamps * (0.94 + 0.06 * sin(now / 60.0 + i * 9.0)))
+			_beam(pts, cols, idx, Vector2(LAMPS[i], LAMP_Y), beam_angle(i, now), 330.0 + i * 30.0, lamps * (0.94 + 0.06 * sin(now / 60.0 + i * 9.0)))
+		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)
+		for i in LAMPS.size():
+			Scenery.light(ci, Vector2(LAMPS[i], LAMP_Y) + Vector2.from_angle(beam_angle(i, now)) * 5.0, 17, 17, Color(1.0, 0.95, 0.80, 0.95 * lamps))
 	var on := 1.0 if fposmod(now, 1600.0) < 800.0 else 0.12
 	Scenery.light(ci, Vector2(TOWER_X + 8, World.GY - 268), 9, 9, Color(1.0, 0.16, 0.10, 0.9 * on))
 	if pct < 0.25:
@@ -400,21 +406,25 @@ static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## A floodlight's beam in the smoke: bright along its axis, nothing at
-## its edges and end.
-static func _beam(ci: CanvasItem, o: Vector2, a: float, reach: float, k: float) -> void:
+## Adds a floodlight's beam in the smoke to a mesh: bright along its
+## axis, nothing at its edges and end.
+static func _beam(pts: PackedVector2Array, cols: PackedColorArray, idx: PackedInt32Array, o: Vector2, a: float, reach: float, k: float) -> void:
 	var u := Vector2(cos(a), sin(a))
 	var n := Vector2(-u.y, u.x)
 	var z := Color(0, 0, 0, 0)
 	o += u * 5.0
 	for layer: Array in ([[0.23, 0.15], [0.10, 0.16]] if Gfx.level == Gfx.HIGH else [[0.18, 0.24]]):
 		var spread: float = layer[0]
-		var c := Color(1.0, 0.93, 0.76, 0.0) * (float(layer[1]) * k)
-		c.a = 0.0
-		var mid := o + u * reach * 0.42
-		var end := o + u * reach
+		var b: float = float(layer[1]) * k
+		var c := Color(b, b * 0.93, b * 0.76, 0.0)
 		var cm := Color(c.r * 0.45, c.g * 0.45, c.b * 0.45, 0.0)
-		for s: float in [-1.0, 1.0]:
-			ci.draw_polygon(PackedVector2Array([o, o + n * 4.6 * s, mid + n * reach * 0.42 * spread * s, mid]), PackedColorArray([c, z, z, cm]))
-			ci.draw_polygon(PackedVector2Array([mid, mid + n * reach * 0.42 * spread * s, end + n * reach * spread * s, end]), PackedColorArray([cm, z, z, z]))
-	Scenery.light(ci, o, 17, 17, Color(1.0, 0.95, 0.80, 0.95 * k))
+		var first := pts.size()
+		# Three rows of edge, axis, edge: at the lamp, midway, at the end.
+		for row: Array in [[0.0, 4.6, c], [0.42, reach * 0.42 * spread, cm], [1.0, reach * spread, z]]:
+			var q := o + u * reach * float(row[0])
+			pts.append_array([q - n * float(row[1]), q, q + n * float(row[1])])
+			cols.append_array([z, row[2], z])
+		for r: int in [0, 3]:
+			for e: int in [0, 1]:
+				var i := first + r + e
+				idx.append_array([i, i + 1, i + 4, i, i + 4, i + 3])

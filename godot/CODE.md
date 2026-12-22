@@ -225,6 +225,12 @@ shadows and rim; 0 indoors. Bright (> 0.62) unlit pixels keep their
 brightness as lamps; lit frames are capped below that, except saturated
 colours (eyes).
 
+Close to a flash the light on a body goes through a shoulder and loses
+part of its tint (`actor.gdshader`, `over`), so faces and cloth keep
+their detail; the haze in `postfx.gdshaderinc` has one too. The moon's
+rim is nearly as strong on dark hide as on cloth, and `d_zombie` puts
+pale air behind tanks, brutes and bosses.
+
 **Shadows.** `Fx.cast_shadow(ci, frame, xf)` draws a frame's silhouette
 on the ground from the moon and from the strongest light nearby
 (`Lighting.caster_at`). `SiegeView.d_soldier / d_zombie / d_human` do it
@@ -277,7 +283,8 @@ medium / low (`max_k`).
 
 **Siege** (`Background`, `Base`): sky, far, mid, near rows at parallax 0 /
 0.14 / 0.30 / 0.50 and the street at 1. Rows and clouds are composed into
-one opaque texture when the camera moves and 10 (5) times a second.
+one opaque texture when the camera moves and up to 10 times a second (on
+medium every 1.5 s, and mist only in fog).
 `CITY_FIRES` and `STREET_FIRES` are the only places where something
 burns: buildings, wrecks and barrels are painted under them, and
 `Lighting.siege_lights` lights them. Wave conditions choose the sky
