@@ -234,3 +234,45 @@ func test_canvas_groups_after_resize() -> void:
 	SpriteCache.set_screen_scale(keep)
 	host.queue_free()
 	await _tree().process_frame
+
+
+## React saves of every age: older ones lack the fields added since. Each
+## missing field, one at a time, and the oldest shape of all, must still
+## load, show the command center, fight a wave and save again.
+func test_old_react_saves() -> void:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/siege_ref.json"))
+	var full: Dictionary = ref["reactSave"]
+	var cases: Array = [["nothing missing", full]]
+	var core := ["v", "savedAt", "day", "wave", "baseHp", "baseMaxHp", "resources", "soldiers"]
+	var oldest := {}
+	for k: String in full:
+		if k in core:
+			oldest[k] = full[k]
+			continue
+		var d := full.duplicate(true)
+		d.erase(k)
+		cases.append(["no " + k, d])
+	oldest = oldest.duplicate(true)
+	oldest["resources"] = {food = 40, ammo = 60, medicine = 3, materials = 9}
+	for sol: Dictionary in oldest["soldiers"]:
+		for k: String in sol.keys():
+			if not k in ["id", "name", "weapon", "hp", "maxHp", "state", "x", "lane"]:
+				sol.erase(k)
+	cases.append(["the oldest shape", oldest])
+	for c: Array in cases:
+		ReactImport.fake_storage = {"dead-perimeter-save-v3": JSON.stringify(c[1])}
+		Game.clear_save()
+		DirAccess.remove_absolute("user://tests/imp.cfg")
+		check(ReactImport.import_save(Game.save_path, "user://tests/imp_rec.json", "user://tests/imp.cfg"), "%s: imported" % c[0])
+		if not check(Game.load_game(), "%s: loads" % c[0]):
+			continue
+		var s := CommandScreen.new(Game.state)
+		_tree().root.add_child(s)
+		_tree().root.remove_child(s)
+		s.free()
+		Siege.start_wave(Game.state)
+		for i in 600:
+			Siege.step(Game.state)
+		Game.state["phase"] = "management"
+		check(Game.save_game() and Game.load_game(), "%s: saves again" % c[0])
+	ReactImport.fake_storage = null
