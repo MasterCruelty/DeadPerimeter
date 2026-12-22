@@ -209,9 +209,9 @@ static func _leg_cloth(T: VecCanvas, hip: Vector2, L: Leg, look: Dictionary, pan
 			var w0 := hip.lerp(L.knee, 0.2) + tf * 1.6 * k
 			var w1 := hip.lerp(L.knee, 0.86) + tf * 1.4 * k
 			_curve(g, w0, w0.lerp(w1, 0.5) + tf * 0.7, w1, Color(Paint.shade(pants, 0.45), 0.35), 2.0 * k)
-			if not back:
+			if not back and look.get("jeanPatch") != null:
 				var c := hip.lerp(L.knee, 0.52) - tf * 0.8 * k
-				_fill(g, [c - th * 2.2 - tf * 1.9, c - th * 2.0 + tf * 1.7, c + th * 2.0 + tf * 1.6, c + th * 2.2 - tf * 1.7], Color("#7a3a2c"))
+				_fill(g, [c - th * 2.2 - tf * 1.9, c - th * 2.0 + tf * 1.7, c + th * 2.0 + tf * 1.6, c + th * 2.2 - tf * 1.7], look["jeanPatch"])
 				g.stroke_style = Color("#d0c096", 0.55)
 				g.line_width = 0.45
 				for o: float in [-0.9, 0.7]:
@@ -1202,6 +1202,16 @@ static func hash_of(s: String) -> int:
 	return absi(h) & 0x7fffffff
 
 
+## Scrambles a hash. hash_of of "x7" and "x8" differ by one, so what is
+## picked from them runs in step; after this neighbours have nothing in
+## common.
+static func scatter(n: int) -> int:
+	n = n & 0xFFFFFFFF
+	for i in 2:
+		n = ((n ^ (n >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
+	return (n ^ (n >> 16)) & 0x7FFFFFFF
+
+
 const SKINS := ["#d6a283", "#c48b6a", "#a8724f", "#8a5a3c", "#6e4630", "#e0b296"]
 const HAIRS := ["#1e140c", "#3a2414", "#5a3a1e", "#141414", "#7a5a34"]
 const CAMO := ["#4b5a3a", "#55603f", "#465436", "#5a5a42", "#6a5e44", "#4a5048", "#5e5236"]
@@ -1636,7 +1646,7 @@ static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dicti
 				shirt = kc, sleeves = "long", pants = Color("#1a2238"), boots = Color("#0a0a0a"), headgear = hood(Paint.shade(kc, -0.15)), stubble = true, grime = 2,
 			}, true)
 			_raider(look, h3)
-			look["mask"] = Color(["#3a3a3c", "#6a2a20", "#4a4a34"][(h3 >> 14) % 3]) if (h3 >> 13) % 2 == 0 else null
+			look["mask"] = Color(["#3a3a3c", "#6a2a20", "#4a4a34"][(scatter(h3) >> 14) % 3]) if (scatter(h3) >> 3) % 2 == 0 else null
 		"gunman":
 			var gc: Color = Color(extra["color"]) if extra.get("color") else Color("#3a4858")
 			look.merge({
@@ -1644,7 +1654,7 @@ static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dicti
 				headgear = cap(Color(extra["cap"]) if extra.get("cap") else Color("#1f1f1f"), Color("#0e0e0e")),
 			}, true)
 			_raider(look, h3)
-			look["mask"] = Color(["#7a2a1c", "#2e3a46", "#8a8272"][(h3 >> 14) % 3]) if (h3 >> 13) % 3 > 0 else null
+			look["mask"] = Color(["#7a2a1c", "#2e3a46", "#8a8272"][(scatter(h3) >> 14) % 3]) if (scatter(h3) >> 3) % 3 > 0 else null
 		_:
 			var shirt3: Color = Color(extra["jacket"]) if extra.get("jacket") else Color(CAMO[(seed >> 2) % CAMO.size()])
 			var hv3 := (seed >> 7) % 10
@@ -1682,10 +1692,11 @@ const TEES := ["#8a8478", "#7a3428", "#3a5a5e", "#a08a4a", "#4a4a50"]
 ## (road sign, hockey pads, studded waistcoat, chain), `shoulder` (tyre,
 ## nailed plank), taped forearms, one skater's knee pad, loot in a bag.
 static func _raider(look: Dictionary, h3: int) -> void:
+	h3 = scatter(h3)
 	var shirt: Color = look["shirt"]
 	look.merge({
 		torsoDetail = _open_jacket(shirt, Color(TEES[(h3 >> 5) % 5])), collar = true, cargo = false, beltKit = (h3 >> 26) % 2 == 0, handset = false, rank = 0, patch = null,
-		pants = Color(["#34425a", "#3a3a40", "#4a4030", "#2c3648"][(h3 >> 8) % 4]), jeans = true, boots = Color(["#2a221a", "#5a2a22", "#3a3e44", "#6a5a40"][(h3 >> 11) % 4]),
+		pants = Color(["#34425a", "#3a3a40", "#4a4030", "#2c3648"][(h3 >> 8) % 4]), jeans = true, jeanPatch = [null, Color("#7a3a2c"), Color("#3a4a3a"), null, Color("#8a7040")][(h3 >> 9) % 5], boots = Color(["#2a221a", "#5a2a22", "#3a3e44", "#6a5a40"][(h3 >> 11) % 4]),
 		gear = ["sign", "pads", "studs", "chain"][(h3 >> 7) % 4], shoulder = ["tyre", "nails", "tyre", ""][(h3 >> 15) % 4], taped = (h3 >> 17) % 3 > 0,
 		kneePad = Color(["#8a2e24", "#2a4a6a", "#1e1e20"][(h3 >> 19) % 3]), gloves = Color("#2e241a") if (h3 >> 21) % 2 == 0 else null,
 		pack = ["bag", "assault", "bag", null][(h3 >> 22) % 4], packCol = Color(["#5a4a34", "#4a2e2a", "#3a4450"][(h3 >> 24) % 3]),

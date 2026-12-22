@@ -791,14 +791,14 @@ static func pose_for(type: String, look: Dictionary, anim: String, f: int) -> Di
 		ab = Vector2(1.7 - sin(w - 0.7) * 0.65, -0.45 + sin(w - 0.7) * 0.3)
 	else:
 		# Standing: each body on its own legs, the trunk hanging forward.
-		var hk := Humanoid.hash_of("stand" + str(look.get("key", "")))
+		var hk := Humanoid.scatter(Humanoid.hash_of("stand" + str(look.get("key", ""))))
 		var lf0: Vector2 = [Vector2(0.12, 0.15), Vector2(0.36, 0.34), Vector2(0.06, 0.04), Vector2(0.24, 0.5)][hk % 4]
 		var lb0: Vector2 = [Vector2(-0.1, 0.1), Vector2(-0.26, 0.06), Vector2(-0.2, 0.3), Vector2(-0.08, 0.36)][(hk >> 2) % 4]
 		var nod: float = [0.0, -0.22, -0.5, 0.18, 0.42, -0.1][f]
 		var dip: float = [0.0, -0.03, -0.08, 0.03, 0.08, 0.06][f]
 		pose = Humanoid.stand_pose(0.0, {lean = lean * 0.8 + 0.05 + dip, head = head * 0.6 + 0.15 + nod, legF = lf0, legB = lb0})
 		open = [0.2, 0.3, 0.6, 0.2, 0.1, 0.7][f]
-		var hang := 0.12 + 0.16 * (hk >> 4 & 3)
+		var hang := 0.02 + 0.11 * (hk >> 4 & 3)
 		af = Vector2(hang - dip, 0.2 + 0.1 * (hk >> 6 & 1))
 		ab = Vector2(hang * 0.6 + 0.06, 0.3)
 		if f == 5:
@@ -1247,11 +1247,11 @@ static func corpse(type: String, look: Dictionary, way: int = 0) -> SpriteCache.
 ## Which way zombie `id` dies, and how its body differs from the next one
 ## of the same look: a little longer or shorter, turned, higher or lower.
 static func way_of(z: Dictionary) -> int:
-	return Humanoid.hash_of("die%d" % int(z.get("id", 0))) % FALLS.size()
+	return Humanoid.scatter(Humanoid.hash_of("die%d" % int(z.get("id", 0)))) % FALLS.size()
 
 
 static func _lying_xf(z: Dictionary) -> Transform2D:
-	var h := Humanoid.hash_of("rest%d" % int(z.get("id", 0)))
+	var h := Humanoid.scatter(Humanoid.hash_of("rest%d" % int(z.get("id", 0))))
 	var k := 0.93 + 0.035 * (h % 5)
 	return Transform2D(0.02 * ((h >> 3) % 5 - 2), Vector2(k, 0.94 + 0.04 * ((h >> 6) % 4)), 0.0, Vector2(((h >> 8) % 9 - 4) * 1.5, ((h >> 12) % 3) * 0.8))
 
@@ -1270,7 +1270,7 @@ static func death_jobs(type: String, look: Dictionary) -> Array[Callable]:
 ## comes up to sniff or drops to the shoulder, and a twitch runs through
 ## it. Every one keeps its own time.
 static func idle_frame(id: int, now: float) -> int:
-	var h := Humanoid.hash_of("idle%d" % id)
+	var h := Humanoid.scatter(Humanoid.hash_of("idle%d" % id))
 	var tw := fposmod(now + h % 7919, 2600.0 + h % 2300)
 	if tw < 80.0 or (tw > 150.0 and tw < 210.0 and h % 2 == 0):
 		return 5
@@ -1316,7 +1316,7 @@ static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Tran
 	af["frame"] = SpriteCache.ready_frame("z|%s|%s|" % [look["key"], af["anim"]], af["frame"], FR[af["anim"]])
 	if af["anim"] == "idle":
 		# Rocking on its feet, live.
-		var h := Humanoid.hash_of("idle%d" % int(z.get("id", 0)))
+		var h := Humanoid.scatter(Humanoid.hash_of("idle%d" % int(z.get("id", 0))))
 		var sway := sin(now / (760.0 + h % 420) + h % 63) * 0.035 + sin(now / (310.0 + h % 97) + h % 17) * 0.008
 		xf = xf * Transform2D(Vector2(1.0, 0.0), Vector2(-sway, 1.0 - absf(sway) * 0.25), Vector2.ZERO)
 	if shadow:
