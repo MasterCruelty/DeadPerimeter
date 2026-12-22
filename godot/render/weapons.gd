@@ -63,18 +63,48 @@ static func draw(T: VecCanvas, w: String, rcl: float = 0.0) -> void:
 		"hunting": _hunting(T)
 		"dbarrel": _dbarrel(T)
 		_: _rifle(T)
+	_wear(T, w)
 	T.restore()
+
+
+## Bolt, screws and rubbed edges over the painted parts of each gun.
+static func _wear(T: VecCanvas, w: String) -> void:
+	# [x0, y0, x1, y1] bright scratches; [x, y] pins
+	var rub: Array = {rifle = [[-1.5, -8.4, 8, -8.4], [40.5, -8.7, 49, -8.7], [21.5, -13.6, 34, -13.6], [-24, -5.4, -13, -6.4]], ak = [[-5, -11.6, 6, -11.6], [40.5, -14.6, 54, -14.6], [25, -10.6, 39, -10.6]],
+		shotgun = [[-5, -12.6, 12, -12.6], [34, -11.9, 49, -11.9], [-25, -4.4, -8, -7.2]], sniper = [[-11, -7.6, 11, -7.6], [14, -6, 60, -5.2], [-29, -5.5, -14, -7.4]], smg = [[-3, -11.6, 18, -11.6], [21, -8.6, 32, -8.6]],
+		pistol = [[-4, -13.5, 26, -13.5], [-3.6, -9, -3.6, -6]], revolver = [[-3, -8.6, 11, -8.6], [25, -11.6, 43, -11.6]], hunting = [[-3, -7.6, 15, -7.6], [18, -5.6, 42, -5.6]], dbarrel = [[-3, -10.6, 11, -10.6], [14, -11.6, 52, -11.6]]}.get(w, [])
+	T.line_cap = "round"
+	for r: Array in rub:
+		T.stroke_style = Paint.rgba(214, 220, 226, 0.34)
+		T.line_width = 0.8
+		T.begin_path()
+		T.move_to(r[0], r[1])
+		T.line_to(r[2], r[3])
+		T.stroke()
+	var pins: Array = {rifle = [[2, -3], [17, -3], [7, -11]], ak = [[0, -2], [9, -2], [18, -2]], shotgun = [[-2, 0], [9, 0]], sniper = [[-8, -3], [8, -3]], smg = [[0, -3], [17, -4]], pistol = [[11, -2.4]], revolver = [[8, -4]], hunting = [[2, -3], [12, -3]], dbarrel = [[2, -1], [8, -1]]}.get(w, [])
+	for q: Array in pins:
+		T.fill_style = Paint.rgba(0, 0, 0, 0.6)
+		T.begin_path()
+		T.arc(q[0], q[1], 0.95, 0.0, TAU)
+		T.fill()
+		T.fill_style = Paint.rgba(190, 196, 202, 0.5)
+		T.begin_path()
+		T.arc(float(q[0]) - 0.2, float(q[1]) - 0.3, 0.45, 0.0, TAU)
+		T.fill()
 
 
 ## A part filled with a vertical gradient (top light -> bottom dark).
 static func _part(T: VecCanvas, pts: Array, mat: Array[Color], y0: float, y1: float, outline: bool = true) -> void:
 	Paint.path(T, pts)
+	T.z = 9.0
+	T.relief_volume(Vector2(0.0, y0), Vector2(0.0, y1), (y1 - y0) * 0.2)
+	T.z = 0.0
 	if outline:
 		T.stroke_style = OUT
 		T.line_width = 1.6
 		T.line_join = "round"
 		T.stroke()
-	T.fill_style = T.linear_gradient(0.0, y0, 0.0, y1).add_stop(0.0, mat[0]).add_stop(0.45, mat[1]).add_stop(1.0, mat[2])
+	T.fill_style = T.linear_gradient(0.0, y0, 0.0, y1).add_stop(0.0, Paint.shade(mat[0], 0.22)).add_stop(0.12, mat[0]).add_stop(0.5, mat[1]).add_stop(1.0, mat[2])
 	T.fill()
 
 

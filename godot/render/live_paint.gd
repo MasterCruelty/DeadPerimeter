@@ -86,27 +86,27 @@ static func ellipse(ci: CanvasItem, cx: float, cy: float, rx: float, ry: float, 
 	ci.draw_colored_polygon(_ellipse_pts(cx, cy, rx, ry, rot), col)
 
 
-## An arm (paintArm without the claw), live.
-static func arm(ci: CanvasItem, G: Humanoid.Rig, a: Humanoid.Arm, look: Dictionary, back: bool) -> void:
-	var sleeve_base: Color = look.get("sleeve", look["shirt"])
-	var sleeve := Paint.shade(sleeve_base, -0.16) if back else sleeve_base
-	var skin0: Color = look["skin"]
-	var skin := Paint.shade(skin0, -0.2) if back else skin0
+## An arm, live: the look's upper arm and forearm (cached in bone space)
+## placed on the joints. Pass `xf`, the actor's transform, so the light
+## pass knows how the arm lies; without it the arm is drawn under the
+## item's current transform (looks the same, lit as if level).
+static func arm(ci: CanvasItem, G: Humanoid.Rig, a: Humanoid.Arm, look: Dictionary, back: bool, xf: Variant = null) -> void:
 	var s := G.shoulder
-	var sleeves: String = look.get("sleeves", "long")
-	var k: float = look.get("limbK", 1.0)
-	limb(ci, s.x, s.y, 2.9 * k, a.elbow.x, a.elbow.y, 2.5 * k, sleeve if sleeves != "none" else skin)
-	if look.get("armband") != null and sleeves != "none":
-		var a0 := s.lerp(a.elbow, 0.32)
-		var a1 := s.lerp(a.elbow, 0.5)
-		var band: Color = look["armband"]
-		limb(ci, a0.x, a0.y, 3.05 * k, a1.x, a1.y, 2.85 * k, Paint.shade(band, -0.2) if back else band)
-	limb(ci, a.elbow.x, a.elbow.y, 2.4 * k, a.hand.x, a.hand.y, 2.0 * k, sleeve if sleeves == "long" else skin)
-	var hand := skin
-	if look.get("gloves") != null:
-		var gl: Color = look["gloves"]
-		hand = Paint.shade(gl, -0.2) if back else gl
-	blob(ci, a.hand.x, a.hand.y, 2.2, 2.0, 0.0, hand)
+	_bone(ci, People.upper_frame(look, back), s, a.elbow - s, xf)
+	_bone(ci, People.fore_frame(look, back), a.elbow, a.hand - a.elbow, xf)
+	if xf is Transform2D:
+		ci.draw_set_transform_matrix(xf)
+
+
+static func _bone(ci: CanvasItem, f: SpriteCache.Frame, at: Vector2, bone: Vector2, xf: Variant) -> void:
+	var m := Transform2D(bone.angle(), at)
+	if xf is Transform2D:
+		blit(ci, f, (xf as Transform2D) * m)
+		return
+	var r := f.rect()
+	var pts := PackedVector2Array([m * r.position, m * Vector2(r.end.x, r.position.y), m * r.end, m * Vector2(r.position.x, r.end.y)])
+	var u := 2.0 if f.lit else 0.0
+	ci.draw_polygon(pts, PackedColorArray([Color.WHITE]), PackedVector2Array([Vector2(u, 0), Vector2(u + 1.0, 0), Vector2(u + 1.0, 1), Vector2(u, 1)]), f.tex)
 
 
 ## A cached frame drawn at the current transform, with the red hurt
@@ -114,8 +114,13 @@ static func arm(ci: CanvasItem, G: Humanoid.Rig, a: Humanoid.Arm, look: Dictiona
 static func blit(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, hurt: float = 0.0, modulate: Color = Color.WHITE) -> void:
 	ci.draw_set_transform_matrix(xf)
 	var r := f.rect()
-	ci.draw_texture_rect(f.tex, r, false, modulate)
+	if f.lit:
+		# u + 2 tells the shader to light it (actor.gdshader).
+		var ts := f.tex.get_size()
+		ci.draw_texture_rect_region(f.tex, r, Rect2(ts.x * 2.0, 0.0, ts.x, ts.y), modulate, false, false)
+	else:
+		ci.draw_texture_rect(f.tex, r, false, modulate)
 	if hurt > 0.0:
 		var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 		var uvs := PackedVector2Array([Vector2(0, 4), Vector2(1, 4), Vector2(1, 5), Vector2(0, 5)])
-		ci.draw_polygon(pts, PackedColorArray([Color(1, 1, 1, minf(1.0, hurt) * 0.45 * modulate.a)]), uvs, f.tex)
+		ci.draw_polygon(pts, PackedColorArray([Color(1, 1, 1, minf(1.0, hurt) * 0.32 * modulate.a)]), uvs, f.tex)

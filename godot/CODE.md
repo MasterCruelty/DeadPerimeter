@@ -22,7 +22,8 @@ godot/
 ├── data/                palette.gd (C), world.gd, balance.gd; d_*.gd (helpers of
 │                        src/data/*.js) over tables/*.gd (generated, do not edit)
 ├── i18n/                translations.json — generated from src/i18n, do not edit
-├── render/              vec_canvas.gd, sprite_cache.gd, paint.gd, live_paint.gd,
+├── render/              gfx.gd, vec_canvas.gd, sprite_cache.gd, paint.gd,
+│                        live_paint.gd, decals.gd,
 │                        humanoid.gd, people.gd, weapons.gd, zombies.gd, portrait.gd,
 │                        background.gd, base.gd, siege_fx.gd, siege_view.gd, fx.gd,
 │                        lighting.gd, prewarm.gd, actor/postfx .gdshader
@@ -67,7 +68,7 @@ here. Stretch mode **`canvas_items`**, aspect **`keep`**:
 
 | Autoload | Script | What |
 | --- | --- | --- |
-| `Settings` | `core/settings.gd` | `lang`, `sound`, `music` in `user://settings.cfg`; `changed(key)` |
+| `Settings` | `core/settings.gd` | `lang`, `sound`, `music`, `graphics` in `user://settings.cfg`; `changed(key)` |
 | `I18n` | `core/i18n.gd` | `t(text, params)`, `t_if_any`, `set_lang`, `langs`, `lang_changed` |
 | `Game` | `core/game.gd` | `state` (the React `gs` durable fields), `new_game/save_game/load_game/peek_save/clear_save` |
 
@@ -105,13 +106,12 @@ every frame in GDScript would be far too slow on the web. So:
   = 'rgba(0,0,0,.5)'` → `g.fill_style = Paint.rgba(0, 0, 0, 0.5)`,
   `[x, y]` → `Vector2`, a quad point `[cx, cy, x, y]` → `Vector4`.
 - **`SpriteCache`** — `frame(key, box, painter, res)` draws once,
-  keeps an `ImageTexture` (LRU, 900 frames, cleared when the screen
+  keeps an `ImageTexture` (LRU, 1300 frames, cleared when the screen
   scale changes) and `blit(ci, frame, xf)` draws it with any transform
   (lane scale, facing flip). Works headless, so tests and tools can
   render without a GPU.
 - **`Paint`** (`paint.js`): `limb`, `blob`, `shape`, `detail`, `line`,
-  `shade`, `mix`. The normal-map pass for the lighting layer is not
-  ported yet; painters keep the `T.normal` checks so it slots in.
+  `shade`, `mix`, and `tube`, `contour`, `plate`, `folds` (§4.1).
 - **`Humanoid`** (`humanoid.js`): rig, IK, part painters, headgear,
   poses, `hash_of`; looks: **recruit only** so far (others fall back to
   it with a warning).
@@ -124,9 +124,69 @@ every frame in GDScript would be far too slow on the web. So:
 - **`Zombies`** (`zombies.js`): face and torn-clothes painters only.
 - **`C`** (`data/palette.gd`) is `C` of `src/constants.js`.
 
-Checked against React: `node tools/compare/compare.mjs` draws the same
-soldier with both painters at 6× and writes `side-by-side.png` (mean
-pixel difference ≈ 0.1/255 for the idle rifleman).
+The actors no longer copy the React look (§4.1), so the comparison of
+`tools/compare/compare.mjs` shows the two styles side by side; it is not
+a pixel check any more.
+
+### 4.1 Actors, light and effects
+
+**Figures.** One dark contour around the whole body, thin half
+transparent lines inside (`Paint.tube`, `contour`, `INNER`), matt painted
+shading: strong light comes from the scene. `Humanoid.human_look` keeps
+what the React seed decides (skin, hair, shirt, headgear) and adds build
+and kit from a second hash of the same seed. `Humanoid.paint_upper /
+paint_fore` paint an arm in bone space; `LivePaint.arm(ci, G, arm, look,
+back, xf)` places the two cached pieces on the joints (pass `xf`, or the
+arm is lit as if level). Zombies: `WOUNDS` and `GAITS` per walker
+variant, proportions per type (`limbK, bulk, hunch, neckK, dims`), a
+painted fall (`People.fall_rig`, `FR.fall`) that ends in one of three
+lying poses. `SpriteCache.ready_frame` lets one unprepared zombie frame
+be painted per tick and reuses the nearest painted one for the rest.
+
+**Relief → normal maps.** While a painter runs, the shaded primitives
+also record a height map (`VecCanvas.relief_volume / relief_flat`, part
+height `T.z` in logical units). `SpriteCache.frame(..., lit = true)`
+trims the frame to what was painted and derives a half-size RG8 normal
+map from it, stored as a `CanvasTexture`. `Frame.rect()` is then the
+trimmed box, so always draw with it. Only items with the material of
+`LivePaint.shader_material()` light such frames.
+
+**Light.** `Lighting.apply(mat, scene, now)` every frame, with `mat =
+null` when the screen pass is off. The lights are drawn once into a
+226×133 light map (`lightmap.gdshader`); the screen pass multiplies the
+picture by it, and `actor.gdshader` multiplies bodies by the ratio
+between the light on their surface and on a flat one, plus a cold rim
+from the moon. Scene key `moon` (0..1, 1 if missing): moonlight, its
+shadows and rim; 0 indoors. Bright (> 0.62) unlit pixels keep their
+brightness as lamps; lit frames are capped below that, except saturated
+colours (eyes).
+
+**Shadows.** `Fx.cast_shadow(ci, frame, xf)` draws a frame's silhouette
+on the ground from the moon and from the strongest light nearby
+(`Lighting.caster_at`). `SiegeView.d_soldier / d_zombie / d_human` do it
+for every actor, in sorties too.
+
+**Effects** (`SiegeFx`): functions of the effect's age and a hash of it,
+no particle nodes, so they pause and replay with the clock.
+`SiegeFx.d_fx(ci, view, e, now, ground)` draws blood, casings, sparks,
+slashes and blasts for the siege and the sorties
+(`MissionFront.draw_shared`); `leave_mark` hands blood and casings to
+`Decals`, a ring of ground marks drawn as one batch (`Decals.reset()`
+when a world view or a room starts).
+
+**Graphics levels** (`Gfx.level`): high, medium, low. `Settings.graphics`
+is "auto" (default: starts high, one level down per 1.5 s of frames over
+34 ms), or a fixed level through `Settings.set_graphics(id)`. High: bloom
+from the screen's mip levels, 8 lights per body, grain. Medium: a blended
+light overlay without a copy of the screen, 4 lights. Low: no pass and no
+normal maps, painted shading and moon shadows. A world screen calls
+`Gfx.settle()` when it opens and `Gfx.adapt(frame_ms)` every frame, and
+shows its pass while `Gfx.screen_pass()`. New effects scale their count
+with `Gfx.particles()`.
+
+Judging the painting: `godot/tools/actor_sheet.gd` (large sheets drawn by
+the live calls), `siege_shot.gd --fight 200 --quality high`,
+`tools/web-smoke.mjs --perf 20 --only perf --quality medium --port 8791`.
 
 ## 5. Screens
 
@@ -452,13 +512,9 @@ anti-aliased polyline), so a gun recoils, tilts for a reload or a blade
 swings without rasterising anything per frame. Gradients of glows and
 flashes are `GradientTexture2D`s made once (`Fx`). `Prewarm` spreads the
 rasterising of a wave's frames over idle frame time (the command center
-queues the next wave). The HD pass (`render/postfx.gdshader`, lights
-from `Lighting.siege_lights` = `lighting.js`) is a rect over the world
-under the HUD reading the screen texture: light map, emissive bright
-pixels, scatter, bloom (one pass of turning taps), grade, vignette,
-grain. Sprites carry no normal maps here. When frames stay above ~30 ms
-for three seconds with it on (software GPUs), it switches off for the
-session, as React fell back to its classic renderer without WebGL.
+queues the next wave). The sky and city layers are composed into one
+texture when the camera moves (`Background._d_skyline`). Light, shadows,
+effects and graphics levels: §4.1.
 
 **Screen** (`ui/siege_screen.gd`): world, HD pass, HUD (`ui/hud.gd` =
 `render/hud.js` + the event banner and radio panel), and the control

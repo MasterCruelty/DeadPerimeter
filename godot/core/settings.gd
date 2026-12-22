@@ -1,5 +1,6 @@
 extends Node
-## Player settings (autoload `Settings`): language, sound and music.
+## Player settings (autoload `Settings`): language, sound, music
+## and graphics level.
 ## Stored in user://settings.cfg, which the web build keeps in the
 ## browser's IndexedDB. An empty `lang` means the player never picked
 ## one: I18n then follows the browser / OS language.
@@ -12,6 +13,9 @@ const SECTION := "settings"
 var lang: String = ""
 var sound: bool = true
 var music: bool = true
+## Graphics level: "auto" (steps down by frame time), "high", "medium"
+## or "low" (render/gfx.gd).
+var graphics: String = "auto"
 
 var _path: String = PATH
 
@@ -33,12 +37,14 @@ func load_from(path: String) -> void:
 	lang = ""
 	sound = true
 	music = true
+	graphics = "auto"
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
 	lang = str(cfg.get_value(SECTION, "lang", ""))
 	sound = bool(cfg.get_value(SECTION, "sound", true))
 	music = bool(cfg.get_value(SECTION, "music", true))
+	graphics = _level(cfg.get_value(SECTION, "graphics", "auto"))
 
 
 func save() -> void:
@@ -46,6 +52,7 @@ func save() -> void:
 	cfg.set_value(SECTION, "lang", lang)
 	cfg.set_value(SECTION, "sound", sound)
 	cfg.set_value(SECTION, "music", music)
+	cfg.set_value(SECTION, "graphics", graphics)
 	var err := cfg.save(_path)
 	if err != OK:
 		push_warning("settings not saved (%s)" % error_string(err))
@@ -61,6 +68,14 @@ func set_sound(on: bool) -> void:
 
 func set_music(on: bool) -> void:
 	_set_value("music", on)
+
+
+func set_graphics(id: String) -> void:
+	_set_value("graphics", _level(id))
+
+
+func _level(v: Variant) -> String:
+	return str(v) if str(v) in ["auto", "high", "medium", "low"] else "auto"
 
 
 func _set_value(key: String, value: Variant) -> void:

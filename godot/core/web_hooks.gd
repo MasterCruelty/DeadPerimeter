@@ -47,7 +47,7 @@ static func publish(tree: SceneTree, screen: Control) -> void:
 		for z: Dictionary in gs.get("zombies", []):
 			if z["state"] != "dead":
 				live += 1
-		state["perf"] = {fps = roundf(1000.0 * n / maxf(1.0, sum)), worstMs = worst, zombies = live, bodies = (gs.get("zombies", []) as Array).size(), wave = gs.get("wave"), frames = SpriteCache.count(), scriptMs = snappedf(float(screen.get("script_ms")), 0.1)}
+		state["perf"] = {fps = roundf(1000.0 * n / maxf(1.0, sum)), worstMs = worst, zombies = live, bodies = (gs.get("zombies", []) as Array).size(), wave = gs.get("wave"), frames = SpriteCache.count(), quality = Gfx.NAMES[Gfx.level], spriteMb = snappedf(SpriteCache.memory() / 1048576.0, 0.1), scriptMs = snappedf(float(screen.get("script_ms")), 0.1)}
 	JavaScriptBridge.eval("window.dpState = %s" % JSON.stringify(state))
 
 

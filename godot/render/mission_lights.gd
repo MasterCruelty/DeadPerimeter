@@ -117,7 +117,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 	var sd: Variant = m.get("side")
 	if sd is Dictionary and sd["type"] == "nest" and sd["state"] == "active":
 		push.call(float(sd["x"]), MGY - 24 + Depth.dep(sd), 90, 0.4, Vector3(1.0, 0.3, 0.4))
-	var base := {lights = lights, cones = cones, flash = 0.0}
+	var base := {lights = lights, cones = cones, flash = 0.0, moon = 0.0 if fully_indoor else 0.35 if m.get("cond") == "night" else 0.8}
 	if m.get("cond") == "night" and not fully_indoor:
 		base.merge({ambient = 0.5, tint = Vector3(0.6, 0.7, 1.0), bloom = 0.62, threshold = 0.58, scatter = 0.3, vignette = 0.5, grain = 0.04, sat = 0.85})
 	elif fully_indoor:

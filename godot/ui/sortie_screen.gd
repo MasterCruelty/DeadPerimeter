@@ -161,8 +161,9 @@ func _ready() -> void:
 	mat.shader = preload("res://render/postfx.gdshader")
 	_post.material = mat
 	add_child(_post)
-	if SiegeScreen.hd_off or WebHooks.test_option("nofx"):
-		_post.visible = false
+	Gfx.settle()
+	Decals.reset()
+	_post.visible = Gfx.screen_pass() and not WebHooks.test_option("nofx")
 	_radio = _Radio.new()
 	_radio.screen = self
 	_add(_radio)
@@ -431,9 +432,8 @@ func _draw_layers() -> void:
 	MissionFront.draw(_ctx_front, m, now)
 	_ctx_front.restore()
 	_ctx_front.end_frame()
-	if _post.visible:
-		Lighting.apply(_post.material as ShaderMaterial, MissionLights.mission_lights(m, now), now)
-		_adapt()
+	Lighting.apply(_post.material as ShaderMaterial if _post.visible else null, MissionLights.mission_lights(m, now), now)
+	_adapt()
 	_radio.queue_redraw()
 	_ctx_hud.begin_frame()
 	MissionHud.draw(_ctx_hud, m, now)
@@ -467,17 +467,11 @@ func world_view() -> Transform2D:
 	return Transform2D(0.0, Vector2(-float(m.get("cameraX", 0.0)) + _shake.x, _shake.y))
 
 
-var _slow_ms: float = 0.0
-
-
 func _adapt() -> void:
 	if frame_ms.is_empty():
 		return
-	var dt := frame_ms[frame_ms.size() - 1]
-	_slow_ms = _slow_ms + dt if dt > 34.0 else maxf(0.0, _slow_ms - dt)
-	if _slow_ms > 3000.0:
-		SiegeScreen.hd_off = true
-		_post.visible = false
+	if Gfx.adapt(frame_ms[frame_ms.size() - 1]):
+		_post.visible = Gfx.screen_pass()
 
 
 ## Music this screen asks for (sortieHeat of music.js).
@@ -716,9 +710,18 @@ func _notification(what: int) -> void:
 class _Actors:
 	extends Control
 	var screen: SortieScreen
+	var _room: float = -1.0
 
 	func _draw() -> void:
-		MissionActors.draw(self, screen.m, screen.now_ms(), screen.world_view())
+		var m := screen.m
+		# Another place, another floor: the marks stay behind.
+		var room := float((m["room"] as Dictionary)["enteredAt"]) if m.get("room") is Dictionary else -1.0
+		if room != _room:
+			_room = room
+			Decals.reset()
+		MissionFront.draw_marks(self, screen.world_view(), m, screen.now_ms())
+		MissionActors.draw(self, m, screen.now_ms(), screen.world_view())
+		MissionFront.draw_shared(self, screen.world_view(), m, screen.now_ms())
 
 
 class _Radio:

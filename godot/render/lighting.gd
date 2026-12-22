@@ -56,7 +56,7 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 			_push(lights, float(s["x"]) + 46, World.GY - 186, 200, 1.3, MUZZLE, cam)
 			continue
 		var sc := World.lane_sc(s["lane"])
-		_push(lights, float(s["x"]) + float(s.get("facing", 1)) * 42 * sc, World.lane_y(s["lane"]) - 43 * sc, 170 * sc, 1.2, MUZZLE, cam)
+		_push(lights, float(s["x"]) + float(s.get("facing", 1)) * 42 * sc, World.lane_y(s["lane"]) - 43 * sc, 170 * sc, 0.95, MUZZLE, cam)
 	for t: Dictionary in gs["turrets"]:
 		if now - float(t.get("lastShot", -1e9)) < 70:
 			_push(lights, float(t["x"]) + 36, float(t.get("y", World.GY - 50)) - 8, 160, 1.1, MUZZLE, cam)
@@ -81,8 +81,8 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 		bloom = 0.62, threshold = 0.6, scatter = 0.26, vignette = 0.38, grain = 0.035, sat = 0.92,
 		flash = 0.04 if float(gs.get("shakeTimer", 0.0)) > 220 else 0.0}
 	match mod:
-		"night": scene.merge({ambient = 0.58, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
-		"fog": scene.merge({ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
+		"night": scene.merge({moon = 0.35, ambient = 0.58, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
+		"fog": scene.merge({moon = 0.4, ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
 		"acid": scene.merge({tint = Vector3(0.78, 0.92, 0.72)}, true)
 	return scene
 
@@ -102,8 +102,53 @@ static func zoom_lights(scene: Dictionary, z: float) -> Dictionary:
 	return scene
 
 
-## Hands a scene to the post-processing material.
+## The light map is drawn at a quarter of the view's resolution.
+const MAP_SIZE := Vector2i(226, 133)
+const SCREEN_SHADER := "res://render/postfx.gdshader"
+const LITE_SHADER := "res://render/postfx_lite.gdshader"
+## The moon of the siege backdrop, in view units: it stands behind the
+## street, so it rims the figures and throws their shadows at the viewer.
+const MOON_POS := Vector2(504.0, 112.0)
+
+static var _map: SubViewport
+static var _map_mat: ShaderMaterial
+## The strongest lights of the last scene, [x, y, r, intensity, colour] in
+## view units: what shapes the actors and casts their shadows.
+static var strong: Array = []
+## How much moonlight there is (scene key "moon", 1 unless given): its
+## shadows and the cold rim on the figures. 0 indoors.
+static var moon: float = 1.0
+
+
+static func _light_map() -> SubViewport:
+	if _map != null and is_instance_valid(_map):
+		return _map
+	_map = SubViewport.new()
+	_map.name = "LightMap"
+	_map.size = MAP_SIZE
+	_map.disable_3d = true
+	_map.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var r := ColorRect.new()
+	r.size = Vector2(MAP_SIZE)
+	_map_mat = ShaderMaterial.new()
+	_map_mat.shader = load("res://render/lightmap.gdshader")
+	r.material = _map_mat
+	_map.add_child(r)
+	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
+	return _map
+
+
+## Hands a scene to the screen pass material `mat` (its shader follows the
+## graphics level), the light map and the actors' material. Call it every
+## frame a world view shows, also with the pass off (mat = null): on the
+## low level the lights still brighten the actors.
 static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
+	var amb: Vector3 = (scene["tint"] as Vector3) * float(scene["ambient"])
+	_apply_actors(scene, amb)
+	if mat == null or not Gfx.screen_pass():
+		return
+	var vp := _light_map()
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var L := PackedVector4Array()
 	var LC := PackedVector3Array()
 	L.resize(MAX_LIGHTS)
@@ -127,20 +172,78 @@ static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
 		K[i] = Vector4(c[0], c[1], c[2], c[3])
 		KP[i] = Vector2(c[4], c[5])
 		KC[i] = c[6]
-	mat.set_shader_parameter("lights", L)
-	mat.set_shader_parameter("light_cols", LC)
-	mat.set_shader_parameter("n_lights", nl)
-	mat.set_shader_parameter("cones", K)
-	mat.set_shader_parameter("cone_cols", KC)
-	mat.set_shader_parameter("cone_ri", KP)
-	mat.set_shader_parameter("n_cones", nc)
-	mat.set_shader_parameter("ambient", scene["ambient"])
-	mat.set_shader_parameter("tint", scene["tint"])
-	mat.set_shader_parameter("bloom", scene["bloom"])
-	mat.set_shader_parameter("threshold", scene["threshold"])
+	_map_mat.set_shader_parameter("amb", amb)
+	_map_mat.set_shader_parameter("lights", L)
+	_map_mat.set_shader_parameter("light_cols", LC)
+	_map_mat.set_shader_parameter("n_lights", nl)
+	_map_mat.set_shader_parameter("cones", K)
+	_map_mat.set_shader_parameter("cone_cols", KC)
+	_map_mat.set_shader_parameter("cone_ri", KP)
+	_map_mat.set_shader_parameter("n_cones", nc)
+	var shader: Shader = load(SCREEN_SHADER if Gfx.level == Gfx.HIGH else LITE_SHADER)
+	if mat.shader != shader:
+		mat.shader = shader
+	mat.set_shader_parameter("light_tex", vp.get_texture())
+	mat.set_shader_parameter("amb", amb)
 	mat.set_shader_parameter("scatter_k", scene["scatter"])
 	mat.set_shader_parameter("vignette", scene["vignette"])
-	mat.set_shader_parameter("grain", scene["grain"])
-	mat.set_shader_parameter("sat", scene["sat"])
 	mat.set_shader_parameter("flash", scene["flash"])
-	mat.set_shader_parameter("time", now / 1000.0)
+	if Gfx.level == Gfx.HIGH:
+		mat.set_shader_parameter("bloom", scene["bloom"])
+		mat.set_shader_parameter("threshold", scene["threshold"])
+		mat.set_shader_parameter("grain", scene["grain"])
+		mat.set_shader_parameter("sat", scene["sat"])
+		mat.set_shader_parameter("time", now / 1000.0)
+
+
+static func _apply_actors(scene: Dictionary, amb: Vector3) -> void:
+	moon = float(scene.get("moon", 1.0))
+	strong = (scene["lights"] as Array).duplicate()
+	strong.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) * float(a[3]) > float(b[2]) * float(b[3]))
+	if strong.size() > Gfx.actor_lights():
+		strong.resize(maxi(4, Gfx.actor_lights()))
+	var mat := LivePaint.shader_material()
+	var n := mini(strong.size(), Gfx.actor_lights())
+	var L := PackedVector4Array()
+	var LC := PackedVector3Array()
+	L.resize(8)
+	LC.resize(8)
+	for i in n:
+		var l: Array = strong[i]
+		L[i] = Vector4(l[0], l[1], l[2], l[3])
+		LC[i] = l[4]
+	mat.set_shader_parameter("n_lights", n)
+	mat.set_shader_parameter("lights", L)
+	mat.set_shader_parameter("light_cols", LC)
+	mat.set_shader_parameter("amb", amb)
+	mat.set_shader_parameter("shape", 1.0 if Gfx.normal_maps() else 0.0)
+	var medium := Gfx.level == Gfx.MEDIUM
+	mat.set_shader_parameter("cap", 0.62 if Gfx.level == Gfx.HIGH else 1.0)
+	mat.set_shader_parameter("direct", 1.0 if medium else 0.0)
+	mat.set_shader_parameter("gain", 1.22 / maxf(0.2, amb.dot(Vector3(0.299, 0.587, 0.114)) * 1.16) if medium else 1.0)
+	mat.set_shader_parameter("rim_col", RIM * moon + (scene["tint"] as Vector3) * 0.12 * (1.0 - moon))
+
+
+const RIM := Vector3(0.30, 0.40, 0.58)
+
+
+## The light an object standing at `p` (view units) throws its shadow
+## from: {dir = -1..1 (which way the shadow falls), k = 0..1}, or k = 0
+## when no strong light is near.
+static func caster_at(p: Vector2) -> Dictionary:
+	var best := 0.0
+	var dir := 0.0
+	for l: Array in strong:
+		if float(l[3]) < 0.5:
+			continue
+		var dx := p.x - float(l[0])
+		if absf(dx) < 14.0:
+			continue
+		var a := 1.0 - Vector2(dx, p.y - 30.0 - float(l[1])).length() / float(l[2])
+		if a <= 0.0:
+			continue
+		a = a * float(l[3])
+		if a > best:
+			best = a
+			dir = clampf(dx / 70.0, -1.0, 1.0)
+	return {dir = dir, k = minf(1.0, best)}

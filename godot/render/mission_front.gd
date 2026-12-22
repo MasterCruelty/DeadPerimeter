@@ -1,18 +1,43 @@
 class_name MissionFront
-## The sortie world over the actors (camera space, Canvas2D): effects
-## (dFx of src/render/effects.js, with the grenade blast), bullets
-## (dBlt), grenades in flight (dNades of src/render/moves.js), the SOS
+## The sortie world over the actors (camera space, Canvas2D): floating
+## texts, grenades in flight (dNades of src/render/moves.js), the SOS
 ## timer (dMissionExtras), the door / stair prompts and the van sign
 ## (dRoomsWorld, dCityWorld, dClimbPrompt).
 
 const MGY := Depth.MGY
+const SHARED := ["blood", "shell", "slash", "hit", "blast"]
+
+
+## The effects shared with the siege (SiegeFx), over the actors in
+## camera space.
+static func draw_shared(ci: CanvasItem, view: Transform2D, m: Dictionary, now: float) -> void:
+	for e: Dictionary in m["effects"]:
+		if e["type"] in SHARED:
+			SiegeFx.d_fx(ci, view, e, now, ground_under(e))
+	for b: Dictionary in m["bullets"]:
+		SiegeFx.d_blt(ci, view, b)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Marks left on the floor, under the actors.
+static func draw_marks(ci: CanvasItem, view: Transform2D, m: Dictionary, now: float) -> void:
+	for e: Dictionary in m["effects"]:
+		SiegeFx.leave_mark(e, now, ground_under(e))
+	Decals.draw(ci, view)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Effects start at chest or gun height; a blast on the ground.
+static func ground_under(e: Dictionary) -> float:
+	return float(e["y"]) + (2.0 if e["type"] == "blast" else 27.0)
 
 
 static func draw(g: Canvas2D, m: Dictionary, now: float) -> void:
+	# Blood, casings, sparks, blasts and bullets are painted with the
+	# actors (draw_shared); the floating texts stay on this layer.
 	for e: Dictionary in m["effects"]:
-		d_fx(g, e, now)
-	for b: Dictionary in m["bullets"]:
-		d_blt(g, b)
+		if e["type"] == "txt":
+			d_text(g, e, now)
 	d_nades(g, m, now)
 	# SOS timer.
 	var sd: Variant = m.get("side")
@@ -94,119 +119,21 @@ static func _climb_prompt(g: Canvas2D, m: Dictionary, now: float) -> void:
 
 # ── Effects ────────────────────────────────────────────────────────
 
-static func d_fx(g: Canvas2D, e: Dictionary, now: float) -> void:
+## The floating texts (damage, pickups, notices).
+static func d_text(g: Canvas2D, e: Dictionary, now: float) -> void:
 	var life := (now - float(e["at"])) / float(e["dur"])
 	if life >= 1 or life < 0:
 		return
-	g.save()
-	g.global_alpha = 1 - life
-	g.translate(float(e["x"]), float(e["y"]))
-	match e["type"]:
-		"blood":
-			g.fill_style = C.bld
-			for d: Dictionary in e["drops"]:
-				var gv := life * life * 22
-				g.begin_path()
-				g.arc(float(d["x"]) + float(d["vx"]) * life * 18, float(d["y"]) + float(d["vy"]) * life * 14 + gv, float(d["r"]) * (1 - life * 0.4), 0, TAU)
-				g.fill()
-		"shell":
-			g.fill_style = Css.c("#ccaa22")
-			g.save()
-			g.translate(float(e["vx"]) * life * 30, life * life * 25)
-			g.rotate(life * 9)
-			g.fill_rect(-2, -5, 4, 10)
-			g.restore()
-		"txt":
-			g.fill_style = Css.c(e["col"] if e.get("col") else "#fff")
-			g.font = "bold %spx monospace" % str(13 - life * 3)
-			g.text_align = "center"
-			g.fill_text(str(e["v"]), 0, -life * 34)
-			g.text_align = "left"
-		"slash":
-			g.stroke_style = Color(1, 220 / 255.0, 100 / 255.0, (1 - life) * 0.9)
-			g.line_width = 2.5 - life * 1.5
-			_line(g, -14, -10, 14, 10)
-			_line(g, -10, 10, 10, -10)
-			g.stroke_style = Color(1, 1, 200 / 255.0, (1 - life) * 0.5)
-			g.line_width = 1
-			_line(g, -7, -5, 7, 5)
-		"hit":
-			g.fill_style = Color(1, 160 / 255.0, 0, 0.7)
-			g.begin_path()
-			g.arc(0, 0, 10 * (1 - life), 0, TAU)
-			g.fill()
-		"blast":
-			_blast(g, e, life)
-	g.restore()
-
-
-static func _line(g: Canvas2D, x0: float, y0: float, x1: float, y1: float) -> void:
-	g.begin_path()
-	g.move_to(x0, y0)
-	g.line_to(x1, y1)
-	g.stroke()
-
-
-## Grenade: flash + fireball, a ground shock ring, smoke rising and
-## debris thrown out (seeded per blast so it doesn't flicker).
-static func _blast(g: Canvas2D, e: Dictionary, life: float) -> void:
-	var r := Sortie.f(e, "r", 90.0)
-	var sd := Sortie.f(e, "seed")
-	var rnd := func(i: float) -> float:
-		var v := sin(sd + i * 12.9898) * 43758.5453
-		return v - floorf(v)
-	g.global_alpha = 1
-	for i in 7:
-		var a: float = PI * (1.1 + float(rnd.call(i)) * 0.8)
-		var d: float = r * (0.15 + life * (0.35 + float(rnd.call(i + 9)) * 0.3))
-		var pr: float = 10 + float(rnd.call(i + 3)) * 12 + life * 16
-		g.fill_style = Color(52 / 255.0, 48 / 255.0, 44 / 255.0, 0.5 * (1 - life))
-		g.begin_path()
-		g.arc(cos(a) * d * 0.6, sin(a) * d - life * 26, pr, 0, TAU)
-		g.fill()
-	if life < 0.35:
-		var k := life / 0.35
-		g.stroke_style = Color(1, 230 / 255.0, 190 / 255.0, 0.5 * (1 - k))
-		g.line_width = 3 * (1 - k) + 0.5
-		g.begin_path()
-		g.ellipse(0, 2, r * (0.3 + k), r * (0.3 + k) * 0.28, 0, 0, TAU)
-		g.stroke()
-	if life < 0.4:
-		var k := life / 0.4
-		var fr := r * (0.35 + 0.35 * minf(1.0, k * 3))
-		g.fill_style = g.radial_gradient(0, -6, 0, 0, -6, fr).add_stop(0, Color(1, 250 / 255.0, 220 / 255.0, 1 - k)) \
-			.add_stop(0.35, Color(1, 170 / 255.0, 50 / 255.0, 0.9 * (1 - k))).add_stop(0.7, Color(200 / 255.0, 60 / 255.0, 10 / 255.0, 0.6 * (1 - k))).add_stop(1, Color(120 / 255.0, 30 / 255.0, 0, 0))
-		g.begin_path()
-		g.arc(0, -6, fr, 0, TAU)
-		g.fill()
-	g.fill_style = Color(40 / 255.0, 34 / 255.0, 28 / 255.0, 1 - life)
-	for i in 12:
-		var vx: float = (float(rnd.call(i + 20)) - 0.5) * 9
-		var vy: float = -2 - float(rnd.call(i + 40)) * 5
-		g.fill_rect(vx * life * 24, vy * life * 20 + life * life * 60, 2 + float(rnd.call(i)) * 2, 2)
-
-
-static func d_blt(g: Canvas2D, b: Dictionary) -> void:
-	g.save()
-	g.translate(float(b["x"]), float(b["y"]))
-	g.rotate(atan2(float(b["dy"]), float(b["dx"])))
-	if b.get("spit", false):
-		g.fill_style = g.linear_gradient(-10, 0, 0, 0).add_stop(0, Color(120 / 255.0, 200 / 255.0, 40 / 255.0, 0)).add_stop(1, Color(160 / 255.0, 240 / 255.0, 80 / 255.0, 0.85))
-		g.fill_rect(-10, -1.5, 10, 3)
-		g.fill_style = Css.c("#a8e060")
-		g.begin_path()
-		g.arc(0, 0, 3, 0, TAU)
-		g.fill()
-		g.fill_style = Css.c("#cfff8a")
-		g.begin_path()
-		g.arc(-1, 0, 1.2, 0, TAU)
-		g.fill()
-	else:
-		g.fill_style = g.linear_gradient(-14, 0, 0, 0).add_stop(0, Color(1, 200 / 255.0, 0, 0)).add_stop(1, Css.c("#ff7733") if b.get("hostile", false) else C.trc)
-		g.fill_rect(-14, -1, 14, 2)
-		g.fill_style = Color.WHITE
-		g.fill_rect(-2, -1.5, 5, 3)
-	g.restore()
+	var y := float(e["y"]) - 34.0 * (1.0 - (1.0 - life) * (1.0 - life))
+	var a := minf(1.0, (1.0 - life) * 1.8)
+	var col := Css.c(e["col"] if e.get("col") else "#fff")
+	g.font = "bold %spx monospace" % str(13 - life * 3)
+	g.text_align = "center"
+	g.fill_style = Color(0, 0, 0, a * 0.75)
+	g.fill_text(str(e["v"]), float(e["x"]) + 0.8, y + 1.0)
+	g.fill_style = Color(col, col.a * a)
+	g.fill_text(str(e["v"]), float(e["x"]), y)
+	g.text_align = "left"
 
 
 static func d_nades(g: Canvas2D, m: Dictionary, now: float) -> void:

@@ -24,86 +24,98 @@ static func _css(r: float, g: float, b: float, a: float = 1.0) -> Color:
 # ── Barricade (dBarricade): perspective wall across the three lanes ─
 
 static func barricade_frame(stage: int) -> SpriteCache.Frame:
-	return SpriteCache.frame("bar|%d" % stage, BOX_BAR, func(g: VecCanvas) -> void: _paint_barricade(g, stage), 1.6)
+	return SpriteCache.frame("bar|%d" % stage, BOX_BAR, func(g: VecCanvas) -> void: _paint_barricade(g, stage), 1.8, true)
+
+
+## A weathered plank from a to b, h thick: grain, a lit top edge, nails.
+static func _plank(g: VecCanvas, a: Vector2, b: Vector2, h: float, col: Color, seed: int, broken: bool = false) -> void:
+	var u := (b - a).normalized()
+	var n := Vector2(-u.y, u.x) * h / 2.0
+	var pts: Array = [a - n, b - n, b + n, a + n]
+	if broken:
+		var m := a.lerp(b, 0.62)
+		pts = [a - n, m - n + u * 1.4, m - n * 0.2 - u * 0.8, m + n * 0.3 + u * 2.2, m + n - u * 1.6, a + n]
+	Paint.shape(g, pts, col, false, true)
+	Paint.detail(g, func(c: VecCanvas) -> void:
+		c.stroke_style = Color(Paint.shade(col, -0.45), 0.55)
+		c.line_width = 0.45
+		var l := a.distance_to(b) * (0.55 if broken else 0.92)
+		for i in 2:
+			var o := n * (-0.35 + i * 0.65)
+			var s0 := a + u * (1.0 + (seed * 3 + i * 5) % 5) + o
+			c.begin_path()
+			c.move_to(s0.x, s0.y)
+			var q := a + u * l * 0.5 + o * 1.4
+			var e := a + u * l + o * 0.7
+			c.quad_to(q.x, q.y, e.x, e.y)
+			c.stroke()
+		c.stroke_style = Color(Paint.shade(col, 0.4), 0.5)
+		Humanoid._seg(c, a - n * 0.75 + u, a - n * 0.75 + u * l)
+		c.fill_style = Color("#1a1714")
+		for t: float in [1.8, l - 0.8]:
+			var k := a + u * t
+			c.begin_path()
+			c.arc(k.x, k.y, 0.55, 0.0, TAU)
+			c.fill())
 
 
 static func _paint_barricade(g: VecCanvas, stage: int) -> void:
 	var GY := float(World.GY)
 	var ly := func(l: int) -> float: return World.lane_y(l) - GY
+	# Beams running into the depth between the three sections.
 	for i in 2:
-		var ly0: float = ly.call(2 - i)
-		var sc0 := World.lane_sc(2 - i)
-		var ly1: float = ly.call(1 - i)
-		var sc1 := World.lane_sc(1 - i)
-		g.fill_style = Color("#3a2810")
-		for side: Array in [[-16, -13], [13, 16]]:
-			g.begin_path()
-			g.move_to(float(side[0]) * sc0, ly0)
-			g.line_to(float(side[0]) * sc1, ly1)
-			g.line_to(float(side[1]) * sc1, ly1)
-			g.line_to(float(side[1]) * sc0, ly0)
-			g.close_path()
-			g.fill()
-		for rail: Array in [[22, "#281c08"], [13, "#4a3210"]]:
-			var h: float = rail[0]
-			g.fill_style = Color(rail[1])
-			g.begin_path()
-			g.move_to(-16 * sc0, ly0 - h * sc0)
-			g.line_to(-16 * sc1, ly1 - h * sc1)
-			g.line_to(16 * sc1, ly1 - h * sc1)
-			g.line_to(16 * sc0, ly0 - h * sc0)
-			g.close_path()
-			g.fill()
+		var y0: float = ly.call(2 - i)
+		var k0 := World.lane_sc(2 - i)
+		var y1: float = ly.call(1 - i)
+		var k1 := World.lane_sc(1 - i)
+		for side: float in [-14.0, 13.0]:
+			for h: float in [18.0, 8.0]:
+				Paint.limb(g, side * k0, y0 - h * k0, 1.5 * k0, side * k1, y1 - h * k1, 1.8 * k1, Color("#3e2c18"))
 	for lane: int in [2, 1, 0]:
 		var sc := World.lane_sc(lane)
 		g.save()
 		g.translate(0, ly.call(lane))
 		g.scale(sc, sc)
-		g.fill_style = Color("#5a3e18")
-		g.fill_rect(-16, -22, 32, 22)
-		g.fill_style = Color("#4a3210")
-		g.fill_rect(-15, -21, 10, 20)
-		g.fill_rect(-4, -21, 9, 20)
-		g.fill_rect(6, -21, 9, 20)
-		g.fill_style = Color("#6a4820")
-		g.fill_rect(-16, -14, 32, 3)
-		g.fill_rect(-16, -7, 32, 2)
-		g.fill_style = Color("#3a2810")
-		g.fill_rect(-17, -22, 3, 22)
-		g.fill_rect(14, -22, 3, 22)
-		g.fill_style = Color(0, 0, 0, 0.12)
-		var gy := -18
-		while gy < 0:
-			g.fill_rect(-14, gy, 28, 1)
-			gy += 5
-		g.stroke_style = Color(0, 0, 0, 0.45)
-		g.line_width = 1.5
+		var seed := lane * 7 + 3
+		var tone := [Color("#5e4526"), Color("#4e3a22"), Color("#6a5030"), Color("#574026")]
+		# Sharpened stakes leaning at the street.
+		for i in 2:
+			var bx := -6.0 + i * 13.0
+			Paint.limb(g, bx - 6.0, -1.0, 1.7, bx + 7.0, -21.0 - i * 2.0, 1.2, Color("#4a3620"))
+			Paint.shape(g, [Vector2(bx + 6.2, -21.6 - i * 2.0), Vector2(bx + 10.4, -27.4 - i * 2.0), Vector2(bx + 8.2, -20.2 - i * 2.0)], Color("#8a7048"))
+		# Posts and planks; the damage takes planks away.
+		for px: float in [-14.0, 14.0]:
+			_plank(g, Vector2(px, -24.0), Vector2(px + 0.4, 0.5), 3.6, Color("#40301c"), seed)
+		var rows := [[-19.4, 0.8, 0], [-14.0, -0.6, 1], [-8.4, 0.5, 2], [-3.0, -0.3, 3]]
+		for r: Array in rows:
+			var i: int = r[2]
+			var y: float = r[0]
+			if stage == 2 and i == (lane + 1) % 4:
+				continue
+			_plank(g, Vector2(-16.6, y + float(r[1])), Vector2(16.6, y - float(r[1])), 4.7, tone[(i + lane) % 4], seed + i, stage >= 1 and i == (lane + 2) % 4)
+		_plank(g, Vector2(-13.0, -2.0), Vector2(12.0, -20.6), 3.4, Color("#6e5434"), seed + 5, stage == 2 and lane != 1)
 		if stage >= 1:
-			g.begin_path()
-			g.move_to(-3, -20)
-			g.line_to(4, -9)
-			g.line_to(0, -5)
-			g.stroke()
-		if stage >= 2:
-			g.begin_path()
-			g.move_to(6, -19)
-			g.line_to(12, -7)
-			g.stroke()
+			# Claw marks and old blood.
+			Paint.detail(g, func(c: VecCanvas) -> void:
+				c.stroke_style = Paint.rgba(214, 180, 130, 0.45)
+				c.line_width = 0.6
+				for i in 3:
+					Humanoid._seg(c, Vector2(4.0 + i * 1.8, -17.0), Vector2(1.6 + i * 1.8, -8.0 - i))
+				Zombies._stain(c, Vector2(7.0, -11.0), 5.0 + stage * 1.5, 0.75))
 		if lane == 0:
-			for b: Array in [[-10, 1, 10, 6, 0.0, "#584030"], [5, 2, 11, 5, 0.2, "#4a3228"], [17, 1, 8, 5, -0.1, "#503a2e"]]:
-				g.fill_style = Color(b[5])
+			for b: Array in [[-11, 0, 9.5, 4.4, 0.02, "#574a34"], [6, 0.6, 10.5, 4.6, -0.03, "#4e432e"], [18, -0.4, 7.5, 4.0, 0.06, "#5c4f38"]]:
+				People.sandbag(g, float(b[0]), float(b[1]), float(b[2]), float(b[3]), float(b[4]), Color(b[5]))
+			# Coiled wire along the top.
+			g.stroke_style = Paint.rgba(20, 20, 18, 0.9)
+			for w: Array in [[1.5, Paint.rgba(14, 14, 12, 0.85)], [0.6, Color("#8a8c88")]]:
+				g.line_width = w[0]
+				g.stroke_style = w[1]
 				g.begin_path()
-				g.ellipse(b[0], b[1], b[2], b[3], b[4], 0, TAU)
-				g.fill()
-			g.stroke_style = Color("#484840")
-			g.line_width = 1.5
-			g.begin_path()
-			var wx := -12
-			while wx < 12:
-				g.move_to(wx + 3.5, -23)
-				g.arc(wx, -23, 3.5, 0, TAU)
-				wx += 7
-			g.stroke()
+				for i in 5:
+					var cx := -13.0 + i * 6.4
+					g.move_to(cx + 4.0, -25.0)
+					g.ellipse(cx, -25.0, 4.0, 3.4, 0.0, 0.0, TAU)
+				g.stroke()
 		g.restore()
 
 
@@ -121,35 +133,65 @@ static func d_barricade(ci: CanvasItem, view: Transform2D, b: Dictionary, alpha:
 
 # ── Turret (dTurret) ───────────────────────────────────────────────
 
+const BOX_TURRET := Rect2(-26, -18, 66, 32)
+
+
+## The mount (sandbags, tripod, ammunition box) and the gun that recoils
+## on it.
+static func turret_frame(gun: bool) -> SpriteCache.Frame:
+	return SpriteCache.frame("tur|%d" % int(gun), BOX_TURRET, func(g: VecCanvas) -> void:
+		if gun:
+			g.save()
+			var M := Weapons.METAL
+			var P := Weapons.POLY
+			g.scale(0.6, 0.6)
+			g.translate(0.0, -9.0)
+			Weapons._part(g, [Vector2(-22, -3), Vector2(-12, -5), Vector2(-12, 4), Vector2(-22, 5)], P, -5.0, 5.0)
+			Weapons._part(g, [Vector2(-12, -8), Vector2(16, -8), Vector2(16, 5), Vector2(-12, 5)], M, -8.0, 5.0)
+			Weapons._part(g, [Vector2(-9, -11), Vector2(12, -11), Vector2(14, -8), Vector2(-10, -8)], M, -11.0, -8.0)
+			Weapons._part(g, [Vector2(16, -7), Vector2(40, -7), Vector2(40, 2), Vector2(16, 2)], P, -7.0, 2.0)
+			g.fill_style = Color(0, 0, 0, 0.7)
+			for i in 7:
+				g.fill_rect(18 + i * 3.1, -5.0, 1.5, 5.0)
+			Weapons._part(g, [Vector2(40, -4.6), Vector2(56, -4.6), Vector2(56, -0.6), Vector2(40, -0.6)], M, -4.6, -0.6)
+			Weapons._part(g, [Vector2(55, -6), Vector2(61, -6), Vector2(61, 0.8), Vector2(55, 0.8)], P, -6.0, 0.8)
+			Weapons._part(g, [Vector2(38, -11), Vector2(40, -11), Vector2(40.6, -7), Vector2(37.4, -7)], M, -11.0, -7.0)
+			Weapons._spec(g, -11.0, -7.4, 15.0, 0.4)
+			g.restore()
+			return
+		for l: Array in [[-9.0, 7.0], [10.0, 7.0], [1.0, 8.0]]:
+			Paint.tube(g, [Vector3(0.0, -3.0, 1.1), Vector3(l[0], l[1], 0.8)] as Array[Vector3], Color("#33342e"), false, 0.6)
+		Paint.shape(g, [Vector2(-3, -4), Vector2(4, -4), Vector2(3, 1), Vector2(-2, 1)], Color("#2e302a"))
+		# Ammunition box and the belt climbing to the feed.
+		Paint.shape(g, [Vector2(-15, -5), Vector2(-7, -5), Vector2(-7, 3), Vector2(-15, 3)], Color("#48502f"))
+		Paint.line(g, [Vector2(-14.4, -2.6), Vector2(-7.6, -2.6)] as Array[Vector2], Paint.INNER, 0.6)
+		Paint.detail(g, func(c: VecCanvas) -> void:
+			for i in 7:
+				var t := i / 6.0
+				var q := Vector2(-10.0, -5.4).lerp(Vector2(-1.6, -7.0), t) + Vector2(0, -2.4 * sin(t * PI))
+				c.fill_style = Color("#4a3610")
+				c.fill_rect(q.x - 0.75, q.y - 1.5, 1.5, 3.0)
+				c.fill_style = Color("#c89a38")
+				c.fill_rect(q.x - 0.4, q.y - 1.3, 0.8, 2.4))
+		People.sandbag(g, -13.0, 7.0, 10.5, 4.4, 0.03, Color("#574a34"))
+		People.sandbag(g, 8.0, 7.4, 11.5, 4.4, -0.03, Color("#4e432e"))
+		People.sandbag(g, 21.0, 6.8, 7.0, 3.8, 0.05, Color("#5a4d36")), 2.0, true)
+
+
 static func d_turret(ci: CanvasItem, view: Transform2D, t: Dictionary, now: float, alpha: float = 1.0) -> void:
 	var x := float(t["x"])
 	var y := float(t.get("y", World.GY - 50))
-	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(x, y)))
+	var xf := view * Transform2D(0.0, Vector2(x, y))
 	var a := Color(1, 1, 1, alpha)
-	LivePaint.ellipse(ci, -10, 6, 12, 4, 0, Color("#483c28") * a)
-	LivePaint.ellipse(ci, 8, 6, 12, 4, 0.1, Color("#3c3020") * a)
-	var leg := Color("#222018") * a
-	ci.draw_line(Vector2(-6, 6), Vector2(-2, -4), leg, 1.6, true)
-	ci.draw_line(Vector2(6, 6), Vector2(2, -4), leg, 1.6, true)
-	ci.draw_line(Vector2(0, 6), Vector2(0, -6), leg, 1.6, true)
-	ci.draw_rect(Rect2(-7, -10, 14, 6), Color("#1a1816") * a)
-	ci.draw_rect(Rect2(-6, -9, 12, 3), Color("#2c2a26") * a)
-	ci.draw_rect(Rect2(-12, -8, 5, 6), Color("#36321e") * a)
-	ci.draw_rect(Rect2(-11, -7, 3, 4), Color("#1a1814") * a)
-	var bx := -6.0
-	while bx < -2:
-		ci.draw_rect(Rect2(bx, -8, 1, 1), Color("#cc9900") * a)
-		bx += 1.5
 	var last := float(t.get("lastShot", 0.0))
-	var recoil := sin(now / 28.0) * 1.6 if now - last < 100 else 0.0
-	ci.draw_rect(Rect2(6 - recoil, -8, 26, 3), Color("#0e0c0a") * a)
-	var px := 9.0
-	while px < 29:
-		ci.draw_rect(Rect2(px - recoil, -8, 2, 3), Color("#1a1816") * a)
-		px += 4
-	ci.draw_rect(Rect2(32 - recoil, -9, 4, 5), Color("#171514") * a)
-	if now - last < 90:
-		Fx.round_flash(ci, Vector2(38 - recoil, -7), 14, 3, 1.0 - (now - last) / 90.0)
+	var recoil := absf(sin(now / 28.0)) * 1.8 if now - last < 100 else 0.0
+	LivePaint.blit(ci, turret_frame(true), xf * Transform2D(0.0, Vector2(-recoil, 0.0)), 0.0, a)
+	LivePaint.blit(ci, turret_frame(false), xf, 0.0, a)
+	ci.draw_set_transform_matrix(xf)
+	if last > 0.0 and now - last < 800.0 and now >= last:
+		Fx.barrel_smoke(ci, Vector2(37, -7), now - last, "mg", last)
+		if now - last < 90:
+			Fx.muzzle_flash(ci, 37 - recoil, -7, 14, 1.0 - (now - last) / 90.0, "mg", last)
 	ci.draw_set_transform_matrix(view)
 	_text_c(ci, Vector2(x, y + 17), "MG", 7, C.acc * a)
 
@@ -164,36 +206,194 @@ const SPIT := [[0.0, Color(120 / 255.0, 200 / 255.0, 40 / 255.0, 0)], [1.0, Colo
 static func d_blt(ci: CanvasItem, view: Transform2D, b: Dictionary) -> void:
 	ci.draw_set_transform_matrix(view * Transform2D(atan2(float(b["dy"]), float(b["dx"])), Vector2(b["x"], b["y"])))
 	if b.get("spit", false):
-		ci.draw_texture_rect(Fx.linear(SPIT), Rect2(-10, -1.5, 10, 3), false)
-		ci.draw_circle(Vector2.ZERO, 3, Color("#a8e060"))
-		ci.draw_circle(Vector2(-1, 0), 1.2, Color("#cfff8a"))
+		# A stretched gob trailing drops.
+		Fx.glow(ci, Vector2.ZERO, 9.0, SPIT_GLOW)
+		ci.draw_texture_rect(Fx.linear(SPIT), Rect2(-15, -1.8, 15, 3.6), false)
+		LivePaint.ellipse(ci, 0, 0, 3.8, 2.6, 0.0, Color("#7fb63a"))
+		LivePaint.ellipse(ci, 0.8, -0.6, 1.9, 1.1, 0.0, Color("#d8ff9a"))
+		ci.draw_circle(Vector2(-7.5, 1.0), 1.3, Color("#8cc444"))
+		ci.draw_circle(Vector2(-11.5, -0.8), 0.9, Color("#8cc444"))
 		return
-	ci.draw_texture_rect(Fx.linear(TRACER_H if b.get("hostile", false) else TRACER), Rect2(-14, -1, 14, 2), false)
-	ci.draw_rect(Rect2(-2, -1.5, 5, 3), Color.WHITE)
+	var hot: bool = b.get("hostile", false)
+	ci.draw_texture_rect(Fx.linear(TRACER_H if hot else TRACER), Rect2(-30, -1.5, 31, 3), false, Color(1, 1, 1, 0.5))
+	ci.draw_texture_rect(Fx.linear(TRACER_H if hot else TRACER), Rect2(-22, -0.7, 24, 1.4), false)
+	ci.draw_rect(Rect2(-5, -0.5, 7, 1.0), Color("#fff8e0"))
 
 
-static func d_fx(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float) -> void:
+const SPIT_GLOW := [[0.0, Color(0.6, 1.0, 0.3, 0.5)], [1.0, Color(0.4, 0.9, 0.2, 0.0)]]
+const BLAST_CORE := [[0.0, Color(1.0, 0.97, 0.85, 1.0)], [0.3, Color(1.0, 0.8, 0.35, 0.9)], [0.65, Color(1.0, 0.42, 0.1, 0.55)], [1.0, Color(0.8, 0.2, 0.05, 0.0)]]
+const BLAST_MS := 720.0
+
+
+## A repeatable 0..1 number for particle i of the effect e.
+static func _r(e: Dictionary, i: int, k: int) -> float:
+	return fposmod(sin(float(e["at"]) * 0.0137 + float(e["x"]) * 1.7 + i * 12.9898 + k * 78.233) * 43758.5453, 1.0)
+
+
+## Where a casing is `t` seconds after leaving the gun: it arcs, bounces
+## twice and lies still.
+static func _casing_at(e: Dictionary, t: float, ground: float) -> Vector3:
+	var y0 := float(e["y"])
+	var vx := float(e["vx"]) * (28.0 + 20.0 * _r(e, 0, 1))
+	var vy := -(44.0 + 30.0 * _r(e, 0, 2))
+	var g := 420.0
+	var x := float(e["x"])
+	var gy := ground + 1.0 + 4.0 * _r(e, 0, 3)
+	for hop in 3:
+		var c := gy - y0
+		var land := (-vy + sqrt(maxf(0.0, vy * vy + 2.0 * g * c))) / g
+		if t < land or hop == 2:
+			var q := minf(t, land)
+			return Vector3(x + vx * q, y0 + vy * q + 0.5 * g * q * q, t * 16.0 if t < land else 0.0)
+		t -= land
+		x += vx * land
+		y0 = gy
+		vy = -(vy + g * land) * 0.34
+		vx *= 0.5
+	return Vector3(x, gy, 0.0)
+
+
+## Marks an effect leaves behind (blood, casings), added once.
+static func leave_mark(e: Dictionary, now: float, ground: float) -> void:
+	var kind: String = e["type"]
+	if kind != "blood" and kind != "shell" and kind != "blast":
+		return
+	if now - float(e["at"]) < float(e["dur"]) * 0.7 or not Decals.first_seen(e):
+		return
+	var seed := int(_r(e, 1, 4) * 4096.0)
+	match kind:
+		"blood": Decals.blood(float(e["x"]) + 14.0 * (_r(e, 2, 1) - 0.4), ground + 1.0 + 5.0 * _r(e, 2, 2), 13.0 + 14.0 * _r(e, 2, 3), seed)
+		"shell":
+			var q := _casing_at(e, 2.0, ground)
+			Decals.casing(q.x, q.y, seed)
+		"blast":
+			for i in 3:
+				Decals.blood(float(e["x"]) + 60.0 * (_r(e, i, 5) - 0.5), ground + 4.0 * _r(e, i, 6), 20.0 + 16.0 * _r(e, i, 7), seed + i)
+
+
+## Effects in world space. `ground`: the ground line under the effect
+## (drops and casings land there).
+static func d_fx(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float, ground: float = INF) -> void:
 	var life := (now - float(e["at"])) / float(e["dur"])
 	if life >= 1.0 or life < 0.0:
 		return
 	var a := 1.0 - life
-	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(e["x"], e["y"])))
+	var x := float(e["x"])
+	var y := float(e["y"])
+	if ground == INF:
+		ground = y + 28.0
+	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(x, y)))
 	match e["type"]:
 		"blood":
+			# A mist at the wound, drops drawn out along their flight.
+			var mist := minf(1.0, life * 2.4)
+			if mist < 1.0:
+				Fx.puff(ci, int(x), Vector2(0, -2), 5.0 + 9.0 * mist, Color(0.42, 0.03, 0.03, 0.75 * (1.0 - mist)))
+			var fall := life * life * 22
 			for d: Dictionary in e["drops"]:
-				var gv := life * life * 22
-				ci.draw_circle(Vector2(float(d["x"]) + float(d["vx"]) * life * 18, float(d["y"]) + float(d["vy"]) * life * 14 + gv), float(d["r"]) * (1 - life * 0.4), Color(C.bld, a))
+				var v := Vector2(float(d["vx"]) * 18, float(d["vy"]) * 14)
+				var p := Vector2(float(d["x"]), float(d["y"])) + v * life + Vector2(0, fall)
+				if y + p.y > ground + 3.0:
+					continue
+				var dir := (v + Vector2(0, life * 44)).limit_length(26.0) * 0.16
+				var r := float(d["r"]) * (0.95 - life * 0.45)
+				ci.draw_line(p - dir, p + dir * 0.4, Color(0.44, 0.03, 0.03, minf(1.0, a * 1.6)), r * 1.3, true)
+				ci.draw_circle(p, r * 0.8, Color(0.56, 0.05, 0.04, minf(1.0, a * 1.6)))
 		"shell":
-			ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(e["x"], e["y"])) * Transform2D(life * 9, Vector2(float(e["vx"]) * life * 30, life * life * 25)))
-			ci.draw_rect(Rect2(-2, -5, 4, 10), Color("#ccaa22", a))
+			var q := _casing_at(e, life * float(e["dur"]) / 1000.0, ground)
+			ci.draw_set_transform_matrix(view * Transform2D(q.z, Vector2(q.x, q.y)))
+			ci.draw_rect(Rect2(-2.1, -1.0, 4.2, 2.0), Color("#3a2a0e"))
+			ci.draw_rect(Rect2(-1.8, -0.75, 3.2, 1.0), Color("#d0a048"))
 		"txt":
-			_text_c(ci, Vector2(0, -life * 34), str(e["v"]), roundi(13 - life * 3), Color(Color(e.get("col", "#fff")), a))
+			var p := Vector2(0, -34.0 * (1.0 - a * a))
+			var size := roundi(13 - life * 3)
+			var al := minf(1.0, a * 1.8)
+			_text_c(ci, p + Vector2(0.8, 1.0), str(e["v"]), size, Color(0, 0, 0, al * 0.75))
+			_text_c(ci, p, str(e["v"]), size, Color(Color(e.get("col", "#fff")), al))
 		"slash":
-			ci.draw_line(Vector2(-14, -10), Vector2(14, 10), Color(1, 220 / 255.0, 100 / 255.0, a * a * 0.9), 2.5 - life * 1.5, true)
-			ci.draw_line(Vector2(-10, 10), Vector2(10, -10), Color(1, 220 / 255.0, 100 / 255.0, a * a * 0.9), 2.5 - life * 1.5, true)
-			ci.draw_line(Vector2(-7, -5), Vector2(7, 5), Color(1, 1, 200 / 255.0, a * a * 0.5), 1.0, true)
+			# The arc of the blade, thinning as it passes.
+			var t0 := -1.9 + life * 1.5
+			var pts := PackedVector2Array()
+			var inner := PackedVector2Array()
+			for i in 11:
+				var t := t0 + i / 10.0 * 1.7
+				var w := sin(i / 10.0 * PI) * 4.4 * a
+				pts.append(Vector2(cos(t) * 17.0, sin(t) * 15.0))
+				inner.append(Vector2(cos(t) * (17.0 - w), sin(t) * (15.0 - w)))
+			inner.reverse()
+			inner.remove_at(inner.size() - 1)
+			inner.remove_at(0)
+			pts.append_array(inner)
+			if a > 0.06:
+				ci.draw_colored_polygon(pts, Color(1.0, 0.95, 0.82, a * 0.85))
 		"hit":
-			ci.draw_circle(Vector2.ZERO, 10 * (1 - life), Color(1, 160 / 255.0, 0, 0.7 * a))
+			# Sparks thrown back from the point of impact, a wisp of smoke.
+			Fx.glow(ci, Vector2.ZERO, 11.0 * (0.6 + 0.4 * a), Fx.HALO, Color(1, 1, 1, a))
+			for i in 6:
+				var t := _r(e, i, 8) * TAU
+				var u := Vector2(cos(t), sin(t) * 0.8 - 0.25)
+				var l := 6.0 + 12.0 * _r(e, i, 9)
+				var o := u * l * (1.0 - a * a) + Vector2(0, 9.0 * life * life)
+				ci.draw_line(o, o + u * 4.5 * a, Color(1.0, 0.78 - 0.3 * life, 0.36 * a, a), 0.9, true)
+			if a > 0.5:
+				ci.draw_circle(Vector2.ZERO, 2.6 * a, Color(1, 0.96, 0.85, a))
+			Fx.puff(ci, int(y), Vector2(0, -6.0 * life), 4.0 + 6.0 * life, Color(0.55, 0.53, 0.5, 0.3 * a))
+		"blast":
+			_d_blast(ci, view, e, now, x, y)
+
+
+## An explosion in three layers: flash and fireball, thrown earth and
+## sparks, then smoke that rolls up and hangs.
+static func _d_blast(ci: CanvasItem, _view: Transform2D, e: Dictionary, now: float, _x: float, _y: float) -> void:
+	var age := now - float(e["at"])
+	var t := age / float(e["dur"])
+	var R := float(e.get("r", 90.0)) * 0.55
+	var n := ceili(9 * Gfx.particles())
+	for i in n:
+		var a := i / float(n) * TAU + _r(e, i, 1)
+		var k := smoothstep(0.0, 1.0, t)
+		var c := Vector2(cos(a) * R * (0.25 + 0.55 * sqrt(t)), -12.0 + sin(a) * R * 0.34 - 46.0 * k * (0.5 + _r(e, i, 2)))
+		var dark := 0.13 + 0.12 * _r(e, i, 3)
+		Fx.puff(ci, i, c, R * (0.34 + 0.5 * sqrt(t)), Color(dark, dark * 0.93, dark * 0.86, 0.85 * (1.0 - t) * minf(1.0, t * 9.0)))
+	var f := 1.0 - minf(1.0, t * 2.3)
+	if f > 0.0:
+		var grow := 1.0 - f * f
+		for i in 5:
+			var a := i / 5.0 * TAU + _r(e, i, 4) * 2.0
+			var c := Vector2(cos(a) * R * 0.42 * grow, -12.0 + sin(a) * R * 0.26 * grow - 16.0 * grow)
+			Fx.glow(ci, c, R * (0.34 + 0.34 * grow), BLAST_CORE, Color(1.0, 0.75 + 0.25 * f, 0.6 + 0.4 * f, f))
+		Fx.glow(ci, Vector2(0, -12), R * (0.8 + 0.5 * grow), BLAST_CORE, Color(1, 1, 1, f * f))
+	# Dust ring along the ground.
+	var ring := minf(1.0, t * 1.6)
+	if ring < 1.0:
+		Fx.glow_ellipse(ci, Vector2(0, 2), R * (0.6 + 1.3 * ring), R * 0.22 * (0.6 + ring), [[0.0, Color(0.6, 0.5, 0.36, 0.0)], [0.7, Color(0.6, 0.5, 0.36, 0.45)], [1.0, Color(0.5, 0.42, 0.3, 0.0)]], Color(1, 1, 1, 1.0 - ring))
+	for i in 14:
+		var a := -PI * (0.12 + 0.76 * _r(e, i, 5))
+		var v := 70.0 + 130.0 * _r(e, i, 6)
+		var s := age / 1000.0
+		var p := Vector2(cos(a) * v * s, -8.0 + sin(a) * v * s + 230.0 * s * s)
+		if p.y > 3.0:
+			continue
+		if i % 2:
+			ci.draw_line(p, p - Vector2(cos(a) * v, sin(a) * v + 460.0 * s) * 0.03, Color(1.0, 0.7 - 0.4 * t, 0.25 * (1.0 - t), 1.0 - t), 1.1, true)
+		else:
+			ci.draw_rect(Rect2(p.x - 1.2, p.y - 1.2, 2.4, 2.4), Color(0.13, 0.1, 0.07, 1.0 - t * t))
+
+
+## Embers from the burning city drifting over the street, and ash.
+static func d_air(ci: CanvasItem, view: Transform2D, cam: float, now: float) -> void:
+	ci.draw_set_transform_matrix(view)
+	var W := float(World.CW) + 80.0
+	for i in ceili(22 * Gfx.particles()):
+		var sp := 0.010 + (i % 5) * 0.004
+		var life := fposmod(now * sp * 0.011 + i * 0.377, 1.0)
+		var x := cam - 40.0 + fposmod(i * 131.7 + now * sp - cam * 0.7, W)
+		var y := World.GY - 20.0 - life * 260.0 + sin(now / 700.0 + i * 2.1) * 9.0
+		var f := sin(life * PI) * (0.65 + 0.35 * sin(now / 90.0 + i))
+		if i % 3 == 0:
+			ci.draw_rect(Rect2(x, y, 1.3, 1.0), Color(0.5, 0.5, 0.52, 0.3 * f))
+		else:
+			ci.draw_rect(Rect2(x, y, 1.4, 1.4), Color(1.0, 0.5 + 0.2 * f, 0.18, 0.9 * f))
 
 
 # ── Siege events (render/siegeEvents.js) ───────────────────────────
@@ -205,14 +405,13 @@ static func _marker(ci: CanvasItem, x: float, y: float, label: String, col: Colo
 
 
 static func crate_frame() -> SpriteCache.Frame:
-	return SpriteCache.frame("crate", Rect2(-14, -12, 28, 22), func(g: VecCanvas) -> void:
-		g.fill_style = Paint.rgba(6, 6, 4, 0.9)
-		g.fill_rect(-13, -11, 26, 20)
-		g.fill_style = g.linear_gradient(0, -10, 0, 8).add_stop(0, Color("#6a5228")).add_stop(1, Color("#3a2a10"))
-		g.fill_rect(-12, -10, 24, 18)
-		g.fill_style = Color(0, 0, 0, 0.35)
-		g.fill_rect(-12, -3, 24, 2)
-		g.fill_rect(-1, -10, 2, 18), 2.5)
+	return SpriteCache.frame("crate", Rect2(-15, -13, 30, 24), func(g: VecCanvas) -> void:
+		Paint.shape(g, [Vector2(-12, -10), Vector2(12, -10), Vector2(12, 8), Vector2(-12, 8)], Color("#4c4a2c"))
+		for y: float in [-7.4, -2.0, 3.6]:
+			_plank(g, Vector2(-12, y), Vector2(12, y), 5.2, Color("#57532f"), int(y) + 9)
+		for x: float in [-10.4, 10.4]:
+			_plank(g, Vector2(x, -10.4), Vector2(x, 8.4), 3.2, Color("#454124"), 3)
+		Paint.plate(g, [Vector2(-1.4, -10.6), Vector2(1.4, -10.6), Vector2(1.4, 8.6), Vector2(-1.4, 8.6)], Color("#23241c"), 6.0), 2.5, true)
 
 
 static func chute_frame() -> SpriteCache.Frame:

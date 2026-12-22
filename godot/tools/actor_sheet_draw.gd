@@ -1,0 +1,139 @@
+extends Node2D
+## The drawing half of tools/actor_sheet.gd (loaded once the autoloads
+## and the game classes exist).
+
+var o: Dictionary
+var _cells: Array[Dictionary] = []
+var _cw := 84.0
+var _ch := 90.0
+var _cols := 8
+var _ox := 34.0
+
+
+func sheet_size() -> Vector2i:
+	if _cells.is_empty():
+		SpriteCache.set_screen_scale(float(o["zoom"]) / 1.5)
+		_build()
+	var k := float(o["zoom"])
+	return Vector2i(ceili(_cols * _cw * k), ceili(ceilf(_cells.size() / float(_cols)) * _ch * k))
+
+
+func _ready() -> void:
+	material = LivePaint.shader_material()
+
+
+func _sol(i: int, m: Dictionary = {}) -> Dictionary:
+	var names := ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet", "Kilo", "Lima", "Mike", "Nora", "Oscar", "Papa"]
+	var s := {name = names[i % names.size()], id = 201 + i, weapon = "rifle", state = "idle", walkPhase = 0.0, facing = 1, hurtTimer = 0.0}
+	s.merge(m, true)
+	return s
+
+
+func _add(draw: Callable) -> void:
+	_cells.append({draw = draw})
+
+
+func _human(s: Dictionary, now: float) -> void:
+	_add(func(xf: Transform2D) -> void: People.draw_soldier_body(self, s, now, xf))
+
+
+func _zombie(z: Dictionary, now: float) -> void:
+	# In the game only one unprepared frame is painted per tick; a sheet
+	# wants them all.
+	if z["state"] != "dead":
+		var af := Zombies.anim_frame(z, now)
+		Zombies.frame_sprite(z["type"], Zombies.zombie_look(z["type"], z), af["anim"], af["frame"])
+	_add(func(xf: Transform2D) -> void: Zombies.draw_zombie_body(self, z, now, xf))
+
+
+func _build() -> void:
+	var now := float(o["now"])
+	var guns: Array = Weapons.WSCALE.keys()
+	match o["sheet"]:
+		"squad":
+			for i in 16:
+				_human(_sol(i, {weapon = guns[i % guns.size()]}), now)
+		"states":
+			for w: String in ["rifle", "pistol", "shotgun", "sniper"]:
+				for st: Dictionary in [{state = "idle"}, {state = "idle", shootAt = now - 400.0}, {state = "shoot", shootAt = now - 30.0}, {state = "shoot", shootAt = now - 110.0},
+						{state = "reload", reloadStart = now - 500.0}, {state = "reload", reloadStart = now - 1000.0}, {state = "knife", shootAt = now - 60.0}, {state = "knife", shootAt = now - 240.0}]:
+					_human(_sol(1, {weapon = w}).merged(st, true), now)
+		"walk":
+			_cols = 10
+			for f in 10:
+				_human(_sol(0, {state = "walk"}), (f + 0.5) / 10.0 * TAU * 300.0)
+			for f in 10:
+				_human(_sol(3, {state = "walk", weapon = "pistol", civilian = true, unarmed = true}), (f + 0.5) / 10.0 * TAU * 300.0)
+		"reload":
+			for f in 8:
+				_human(_sol(2, {state = "reload", reloadStart = now - 1900.0 * (f + 0.5) / 8.0}), now)
+			for f in 8:
+				_human(_sol(4, {state = "reload", weapon = "pistol", reloadStart = now - 1200.0 * (f + 0.5) / 8.0}), now)
+		"people":
+			for i in 8:
+				_human(_sol(i, {civilian = true, unarmed = i % 2 == 0, weapon = "smg", state = "idle"}), now)
+			for i in 8:
+				_human(_sol(i, {compact = true, weapon = "ak", colonel = i == 7}), now)
+			for i in 4:
+				_human(_sol(i, {veteran = true, weapon = "hunting"}), now)
+			_human(_sol(3, {police = true, weapon = "pistol"}), now)
+			_human(_sol(4, {police = true, swat = true, weapon = "smg"}), now)
+			_human(_sol(5, {bandit = true, weapon = "dbarrel"}), now)
+			_human(_sol(6, {bandit = true, weapon = "revolver"}), now)
+			for i in 8:
+				var h := {id = 40 + i, type = "gunman" if i % 2 else "knifeman", state = "attack" if i > 3 else "walk", facing = 1, walkPhase = 0.0, lastShot = 0.0, hurtTimer = 0.0, compact = i > 5}
+				_add(func(xf: Transform2D) -> void: People.draw_hostile_body(self, h, now, xf))
+		"zombies":
+			Zombies.set_walker_pool(1)
+			_cw = 90.0
+			var seen := {}
+			for d in range(1, 25):
+				Zombies.set_walker_pool(d)
+				for i in 200:
+					var l := Zombies.zombie_look("walker", {id = i})
+					if not seen.has(l["key"]) and seen.size() < 24:
+						seen[l["key"]] = true
+						_add(func(xf: Transform2D) -> void:
+							LivePaint.blit(self, Zombies.frame_sprite("walker", l, "walk", 3), xf))
+			for t: String in ["runner", "spitter", "tank", "brute"]:
+				for a: String in ["walk", "attack"]:
+					_zombie({id = 3, type = t, state = a, walkPhase = 0.0}, now)
+		"gait":
+			_cols = 10
+			_cw = 90.0
+			for t: String in ["walker", "runner", "spitter", "tank", "brute"]:
+				for f in 10:
+					var sp := 230.0 if t == "runner" else 420.0
+					_zombie({id = 5, type = t, state = "walk", walkPhase = 0.0}, (f + 0.5) / 10.0 * TAU * sp)
+		"bosses":
+			_cols = 5
+			_cw = 90.0
+			for a: String in ["walk", "attack", "dead"]:
+				for b: String in ["THE BUTCHER", "GOLIATH", "THE WARDEN", "MOTHER", "THE OX"]:
+					_zombie({id = 5, type = "brute", boss = true, bossName = b, state = a, walkPhase = 0.0, deadAt = 1.0}, now)
+		"death":
+			_cw = 100.0
+			_ox = 60.0
+			for f in 8:
+				_human(_sol(0, {state = "dead", deadAt = now - 70.0 * (f + 0.5)}), now)
+			for t: String in ["walker", "runner", "tank"]:
+				for f in 8:
+					_zombie({id = 5, type = t, state = "dead", walkPhase = 0.0, deadAt = now - 70.0 * (f + 0.5)}, now)
+		"guns":
+			_cols = 3
+			_cw = 48.0
+			_ch = 24.0
+			_ox = 14.0
+			for w: String in guns:
+				_add(func(xf: Transform2D) -> void: LivePaint.blit(self, People.weapon_frame(w), xf * Transform2D(0.0, Vector2(0, 8.0))))
+
+
+func _draw() -> void:
+	var k := float(o["zoom"])
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	draw_rect(Rect2(Vector2.ZERO, Vector2(sheet_size())), Color(str(o["bg"])))
+	var base := _ch - (12.0 if _ch > 40.0 else 6.0)
+	for i in _cells.size():
+		var c := Vector2((i % _cols) * _cw + _ox, floorf(i / float(_cols)) * _ch + base) * k
+		(_cells[i]["draw"] as Callable).call(Transform2D(Vector2(k, 0), Vector2(0, k), c))
+	draw_set_transform_matrix(Transform2D.IDENTITY)

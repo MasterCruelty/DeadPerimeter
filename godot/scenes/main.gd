@@ -13,6 +13,10 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	get_tree().root.size_changed.connect(_update_scale)
 	_update_scale()
+	Gfx.choose(Settings.graphics)
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "graphics":
+			Gfx.choose(Settings.graphics))
 	var dev: Variant = dev_sortie_param()
 	if dev != null:
 		start_dev_sortie(str(dev))
