@@ -283,6 +283,31 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
    radio voices through `DisplayServer.tts_speak`, §10). Then parity,
    and the Godot build replaces the React one at the site root.
 
+### Retiring the React build
+
+Decided: once the port is complete only the Godot version stays. The
+React code leaves the branch as the last step before the merge, after
+the parity check has nothing left to compare. Until then it is the
+reference and the source of the generated files.
+
+| Depends on `src/` today | Before `src/` goes |
+|---|---|
+| `i18n/translations.json` (`tools/i18n-to-godot.mjs`) | becomes the edited source; the converter and its CI check go, the glyph and placeholder tests stay |
+| `data/tables/*.gd` (`tools/data-to-godot.mjs`) | become hand-edited tables, "do not edit" headers removed; converter and CI check go |
+| `audio/sfx`, `audio/music` (`tools/audio/render.mjs` runs `AudioEngine.js`, `music.js`) | both modules move to `tools/audio/engine/`, so sounds can still be re-rendered |
+| `tests/fixtures/*_ref.json` (`tools/compare/*`) | fixtures stay as regression references; the scripts that produce them go |
+| `package.json`, Vite, ESLint, `index.html` | only what `tools/` needs |
+| `Dockerfile`, `docker-compose.yml`, `nginx.conf` | serve the Godot web export |
+| `pages.yml` | exports to the site root, no React build |
+| `README.md`, `CODE.md`, `PROJECT_STATE.md` | rewritten for Godot, new screenshots |
+
+What stays: `core/react_import.gd`. Players' old runs live in the
+browser's localStorage on the same origin, so CONTINUE keeps working
+after the swap.
+
+The last React version is kept as a tagged release made from `main`
+right before the merge, with the built game attached.
+
 ## 11. Audio
 
 The React build synthesizes every sound live with Web Audio
