@@ -21,6 +21,8 @@ var selected: int = -1
 var jobs: Array = []
 ## Pixels per map unit across and down, and the size of the marks.
 var _k: Vector2 = Vector2.ONE
+## Drawn at least this high.
+var least_h: float = 0.0
 var _m: float = 1.0
 var _hover: int = -1
 ## Where the names were put by the last drawing.
@@ -45,6 +47,7 @@ func _fit() -> void:
 	var h := size.x * DCity.MAP_H / float(DCity.MAP_W)
 	if size.x < 560.0:
 		h = size.x * 0.98
+	h = maxf(h, least_h)
 	if absf(custom_minimum_size.y - h) > 0.5:
 		custom_minimum_size = Vector2(0, h)
 	_k = Vector2(size.x / float(DCity.MAP_W), h / float(DCity.MAP_H))

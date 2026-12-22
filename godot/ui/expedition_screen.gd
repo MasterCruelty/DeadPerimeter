@@ -44,6 +44,8 @@ func _ready() -> void:
 	var st := CUI.strips(self, _scroll)
 	_top = st[0]
 	_foot = st[1]
+	resized.connect(_fill)
+	_scroll.resized.connect(_fill)
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: rebuild())
 	get_viewport().size_changed.connect(rebuild)
@@ -126,12 +128,18 @@ func build() -> void:
 		_picker()
 	else:
 		_result()
+	_fill()
 	_orders()
 	CUI.reflow(_box, size.x)
 	if held != "":
 		var n := find_child(held, true, false) as Control
 		if n != null and n.focus_mode != Control.FOCUS_NONE:
 			n.grab_focus.call_deferred()
+
+
+## The result fills the page (its map takes what the news leaves).
+func _fill() -> void:
+	(_box.get_parent() as Control).custom_minimum_size.y = 0.0 if result.is_empty() else _scroll.size.y
 
 
 ## Where we are and what the trip can draw on.
@@ -498,6 +506,13 @@ func _result() -> void:
 	sv.add_child(CUI.txt(I18n.t("✦ MISSION SUCCESS") if outcome == "success" else I18n.t("⚠ RETURNED INJURED") if outcome == "injured" else I18n.t("✖ SOLDIER LOST"), 18 if narrow else 22, col, true, true, 0.04))
 	sv.add_child(CUI.txt("%s — %s" % [t_dest_name(str(res.get("destName", ""))).to_upper(), I18n.t("MISSION LOG")], 10, C.txt, false, true, 0.05))
 	_box.add_child(stamp)
+	var at := _place_of(str(res.get("destName", "")))
+	if at >= 0:
+		var band := MapBand.new(DCity.ensure_city(gs), dests, at)
+		_box.add_child(Style.gap(9))
+		_box.add_child(band)
+	else:
+		stamp.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 
 	var wide := size.x >= 740
 	var line: Container = CUI.hbox(9) if wide else CUI.vbox(0)
@@ -570,9 +585,22 @@ func _result() -> void:
 	else:
 		news.free()
 	if right.get_child_count() > 0:
+		if wide:
+			for col_box: Control in [left, right]:
+				(col_box.get_child(-1) as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
 		line.add_child(right)
 	else:
 		right.free()
+
+
+## The destination called `place` (a taken compound is now its ruins),
+## or -1.
+func _place_of(place: String) -> int:
+	for i in dests.size():
+		var n := str(dests[i]["name"])
+		if place != "" and (n.begins_with(place) or place.begins_with(n)):
+			return i
+	return -1
 
 
 ## A line of the report behind its icon.
