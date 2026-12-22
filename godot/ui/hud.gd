@@ -37,17 +37,84 @@ static func wave_remaining(gs: Dictionary) -> int:
 	return live + (gs["spawnQueue"] as Array).size()
 
 
-static func d_hud(ci: CanvasItem, gs: Dictionary, now: float, muted: bool) -> void:
+## `band`: with the top band and the boss's bar and the radio, or without
+## when PhoneHud shows them beside the picture.
+static func d_hud(ci: CanvasItem, gs: Dictionary, now: float, muted: bool, band: bool = true) -> void:
 	var CW := float(World.CW)
 	var CH := float(World.CH)
+	if band:
+		_band(ci, gs, now, muted)
+	var wp := float(gs["baseHp"]) / maxf(1.0, float(gs["baseMaxHp"]))
+	var done: bool = gs.get("waveComplete", false)
+	d_radar(ci, gs, now)
+	d_offscreen(ci, gs, now)
+	# What kind of night it is: twice as large where the band is not.
+	var big := 1.0 if band else 2.0
+	var tx := 10.0
+	var tags := []
+	if gs.get("isHumanWave", false):
+		tags.append([I18n.t("⚠ HOSTILE SURVIVORS ⚠"), 11, HudKit.BAD, HudKit.BAD, Color("#ffb0a4"), Color(0.24, 0.05, 0.04, 0.9)])
+	var mod: Variant = gs.get("waveMod")
+	if mod is String and DWaveMods.WAVE_MODS.has(mod):
+		var md: Dictionary = DWaveMods.WAVE_MODS[mod]
+		var mc := Style.ink(Color(md["color"]))
+		tags.append(["%s %s" % [md["icon"], I18n.t(md["name"])], 10, Color(mc, 0.6), mc, mc, HudKit.FACE])
+	for t: Array in tags:
+		var fs := int(float(t[1]) * big)
+		var r := Rect2(tx, 45.0 if band else 6.0, _w(t[0], fs, true) + 20.0 * big, 20.0 * big - (6.0 if not band else 0.0))
+		HudKit.plate(ci, r, t[2], 1.0, t[3], t[5])
+		_t(ci, r.get_center().x + 1, r.position.y + (14.0 if band else 25.0), t[0], fs, t[4], true, 0)
+		tx += r.size.x + 6
+	var boss: Variant = gs.get("boss")
+	if band and boss is Dictionary and boss["state"] != "dead":
+		var bw := 300.0
+		var bx := (CW - bw) / 2
+		HudKit.plate(ci, Rect2(bx - 10, 71, bw + 20, 33), Color("#a83a28"), 1.0, Color.TRANSPARENT, Color(0.13, 0.03, 0.02, 0.9), 7)
+		HudKit.icon(ci, "skull", bx - 2, 75, 14)
+		HudKit.icon(ci, "skull", bx + bw - 12, 75, 14)
+		_t(ci, CW / 2, 86, I18n.t(boss["bossName"]), 12, Color("#ff8a70"), true, 0)
+		HudKit.bar(ci, Rect2(bx, 91, bw, 8), float(boss["hp"]) / float(boss["maxHp"]), Color("#ffc08a") if float(boss["hurtTimer"]) > 0 else Color("#e8482e"), 10)
+	d_event_banner(ci, gs, now, not band)
+	if wp <= 0.3 and float(gs["baseHp"]) > 0:
+		var a := 0.18 + 0.12 * (0.0 if Motion.reduced() else sin(now / 220.0))
+		var tex := Fx.radial([[0.0, Color(120 / 255.0, 0, 0, 0)], [0.317, Color(120 / 255.0, 0, 0, 0)], [1.0, Color(150 / 255.0, 0, 0, 1)]])
+		# Radial CH*0.35 -> CW*0.65 around the centre; the corners clamp.
+		var R := CW * 0.65
+		ci.draw_texture_rect(tex, Rect2(CW / 2 - R, CH / 2 - R, R * 2, R * 2), false, Color(1, 1, 1, a))
+	if done and gs.get("waveClearAt") != null:
+		d_cleared(ci, gs, now - float(gs["waveClearAt"]))
+	if band:
+		d_radio_subtitle(ci, gs)
+
+
+static func night_text(gs: Dictionary) -> String:
+	return I18n.t("DAY {d} · WAVE {w}/{max}", {d = gs["day"], w = gs["wave"], max = DDifficulty.BALANCE["maxWaves"]})
+
+
+static func left_text(gs: Dictionary) -> String:
+	var left := wave_remaining(gs)
+	if gs.get("waveComplete", false):
+		return I18n.t("CLEARED")
+	return I18n.t("{n} HOSTILE LEFT", {n = left}) if left == 1 else I18n.t("{n} HOSTILES LEFT", {n = left})
+
+
+## [who is selected, or how to move the squad; is anyone selected].
+static func selected_text(gs: Dictionary) -> Array:
+	for s: Dictionary in gs["soldiers"]:
+		if s["id"] == gs.get("selectedSoldierId"):
+			return [I18n.t("▸ {name} SELECTED", {name = str(s["name"]).to_upper()}), true]
+	return [I18n.t("CLICK LANE → MOVE SQUAD"), false]
+
+
+static func _band(ci: CanvasItem, gs: Dictionary, now: float, muted: bool) -> void:
 	HudKit.band(ci, 38)
 	# The night: which one, and how much of it is left.
-	_t(ci, 10, 16, I18n.t("DAY {d} · WAVE {w}/{max}", {d = gs["day"], w = gs["wave"], max = DDifficulty.BALANCE["maxWaves"]}), 13, Color("#b4ec80"), true)
+	_t(ci, 10, 16, night_text(gs), 13, Color("#b4ec80"), true)
 	var total := maxi(1, int(gs.get("waveTotal", 1)))
 	var left := wave_remaining(gs)
 	HudKit.bar(ci, Rect2(11, 24, 160, 7), 1.0 - float(left) / total, Color("#e06a58") if gs.get("isHumanWave", false) else Color("#b8b25a"), 10)
 	var done: bool = gs.get("waveComplete", false)
-	var lt := I18n.t("CLEARED") if done else (I18n.t("{n} HOSTILE LEFT", {n = left}) if left == 1 else I18n.t("{n} HOSTILES LEFT", {n = left}))
+	var lt := left_text(gs)
 	HudKit.squeezed(ci, 177, 31, lt, 9, 106, HudKit.OK if done else HudKit.TXT, true)
 	HudKit.rule(ci, 288, 6, 33)
 	# The wall.
@@ -77,52 +144,14 @@ static func d_hud(ci: CanvasItem, gs: Dictionary, now: float, muted: bool) -> vo
 		HudKit.icon(ci, "belt", 566, 4, 14)
 		_t(ci, 584, 16, "%d" % belt, 11, HudKit.BAD if belt == 0 else HudKit.TXT, true)
 	HudKit.rule(ci, 624, 6, 33)
-	var sel := ""
-	for s: Dictionary in gs["soldiers"]:
-		if s["id"] == gs.get("selectedSoldierId"):
-			sel = s["name"]
-	HudKit.squeezed(ci, 632, 15, I18n.t("▸ {name} SELECTED", {name = sel.to_upper()}) if sel != "" else I18n.t("CLICK LANE → MOVE SQUAD"), 9, 166, HudKit.OK if sel != "" else HudKit.TXT, sel != "")
+	var sel := selected_text(gs)
+	HudKit.squeezed(ci, 632, 15, sel[0], 9, 166, HudKit.OK if sel[1] else HudKit.TXT, sel[1])
 	HudKit.hints(ci, 632, 30, I18n.t("1-9 SELECT · ←/→ PAN · F SPEED"), 8, 166)
 	var fast := int(gs.get("speed", 1)) > 1
 	HudKit.plate(ci, HUD_SPEED, HudKit.WARN if fast else HudKit.EDGE, 1.0, Color.TRANSPARENT, Color("#4a3a08") if fast else Color("#14240e"), 4)
 	_t(ci, HUD_SPEED.get_center().x, 23, "▶▶2×" if fast else "▶ 1×", 11, HudKit.WARN if fast else Color("#b4ec80"), true, 0)
 	HudKit.plate(ci, HUD_MUTE, HudKit.BAD if muted else HudKit.EDGE, 1.0, Color.TRANSPARENT, Color("#46140e") if muted else Color("#14240e"), 4)
 	HudKit.icon(ci, "muted" if muted else "sound", HUD_MUTE.get_center().x - 9, HUD_MUTE.get_center().y - 9, 18)
-	d_radar(ci, gs, now)
-	d_offscreen(ci, gs, now)
-	var tx := 10.0
-	if gs.get("isHumanWave", false):
-		var hl := I18n.t("⚠ HOSTILE SURVIVORS ⚠")
-		var hw := _w(hl, 11, true) + 20
-		HudKit.plate(ci, Rect2(tx, 45, hw, 20), HudKit.BAD, 1.0, HudKit.BAD, Color(0.24, 0.05, 0.04, 0.9))
-		_t(ci, tx + hw / 2 + 1, 59, hl, 11, Color("#ffb0a4"), true, 0)
-		tx += hw + 6
-	var mod: Variant = gs.get("waveMod")
-	if mod is String and DWaveMods.WAVE_MODS.has(mod):
-		var md: Dictionary = DWaveMods.WAVE_MODS[mod]
-		var label := "%s %s" % [md["icon"], I18n.t(md["name"])]
-		var mc := Style.ink(Color(md["color"]))
-		HudKit.plate(ci, Rect2(tx, 45, _w(label, 10, true) + 20, 20), Color(mc, 0.6), 1.0, mc)
-		_t(ci, tx + 11, 59, label, 10, mc, true)
-	var boss: Variant = gs.get("boss")
-	if boss is Dictionary and boss["state"] != "dead":
-		var bw := 300.0
-		var bx := (CW - bw) / 2
-		HudKit.plate(ci, Rect2(bx - 10, 71, bw + 20, 33), Color("#a83a28"), 1.0, Color.TRANSPARENT, Color(0.13, 0.03, 0.02, 0.9), 7)
-		HudKit.icon(ci, "skull", bx - 2, 75, 14)
-		HudKit.icon(ci, "skull", bx + bw - 12, 75, 14)
-		_t(ci, CW / 2, 86, I18n.t(boss["bossName"]), 12, Color("#ff8a70"), true, 0)
-		HudKit.bar(ci, Rect2(bx, 91, bw, 8), float(boss["hp"]) / float(boss["maxHp"]), Color("#ffc08a") if float(boss["hurtTimer"]) > 0 else Color("#e8482e"), 10)
-	d_event_banner(ci, gs, now)
-	if wp <= 0.3 and float(gs["baseHp"]) > 0:
-		var a := 0.18 + 0.12 * (0.0 if Motion.reduced() else sin(now / 220.0))
-		var tex := Fx.radial([[0.0, Color(120 / 255.0, 0, 0, 0)], [0.317, Color(120 / 255.0, 0, 0, 0)], [1.0, Color(150 / 255.0, 0, 0, 1)]])
-		# Radial CH*0.35 -> CW*0.65 around the centre; the corners clamp.
-		var R := CW * 0.65
-		ci.draw_texture_rect(tex, Rect2(CW / 2 - R, CH / 2 - R, R * 2, R * 2), false, Color(1, 1, 1, a))
-	if done and gs.get("waveClearAt") != null:
-		d_cleared(ci, gs, now - float(gs["waveClearAt"]))
-	d_radio_subtitle(ci, gs)
 
 
 const CLEAR_MS := 2800.0
@@ -248,7 +277,7 @@ static func d_offscreen(ci: CanvasItem, gs: Dictionary, now: float) -> void:
 
 
 ## Event banner under the HUD bar (dSiegeEventBanner).
-static func d_event_banner(ci: CanvasItem, gs: Dictionary, now: float) -> void:
+static func d_event_banner(ci: CanvasItem, gs: Dictionary, now: float, big: bool = false) -> void:
 	var ev: Variant = gs.get("waveEvent")
 	if not (ev is Dictionary) or ev["state"] == "pending":
 		return
@@ -277,13 +306,15 @@ static func d_event_banner(ci: CanvasItem, gs: Dictionary, now: float) -> void:
 			text = "◀ " + text
 		elif sx > World.CW / Siege.zoom_of(gs):
 			text = text + " ▶"
-	var w := _w(text, 11, true) + 28
+	var fs := HudKit.fit(text, 24, World.CW - 60.0, true) if big else 11
+	var w := _w(text, fs, true) + 28
 	var x := (World.CW - w) / 2.0
 	var boss: Variant = gs.get("boss")
 	var y := 110.0 if boss is Dictionary and boss["state"] != "dead" else 72.0
 	var a := 1.0 if ev["state"] == "active" else maxf(0.0, 1.0 - age / 3500.0)
-	HudKit.plate(ci, Rect2(x, y, w, 22), Color(col, 0.75), a, col)
-	_t(ci, World.CW / 2.0 + 1, y + 15, text, 11, Color(col, a), true, 0)
+	var h := 38.0 if big else 22.0
+	HudKit.plate(ci, Rect2(x, y, w, h), Color(col, 0.75), a, col)
+	_t(ci, World.CW / 2.0 + 1, y + h / 2.0 + fs * 0.36, text, fs, Color(col, a), true, 0)
 
 
 # ── Radio panel ────────────────────────────────────────────────────
@@ -307,35 +338,48 @@ static func _wrap(text: String, max_w: float, size: int) -> Array[String]:
 	return out
 
 
+## The line on the net at this moment, or {} when it is quiet: its text,
+## how many letters are out, who speaks, colours, age (ms) and alpha.
+static func radio_line(rm: Variant) -> Dictionary:
+	if not (rm is Dictionary):
+		return {}
+	var age := Radio.now() - float(rm["at"])
+	var text := _line_of(rm)
+	var hold := maxf(float(rm["dur"]), text.length() / RADIO_CPS * 1000.0 + 1600.0)
+	if age < 0 or age >= hold:
+		return {}
+	var alpha := clampf(age / 120.0 if age < 120 else 1.0 - maxf(0.0, (age - (hold - 360.0)) / 360.0), 0.0, 1.0)
+	if alpha <= 0:
+		return {}
+	var sp := Radio.speaker_info(rm)
+	var cat: String = rm.get("category", "")
+	var tint := Color("#ffaa66") if cat in ["hurt", "lowAmmo", "baseHit"] else Color("#ffd66a") if cat == "retreat" else Color("#ff8888") if cat == "defeat" else Color("#d8ecd0")
+	return {text = text, shown = int(floor(age / 1000.0 * RADIO_CPS)), name = sp["name"], col = Style.ink(Color(sp["color"])), tint = tint, age = age, alpha = alpha}
+
+
 ## dRadioSubtitle: the last line on the net, typed out at the pace of
 ## the voice, with the speaker's portrait. top: y of the panel (default
 ## low over the lanes, clear of the control bar).
 static func d_radio_subtitle(ci: CanvasItem, state: Dictionary, top: float = -1.0) -> void:
 	var rm: Variant = state.get("radioMsg")
-	if not (rm is Dictionary):
+	var live := radio_line(rm)
+	if live.is_empty():
 		return
-	var age := Radio.now() - float(rm["at"])
-	var text := _line_of(rm)
+	var age: float = live["age"]
+	var alpha: float = live["alpha"]
+	var text: String = live["text"]
+	var col: Color = live["col"]
 	var type_ms := text.length() / RADIO_CPS * 1000.0
-	var hold := maxf(float(rm["dur"]), type_ms + 1600.0)
-	if age < 0 or age >= hold:
-		return
-	var alpha := clampf(age / 120.0 if age < 120 else 1.0 - maxf(0.0, (age - (hold - 360.0)) / 360.0), 0.0, 1.0)
-	if alpha <= 0:
-		return
-	var sp := Radio.speaker_info(rm)
-	var col := Color(sp["color"])
 	var lines := _wrap(text, PANEL_W - 82, 12).slice(0, 3)
 	var h := maxf(PANEL_H, 30.0 + lines.size() * 15)
 	var x := (World.CW - PANEL_W) / 2.0
 	var y := top if top >= 0 else World.CH - 40 - h
-	col = Style.ink(col)
 	HudKit.plate(ci, Rect2(x, y, PANEL_W, h), Color(col, 0.45), alpha, col, Color(0.022, 0.036, 0.02, 0.92), 7)
 	ci.draw_rect(Rect2(x + 66, y + 18.5, PANEL_W - 74, 1), Color(col, 0.25 * alpha))
 	Portrait.d_portrait(ci, rm.get("who"), x + 9, y + (h - 52) / 2, 52, age, alpha)
 	ci.draw_rect(Rect2(x + 8.5, y + (h - 52) / 2 - 0.5, 53, 53), Color(col, 0.6 * alpha), false, 1.0)
 	var typing := age < type_ms
-	_t(ci, x + 70, y + 14, str(sp["name"]).to_upper(), 10, Color(col, alpha), true)
+	_t(ci, x + 70, y + 14, str(live["name"]).to_upper(), 10, Color(col, alpha), true)
 	# The voice on the carrier: a row of levels, flat when it stops.
 	for i in 14:
 		var v := 1.0 if not typing or Motion.reduced() else 1.0 + 8.0 * absf(sin(age / 90.0 + i * 1.9) * sin(age / 47.0 + i))
@@ -343,9 +387,8 @@ static func d_radio_subtitle(ci: CanvasItem, state: Dictionary, top: float = -1.
 	var tx := I18n.t("● TX") if typing else I18n.t("○ RX")
 	var tcol := Color("#ff8a70") if typing and int(floor(age / 300.0)) % 2 == 0 else HudKit.DIM
 	_t(ci, x + PANEL_W - 8, y + 13, tx, 8, Color(tcol, tcol.a * alpha), false, 1)
-	var cat: String = rm.get("category", "")
-	var tint := Color("#ffaa66") if cat in ["hurt", "lowAmmo", "baseHit"] else Color("#ffd66a") if cat == "retreat" else Color("#ff8888") if cat == "defeat" else Color("#d8ecd0")
-	var left := int(floor(age / 1000.0 * RADIO_CPS))
+	var tint: Color = live["tint"]
+	var left: int = live["shown"]
 	for i in lines.size():
 		if left <= 0:
 			break

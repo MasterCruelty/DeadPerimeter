@@ -16,27 +16,28 @@ const TOAST_MS := 2600.0
 const CHECKPOINT_DUR := 2800.0
 const CIV := Color("#9ae2ff")
 
-## Route bar: left end, width, top, height.
-const PX := 246.0
-const PW := 320.0
-const PY := 10.0
-const PH := 10.0
+## The route bar in the band.
+const ROUTE := Rect2(246, 10, 320, 10)
 
 
-static func _mx(m: Dictionary, x: float) -> float:
-	return PX + x / float(m["W"]) * PW
+static func _mx(m: Dictionary, x: float, r: Rect2) -> float:
+	return r.position.x + x / float(m["W"]) * r.size.x
 
 
-static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true) -> void:
+## `band`: with the band, the party, the objectives; PhoneHud shows them
+## beside the picture otherwise.
+static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true, band: bool = true) -> void:
 	if m.get("cond") == "night":
 		ci.draw_rect(Rect2(0, 0, CW, CH), Color(2 / 255.0, 4 / 255.0, 14 / 255.0, 0.22))
-	HudKit.band(ci, 40)
-	_place(ci, m)
-	_route(ci, m, now)
-	_lead(ci, m, now)
-	_loot(ci, m)
-	_party(ci, m)
-	d_objectives(ci, m, now)
+	if band:
+		HudKit.band(ci, 40)
+		_place(ci, m)
+		HudKit.rule(ci, 233, 6, 35)
+		route_at(ci, m, now, ROUTE, 1.0)
+		_lead(ci, m, now)
+		_loot(ci, m)
+		_party(ci, m)
+	d_objectives(ci, m, now, band)
 	_boss(ci, m)
 	if m["objective"] == "defend":
 		_defend(ci, m, now)
@@ -84,9 +85,15 @@ static func _place(ci: CanvasItem, m: Dictionary) -> void:
 
 ## The way through: road, buildings and barricades, who is where; under
 ## it the count that opens the exit, the rescued, the vial.
-static func _route(ci: CanvasItem, m: Dictionary, now: float) -> void:
-	HudKit.rule(ci, 233, 6, 35)
-	var R := Rect2(PX, PY, PW, PH)
+static func route_at(ci: CanvasItem, m: Dictionary, now: float, R: Rect2, k: float) -> void:
+	var PX := R.position.x
+	var PW := R.size.x
+	var PY := R.position.y
+	var PH := R.size.y
+	# Marks and texts grow with it.
+	var e := minf(k, 2.0)
+	var fs := roundi(9 * k) + (3 if k > 1.0 else 0)
+	var ty := PY + 23.0 * k - (8.0 if k > 1.0 else 0.0)
 	ci.draw_rect(R.grow(1.0), Color(0, 0, 0, 0.75))
 	ci.draw_rect(R, Color(0.09, 0.115, 0.08, 0.95))
 	if m["objective"] == "defend" and m.get("defendStartedAt"):
@@ -94,61 +101,68 @@ static func _route(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	else:
 		ci.draw_rect(Rect2(PX, PY, PW * float(m["soldier"]["x"]) / float(m["W"]), PH), Color("#3f6a28"))
 	for sg: Dictionary in m.get("segs", []) if m.get("segs") is Array else []:
-		var a := _mx(m, float(sg["x0"]))
-		var b := _mx(m, float(sg["x1"]))
+		var a := _mx(m, float(sg["x0"]), R)
+		var b := _mx(m, float(sg["x1"]), R)
 		ci.draw_rect(Rect2(a, PY + 2, b - a, PH - 4), Color("#c04a34", 0.75) if sg["locked"] else Color("#a88a5a", 0.65))
 	if m.get("fork") is Dictionary:
-		var a := _mx(m, float(m["fork"]["startX"]))
-		ci.draw_rect(Rect2(a, PY + PH - 2, _mx(m, float(m["fork"]["endX"])) - a, 2), HudKit.WARN)
+		var a := _mx(m, float(m["fork"]["startX"]), R)
+		ci.draw_rect(Rect2(a, PY + PH - 2, _mx(m, float(m["fork"]["endX"]), R) - a, 2), HudKit.WARN)
 	if float(m.get("entranceX", 0)) > 0:
-		ci.draw_rect(Rect2(_mx(m, float(m["entranceX"])) - 1, PY - 2, 2, PH + 4), Color("#d0a860"))
+		ci.draw_rect(Rect2(_mx(m, float(m["entranceX"]), R) - 1, PY - 2, 2, PH + 4), Color("#d0a860"))
 	if m["objective"] == "defend":
-		HudKit.text(ci, _mx(m, float(m["defendAnchor"])), PY + 9, "⚑", 10, Color("#ffb060"), true, 0)
+		HudKit.text(ci, _mx(m, float(m["defendAnchor"]), R), PY + 9 * e, "⚑", roundi(10 * e), Color("#ffb060"), true, 0)
 	elif m["objective"] == "explore":
-		HudKit.icon(ci, "door" if m.get("room") != null else "van", PX + 1, PY - 2, 14)
+		HudKit.icon(ci, "door" if m.get("room") != null else "van", PX + 1, PY - 2, 14 * e)
 	else:
-		HudKit.text(ci, PX + PW + 8, PY + 9, "★", 11, HudKit.WARN, true, 0)
+		HudKit.text(ci, PX + PW + 8 * k, PY + 9 * e, "★", roundi(11 * e), HudKit.WARN, true, 0)
 	for z: Dictionary in m["zombies"]:
 		if z["state"] == "dead" or not z["activated"]:
 			continue
 		var big: bool = z["type"] == "brute"
-		var r := 2.8 if big else 1.4
-		ci.draw_rect(Rect2(_mx(m, float(z["x"])) - r, PY + PH / 2 - r, r * 2, r * 2), Color("#ffa040") if big else Color("#ff5a48"))
+		var r := (2.8 if big else 1.4) * e
+		ci.draw_rect(Rect2(_mx(m, float(z["x"]), R) - r, PY + PH / 2 - r, r * 2, r * 2), Color("#ffa040") if big else Color("#ff5a48"))
 	for h: Dictionary in m.get("humans", []):
 		if h["state"] == "dead" or not h.get("hostile", false) or not (h.get("activated", false) or h.get("compact", false)):
 			continue
-		var r := 2.8 if h.get("colonel", false) else 1.6
-		ci.draw_rect(Rect2(_mx(m, float(h["x"])) - r, PY + PH / 2 - r, r * 2, r * 2), Color("#e8c478") if h.get("compact", false) else Color("#ff9a4c"))
+		var r := (2.8 if h.get("colonel", false) else 1.6) * e
+		ci.draw_rect(Rect2(_mx(m, float(h["x"]), R) - r, PY + PH / 2 - r, r * 2, r * 2), Color("#e8c478") if h.get("compact", false) else Color("#ff9a4c"))
 	for p: Variant in [m["soldier"]] + (m.get("followers", []) as Array):
 		if not (p is Dictionary) or float(p["hp"]) <= 0 or p["state"] == "dead":
 			continue
 		var lead := is_same(p, m["soldier"])
-		var x := _mx(m, float(p["x"]))
-		ci.draw_rect(Rect2(x - 1.5, PY - 1, 3, PH + 2), Color.WHITE if lead else Color("#8cff70"))
+		var x := _mx(m, float(p["x"]), R)
+		ci.draw_rect(Rect2(x - 1.5 * e, PY - 1, 3 * e, PH + 2), Color.WHITE if lead else Color("#8cff70"))
 		if lead:
-			ci.draw_primitive(PackedVector2Array([Vector2(x - 4, PY - 6), Vector2(x + 4, PY - 6), Vector2(x, PY - 1)]), PackedColorArray([Color.WHITE]), PackedVector2Array())
+			ci.draw_primitive(PackedVector2Array([Vector2(x - 4 * e, PY - 6 * e), Vector2(x + 4 * e, PY - 6 * e), Vector2(x, PY - 1)]), PackedColorArray([Color.WHITE]), PackedVector2Array())
 	ci.draw_rect(Rect2(PX - 0.5, PY - 0.5, PW + 1, PH + 1), Color("#4c7038"), false, 1.0)
 
 	var need := ceili(float(m["activatedCount"]) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
 	if m.get("compactAssault", false):
 		var gr := Objectives.garrison_of(m)
-		HudKit.text(ci, PX, 33, I18n.t("🏴 GARRISON {a}/{b}", {a = gr["down"], b = gr["total"]}) + (I18n.t(" · VOSS DOWN") if gr["voss"] else ""), 9, HudKit.OK if gr["done"] else Color("#e8c478"), true)
+		HudKit.text(ci, PX, ty, I18n.t("🏴 GARRISON {a}/{b}", {a = gr["down"], b = gr["total"]}) + (I18n.t(" · VOSS DOWN") if gr["voss"] else ""), fs, HudKit.OK if gr["done"] else Color("#e8c478"), true)
 	elif m["objective"] == "explore":
-		HudKit.text(ci, PX, 33, I18n.t("☠ KILLS {n}", {n = int(m.get("killedCount", 0))}), 9, HudKit.TXT, true)
+		HudKit.text(ci, PX, ty, I18n.t("☠ KILLS {n}", {n = int(m.get("killedCount", 0))}), fs, HudKit.TXT, true)
 	else:
-		HudKit.text(ci, PX, 33, I18n.t("HOSTILES {a}/{b}", {a = mini(int(m["killedCount"]), need), b = need}), 9, HudKit.OK if int(m["killedCount"]) >= need and need > 0 else HudKit.WARN, true)
+		HudKit.text(ci, PX, ty, I18n.t("HOSTILES {a}/{b}", {a = mini(int(m["killedCount"]), need), b = need}), fs, HudKit.OK if int(m["killedCount"]) >= need and need > 0 else HudKit.WARN, true)
 	var total: int = (m.get("rescuables", []) as Array).size()
 	if total > 0:
 		var following := 0
 		for r: Dictionary in m["rescuables"]:
 			if r["state"] == "following" and float(r["hp"]) > 0:
 				following += 1
-		HudKit.text(ci, PX + 112, 33, I18n.t("👤 RESCUE {a}/{b}", {a = following, b = total}), 9, CIV, true)
+		HudKit.text(ci, PX + 112 * k, ty, I18n.t("👤 RESCUE {a}/{b}", {a = following, b = total}), fs, CIV, true)
 	if m.get("_vaccineCampaign", false):
 		var got: bool = m.get("_vaccineCollected", false)
 		var fell: bool = m.get("_vaccineDropped", false)
 		var vt := (I18n.t("💉 VIAL DROPPED") if fell else I18n.t("💉 VIAL SECURED")) if got else I18n.t("💉 VIAL —")
-		HudKit.text(ci, PX + PW, 33, vt, 9, Color("#ffa060") if fell else Color("#98ff98") if got else HudKit.DIM, true, 1)
+		HudKit.text(ci, PX + PW, ty, vt, fs, Color("#ffa060") if fell else Color("#98ff98") if got else HudKit.DIM, true, 1)
+
+
+## The rounds in his weapon: [text, colour].
+static func ammo_text(s: Dictionary) -> Array:
+	var knife: bool = int(s["ammo"]) <= 0 and int(s.get("magsLeft", 0)) <= 0
+	var at: String = I18n.t("🔪 KNIFE") if knife else I18n.t("RELOADING…") if s["state"] == "reload" else I18n.t("AMMO {a}/{b}", {a = int(s["ammo"]), b = int(s["maxAmmo"])})
+	return [at, HudKit.BAD if knife else HudKit.WARN if int(s["ammo"]) <= 4 else HudKit.OK]
 
 
 ## The man in front: face, health, stamina, rounds and magazines.
@@ -164,9 +178,8 @@ static func _lead(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	var mxs := Ent.max_stam(s)
 	var st := clampf((float(s["stam"]) if s.get("stam") != null else mxs) / mxs, 0.0, 1.0)
 	HudKit.bar(ci, Rect2(674, 17, 76, 3), st, Color("#ffb850") if Ent.winded(s) and int(floor(now / 200.0)) % 2 == 1 else Color("#6ab8f0"))
-	var knife: bool = int(s["ammo"]) <= 0 and int(s.get("magsLeft", 0)) <= 0
-	var at: String = I18n.t("🔪 KNIFE") if knife else I18n.t("RELOADING…") if s["state"] == "reload" else I18n.t("AMMO {a}/{b}", {a = int(s["ammo"]), b = int(s["maxAmmo"])})
-	HudKit.squeezed(ci, 621, 32, at, 11, 82, HudKit.BAD if knife else HudKit.WARN if int(s["ammo"]) <= 4 else HudKit.OK, true)
+	var at := ammo_text(s)
+	HudKit.squeezed(ci, 621, 32, at[0], 11, 82, at[1], true)
 	var ml := int(s.get("magsLeft", 0))
 	var mt := I18n.t("MAGS")
 	HudKit.text(ci, 708, 32, mt, 8, HudKit.TXT)
@@ -178,18 +191,24 @@ static func _lead(ci: CanvasItem, m: Dictionary, now: float) -> void:
 		ci.draw_rect(Rect2(x + i * 6, 24, 4, 2), Color("#fff0b0"))
 
 
-## What has been picked up so far.
-static func _loot(ci: CanvasItem, m: Dictionary) -> void:
-	HudKit.rule(ci, 782, 6, 35)
-	var cx := 788.0
-	var row := 0
+## What has been picked up so far, one label each.
+static func loot_list(m: Dictionary) -> Array[String]:
+	var out: Array[String] = []
 	var c: Dictionary = m["collected"]
 	for k: String in c:
 		var v: Variant = c[k]
 		if v == null or v is Array or k == "rescuedCivs" or (v is bool and not v) or ((v is int or v is float) and float(v) <= 0):
 			continue
 		var lbl: String = "👤" if k == "civilian" else "🎖" if k == "lostSoldier" else str(DExpeditions.objIcons.get(k, k.left(1)))
-		var txt := lbl + ("" if v is bool else Sortie.num(v))
+		out.append(lbl + ("" if v is bool else Sortie.num(v)))
+	return out
+
+
+static func _loot(ci: CanvasItem, m: Dictionary) -> void:
+	HudKit.rule(ci, 782, 6, 35)
+	var cx := 788.0
+	var row := 0
+	for txt in loot_list(m):
 		var w := HudKit.width(txt, 11, true) + 8
 		if cx + w > CW - 2 and row == 0:
 			row = 1
@@ -321,14 +340,23 @@ static func _trade(ci: CanvasItem, m: Dictionary) -> void:
 
 # ── Objectives panel and toast (render/objectives.js) ──────────────
 
-static func d_objectives(ci: CanvasItem, m: Dictionary, now: float) -> void:
+## An objective: [text with its mark, count, colour].
+static func objective_line(o: Dictionary) -> Array:
+	var st: String = o["state"]
+	var mark := "✔" if st == "done" else "✖" if st == "failed" else "◇" if o.get("side", false) else "▸"
+	var side: bool = o.get("side", false) or o.get("job", false)
+	return ["%s %s" % [mark, o["text"]], str(o["count"]) if st == "active" and o.get("count") != null else "",
+		HudKit.OK if st == "done" else HudKit.BAD if st == "failed" else Color("#ffdc6a") if side else HudKit.TXT]
+
+
+static func d_objectives(ci: CanvasItem, m: Dictionary, now: float, box: bool = true) -> void:
 	var objs := Objectives.mission_objectives(m, now)
 	var cd: Variant = DMissionExtras.MISSION_CONDS.get(m["cond"]) if m.get("cond") != null else null
-	if not objs.is_empty() or cd != null:
+	if box and (not objs.is_empty() or cd != null):
 		var rows: Array = []
 		for o: Dictionary in objs:
-			var mark := "✔" if o["state"] == "done" else "✖" if o["state"] == "failed" else "◇" if o.get("side", false) else "▸"
-			rows.append({o = o, text = "%s %s" % [mark, o["text"]], count = str(o["count"]) if o["state"] == "active" and o.get("count") != null else ""})
+			var line := objective_line(o)
+			rows.append({o = o, text = line[0], count = line[1], col = line[2]})
 		var head := I18n.t("OBJECTIVES")
 		var tag := "%s %s" % [cd["icon"], I18n.t(cd["name"])] if cd != null else ""
 		var hw := HudKit.width(head, 8, true)
@@ -346,9 +374,7 @@ static func d_objectives(ci: CanvasItem, m: Dictionary, now: float) -> void:
 			var r: Dictionary = rows[i]
 			var o: Dictionary = r["o"]
 			var y := TOP + 17 + i * ROW + 9
-			var st: String = o["state"]
-			var side: bool = o.get("side", false) or o.get("job", false)
-			var col := HudKit.OK if st == "done" else HudKit.BAD if st == "failed" else Color("#ffdc6a") if side else HudKit.TXT
+			var col: Color = r["col"]
 			var cw: float = HudKit.width(r["count"], 10, true) + 10 if r["count"] != "" else 0.0
 			HudKit.text(ci, x + 10, y, HudKit.cut(r["text"], 10, w - 18 - cw, true), 10, col, true)
 			if r["count"] != "":
@@ -359,14 +385,18 @@ static func d_objectives(ci: CanvasItem, m: Dictionary, now: float) -> void:
 		var a := minf(1.0, minf(age / 150.0, (TOAST_MS - age) / 400.0))
 		var good: bool = ts["ok"]
 		var col := Color("#ffdc6a") if good else HudKit.BAD
-		var bw := minf(460.0, maxf(HudKit.width(ts["title"], 13, true), HudKit.width(ts["text"], 11)) + 64)
+		# Larger where the band is not (PhoneHud).
+		var k := 1.0 if box else 2.0
+		var fs := int(13 * k)
+		var ts_ := int(11 * k)
+		var bw := minf(460.0 if box else CW - 20.0, maxf(HudKit.width(ts["title"], fs, true), HudKit.width(ts["text"], ts_)) + 64 * k)
 		# It drops into place from the band above.
 		var by := 80.0 - (0.0 if Motion.reduced() else 16.0 * pow(1.0 - clampf(age / 180.0, 0.0, 1.0), 2.0))
 		var bx := CW / 2 - bw / 2
-		HudKit.plate(ci, Rect2(bx, by, bw, 42), Color(col, 0.8), a, col, Color(0.03, 0.045, 0.022, 0.94), 7)
-		HudKit.icon(ci, "medal" if good else "skull", bx + 11, by + 10, 22, a)
-		HudKit.text(ci, bx + 42, by + 17, ts["title"], 13, Color(col, a), true)
-		HudKit.text(ci, bx + 42, by + 33, HudKit.cut(ts["text"], 11, bw - 52), 11, Color(HudKit.TXT, a))
+		HudKit.plate(ci, Rect2(bx, by, bw, 42 * k), Color(col, 0.8), a, col, Color(0.03, 0.045, 0.022, 0.94), 7)
+		HudKit.icon(ci, "medal" if good else "skull", bx + 11 * k, by + 10 * k, 22 * k, a)
+		HudKit.text(ci, bx + 42 * k, by + 17 * k, ts["title"], fs, Color(col, a), true)
+		HudKit.text(ci, bx + 42 * k, by + 33 * k, HudKit.cut(ts["text"], ts_, bw - 52 * k), ts_, Color(HudKit.TXT, a))
 
 
 # ── Moves panel (render/moves.js) ──────────────────────────────────
@@ -434,7 +464,7 @@ static func d_move_keys(ci: CanvasItem) -> void:
 
 # ── Checkpoint banner (render/checkpoint.js) ───────────────────────
 
-static func d_checkpoint_banner(ci: CanvasItem, m: Dictionary) -> void:
+static func d_checkpoint_banner(ci: CanvasItem, m: Dictionary, k: float = 1.0) -> void:
 	var cb: Variant = m.get("_checkpointBanner")
 	if not (cb is Dictionary):
 		return
@@ -447,11 +477,13 @@ static func d_checkpoint_banner(ci: CanvasItem, m: Dictionary) -> void:
 	var a := clampf(minf(age / 150.0, (CHECKPOINT_DUR - age) / 500.0), 0.0, 1.0)
 	var title := " ".join(PackedStringArray(Array(I18n.t("CHECKPOINT").split(""))))
 	var sub := I18n.t(cb["act"]).to_upper() + ((" · " + I18n.t("retry {n}", {n = int(cb["retry"])})) if int(cb.get("retry", 0)) > 0 else "")
-	var w := maxf(260.0, maxf(HudKit.width(sub, 11), HudKit.width(title, 14, true)) + 60)
+	var fs := int(14 * k)
+	var small := HudKit.fit(sub, int(11 * k), CW - 60.0)
+	var w := maxf(260.0, maxf(HudKit.width(sub, small), HudKit.width(title, fs, true)) + 60)
 	var col := Color("#ffd466")
-	HudKit.plate(ci, Rect2((CW - w) / 2, 62, w, 46), Color(col, 0.8), a, col, Color(0.05, 0.045, 0.02, 0.94), 8)
-	HudKit.text(ci, CW / 2, 81, title, 14, Color(col, a), true, 0)
-	HudKit.text(ci, CW / 2, 98, sub, 11, Color(HudKit.TXT, a), false, 0)
+	HudKit.plate(ci, Rect2((CW - w) / 2, 62, w, 46 * k), Color(col, 0.8), a, col, Color(0.05, 0.045, 0.02, 0.94), 8)
+	HudKit.text(ci, CW / 2, 62 + 19 * k, title, fs, Color(col, a), true, 0)
+	HudKit.text(ci, CW / 2, 62 + 36 * k, sub, small, Color(HudKit.TXT, a), false, 0)
 
 
 # ── Grade box (render/report.js) ───────────────────────────────────

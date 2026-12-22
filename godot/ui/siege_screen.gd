@@ -143,6 +143,14 @@ func show_bar(on: bool) -> void:
 		_bar.visible = on
 
 
+## PhoneHud has the band of the view (a phone held upright).
+var hud_out: bool = false
+
+
+func hud_outside(on: bool) -> void:
+	hud_out = on
+
+
 ## The same controls for a touch screen (TouchPad), panning included.
 func touch_buttons() -> Array:
 	if mode == "placement":
@@ -161,6 +169,9 @@ func touch_buttons() -> Array:
 		{id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), on = paused, press = toggle_pause},
 		{id = "Speed", text = "▶▶ 2×" if fast else "▶ 1×", on = fast, press = Siege.toggle_speed.bind(gs)},
 	]
+	if hud_out:
+		# The band's own button went with it.
+		out.append({id = "Mute", text = "🔊" if Settings.sound else "🔇", on = not Settings.sound, press = func() -> void: Settings.set_sound(not Settings.sound)})
 	for s: Dictionary in gs["soldiers"]:
 		if s["state"] == "dead" or s.get("onExpedition", false):
 			continue
@@ -335,10 +346,10 @@ func _gui_input(event: InputEvent) -> void:
 
 ## A click on the view in canvas coordinates (onClick).
 func click(p: Vector2) -> void:
-	if Hud.HUD_MUTE.has_point(p):
+	if not hud_out and Hud.HUD_MUTE.has_point(p):
 		Settings.set_sound(not Settings.sound)
 		return
-	if Hud.HUD_SPEED.has_point(p):
+	if not hud_out and Hud.HUD_SPEED.has_point(p):
 		Siege.toggle_speed(gs)
 		return
 	if Hud.HUD_RADAR.has_point(p):
@@ -504,7 +515,7 @@ class HudLayer:
 		if screen.mode == "placement":
 			Hud.d_placement(self, screen.placement())
 			return
-		Hud.d_hud(self, gs, screen.view_now(), not Settings.sound)
+		Hud.d_hud(self, gs, screen.view_now(), not Settings.sound, not screen.hud_out)
 		if screen._bar.visible:
 			draw_rect(Rect2(0, World.CH - SiegeScreen.BAR_H, World.CW, SiegeScreen.BAR_H), Color(0.02, 0.033, 0.018, 0.93))
 			draw_rect(Rect2(0, World.CH - SiegeScreen.BAR_H - 1, World.CW, 1), Color(0.45, 0.74, 0.25, 0.5))

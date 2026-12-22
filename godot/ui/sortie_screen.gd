@@ -279,6 +279,14 @@ func show_bar(on: bool) -> void:
 	_bar_on = on
 
 
+## PhoneHud has the band of the view (a phone held upright).
+var hud_out: bool = false
+
+
+func hud_outside(on: bool) -> void:
+	hud_out = on
+
+
 ## The same controls for a touch screen (TouchPad).
 func touch_buttons() -> Array:
 	if m["state"] != "active":
@@ -732,7 +740,8 @@ class _Radio:
 	var screen: SortieScreen
 
 	func _draw() -> void:
-		Hud.d_radio_subtitle(self, screen.m, 122)
+		if not screen.hud_out:
+			Hud.d_radio_subtitle(self, screen.m, 122)
 
 
 class _Hud:
@@ -744,9 +753,10 @@ class _Hud:
 		var now := screen.now_ms()
 		if screen.key_hints() and m["state"] == "active":
 			MissionHud.d_move_keys(self)
-		MissionHud.d_moves_hud(self, m, now)
-		MissionHud.draw(self, m, now, screen.key_hints())
-		MissionHud.d_checkpoint_banner(self, m)
+		if not screen.hud_out:
+			MissionHud.d_moves_hud(self, m, now)
+		MissionHud.draw(self, m, now, screen.key_hints(), not screen.hud_out)
+		MissionHud.d_checkpoint_banner(self, m, 2.0 if screen.hud_out else 1.0)
 		if Time.get_ticks_msec() < screen._warm_until and Prewarm.pending() > 0:
 			var s := I18n.t("Deploying…")
 			var w := HudKit.width(s, 13, true) + 40

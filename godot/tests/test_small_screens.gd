@@ -125,3 +125,59 @@ func test_title_fits_the_canvas() -> void:
 		host.queue_free()
 	Game.clear_save()
 	Game.save_path = path
+
+
+## A phone held upright: what must be read stands under the picture, the
+## buttons keep their size below it, and the picture keeps its own band
+## wherever there is no room for that.
+func test_phone_hud() -> void:
+	var gs := Ent.mk_gs()
+	Siege.start_wave(gs)
+	var s := SiegeScreen.new(gs)
+	var specs: Array = s.touch_buttons()
+	while specs.size() < 25:
+		specs.append({id = "Extra_%d" % specs.size(), text = "Extra"})
+	for h: float in [1066.0, 1418.0, 1700.0]:
+		var pads := [Rect2(0, 530, 900, h)]
+		for n: int in [0, 4, 10, 13, 25]:
+			var some := specs.slice(0, n)
+			var p := TouchPad.panel(some, pads)
+			if n <= 13 or h > 1400.0:
+				check(p.size.y >= PhoneHud.LEAST, "%d buttons in %d: the panel shows" % [n, int(h)])
+			var boxes := TouchPad.layout(some, pads)
+			for i in boxes.size():
+				check(boxes[i].size.x * 0.43 >= 44 and boxes[i].size.y * 0.43 >= 44, "%d buttons in %d: big enough" % [n, int(h)])
+				check((pads[0] as Rect2).encloses(boxes[i]) and not boxes[i].intersects(p), "%d buttons in %d: clear of the panel" % [n, int(h)])
+				for j in i:
+					check(not boxes[i].intersects(boxes[j]), "%d over %d" % [i, j])
+	check(not TouchPad.panel(specs, [Rect2(0, 530, 900, 360)]).has_area(), "a low pad has the buttons alone")
+	check(not TouchPad.panel(specs, [Rect2(0, 0, 110, 530), Rect2(1010, 0, 110, 530)]).has_area(), "none in landscape")
+	# With the band goes its sound button: the pad has one.
+	var has := func() -> bool: return s.touch_buttons().any(func(b: Dictionary) -> bool: return b["id"] == "Mute")
+	check(not has.call(), "the band has the sound button")
+	s.hud_outside(true)
+	check(has.call(), "the pad has it")
+	s.free()
+
+
+## Mornings are for those who brought the vaccine out.
+func test_dawn_for_a_won_run() -> void:
+	for q: Array in [["gold", "dawn"], ["silver", "dawn"], ["bronze", "quiet"], ["failure", "quiet"]]:
+		var e := EndScreen.new({}, "victory", {tier = q[0]})
+		eq(e.scene_mode(), q[1], q[0])
+		e.free()
+	var b := EndScreen.new({}, "briefing")
+	eq(b.scene_mode(), "quiet")
+	b.free()
+
+
+## The headings of the end screens stay over the watchtower: two lines.
+func test_end_headings_take_two_lines() -> void:
+	for lang: String in ["en", "it"]:
+		I18n.set_lang(lang)
+		var titles := [I18n.t("FORT OMEGA — FINAL TRANSMISSION"), I18n.t(EndScreen.DEFAULT_TIER["title"])]
+		for t: String in EndScreen.TIERS:
+			titles.append(I18n.t(EndScreen.TIERS[t]["title"]))
+		for t: String in titles:
+			for w: float in [342.0, 372.0, 262.0]:
+				check(EndScreen.two_lines(t, w) > 17, "%s in %d px" % [t, int(w)])
