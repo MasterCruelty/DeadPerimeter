@@ -131,3 +131,26 @@ func test_skip_and_end_report_once() -> void:
 	cine.call("play", "defeat", {}, Callable())
 	cine.call("on_key")
 	check(not cine.call("is_playing"), "a key skips the defeat")
+
+
+## The rehearsal paints the characters of the coming seconds beforehand:
+## playing them then paints (almost) nothing new, and says nothing early.
+func test_next_shot_is_prepared() -> void:
+	var cine: Node = (load("res://cine/cine.gd") as GDScript).new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(cine)
+	cine.set("manual_clock", true)
+	cine.set("defer_callbacks", false)
+	SpriteCache.clear()
+	cine.call("play", "defeat", {})
+	for i in 4000:
+		cine.call("_look_ahead")
+		if (cine.get("_sprite_jobs") as Array).is_empty() and Canvas2D.jobs.is_empty() and float(cine.get("_ahead_t")) >= 6000.0:
+			break
+	var painted := SpriteCache.drawn
+	check(painted > 0, "something was painted ahead")
+	for i in 58:
+		cine.call("step", 100.0)
+	check(SpriteCache.drawn - painted <= 3, "%d frames painted during the shots" % (SpriteCache.drawn - painted))
+	cine.call("skip")
+	check((cine.get("_sprite_jobs") as Array).is_empty() and Canvas2D.jobs.is_empty(), "nothing left to paint after the end")
+	cine.queue_free()
