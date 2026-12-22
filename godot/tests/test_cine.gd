@@ -149,7 +149,7 @@ func test_next_shot_is_prepared() -> void:
 	for n: String in ["defeat", "intro"]:
 		SpriteCache.clear()
 		own.call("play", n, {})
-		var ahead: CanvasItem = (own.get("_view") as Control).get("ahead")
+		var ahead: CanvasItem = own.call("_backstage_item")
 		for i in 4000:
 			ahead.queue_redraw()
 			await _frame()
@@ -186,6 +186,82 @@ func test_opens_on_black_then_lifts() -> void:
 	check(not cine.get("_opening"), "it lifts")
 	cine.call("skip")
 	cine.set("manual_clock", true)
+
+
+## SKIP is there, and works, from the first frame of the opening.
+func test_skip_during_the_opening() -> void:
+	for n: String in ["intro", "defeat", "evac"]:
+		cine.set("manual_clock", false)
+		cine.call("play", n, {}, func(r: Dictionary) -> void: done.append(r))
+		check(cine.get("_opening"), "%s: still dark" % n)
+		var b: Dictionary = (cine.get("_state") as Dictionary).get("_skipBtn", {})
+		check(not b.is_empty(), "%s: SKIP is drawn" % n)
+		cine.call("on_click", Vector2(float(b["x"]) + 4.0, float(b["y"]) + 4.0))
+		check(not cine.call("is_playing"), "%s: skipped" % n)
+		cine.set("manual_clock", true)
+	eq(done.size(), 3, "each reported once")
+
+
+## With nothing painted and every frame slow the picture still comes up.
+func test_opening_is_capped() -> void:
+	SpriteCache.clear()
+	cine.set("manual_clock", false)
+	cine.call("play", "defeat", {})
+	cine.set("_black_ms", float(cine.get("_black_ms")) - 5000.0)
+	for i in 4:
+		await _frame()
+	check(not cine.get("_opening"), "it lifts at the cap")
+	check(CineStage.fill is Array, "what is missing fills in")
+	cine.call("skip")
+	check(CineStage.fill == null, "and no longer after it")
+	cine.set("manual_clock", true)
+
+
+## prepare() paints the first seconds while another screen runs; playing
+## then finds them painted, and another cinematic lets the scenery go.
+func test_prepared_beforehand() -> void:
+	SpriteCache.clear()
+	cine.set("manual_clock", false)
+	cine.call("prepare", "intro")
+	for i in 6000:
+		cine.set("_rest_ms", 0.0)
+		await _frame()
+		if cine.call("is_prepared"):
+			break
+	check(cine.call("is_prepared"), "prepared")
+	check(Scenery.memory("cine|") > 0, "with its scenery")
+	check(Scenery.memory("cine|") < 48 << 20, "within bounds: %d" % Scenery.memory("cine|"))
+	cine.set("manual_clock", true)
+	var painted := SpriteCache.drawn
+	var plates := Scenery.painted
+	cine.call("play", "intro", {})
+	for i in 25:
+		cine.call("step", 100.0)
+		await _frame()
+	check(SpriteCache.drawn - painted <= 3, "%d frames painted" % (SpriteCache.drawn - painted))
+	check(Scenery.painted - plates <= 1, "%d plates painted" % (Scenery.painted - plates))
+	cine.call("skip")
+	cine.call("prepare", "transmission", {wave = 20})
+	cine.call("forget_prepared")
+	eq(Scenery.memory("cine|"), 0, "let go")
+
+
+## A page on a phone draws at another scale: what it prepares is kept
+## apart and found when the cinematic changes the scale.
+func test_shelf_for_another_scale() -> void:
+	var was := SpriteCache.screen_scale()
+	SpriteCache.set_screen_scale(1.0)
+	var paint := func(g: VecCanvas) -> void:
+		g.fill_style = Color.RED
+		g.fill_rect(0, 0, 4, 4)
+	SpriteCache.frame("page", Rect2(0, 0, 4, 4), paint)
+	SpriteCache.use_shelf(2.0)
+	SpriteCache.frame("ahead", Rect2(0, 0, 4, 4), paint)
+	SpriteCache.use_shelf(0.0)
+	check(SpriteCache.has("page") and not SpriteCache.has("ahead"), "the page keeps its own")
+	SpriteCache.set_screen_scale(2.0)
+	check(SpriteCache.has("ahead") and not SpriteCache.has("page"), "the shelf is taken over")
+	SpriteCache.set_screen_scale(was)
 
 
 ## Every graphics level draws every kind of shot.

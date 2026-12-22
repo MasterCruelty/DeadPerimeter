@@ -429,7 +429,14 @@ static func bite(st: CineStage, t: float, ms: float, now: float) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.fire_glow(ci, Vector2(760, 370), 190, 130, now, 0.55)
 		CineAir.fire_row(ci, 716, 838, 372, 96, now, 2.0, 5)
-		CineAir.bank(ci, Rect2(-60, 330, 1040, 120), now, 420, 40, Color(0.42, 0.20, 0.14), 0.5), 0.8)
+		CineAir.bank(ci, Rect2(-60, 330, 1040, 120), now, 420, 40, Color(0.42, 0.20, 0.14), 0.5)
+		# Smoke lit from behind them: a pale field their dark shapes cut.
+		Scenery.light(ci, Vector2(500, 250), 330, 230, Color(1.0, 0.52, 0.24, 0.34))
+		ci.draw_texture_rect(Scenery.soft(), Rect2(170, 60, 640, 440), false, Color(0.30, 0.13, 0.08, 0.42))
+		# The blow: the street goes red behind them, not over them.
+		if age > 0.0 and age < 420.0:
+			var a := 0.62 * (1.0 - age / 420.0)
+			ci.draw_rect(Rect2(-80, -60, 1060, 680), Color(0.40 * a, 0.03 * a, 0.02 * a, a)), 0.8)
 	# She holds him off with both hands; then his weight wins.
 	var lk := woman()
 	var sway := sin(now / 86.0) * 0.022 + sin(now / 37.0) * 0.010
@@ -450,17 +457,15 @@ static func bite(st: CineStage, t: float, ms: float, now: float) -> void:
 			for i in 7:
 				CineCast.spurt(ci, v, Vector2(420 + CineAir.rnd(i, 1) * 14, 286 + CineAir.rnd(i, 2) * 14), -2.2 + 1.9 * CineAir.rnd(i, 3), 1.7 + 1.2 * CineAir.rnd(i, 4), fposmod(age - i * 130.0, 1150.0) if age > i * 130.0 else -1.0, i), 1.0, 4.5)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
-		CineAir.puffs(ci, v, now, 7, -160, 1060, 470, 560, 90, 5200, Color(0.17, 0.09, 0.08, 0.55)), 1.3)
+		CineAir.puffs(ci, v, now, 5, -160, 1060, 500, 570, 80, 5200, Color(0.07, 0.03, 0.03, 0.6)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		CineAir.embers(ci, Rect2(-20, 30, 940, 520), now, 60, 1.0, 1.0), 0.0)
-	st.grade({ambient = 0.46, tint = Vector3(1.0, 0.70, 0.66), moon = 0.0, scatter = 0.5, vignette = 0.66, bloom = 0.8, sat = 1.02, flash = 0.12 * maxf(0.0, 1.0 - age / 160.0) if age > 0.0 else 0.0})
-	st.light(Vector2(700, 300), 520, 1.5 * CineAir.flick(now, 1.0), FIRE)
-	st.light(Vector2(180, 250), 420, 0.8 * CineAir.flick(now, 4.0), FIRE)
-	st.light(Vector2(330, 160), 300, 0.45, Vector3(0.75, 0.62, 0.62))
-	if age > 0.0 and age < 700.0:
-		var a := 0.40 * (1.0 - age / 700.0)
-		CineTitles.black(st.hud, a, Color("#7a0a06"))
+	st.grade({ambient = 0.50, tint = Vector3(0.96, 0.82, 0.82), moon = 0.0, scatter = 0.14, vignette = 0.6, bloom = 0.55, threshold = 0.74, sat = 1.04, flash = 0.12 * maxf(0.0, 1.0 - age / 160.0) if age > 0.0 else 0.0})
+	st.light(Vector2(760, 300), 420, 1.25 * CineAir.flick(now, 1.0), FIRE)
+	st.light(Vector2(150, 250), 300, 0.8 * CineAir.flick(now, 4.0), FIRE)
+	# A lamp over the street, cold, on the faces and the hands.
+	st.light(Vector2(452, 150), 270, 0.75, Vector3(0.86, 0.90, 1.0))
 
 
 # ── 2.2 Mother and child ───────────────────────────────────────────
@@ -492,7 +497,7 @@ static func family(st: CineStage, t: float, ms: float, now: float) -> void:
 			if i % 2 == 0 and x > -200 and x < 1100:
 				CineAir.fire_glow(ci, Vector2(x, 360), 150, 100, now + i * 300, 0.55)
 				CineAir.fire_row(ci, x - 30, x + 34, 378, 76, now, i * 1.3, 3)
-				Scenery.smoke(ci, Vector2(x, 350), Vector2(x + 60, 60), 34, 130, 90, now, i, Color(0.46, 0.18, 0.08, 0.7), Color(0.08, 0.05, 0.06, 0.7))
+				CineAir.smoke(ci, Vector2(x, 350), Vector2(x + 60, 60), 34, 130, 90, now, i, Color(0.46, 0.18, 0.08, 0.7), Color(0.08, 0.05, 0.06, 0.7))
 		CineAir.bank(ci, Rect2(-60, 330, 1040, 110), now, 460, -60, Color(0.46, 0.22, 0.14), 0.45))
 	# The child stumbles; she hauls him up without stopping.
 	var fall := CineAir.window(ms, 1500.0, 2150.0, 220.0)
@@ -562,7 +567,7 @@ static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 		CineAir.fire_glow(ci, Vector2(596, 330), 230, 120, now, 0.5)
 		CineAir.fire_row(ci, 500, 640, 322, 66, now, 1.0, 6)
 		CineAir.fire_row(ci, 70, 126, 358, 60, now, 4.0, 3)
-		Scenery.smoke(ci, Vector2(580, 300), Vector2(700, -60), 70, 240, 120, now, 2.0, Color(0.44, 0.18, 0.08, 0.8), Color(0.07, 0.05, 0.06, 0.85))
+		CineAir.smoke(ci, Vector2(580, 300), Vector2(700, -60), 70, 240, 120, now, 2.0, Color(0.44, 0.18, 0.08, 0.8), Color(0.07, 0.05, 0.06, 0.85))
 		# The bus's tank goes up.
 		if boom > 0.0 and boom < 900.0:
 			var k := boom / 900.0
@@ -570,9 +575,9 @@ static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 			CineAir.fire_row(ci, 440 - 30 * k, 610 + 30 * k, 372, (90 + 220 * CineAir.ease_out(k)) * (1.0 - 0.5 * k), now, 9.0, 6))
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		var crowd: Array = []
-		for i in 13:
+		for i in CineAir.few(13):
 			crowd.append([i, 0, 400.0 + fposmod(i * 47.0, 104.0)])
-		for i in 9:
+		for i in CineAir.few(9):
 			crowd.append([i, 1, 404.0 + fposmod(i * 61.0, 104.0)])
 		crowd.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
 		for q: Array in crowd:

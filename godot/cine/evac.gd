@@ -145,5 +145,5 @@ static func _words(st: CineStage, evac: Dictionary, t: float, n: int) -> void:
 		s += "+%d %s  " % [roundi(float(r.get(q[0], 0) if r.get(q[0]) != null else 0)), q[1]]
 	CineTitles.text(g, s.strip_edges(), CW - 24.0, 24.0, 11.0, Color("#cfe8ff"), 1.0, "right")
 	CineTitles.progress(g, t / EVAC_DURATION, Canvas2D.rgba(142, 220, 255, 0.5))
-	CineTitles.skip_button(g, evac, Rect2(CW - 96.0, CH - 30.0, 80.0, 22.0))
+	CineTitles.skip_button(g, evac, CineTitles.EVAC_SKIP)
 	CineTitles.black(g, 1.0 - (EVAC_DURATION - t) / 240.0)

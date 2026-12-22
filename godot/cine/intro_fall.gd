@@ -83,13 +83,14 @@ static func cop(st: CineStage, t: float, ms: float, now: float) -> void:
 	var mz := CineCast.muzzle(man, 330, 512, 4.3, now)
 	# What he is firing at: shapes in the smoke, closer every second.
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		for i in 11:
+		for i in CineAir.few(11):
 			var x := 640.0 + fposmod(i * 53.0, 330.0) - ms * (0.018 + 0.006 * (i % 3))
 			CineCast.zombie(ci, v, CineCast.crowd(60 + i), "walker", x, 412 + fposmod(i * 17.0, 30.0), 1.35, now, {walkPhase = (60 + i) * 0.7, facing = -1.0}), 0.85, 1.4)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.bank(ci, Rect2(-60, 300, 1100, 130), now, 520, -26, Color(0.36, 0.24, 0.26), 0.62)
-		CineAir.bank(ci, Rect2(420, 250, 620, 190), now + 4e4, 400, -20, Color(0.42, 0.26, 0.24), 0.5, Scenery.CLOUDS)
+		if Gfx.level > Gfx.LOW:
+			CineAir.bank(ci, Rect2(420, 250, 620, 190), now + 4e4, 400, -20, Color(0.42, 0.26, 0.24), 0.5, Scenery.CLOUDS)
 		# Fire far down the road, the shapes stand out against it.
 		CineAir.fire_glow(ci, Vector2(850, 380), 260, 130, now, 0.42), 0.85)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
@@ -147,7 +148,7 @@ static func line(st: CineStage, t: float, ms: float, now: float) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.fire_glow(ci, Vector2(900, 350), 190, 120, now, 0.55)
 		CineAir.fire_row(ci, 866, 934, 366, 82, now, 3.0, 4)
-		Scenery.smoke(ci, Vector2(900, 340), Vector2(1000, -40), 50, 190, 100, now, 1.0, Color(0.44, 0.18, 0.08, 0.8), Color(0.08, 0.06, 0.08, 0.8))
+		CineAir.smoke(ci, Vector2(900, 340), Vector2(1000, -40), 50, 190, 100, now, 1.0, Color(0.44, 0.18, 0.08, 0.8), Color(0.08, 0.06, 0.08, 0.8))
 		CineAir.bank(ci, Rect2(-60, 300, 1160, 110), now, 560, -22, Color(0.36, 0.26, 0.30), 0.5))
 	var n := LINE_SHOTS.size()
 	# Who fires which of the shots heard; everybody also fires unheard.
@@ -168,7 +169,7 @@ static func line(st: CineStage, t: float, ms: float, now: float) -> void:
 		var all: Array = []
 		for i in OFFICERS.size():
 			all.append([float(OFFICERS[i]["y"]), 0, i])
-		for i in 17:
+		for i in CineAir.few(17):
 			all.append([406.0 + fposmod(i * 29.0, 92.0), 1, i])
 		all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		for q: Array in all:
@@ -298,14 +299,14 @@ static func defender(st: CineStage, t: float, ms: float, now: float) -> void:
 		StreetArt.crater(p, 700, 470, 60, 3), 1.0)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.humvee(ci, v, 168, 424, 1.75, 1.0, Vector2(2.0, -0.02))
-		for i in 13:
+		for i in CineAir.few(13):
 			var x := 640.0 + fposmod(i * 47.0, 360.0) - ms * (0.022 + 0.008 * (i % 3))
 			CineCast.zombie(ci, v, CineCast.crowd(80 + i), "tank" if i == 6 else "walker", x, 414 + fposmod(i * 19.0, 34.0), 1.5, now, {walkPhase = (80 + i) * 0.7, facing = -1.0}), 0.86, 1.8)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.fire_glow(ci, Vector2(150, 330), 300, 190, now, 0.6)
 		CineAir.fire_row(ci, 70, 250, 348, 150, now, 1.0, 6)
-		Scenery.smoke(ci, Vector2(160, 300), Vector2(260, -80), 90, 280, 120, now, 1.0, Color(0.50, 0.20, 0.08, 0.85), Color(0.07, 0.05, 0.06, 0.9))
+		CineAir.smoke(ci, Vector2(160, 300), Vector2(260, -80), 90, 280, 120, now, 1.0, Color(0.50, 0.20, 0.08, 0.85), Color(0.07, 0.05, 0.06, 0.9))
 		CineAir.bank(ci, Rect2(420, 290, 640, 140), now, 420, -30, Color(0.60, 0.28, 0.16), 0.62), 0.86)
 	# He gives ground a step at a time.
 	var x0 := 386.0 - 30.0 * t

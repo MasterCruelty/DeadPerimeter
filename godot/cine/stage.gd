@@ -48,10 +48,16 @@ class Layer:
 		if not cb.is_valid():
 			return
 		SpriteCache.closeup = closeup
+		SpriteCache.later = CineStage.fill
 		cb.call(self, view)
+		SpriteCache.later = null
 		SpriteCache.closeup = 0.0
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
+
+## While this is an Array, a frame nobody painted yet is left out of the
+## picture and its job goes in here (a start that could not wait).
+static var fill: Variant = null
 
 var hud: Canvas2D
 var dry: bool = false
@@ -87,6 +93,7 @@ var _roll: float = 0.0
 var _shake: Vector2 = Vector2.ZERO
 var _asked: Dictionary[String, bool] = {}
 static var _seen: Dictionary[String, int] = {}
+static var _filled: int = -1
 
 
 func _init(root: Node2D = null, post: ColorRect = null, over: Node2D = null) -> void:
@@ -121,7 +128,9 @@ func end(now: float) -> void:
 	if dry:
 		return
 	var pass_on := Gfx.screen_pass()
-	if not pass_on:
+	if pass_on:
+		_root.modulate = Color.WHITE
+	else:
 		_low_light()
 	for i in range(_used, _layers.size()):
 		if _layers[i].visible:
@@ -136,16 +145,17 @@ func end(now: float) -> void:
 
 ## Lets go of everything (the cinematic is over).
 func clear() -> void:
-	for l in _layers:
-		l.cb = Callable()
-		l.visible = false
-	for l in _back_layers + _top_layers:
+	hide_all()
+	_seen.clear()
+	Scenery.release("cine|")
+
+
+func hide_all() -> void:
+	for l in _layers + _back_layers + _top_layers:
 		l.cb = Callable()
 		l.visible = false
 	_used = 0
 	_back_key = ""
-	_seen.clear()
-	Scenery.release("cine|")
 
 
 # ── Camera ─────────────────────────────────────────────────────────
@@ -197,8 +207,8 @@ func far(key: String, par: float = FAR_PAR, sharp: bool = false) -> void:
 		return
 	var t := Time.get_ticks_msec()
 	var f := Engine.get_frames_drawn()
-	var every := 62 if Gfx.level == Gfx.HIGH else 100 if Gfx.level == Gfx.MEDIUM else 150
-	_skip = key == _back_key and (t - _back_ms < every or f - _back_frame < 4) and not Cine.manual_clock
+	var every := 62 if Gfx.level == Gfx.HIGH else 100 if Gfx.level == Gfx.MEDIUM else 240
+	_skip = key == _back_key and (t - _back_ms < every or f - _back_frame < (4 if Gfx.level > Gfx.LOW else 7)) and not Cine.manual_clock
 	if _skip:
 		return
 	_back_key = key
@@ -208,6 +218,11 @@ func far(key: String, par: float = FAR_PAR, sharp: bool = false) -> void:
 	_back_used = 0
 
 
+## Texels per unit of the distance.
+func _far_k() -> float:
+	return Scenery.max_k() if _far_sharp else 1.25 if Gfx.level == Gfx.HIGH else 1.0 if Gfx.level == Gfx.MEDIUM else 0.8
+
+
 func near() -> void:
 	_in_far = false
 	if dry:
@@ -215,7 +230,7 @@ func near() -> void:
 	if not _skip:
 		for i in range(_back_used, _back_layers.size()):
 			_back_layers[i].visible = false
-		var k := minf(SpriteCache.screen_scale(), (Scenery.max_k() if _far_sharp else 1.25 if Gfx.level == Gfx.HIGH else 1.0))
+		var k := minf(SpriteCache.screen_scale(), _far_k())
 		var size := Vector2i(((Vector2(World.CW, World.CH) + Vector2(PAD, PAD) * 2.0) * k).ceil())
 		if _back_vp.size != size:
 			_back_vp.size = size
@@ -238,8 +253,8 @@ func siege(key: String, now: float, hp: float, mod: Variant = null, extra: Calla
 	if dry:
 		if not _asked.has("siege"):
 			_asked["siege"] = true
-			for i in Background.LAYERS.size():
-				jobs.append(func() -> void: Background.warm_step(mod))
+			for id: String in Background.LAYERS:
+				jobs.append(func() -> void: Background.layer(id, mod))
 		var stage := Base.stage_of(hp)
 		if not _asked.has("fort%d" % stage):
 			_asked["fort%d" % stage] = true
@@ -365,6 +380,9 @@ func texture(key: String, rect: Rect2, painter: Callable, fine: float = 1.0) -> 
 	var sc := SpriteCache.screen_scale()
 	key = "cine|%s|%.2f" % [key, sc]
 	var k := minf(sc * fine, Scenery.max_k() * maxf(1.0, fine))
+	if _in_far:
+		# No finer than the picture it goes into, but for the zoom.
+		k = minf(k, _far_k() * 1.1)
 	if not Scenery.has(key):
 		if dry:
 			if not _asked.has(key):
@@ -373,6 +391,12 @@ func texture(key: String, rect: Rect2, painter: Callable, fine: float = 1.0) -> 
 			return null
 	elif dry:
 		return null
+	if fill != null and not Scenery.has(key):
+		# One a frame.
+		var f := Engine.get_frames_drawn()
+		if f == _filled:
+			return null
+		_filled = f
 	_seen[key] = Time.get_ticks_msec()
 	return Scenery.bake(key, rect, k, painter)
 
@@ -416,15 +440,17 @@ func grade(o: Dictionary) -> void:
 
 
 ## Without the screen pass the shot still needs its darkness and its
-## lamps: one dark sheet and a soft spot per strong light.
+## lamps: the picture is tinted as it draws (no sheet over it to blend)
+## and the strongest lights get a soft spot.
 func _low_light() -> void:
 	var amb: Vector3 = (_scene["tint"] as Vector3) * float(_scene["ambient"])
 	var keep := clampf(amb.dot(Vector3(0.299, 0.587, 0.114)) * 1.65, 0.36, 1.0)
+	_root.modulate = Color(keep, keep, keep)
 	var ls: Array = (_scene["lights"] as Array).duplicate()
 	ls.sort_custom(func(a: Array, b: Array) -> bool: return float(a[2]) * float(a[3]) > float(b[2]) * float(b[3]))
-	ls = ls.slice(0, 3)
+	ls = ls.slice(0, 2)
 	_layer(BACK, func(ci: CanvasItem, _v: Transform2D) -> void:
-		ci.draw_rect(Rect2(0, 0, World.CW, World.CH), Color(amb.x * 0.02, amb.y * 0.02, amb.z * 0.03, 1.0 - keep))
 		for l: Array in ls:
 			var c: Vector3 = l[4]
-			Scenery.light(ci, Vector2(l[0], l[1]), float(l[2]) * 0.62, float(l[2]) * 0.62, Color(c.x, c.y, c.z, 0.24 * minf(1.5, float(l[3])))), Transform2D.IDENTITY, 0.0)
+			var a := 0.24 * minf(1.5, float(l[3])) / keep
+			Scenery.light(ci, Vector2(l[0], l[1]), float(l[2]) * 0.5, float(l[2]) * 0.5, Color(c.x, c.y, c.z, a)), Transform2D.IDENTITY, 0.0)

@@ -24,6 +24,17 @@ static func window(x: float, a: float, b: float, r: float) -> float:
 	return clampf(minf((x - a) / r, (b - x) / r), 0.0, 1.0)
 
 
+## How many of a crowd to draw.
+static func few(n: int) -> int:
+	return n if Gfx.level > Gfx.LOW else ceili(n * 0.62)
+
+
+## A column of smoke in front of the distance (not on low).
+static func smoke(ci: CanvasItem, from: Vector2, to: Vector2, w0: float, w1: float, bend: float, now: float, seed: float, foot: Color, top: Color) -> void:
+	if Gfx.level > Gfx.LOW:
+		Scenery.smoke(ci, from, to, w0, w1, bend, now, seed, foot, top)
+
+
 static func pre(c: Color, a: float) -> Color:
 	return Color(c.r * a, c.g * a, c.b * a, a)
 
@@ -141,6 +152,8 @@ static func flick(now: float, seed: float = 0.0) -> float:
 ## Rolling smoke or dust in front of the picture (straight colours: an
 ## `act` or `plain` layer). Puffs travel from x0 to x1.
 static func puffs(ci: CanvasItem, v: Transform2D, now: float, n: int, x0: float, x1: float, y0: float, y1: float, r: float, period: float, col: Color) -> void:
+	if Gfx.level == Gfx.LOW:
+		return
 	for i in ceili(n * Gfx.particles()):
 		var t := fposmod(now / period + rnd(i, 1), 1.0)
 		var p := Vector2(lerpf(x0, x1, t), lerpf(y0, y1, rnd(i, 2)) + sin(now / 1700.0 + i) * 6.0)

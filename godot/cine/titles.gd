@@ -9,9 +9,14 @@ const BAR := 38.0
 const PALE := Color("#e9ecdf")
 
 
+## How far the bars have closed in: the world is not drawn under them.
+static var bar_h: float = 0.0
+
 ## The black bars; they close in during the first moments.
 static func letterbox(g: Canvas2D, elapsed: float, bar: float = BAR) -> void:
 	var h := bar * CineAir.ease_out(elapsed / 900.0, 3.0)
+	if not g.dry:
+		bar_h = h
 	g.fill_style = Color.BLACK
 	g.fill_rect(0.0, 0.0, CW, h)
 	g.fill_rect(0.0, CH - h, CW, h)
@@ -37,6 +42,55 @@ static func skip_button(g: Canvas2D, state: Dictionary, r: Rect2 = Rect2(CW - 98
 	g.fill_text(I18n.t("SKIP →"), r.position.x + r.size.x / 2.0, r.position.y + 15.0)
 	g.text_align = "left"
 	state["_skipBtn"] = {x = r.position.x, y = r.position.y, w = r.size.x, h = r.size.y}
+
+
+const EVAC_SKIP := Rect2(CW - 96.0, CH - 30.0, 80.0, 22.0)
+
+
+## Over the dark of an opening: SKIP (or its line) from the first frame,
+## and past WAIT_QUIET a receiver looking for the station.
+const WAIT_QUIET := 400.0
+
+static func waiting(g: Canvas2D, cine_name: String, state: Dictionary, ms: float) -> void:
+	match cine_name:
+		"transmission": text(g, I18n.t("[SPACE / TAP] to skip"), CW / 2.0, CH - 22.0, 10.0, Color("#93a593"), 1.0, "center", 0.0, false)
+		"extraction": text(g, I18n.t("[SPACE / TAP] to continue"), CW / 2.0, CH - 20.0, 10.0, Color("#8c8c84"), 1.0, "center", 0.0, false)
+		"evac": skip_button(g, state, EVAC_SKIP)
+		_: skip_button(g, state)
+	if ms > WAIT_QUIET:
+		tuning(g, ms - WAIT_QUIET)
+
+
+static func tuning(g: Canvas2D, ms: float) -> void:
+	var a := minf(1.0, ms / 250.0)
+	var w := 300.0
+	var x0 := (CW - w) / 2.0
+	var y := CH / 2.0
+	var col := Color("#3fe06a")
+	# The needle hunts up and down the dial and settles for a moment.
+	var u := 0.5 + 0.42 * sin(ms / 620.0) * cos(ms / 1370.0)
+	g.fill_style = Color(col, 0.30 * a)
+	for i in 41:
+		var h := 9.0 if i % 10 == 0 else 6.0 if i % 5 == 0 else 3.5
+		g.fill_rect(x0 + i * w / 40.0 - 0.5, y + 30.0 - h, 1.0, h)
+	g.fill_rect(x0, y + 30.0, w, 1.0)
+	g.fill_style = Color("#ff8a5c", 0.95 * a)
+	g.fill_rect(x0 + u * w - 0.8, y + 14.0, 1.6, 20.0)
+	# What it hears: noise, a voice near the station.
+	var near := clampf(1.0 - absf(u - 0.62) / 0.13, 0.0, 1.0)
+	var f := int(ms / 40.0)
+	g.stroke_style = Color(col, a * (0.55 + 0.45 * near))
+	g.line_width = 1.3
+	g.begin_path()
+	for i in 76:
+		var t := i / 75.0
+		var s := sin(t * PI)
+		var v := (CineAir.rnd(i, f) - 0.5) * 13.0 * (1.0 - near) + sin(t * 46.0 + ms / 70.0) * sin(t * 9.0 - ms / 240.0) * 17.0 * near
+		if i == 0:
+			g.move_to(x0, y - 8.0)
+		else:
+			g.line_to(x0 + t * w, y - 8.0 + v * s)
+	g.stroke()
 
 
 static func black(g: Canvas2D, a: float, col: Color = Color.BLACK) -> void:

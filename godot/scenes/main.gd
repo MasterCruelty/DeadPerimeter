@@ -16,6 +16,10 @@ func _ready() -> void:
 	# a phone is turned).
 	get_tree().root.size_changed.connect(_update_scale, CONNECT_DEFERRED)
 	_update_scale()
+	Cine.started.connect(func(_n: String) -> void:
+		# At once, not a frame later: the cache is kept for this scale.
+		_cine = true
+		_update_scale())
 	Gfx.choose(Settings.graphics)
 	Settings.changed.connect(func(key: String) -> void:
 		if key == "graphics":
@@ -92,6 +96,7 @@ func _process(delta: float) -> void:
 	if _hook_t <= 0.0:
 		_hook_t = 0.25
 		WebHooks.publish(get_tree(), screen)
+		_prepare_cine()
 		# Music follows the screen (music.js stateFor; fed 4 times a second).
 		# Screens with their own music say so (siege heat, command theme).
 		if screen != null and screen.has_method("music"):
@@ -99,6 +104,24 @@ func _process(delta: float) -> void:
 			Audio.set_music(m[0], m[1], m[2])
 		else:
 			Audio.set_music("title" if screen is TitleScreen else "none")
+
+
+## The cinematic this screen may lead to, painted ahead while it runs.
+func _prepare_cine() -> void:
+	if Cine.is_playing():
+		return
+	if screen is TitleScreen or (screen is EndScreen and (screen as EndScreen).kind != "briefing"):
+		Cine.prepare("intro")
+	elif screen is CommandScreen and Command.can_evac(Game.state):
+		Cine.prepare("evac", Command.evac_plan(Game.state))
+	elif screen is SiegeScreen and Game.state.get("phase") == "siege":
+		var gs := Game.state
+		if float(gs["baseHp"]) < float(gs["baseMaxHp"]) * 0.3:
+			Cine.prepare("defeat")
+		elif Transmissions.DATA.has(int(gs["wave"])) and not (gs.get("transmissionsDone", []) as Array).has(gs["wave"]):
+			Cine.prepare("transmission", {wave = int(gs["wave"])})
+	else:
+		Cine.forget_prepared()
 
 
 func _swap(next: Control) -> void:

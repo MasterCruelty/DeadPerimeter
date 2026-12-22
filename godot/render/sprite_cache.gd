@@ -43,12 +43,56 @@ static var drawn: int = 0     # frames rasterised so far (stats / tests)
 
 ## Screen pixels per logical pixel. Called by the main scene on resize.
 static func set_screen_scale(s: float) -> void:
-	# Quarter steps: a few pixels of window resizing doesn't redraw.
-	var q := maxf(0.25, snappedf(s, 0.25))
+	var q := step_of(s)
 	if q == _screen:
 		return
 	_screen = q
 	clear()
+	if q == _shelf_scale:
+		# Painted beforehand for this scale.
+		_frames = _shelf
+		_shelf = {}
+	_shelf_scale = 0.0
+
+
+## Quarter steps: a few pixels of window resizing doesn't redraw.
+static func step_of(s: float) -> float:
+	return maxf(0.25, snappedf(s, 0.25))
+
+
+# A page on a phone draws at another scale than the cinematic it leads
+# to. What is painted ahead for that one waits on a shelf of its own.
+static var _shelf: Dictionary[String, Frame] = {}
+static var _shelf_scale: float = 0.0
+static var _page: Dictionary[String, Frame] = {}
+static var _page_scale: float = 0.0
+
+
+## Frames are asked for and painted at scale `s` until use_shelf(0).
+static func use_shelf(s: float) -> void:
+	if s > 0.0:
+		if s != _shelf_scale:
+			_shelf = {}
+			_shelf_scale = s
+		_page = _frames
+		_page_scale = _screen
+		_frames = _shelf
+		_screen = s
+	elif _page_scale > 0.0:
+		_shelf = _frames
+		_frames = _page
+		_screen = _page_scale
+		_page = {}
+		_page_scale = 0.0
+
+
+static func shelf_scale() -> float:
+	return _shelf_scale
+
+
+static func drop_shelf() -> void:
+	_shelf = {}
+	_shelf_scale = 0.0
 
 
 static func screen_scale() -> float:
@@ -95,6 +139,8 @@ static var _paint_tick: int = -1
 ## fine, under keys of their own.
 static var closeup: float = 0.0
 const MAX_CLOSEUP_K := 9.0
+## On low they are painted at this at most (unless a finer one is there).
+const LOW_CLOSEUP := 3.0
 
 
 ## Returns the frame for `key`, drawing it with `draw` the first time.
@@ -106,8 +152,10 @@ const MAX_CLOSEUP_K := 9.0
 static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit: bool = false) -> Frame:
 	var near := closeup > res
 	if near:
-		key += "^%.1f" % closeup
 		res = closeup
+		if closeup > LOW_CLOSEUP and Gfx.level == Gfx.LOW and not _frames.has(key + "^%.1f" % closeup):
+			res = LOW_CLOSEUP
+		key += "^%.1f" % res
 	var f: Frame = _frames.get(key)
 	if f != null:
 		_frames.erase(key)   # LRU touch: move to the back

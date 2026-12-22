@@ -474,13 +474,15 @@ static func _operations(st: CineStage, local: float, now: float) -> void:
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineCast.puppet(ci, CineCast.at(v, 158, 446, 5.2), lk, o), 1.0, 5.0)
 	st.plate("ops|desks", Rect2(-80, 360, 1080, 215), _desks, 1.1, 1.0)
-	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
-		ci.draw_set_transform_matrix(v)
-		_operators(ci, v, local, now, lost), 1.1)
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void: _operators(ci, v, local, now, lost), 1.1, 1.8)
+	st.back(func(ci: CanvasItem, v: Transform2D) -> void: _operator_rims(ci, v, local, now, lost, dim), 1.1)
 	st.grade({ambient = 0.52 - 0.16 * dim, tint = Vector3(0.70, 0.96, 0.84), moon = 0.0, scatter = 0.36, vignette = 0.66, sat = 0.96, bloom = 0.7})
 	st.light(MAP.get_center(), 460, (1.05 + 0.05 * sin(now / 60.0)) * (1.0 - 0.45 * dim), Vector3(0.35, 1.0, 0.58), 0.85)
 	st.light(COMMS.get_center(), 280, 0.6 * (1.0 - 0.45 * dim), Vector3(0.35, 1.0, 0.58), 0.85)
 	st.light(Vector2(60, 60), 260, 0.5, Vector3(1.0, 0.80, 0.55))
+	# Their own screens, in front of the operators.
+	for x: float in [340.0, 500.0, 816.0]:
+		st.light(Vector2(x, 372), 120, 0.75 * (1.0 - 0.3 * dim), Vector3(0.40, 1.0, 0.62), 1.1)
 	if lost:
 		st.light(Vector2(330, 230), 380, 0.9 * maxf(0.15, 1.0 - since / 1600.0), Vector3(1.0, 0.20, 0.12), 0.85)
 
@@ -559,35 +561,102 @@ static func _wrap(s: String, n: int) -> PackedStringArray:
 	return out
 
 
-## Three operators from behind: dark against the screens, a green edge.
+## The operators' colours: their own light comes from the screens.
+const CLOTH := [Color("#2c3a34"), Color("#343a30"), Color("#2a363c")]
+const HAIR := [Color("#2a211b"), Color("#17181a"), Color("#4a3a28")]
+
+
+## An operator from behind, painted once: chair, shirt with its yoke and
+## epaulettes, neck. Origin at the collar.
+static func _op_body(i: int) -> SpriteCache.Frame:
+	return SpriteCache.frame("cine|op|%d" % i, Rect2(-60, -44, 120, 116), func(g: VecCanvas) -> void:
+		var cloth: Color = CLOTH[i]
+		var sh := 40.0 if i != 1 else 36.0
+		# Neck and ears' shadow under the hair.
+		Paint.shape(g, [Vector2(-9, -30), Vector2(9, -30), Vector4(9, -12, 14, -6), Vector2(-14, -6), Vector4(-9, -12, -9, -30)], Color("#8a6448"))
+		# Shirt: the slope of the shoulders, the arms going to the desk.
+		Paint.shape(g, [Vector2(-13, -11), Vector4(-17, -3, -sh + 6, 3), Vector4(-sh - 5, 7, -sh - 6, 22), Vector4(-sh - 12, 44, -sh - 5, 70), Vector2(sh + 5, 70), Vector4(sh + 12, 44, sh + 6, 22), Vector4(sh + 5, 7, sh - 6, 3), Vector4(17, -3, 13, -11), Vector4(0, -5, -13, -11)], cloth)
+		# Sleeves, yoke, the crease of the spine.
+		for s: float in [-1.0, 1.0]:
+			Humanoid._curve(g, Vector2(s * (sh - 3), 9), Vector2(s * (sh - 9), 30), Vector2(s * (sh - 5), 70), Color(0, 0, 0, 0.45), 1.6)
+			Humanoid._curve(g, Vector2(s * 4, 13), Vector2(s * 20, 17), Vector2(s * (sh - 5), 10), Color(0, 0, 0, 0.35), 1.1)
+			Humanoid._curve(g, Vector2(s * 17, 34), Vector2(s * 10, 46), Vector2(s * 19, 60), Color(0, 0, 0, 0.28), 1.3)
+			Paint.shape(g, [Vector2(s * 18, -2.5), Vector2(s * (sh - 7), 2.5), Vector2(s * (sh - 8), 7.5), Vector2(s * 18, 3)], cloth.lightened(0.14))
+		Humanoid._curve(g, Vector2(0, 12), Vector2(1.5, 34), Vector2(0, 70), Color(0, 0, 0, 0.30), 1.2)
+		# Collar.
+		Paint.shape(g, [Vector2(-14, -13), Vector4(0, -5, 14, -13), Vector2(15, -7), Vector4(0, 2, -15, -7)], cloth.lightened(0.08))
+		# The chair's back.
+		Paint.shape(g, [Vector2(-25, 34), Vector4(0, 28, 25, 34), Vector2(28, 72), Vector2(-28, 72)], Color("#1b2020")), 2.0, true)
+
+
+## His head from behind, `on` = the headset is worn.
+static func _op_head(i: int, on: bool) -> SpriteCache.Frame:
+	return SpriteCache.frame("cine|ophead|%d|%s" % [i, on], Rect2(-30, -36, 60, 64), func(g: VecCanvas) -> void:
+		for s: float in [-1.0, 1.0]:
+			Paint.shape(g, [Vector2(s * 14, -4), Vector4(s * 20, -7, s * 19, 1), Vector4(s * 18, 8, s * 14, 7)], Color("#a87a58"))
+		Paint.shape(g, [Vector2(-10, 20), Vector4(-15, 10, -15.5, -4), Vector4(-16, -23, 0, -24), Vector4(16, -23, 15.5, -4), Vector4(15, 10, 10, 20), Vector4(0, 24, -10, 20)], Color("#a87a58"))
+		var hair: Color = HAIR[i]
+		var nape: float = [9.0, 13.0, 17.0][i]
+		Paint.shape(g, [Vector2(-12.5, nape), Vector4(-17, 3, -16.6, -6), Vector4(-16.5, -25.5, 0, -25.5), Vector4(16.5, -25.5, 16.6, -6), Vector4(17, 3, 12.5, nape), Vector4(0, nape + 5, -12.5, nape)], hair)
+		for k in 5:
+			var x := -10.0 + k * 5.0
+			Humanoid._curve(g, Vector2(x * 0.5, -23), Vector2(x * 1.35, -8), Vector2(x, nape), hair.lightened(0.16), 0.9)
+		if on:
+			g.stroke_style = Color("#0c0f0f")
+			g.line_width = 5.0
+			g.begin_path()
+			g.move_to(-18, -3)
+			g.bezier_to(-19, -31, 19, -31, 18, -3)
+			g.stroke()
+			g.stroke_style = Color("#59625e")
+			g.line_width = 2.0
+			g.begin_path()
+			g.move_to(-17.5, -5)
+			g.bezier_to(-18.5, -31, 18.5, -31, 17.5, -5)
+			g.stroke()
+			for s: float in [-1.0, 1.0]:
+				Paint.shape(g, [Vector2(s * 15, -9), Vector4(s * 24, -10, s * 24, 0), Vector4(s * 24, 10, s * 15, 9)], Color("#39423f"))
+				Humanoid._curve(g, Vector2(s * 21, -5), Vector2(s * 22.5, 0), Vector2(s * 21, 5), Color(0.45, 0.95, 0.65, 0.8), 1.1), 2.0, true)
+
+
+## Three operators from behind, lit by their screens: a green edge on the
+## side the light comes from.
 static func _operators(ci: CanvasItem, v: Transform2D, local: float, now: float, lost: bool) -> void:
 	for i in 3:
 		var x: float = [352.0, 512.0, 806.0][i]
-		var y := 432.0 + sin(now / 1100.0 + i * 2.0) * 0.8
-		# One of them takes the headset off when the name goes red.
+		var y := 414.0 + sin(now / 1100.0 + i * 2.0) * 0.8
+		# One after the other they take the headset off when the name goes red.
 		var off := CineAir.ease((local - LOST_AT - 700.0 - i * 350.0) / 700.0) if lost else 0.0
-		var hy := y - 62.0 + 7.0 * off
-		var ink := Color(0.022, 0.030, 0.028)
-		var rim := Color(0.24, 0.80, 0.46, 0.55)
-		var body := PackedVector2Array()
-		for q: Vector2 in [Vector2(-40, 60), Vector2(-42, -4), Vector2(-34, -20), Vector2(-14, -27), Vector2(-9, -36), Vector2(9, -36), Vector2(14, -27), Vector2(34, -20), Vector2(42, -4), Vector2(40, 60)]:
-			body.append(Vector2(x, y) + q)
-		ci.draw_colored_polygon(body, ink)
-		ci.draw_polyline(body.slice(1, 9), rim, 1.4, true)
-		var head := Transform2D(0.10 * off * (1.0 if i % 2 else -1.0) + 0.02 * sin(now / 1500.0 + i), Vector2(x, hy))
-		ci.draw_set_transform_matrix(v * head)
-		var h := PackedVector2Array()
-		for k in 20:
-			var a := TAU * k / 20.0
-			h.append(Vector2(cos(a) * 15.0, sin(a) * 19.0))
-		ci.draw_colored_polygon(h, ink)
-		ci.draw_polyline(h.slice(10, 20), rim, 1.4, true)
-		if off < 0.5:
-			ci.draw_arc(Vector2(0, -2), 17.5, PI, TAU, 16, Color(0.05, 0.06, 0.06), 4.0, true)
-			for s: float in [-1.0, 1.0]:
-				ci.draw_rect(Rect2(s * 17.0 - 4.0, -7, 8, 15), Color(0.05, 0.06, 0.06))
-				ci.draw_rect(Rect2(s * 17.0 - 4.0, -7, 8, 1.2), rim)
-		ci.draw_set_transform_matrix(v)
+		var body := v * Transform2D(0.012 * sin(now / 1900.0 + i), Vector2(x, y))
+		LivePaint.blit(ci, _op_body(i), body)
+		var tilt := 0.13 * off * (1.0 if i % 2 else -1.0) + 0.03 * sin(now / 1500.0 + i * 1.7)
+		LivePaint.blit(ci, _op_head(i, off < 0.5), v * Transform2D(tilt, Vector2(x, y - 38.0 + 6.0 * off)))
+
+
+## The light of the screens along their outline (a `back` layer).
+static func _operator_rims(ci: CanvasItem, v: Transform2D, local: float, now: float, lost: bool, dim: float) -> void:
+	for i in 3:
+		var x: float = [352.0, 512.0, 806.0][i]
+		var y := 414.0 + sin(now / 1100.0 + i * 2.0) * 0.8
+		var off := CineAir.ease((local - LOST_AT - 700.0 - i * 350.0) / 700.0) if lost else 0.0
+		var sh := 40.0 if i != 1 else 36.0
+		# The map is to the left of the last one, over the others.
+		var side := [0.35, -0.1, -1.0][i] as float
+		for s: float in [-1.0, 1.0]:
+			var k := clampf(0.55 + 0.45 * s * side, 0.0, 1.0) * (1.0 - 0.5 * dim)
+			var c := Color(0.30 * k, 0.95 * k, 0.52 * k, 0.0)
+			ci.draw_set_transform_matrix(v * Transform2D(0.0, Vector2(x, y)))
+			ci.draw_polyline_colors(PackedVector2Array([Vector2(s * 15, -5), Vector2(s * (sh - 8), 1.5), Vector2(s * (sh + 2), 8), Vector2(s * (sh + 6.5), 24), Vector2(s * (sh + 9), 46)]), PackedColorArray([Color(0, 0, 0, 0), c, c, c * 0.5, Color(0, 0, 0, 0)]), 1.7, true)
+			var tilt := 0.13 * off * (1.0 if i % 2 else -1.0) + 0.03 * sin(now / 1500.0 + i * 1.7)
+			ci.draw_set_transform_matrix(v * Transform2D(tilt, Vector2(x, y - 38.0 + 6.0 * off)))
+			var arc := PackedVector2Array()
+			var cols := PackedColorArray()
+			for q in 9:
+				var a := -PI / 2.0 + s * (0.15 + q * 0.17)
+				arc.append(Vector2(cos(a) * 16.8, sin(a) * 18.5 - 6.8))
+				cols.append(c * sin((q + 0.5) / 9.0 * PI))
+			ci.draw_polyline_colors(arc, cols, 1.6, true)
+	ci.draw_set_transform_matrix(v)
 
 
 # TTS firing for the command coda — fires each line once when its

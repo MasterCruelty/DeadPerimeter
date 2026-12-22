@@ -26,6 +26,8 @@ extends Node
 ## to the game state stays with the caller (Transmissions.apply_drop for
 ## the drop; the evac rewards; the victory / game-over routing).
 
+## Before its first frame: the root fits the view to it.
+signal started(name: String)
 signal finished(name: String)
 ## Lines Central Command speaks during a transmission, for the radio log
 ## ({line, name, who, npc}).
@@ -69,6 +71,7 @@ func _dev_url_hook() -> void:
 	if not OS.has_feature("web"):
 		return
 	var q := str(JavaScriptBridge.eval("location.search", true))
+	_dev_fps = q.contains("cinestats")
 	var m := RegEx.create_from_string("[?&]cine=([a-z]+)").search(q)
 	if m == null:
 		return
@@ -97,16 +100,12 @@ func play(cine_name: String, params: Dictionary = {}, on_done: Callable = Callab
 		push_warning("unknown cinematic %s" % cine_name)
 		_done_later(cine_name, on_done, {name = cine_name, skipped = true})
 		return
+	if _ready_key != _key_of(cine_name, params) or _ready_shelf != SpriteCache.shelf_scale() and _ready_shelf > 0.0:
+		forget_prepared()
 	_name = cine_name
 	_on_done = on_done
-	_state = params.duplicate(true)
-	if cine_name == "transmission":
-		var wave := int(params["wave"])
-		_state["wave"] = wave
-		_state["data"] = (Transmissions.DATA[wave] as Dictionary).duplicate(true)
-		_state["lineIdx"] = 0
-	if cine_name == "extraction" and not _state.has("script"):
-		_state = CineExtraction.mk({}, {}, []).merged(_state, true)
+	_state = _first_state(cine_name, params)
+	started.emit(cine_name)
 	_state["soundQ"] = []
 	_start_ms = _now_ms()
 	_state["startedAt"] = _start_ms
@@ -114,8 +113,22 @@ func play(cine_name: String, params: Dictionary = {}, on_done: Callable = Callab
 	_layer.visible = true
 	_view.begin()
 	_hide_scene(true)
+	_ready_key = ""
 	_start_ahead()
 	_render()
+
+
+static func _first_state(cine_name: String, params: Dictionary) -> Dictionary:
+	var st := params.duplicate(true)
+	if cine_name == "transmission":
+		var wave := int(params["wave"])
+		st["wave"] = wave
+		st["data"] = (Transmissions.DATA[wave] as Dictionary).duplicate(true)
+		st["lineIdx"] = 0
+	if cine_name == "extraction" and not st.has("script"):
+		st = CineExtraction.mk({}, {}, []).merged(st, true)
+	st["soundQ"] = []
+	return st
 
 
 func is_playing() -> bool:
@@ -128,12 +141,16 @@ func current() -> String:
 
 ## Duration in ms of the cinematic now playing.
 func duration() -> float:
-	match _name:
+	return _length(_name, _state)
+
+
+static func _length(cine_name: String, st: Dictionary) -> float:
+	match cine_name:
 		"intro": return CineIntro.INTRO_DURATION
 		"defeat": return CineDefeat.DEFEAT_DURATION
 		"evac": return CineEvac.EVAC_DURATION
-		"extraction": return float(_state.get("durMs", CineExtraction.EXTRACTION_DURATION))
-		"transmission": return float((_state["data"] as Dictionary)["durMs"])
+		"extraction": return float(st.get("durMs", CineExtraction.EXTRACTION_DURATION))
+		"transmission": return float((st["data"] as Dictionary)["durMs"])
 	return 0.0
 
 
@@ -162,6 +179,8 @@ func _process(delta: float) -> void:
 		if not _opening and elapsed() > 900.0:
 			Gfx.adapt(_frame_ms)
 		_tick()
+	elif not is_playing() and _ready_key != "":
+		_prepare_frame(delta * 1000.0)
 	if _dev_fps:
 		_dev_t += delta
 		if _dev_t >= 0.5 or _opening != _dev_black:
@@ -179,7 +198,7 @@ func _tick() -> void:
 	if elapsed >= duration():
 		_finish(false)
 	elif not manual_clock:
-		_view.ahead.queue_redraw()
+		_backstage_item().queue_redraw()
 
 
 func elapsed() -> float:
@@ -195,19 +214,23 @@ func _render() -> void:
 	last_frame_ok = false
 	var st := _view.stage
 	var ctx := st.hud
+	CineTitles.bar_h = 0.0
 	st.begin()
 	ctx.begin_frame()
 	if not _opening or _warming > 0:
-		_scene(st, _state, now)
+		_scene(_name, st, _state, now)
 	if _name == "extraction":
 		_speak_script(_state.get("script", []), now)
 	elif _name == "transmission":
 		_speak_transmission(now)
 	if _opening:
 		CineTitles.black(ctx, 1.0)
+		CineTitles.waiting(ctx, _name, _state, now - _black_ms)
 	elif now - _open_at < OPEN_FADE:
 		CineTitles.black(ctx, 1.0 - (now - _open_at) / OPEN_FADE)
+		CineTitles.waiting(ctx, _name, _state, 0.0)
 	st.end(now)
+	_view.fit_bars()
 	ctx.end_frame()
 	last_frame_ok = true
 	var q: Array = _state.get("soundQ", [])
@@ -218,8 +241,8 @@ func _render() -> void:
 	_dev_render_ms = lerpf(_dev_render_ms, (Time.get_ticks_usec() - u0) / 1000.0, 0.2)
 
 
-func _scene(st: CineStage, state: Dictionary, now: float) -> void:
-	match _name:
+func _scene(cine_name: String, st: CineStage, state: Dictionary, now: float) -> void:
+	match cine_name:
 		"intro": CineIntro.draw(st, state, now)
 		"defeat": CineDefeat.draw(st, state, now)
 		"evac": CineEvac.draw(st, state, now)
@@ -233,48 +256,162 @@ func _scene(st: CineStage, state: Dictionary, now: float) -> void:
 # painting them all in its first frame held the picture for seconds. So
 # the scene is played ahead on a dry stage (its own copy of the state, no
 # sound, nothing drawn), which lists what the coming seconds need, and
-# that is painted a few milliseconds per frame. The first shot has nobody
-# ahead of it: it is painted the same way behind a black screen, which
-# lifts when it is complete.
+# that is painted a few milliseconds per frame.
+#
+# The first shot has nobody ahead of it. The screen before may have
+# prepared it (prepare()); what is still missing is painted behind a dark
+# screen, CineTitles.waiting, for MAX_WAIT at most: after that the
+# picture comes up and the rest fills in.
 
 ## How far ahead (ms) and the step between the moments looked at.
 const LOOK_AHEAD := 6000.0
 const LOOK_STEP := 90.0
 ## Time per frame to spend on it: this much, or a share of a slow frame.
 const LOOK_BUDGET_MS := 7.0
-const LOOK_SHARE := 0.2
+const LOOK_SHARE := 0.12
 ## With less than this painted ahead (ms) it hurries.
 const LOOK_NEAR := 1500.0
-const OPEN_BUDGET_MS := 60.0
-## The black of the opening lasts at most this long, then lifts in FADE.
-const OPEN_MAX := 1500.0
+const OPEN_BUDGET_MS := 40.0
+## Painting stops here so the picture can be tried under the dark, and
+## that ends at MAX_WAIT whatever is missing.
+const OPEN_MAX := 1200.0
+const MAX_WAIT := 2200.0
 ## What it waits for: the pictures of the first moments (ms).
 const OPEN_SHOWN := 360.0
 const OPEN_FADE := 500.0
 const WARM_FRAMES := 4
 ## Frames this slow at the opening cost a graphics level at once ("auto").
 const WARM_SLOW_MS := 60.0
+## After a start with pictures missing they pop in for this long.
+const FILL_MS := 1600.0
+
+## prepare(): how much of the cinematic (ms), how much scenery (bytes),
+## and the rest after a job, in lengths of that job.
+const READY_MS := 3000.0
+const READY_BYTES := 28 << 20
+const READY_REST := 4.0
 
 ## True while the scene code runs for a later moment: it must not speak.
 var rehearsing: bool = false
 var _ahead: Dictionary = {}
+var _ahead_name: String = ""
+var _ahead_start: float = 0.0
 var _ahead_stage: CineStage
 var _ahead_t: float = 0.0
 var _sprite_jobs: Array[Callable] = []
+var _fill_jobs: Array[Callable] = []
 var _opening: bool = false
 var _open_at: float = 0.0
-## When the black came up; the scene's clock stands at _held_at meanwhile.
+## When the dark came up; the scene's clock stands at _held_at meanwhile.
 var _black_ms: float = 0.0
 var _held_at: float = 0.0
 var _warming: int = 0
 var _warm_ms: float = 0.0
 var _frame_ms: float = 16.0
+var _ready_key: String = ""
+var _ready_shelf: float = 0.0
+var _ready_done: bool = false
+var _rest_ms: float = 0.0
+var _backstage: Node2D
+
+
+static func _key_of(cine_name: String, params: Dictionary) -> String:
+	return "%s%s" % [cine_name, params.get("wave", "")]
+
+
+## Paints the first seconds of a cinematic that is likely to come next, a
+## job now and then while the present screen runs. The frames go in the
+## sprite cache like any other; the scenery is dropped by
+## forget_prepared() or when another cinematic plays.
+func prepare(cine_name: String, params: Dictionary = {}) -> void:
+	var key := _key_of(cine_name, params)
+	if is_playing() or key == _ready_key:
+		return
+	forget_prepared()
+	_ready_key = key
+	_ready_done = false
+	_ready_shelf = _shelf()
+	_rest_ms = 600.0
+	_set_ahead(cine_name, _first_state(cine_name, params), 0.0)
+
+
+func forget_prepared() -> void:
+	if _ready_key == "":
+		return
+	_ready_key = ""
+	_drop_ahead()
+	Scenery.release("cine|")
+	SpriteCache.drop_shelf()
+
+
+## True when all that prepare() was asked for is painted.
+func is_prepared() -> bool:
+	return _ready_key != "" and _ready_done
+
+
+## The scale cinematics play at, if this screen (a page on a phone) has
+## another; 0 = the same.
+func _shelf() -> float:
+	var s := SpriteCache.step_of(ScreenFit.scale_of(Vector2(get_tree().root.size), ScreenFit.CANVAS))
+	return 0.0 if s == SpriteCache.screen_scale() else s
+
+
+func _prepare_frame(delta_ms: float) -> void:
+	_rest_ms -= delta_ms
+	if _ready_done or _rest_ms > 0.0 or Prewarm.busy():
+		return
+	if _shelf() != _ready_shelf:
+		# The window changed size: from the start.
+		var n := _ahead_name
+		var st := _ahead
+		forget_prepared()
+		prepare(n, st)
+		return
+	_backstage_item().queue_redraw()
+
+
+func _prepare_step() -> void:
+	var t0 := Time.get_ticks_usec()
+	if ShaderWarm.pending():
+		ShaderWarm.step()
+		_rest_ms = 250.0
+		return
+	SpriteCache.use_shelf(_ready_shelf)
+	if not _next_job():
+		if _ahead_t < READY_MS and Scenery.memory("cine|") < READY_BYTES:
+			_rehearse(_ahead_t)
+			_ahead_t += LOOK_STEP
+		else:
+			_ready_done = true
+	SpriteCache.use_shelf(0.0)
+	_rest_ms = (Time.get_ticks_usec() - t0) / 1000.0 * READY_REST
+
+
+## An item nobody sees: what the rehearsal draws on.
+func _backstage_item() -> Node2D:
+	if _backstage == null:
+		_backstage = Node2D.new()
+		_backstage.draw.connect(func() -> void:
+			if is_playing():
+				_look_ahead()
+			elif _ready_key != "":
+				_prepare_step()
+			RenderingServer.canvas_item_clear(_backstage.get_canvas_item()))
+		add_child(_backstage)
+	return _backstage
+
+
+func _set_ahead(cine_name: String, st: Dictionary, start: float) -> void:
+	_ahead = st
+	_ahead_name = cine_name
+	_ahead_start = start
+	_ahead["startedAt"] = start
+	_ahead_t = 0.0
 
 
 func _start_ahead() -> void:
 	_drop_ahead()
-	_ahead = _state.duplicate(true)
-	_ahead_t = 0.0
+	_set_ahead(_name, _state.duplicate(true), _start_ms)
 	_opening = not manual_clock
 	_black_ms = _now_ms()
 	_open_at = _start_ms - (OPEN_FADE if manual_clock else 0.0)
@@ -284,8 +421,8 @@ func _start_ahead() -> void:
 func _hold_clock() -> void:
 	_start_ms = _now_ms() - _held_at
 	_state["startedAt"] = _start_ms
-	if not _ahead.is_empty():
-		_ahead["startedAt"] = _start_ms
+	_ahead_start = _start_ms
+	_ahead["startedAt"] = _start_ms
 
 
 func _drop_ahead() -> void:
@@ -293,9 +430,20 @@ func _drop_ahead() -> void:
 	_opening = false
 	_warming = 0
 	_sprite_jobs.clear()
+	_fill_jobs.clear()
+	CineStage.fill = null
 	SpriteCache.forget_asked()
 	if _ahead_stage != null:
 		_ahead_stage.forget_asked()
+
+
+## Paints the next thing on the lists, false when there is none.
+func _next_job() -> bool:
+	for list: Array in [_fill_jobs, _ahead_stage.jobs if _ahead_stage != null else [], _sprite_jobs]:
+		if not list.is_empty():
+			(list.pop_front() as Callable).call()
+			return true
+	return false
 
 
 ## Called while the hidden item draws: the scene's layers draw on it when
@@ -303,14 +451,15 @@ func _drop_ahead() -> void:
 func _look_ahead() -> void:
 	if _ahead.is_empty():
 		return
-	if _ahead_stage == null:
-		_ahead_stage = CineStage.new()
-		_ahead_stage.hud = Canvas2D.new()
-		_ahead_stage.hud.dry = true
-		_ahead_stage.hud._owner_groups = false
+	var waited := _now_ms() - _black_ms
+	if _opening and waited > MAX_WAIT:
+		_lift(true)
+		return
 	if _warming > 0:
 		_lift()
 		return
+	if CineStage.fill != null and _now_ms() - _open_at > FILL_MS:
+		CineStage.fill = null
 	var t0 := Time.get_ticks_usec()
 	var at := elapsed()
 	var budget := OPEN_BUDGET_MS if _opening else clampf(_frame_ms * LOOK_SHARE, LOOK_BUDGET_MS, 40.0)
@@ -318,21 +467,13 @@ func _look_ahead() -> void:
 		budget *= 1.7
 	if _ahead_t < at and not _opening:
 		_ahead_t = at + LOOK_STEP
-	var lists: Array = [_ahead_stage.jobs, _sprite_jobs]
+	var scenery := Scenery.painted
 	while (Time.get_ticks_usec() - t0) / 1000.0 < budget:
-		var job := Callable()
-		var scenery := false
-		for i in lists.size():
-			if not (lists[i] as Array).is_empty():
-				job = (lists[i] as Array).pop_front()
-				scenery = i == 0
-				break
-		if job.is_valid():
-			job.call()
-			if scenery:
+		if _next_job():
+			if Scenery.painted != scenery:
 				# The GPU paints it with this frame: one is enough.
-				return
-		elif _opening and _ahead_t > OPEN_SHOWN:
+				break
+		elif _opening and _ahead_t > _held_at + OPEN_SHOWN:
 			_lift()
 			return
 		elif _ahead_t < minf(at + LOOK_AHEAD, duration()):
@@ -340,43 +481,50 @@ func _look_ahead() -> void:
 			_ahead_t += LOOK_STEP
 		else:
 			return
-	if _opening and _now_ms() - _black_ms > OPEN_MAX:
+	if _opening and waited > OPEN_MAX:
 		_lift()
 
 
-## The picture is drawn under the black for a few frames first: what a
+## The picture is drawn under the dark for a few frames first: what a
 ## texture or a shader costs on its first use is paid where nobody sees
 ## it, and a machine too slow for the graphics level is known before the
-## picture comes up rather than after seconds of it.
-func _lift() -> void:
+## picture comes up rather than after seconds of it. `at_once`: no more tries.
+func _lift(at_once: bool = false) -> void:
 	_warming += 1
 	if _warming == WARM_FRAMES - 1:
 		_warm_ms = _frame_ms
-	if _warming < WARM_FRAMES:
+	if _warming < WARM_FRAMES and not at_once:
 		return
-	var cost := minf(_warm_ms, _frame_ms)
-	if cost > WARM_SLOW_MS:
+	var cost := minf(_warm_ms, _frame_ms) if _warming >= WARM_FRAMES else _frame_ms if _warming > 1 else 0.0
+	if cost > WARM_SLOW_MS and Gfx.level > Gfx.LOW:
 		var was := Gfx.level
 		# Far too slow: medium, about half the cost, would not do either.
 		var to := Gfx.LOW if cost > WARM_SLOW_MS * 4.0 else was - 1
 		for i in 60:
 			if Gfx.adapt(cost) and Gfx.level <= to:
 				break
-		if Gfx.level != was:
-			_warming = 1
+		if Gfx.level != was and not at_once:
+			# Low is the last one: nothing left to find out.
+			_warming = WARM_FRAMES - 2 if Gfx.level == Gfx.LOW else 1
 			return
 	_opening = false
 	_warming = 0
 	_open_at = _now_ms()
+	CineStage.fill = _fill_jobs
 
 
 func _rehearse(at_ms: float) -> void:
+	if _ahead_stage == null:
+		_ahead_stage = CineStage.new()
+		_ahead_stage.hud = Canvas2D.new()
+		_ahead_stage.hud.dry = true
+		_ahead_stage.hud._owner_groups = false
 	rehearsing = true
 	_ahead_stage.hud.begin_frame()
 	_ahead_stage.begin()
-	_scene(_ahead_stage, _ahead, _start_ms + at_ms)
+	_scene(_ahead_name, _ahead_stage, _ahead, _ahead_start + at_ms)
 	SpriteCache.later = _sprite_jobs
-	_ahead_stage.run_dry(_view.ahead)
+	_ahead_stage.run_dry(_backstage_item())
 	SpriteCache.later = null
 	rehearsing = false
 	(_ahead.get("soundQ", []) as Array).clear()
@@ -484,9 +632,16 @@ class CineView:
 	extends Control
 	var cine: Node
 	var stage: CineStage
-	## Never seen: what the rehearsal draws on (see _look_ahead).
-	var ahead: Node2D
 	var _hud: Control
+	var _window: Control
+	var _world: Node2D
+
+	## Leaves out what the bars cover.
+	func fit_bars() -> void:
+		var h := floorf(CineTitles.bar_h)
+		_window.position = Vector2(0, h)
+		_window.size = Vector2(World.CW, World.CH - 2.0 * h)
+		_world.position = Vector2(0, -h)
 
 	func _init() -> void:
 		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -497,13 +652,17 @@ class CineView:
 		if stage == null:
 			_build()
 		Gfx.settle()
-		stage.clear()
+		stage.hide_all()
 		show()
 		grab_focus()
 
 	func _build() -> void:
-		var world := Node2D.new()
-		add_child(world)
+		_window = Control.new()
+		_window.clip_contents = true
+		_window.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(_window)
+		_world = Node2D.new()
+		_window.add_child(_world)
 		var post := ColorRect.new()
 		_fill(post)
 		var mat := ShaderMaterial.new()
@@ -513,12 +672,7 @@ class CineView:
 		add_child(over)
 		_hud = Control.new()
 		_fill(_hud)
-		ahead = Node2D.new()
-		add_child(ahead)
-		ahead.draw.connect(func() -> void:
-			cine.call("_look_ahead")
-			RenderingServer.canvas_item_clear(ahead.get_canvas_item()))
-		stage = CineStage.new(world, post, over)
+		stage = CineStage.new(_world, post, over)
 		stage.hud = Canvas2D.new(_hud.get_canvas_item())
 
 	func _fill(c: Control) -> void:
