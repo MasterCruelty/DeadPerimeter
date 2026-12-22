@@ -231,6 +231,15 @@ static func _roof_lamps(W: float) -> Array:
 	return out
 
 
+## Where a prop hung inside a building (sign, flag, poster) shows: moved
+## in from the wall piers, which would cut it.
+static func hung_x(plan: Dictionary, x: float) -> float:
+	for b: Dictionary in plan["buildings"]:
+		if x > float(b["x0"]) - 40 and x < float(b["x1"]) + 40:
+			return clampf(x, float(b["x0"]) + 66, float(b["x1"]) - 66)
+	return x
+
+
 ## Brightness of a lamp now.
 static func lamp_now(l: Dictionary, now: float) -> float:
 	var on: float = l["on"]

@@ -49,7 +49,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 		match p["type"]:
 			"lamppost-hospital": push.call(x + 4, MGY - 118, 190, 0.75, Vector3(0.7, 0.88, 1.0))
 			"streetlamp-broken": push.call(x + 4, MGY - 110, 170, 0.70 * MissionBack.lamp_flicker(x, now), Lighting.FIRE)
-			"exit-sign": push.call(x, MGY - 180, 90, 0.5, Vector3(1.0, 0.25, 0.18))
+			"exit-sign": push.call(Places.hung_x(plan, x), MGY - 180, 90, 0.5, Vector3(1.0, 0.25, 0.18))
 	for b: Dictionary in plan["buildings"]:
 		for ex: float in [float(b["x0"]), float(b["x1"])]:
 			push.call(ex, MGY - 40, 110, 0.55, Vector3(1.0, 0.78, 0.48))
@@ -71,7 +71,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 		var lead_in := CityMission.is_indoor_at(m, float(lead["x"]))
 		var y := MGY - 30 + Depth.dep(lead) + Depth.sy(lead) + Depth.jy(lead)
 		var f := Sortie.f(lead, "facing", 1.0)
-		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.31, 540.0, 0.92 if lead_in or m.get("cond") == "night" else 0.80, Vector3(1.0, 0.96, 0.85))
+		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.31, 540.0, 0.82 if lead_in or m.get("cond") == "night" else 0.74, Vector3(1.0, 0.96, 0.85))
 		push.call(float(lead["x"]), y, 70, 0.25, Vector3(1.0, 0.95, 0.85))
 	for h: Dictionary in m.get("humans", []):
 		if h["state"] != "dead" and now - Sortie.f(h, "lastShot", -1e9) < 75:

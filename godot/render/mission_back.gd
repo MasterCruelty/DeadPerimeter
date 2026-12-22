@@ -393,8 +393,11 @@ static func _inside_floor(p: Scenery.Pen, b: Dictionary, plan: Dictionary) -> vo
 ## (`back` = behind the buildings' fronts), flags, posters and exit signs
 ## inside.
 static func _props(p: Scenery.Pen, m: Dictionary, back: bool) -> void:
+	var plan := Places.plan_of(m)
 	for q: Dictionary in m.get("props", []):
 		var x := float(q["x"])
+		if q["type"] in ["wall-poster", "wall-flag", "exit-sign"]:
+			x = Places.hung_x(plan, x)
 		if p.out(Rect2(x - 60, 100, 120, 330)):
 			continue
 		match q["type"]:
@@ -572,7 +575,7 @@ static func flashlight(g: Canvas2D, m: Dictionary, _now: float) -> void:
 	g.scale(f, 1)
 	g.rotate(0.05)
 	g.global_composite_operation = "lighter"
-	g.draw_texture(_beam_tex(), Rect2(0, -100, BEAM_L, 200), Color(1, 1, 1, 0.70 if dark else 0.58))
+	g.draw_texture(_beam_tex(), Rect2(0, -100, BEAM_L, 200), Color(1, 1, 1, 0.58 if dark else 0.50))
 	g.global_composite_operation = "source-over"
 	g.restore()
 

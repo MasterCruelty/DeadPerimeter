@@ -57,6 +57,8 @@ class Pen:
 	var view: Rect2
 	## Shapes sent so far (budget tests).
 	var count: int = 0
+	## Tests: the rectangles drawn, in layer coordinates (null = not kept).
+	var log: Variant = null
 	var _cur: RID
 	var _mode: int = -999
 	var _xf: Transform2D = Transform2D.IDENTITY
@@ -101,6 +103,8 @@ class Pen:
 		var r := Rect2(x, y, w, h)
 		if out(r):
 			return
+		if log is Array:
+			(log as Array).append(_xf * r)
 		RenderingServer.canvas_item_add_rect(_item(0), r, col)
 
 	## A material over a rectangle; `off` shifts its pattern.
@@ -298,17 +302,19 @@ static func bake(key: String, rect: Rect2, k: float, painter: Callable, clear: b
 	return b.tex
 
 
-## Runs a painter for its shape count only (tests, headless).
-static func count_shapes(rect: Rect2, painter: Callable) -> int:
+## Runs a painter without keeping a texture and returns its pen: shape
+## count and rectangles (tests).
+static func dry_run(rect: Rect2, painter: Callable) -> Pen:
 	var b := Bake.new()
 	b.k = 1.0
 	b.root = RenderingServer.canvas_item_create()
 	var pen := Pen.new()
 	pen.bake = b
 	pen.view = rect
+	pen.log = []
 	painter.call(pen)
 	_drop_items(b)
-	return pen.count
+	return pen
 
 
 static func _drop_items(b: Bake) -> void:

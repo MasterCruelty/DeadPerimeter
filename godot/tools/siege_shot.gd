@@ -76,7 +76,7 @@ func _process(_d: float) -> bool:
 		_t0 = Time.get_ticks_usec()
 	elif _o["fps"] != "0" and _f == 6 + int(_o["fps"]):
 		var p2: Node = current_scene.get("screen")
-		print("fps %.1f script %.1f ms" % [float(_o["fps"]) / ((Time.get_ticks_usec() - _t0) / 1e6), p2.get("script_ms")])
+		print("fps %.1f script %.1f ms textures %.0f MB" % [float(_o["fps"]) / ((Time.get_ticks_usec() - _t0) / 1e6), p2.get("script_ms"), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
 	elif _f == (6 + int(_o["fps"]) + 2 if _o["fps"] != "0" else 4 + 26):
 		var img := root.get_texture().get_image()
 		print(error_string(img.save_png(_o["out"])), " ", _o["out"], " ", img.get_size())
