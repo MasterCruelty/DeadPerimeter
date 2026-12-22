@@ -1,6 +1,5 @@
 extends SceneTree
-## Renders an actor to a PNG, for side-by-side checks against the React
-## painters (tools/compare/). Runs without a GPU:
+## Renders an actor to a PNG. Runs without a GPU:
 ##
 ##   godot --headless --path godot -s res://tools/render_actor.gd -- \
 ##     --actor soldier --out /tmp/soldier.png --scale 6 --now 0

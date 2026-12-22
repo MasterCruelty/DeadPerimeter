@@ -1,6 +1,3 @@
-# Generated from src/data/progression.js by tools/data-to-godot.mjs — do not edit.
-# Functions (addXp, levelOf, skillEffect, spendSkill, xpForLevel) are ported in data/d_progression.gd.
-
 const BOSS_XP = 80
 const KILL_XP = {"walker": 4, "runner": 5, "spitter": 7, "tank": 14, "brute": 30, "knifeman": 8, "gunman": 10}
 const MAX_LEVEL = 10

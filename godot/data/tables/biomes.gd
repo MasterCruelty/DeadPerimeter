@@ -1,6 +1,3 @@
-# Generated from src/data/biomes.js by tools/data-to-godot.mjs — do not edit.
-# Functions (none) are ported in data/d_biomes.gd.
-
 const BIOMES = {
 	"hospital": {
 		"sky": ["#0a1c2a", "#163240"],

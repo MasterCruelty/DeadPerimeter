@@ -1,7 +1,7 @@
 extends TestCase
 ## The command center: handlers, the Compact, volunteers, jobs and the
 ## city against the React modules (fixtures/command_ref.json, written by
-## tools/compare/command-ref.mjs), and the screen flow through main.gd
+## fixtures/command_ref.json), and the screen flow through main.gd
 ## (title → command → deploy → siege → command; expedition → sortie
 ## stand-in → result → command; evac; research and crafting across
 ## waves; jobs and the journal; a Compact purchase; game over; the

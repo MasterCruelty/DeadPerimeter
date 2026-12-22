@@ -1,13 +1,12 @@
 extends SceneTree
-## A sortie at a given moment, for side-by-side checks with the React
-## build and frame-rate counts (needs a display or xvfb-run):
+## A sortie at a given moment, and frame-rate counts (needs a display or xvfb-run):
 ##
 ##   xvfb-run -s "-screen 0 1920x1080x24" godot --path godot -s res://tools/sortie_shot.gd -- \
 ##     --dest pharm --seed 11 --out /tmp/s.png [--steps '[...]'] [--fps 240] [--nofx 1] [--lang it]
 ##
 ## --dest: a city location id, "compound" (the Compact assault) or
 ## "finale" (the vaccine acts; --act 0..2). --seed seeds the replay
-## generator (Rng.seed_mulberry), as tools/compare does on the React side.
+## generator (Rng.seed_mulberry).
 ## --steps: a JSON list run before the shot, each one of
 ##   {"hold": ["right", "shoot"], "ms": 2000}   simulate with keys held
 ##   {"tp": 900, "d": 20}                       put the lead there
@@ -59,7 +58,7 @@ func _process(_d: float) -> bool:
 		var S := _cls("SortieScreen")
 		if _o["case"] != "":
 			# The street of a reference case (tests/fixtures/sortie_ref.json),
-			# built exactly as tools/compare/sortie-ref.mjs builds it.
+			# built exactly as in fixtures/sortie_ref.json.
 			var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/sortie_ref.json"))
 			for c: Dictionary in ref["cases"]:
 				if c["name"] == _o["case"]:

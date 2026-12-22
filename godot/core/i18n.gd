@@ -11,10 +11,9 @@ extends Node
 ## needs different translations; without a translation the context is
 ## dropped ("LOW").
 ##
-## The dictionaries live in src/i18n (shared with the React build) and
-## reach Godot through tools/i18n-to-godot.mjs, which writes
-## res://i18n/translations.json. Translate at display time only: values
-## that double as ids (place names in saves...) stay in English.
+## The dictionary is res://i18n/translations.json. Translate at display
+## time only: values that double as ids (place names in saves...) stay in
+## English.
 
 signal lang_changed(id: String)
 

@@ -1,6 +1,3 @@
-# Generated from src/data/transmissions.js by tools/data-to-godot.mjs — do not edit.
-# Functions (none) are ported in data/d_transmissions.gd.
-
 const TRANSMISSIONS = {
 	"10": {
 		"title": "INCOMING TRANSMISSION",

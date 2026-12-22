@@ -1,9 +1,6 @@
 # Builds the game and publishes it on GitHub Pages on every push to main.
 # Pull requests run the same build and tests without publishing.
 # One-time setup: Settings → Pages → Build and deployment → Source: GitHub Actions.
-#
-# The site holds the React game at the root and the Godot port (godot/)
-# under /godot/ until the port reaches parity.
 name: Deploy to GitHub Pages
 
 on:
@@ -35,22 +32,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-
-      # ── Godot port ────────────────────────────────────────────────
-      - name: Check the Godot dictionaries match src/i18n
-        run: |
-          node tools/i18n-to-godot.mjs --check
-          node --test tools/i18n-to-godot.test.mjs
-      - name: Check the Godot data tables match src/data
-        run: node tools/data-to-godot.mjs --check
 
       # The sound files are rendered locally (tools/audio/render.mjs needs
       # Chromium) and committed: check they are indexed and tag-free.
-      - name: Check the Godot sound files
+      - name: Check the sound files
         run: node --test tools/audio/ogg.test.mjs
 
       # The engine and only the web templates are cached (the full
@@ -87,8 +72,8 @@ jobs:
           godot --headless --path godot --import
           timeout 300 godot --headless --path godot -s res://tests/runner.gd
 
-      - name: Export the Godot web build to dist/godot
-        run: tools/export-web.sh dist/godot
+      - name: Export the web build to dist
+        run: tools/export-web.sh dist
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,6 +1,5 @@
 extends SceneTree
-## Screenshot of the siege at a given wave and moment, for side-by-side
-## checks with the React build (needs a display or xvfb-run):
+## Screenshot of the siege at a given wave and moment (needs a display or xvfb-run):
 ##
 ##   xvfb-run -s "-screen 0 1920x1080x24" godot --path godot -s res://tools/siege_shot.gd -- \
 ##     --wave 7 --ms 30000 --seed 3 --out /tmp/siege.png [--zoom 1.5] [--cam 300] [--mod fog] [--pause 1] [--place barricade]

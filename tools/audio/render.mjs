@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 // Renders the game's sounds and music into godot/audio/ by running the
-// React build's own synthesis code (src/audio/AudioEngine.js, music.js)
-// on an OfflineAudioContext in headless Chromium. Same code, same
-// sounds: the Godot build plays the files, the React build plays the
-// code live.
+// synthesis code (engine/AudioEngine.js, engine/music.js) on an
+// OfflineAudioContext in headless Chromium.
 //
 //   node tools/audio/render.mjs            # everything
 //   node tools/audio/render.mjs --check    # render to a temp dir and compare with the committed files
@@ -38,7 +36,7 @@ const Q_SFX = 2, Q_MUSIC = 0;
 // ── Bundle the page code ─────────────────────────────────────────
 async function bundle() {
   const esbuild = require(join(ROOT, 'node_modules', 'esbuild'));
-  const music = join(ROOT, 'src', 'audio', 'music.js');
+  const music = join(ROOT, 'tools', 'audio', 'engine', 'music.js');
   const res = await esbuild.build({
     entryPoints: [join(ROOT, 'tools', 'audio', 'page.js')],
     bundle: true, write: false, format: 'iife', target: 'chrome110',

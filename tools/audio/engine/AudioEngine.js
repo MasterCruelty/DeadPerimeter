@@ -1,6 +1,8 @@
-import { wbase } from '../data/weapons.js';
+// Handling class of the found guns, as `base` in godot/data/tables/weapons.gd.
+const BASE = { ak: 'rifle', smg: 'rifle', revolver: 'pistol', hunting: 'sniper', dbarrel: 'shotgun' };
+const wbase = w => BASE[w] || w;
 // Procedural Web Audio engine. No external samples.
-// Source of truth: PROJECT_STATE.md §10.
+// How the files are made from it: CODE.md §11.
 
 let _AM = null;
 

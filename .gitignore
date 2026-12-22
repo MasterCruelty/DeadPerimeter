@@ -3,7 +3,7 @@ node_modules/
 
 # Build output
 dist/
-.vite/
+dist-linux/
 
 # Local env
 .env
@@ -23,7 +23,6 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Godot port: editor cache and local check output
+# Godot: editor cache and local check output
 godot/.godot/
-compare-out/
 smoke-out/

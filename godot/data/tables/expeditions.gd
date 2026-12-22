@@ -1,6 +1,3 @@
-# Generated from src/data/expeditions.js by tools/data-to-godot.mjs — do not edit.
-# Functions (lootSummary, rollDestinations, rollEncounter, setMissionWidth) are ported in data/d_expeditions.gd.
-
 const BASE_MISSION_W = 1900
 const BLDGS = [
 	{"x": 445, "w": 72, "h": 162},

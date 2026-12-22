@@ -1,6 +1,3 @@
-# Generated from src/data/difficulty.js by tools/data-to-godot.mjs — do not edit.
-# Functions (getResearchEffect, getSoldierPerkEffect, isSortieWave, nextSortieWave, waveClearAmmoFor) are ported in data/d_difficulty.gd.
-
 const BALANCE = {
 	"maxBarricades": 6,
 	"barricadeReflectDmg": 6,

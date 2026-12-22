@@ -1,6 +1,6 @@
-// What tools/audio/render.mjs renders: every sound event of the React
-// engine (src/audio/AudioEngine.js, processSounds) with its variations,
-// the looping ambiences and the music tracks (src/audio/music.js).
+// What tools/audio/render.mjs renders: every sound event of the
+// engine (engine/AudioEngine.js, processSounds) with its variations,
+// the looping ambiences and the music tracks (engine/music.js).
 //
 // A sound is a list of engine calls made at T0 on a fresh engine with
 // its own seed; `n` variations differ only by seed, as successive calls

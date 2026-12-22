@@ -1,7 +1,7 @@
 extends RefCounted
 ## A scripted player for whole-run tests (test_campaign.gd and
 ## tools/campaign.gd): it decides on the state dictionaries only, with the
-## React field names, so tools/compare/campaign-ref.mjs can play the
+## React field names, so the reference run could play the
 ## React modules with the same policy and the two economies compare.
 ##
 ## style: party (soldiers per sortie), sorties (0 = never goes out),

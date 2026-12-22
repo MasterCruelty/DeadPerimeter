@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Browser smoke test of the Godot web build: serves dist/godot (or the
+// Browser smoke test of the Godot web build: serves dist (or the
 // folder given with --dir) on localhost, opens it in headless Chromium
 // with a software WebGL2 (SwiftShader), waits for the title screen,
 // switches the language, begins an operation, deploys the first wave
@@ -7,8 +7,8 @@
 // any console error. --perf <wave> then measures the frame rate of a
 // crowded wave (window.dpTest = {wave}) and writes it to <out>/perf.json.
 //
-//   node tools/web-smoke.mjs [--dir dist/godot] [--out smoke-out]
-//   node tools/web-smoke.mjs --dir dist --base godot/   (as on Pages)
+//   node tools/web-smoke.mjs [--dir dist] [--out smoke-out]
+//   --base sub/   the build is in a sub-folder of --dir
 //   options: --locale it-IT (browser language), --dpr 2 (device pixel ratio),
 //   --size 390x844 (the window),
 //   --quality high|medium|low (graphics level of the perf run; default automatic)
@@ -29,7 +29,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
 
-const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '', quality: '', size: '1280x754' };
+const opt = { dir: join(ROOT, 'dist'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '', quality: '', size: '1280x754' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length - 1; i++) if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[i + 1];
 const out = resolve(opt.out);

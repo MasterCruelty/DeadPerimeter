@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Exports the Godot web build (godot/) to dist/godot/ (or $1), headless.
+# Exports the Godot web build (godot/) to dist/ (or $1), headless.
 # Needs Godot 4.7.1 on PATH as `godot` (or $GODOT) with the web export
 # templates installed. Strips tool metadata from the exported PNGs.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-godot}"
-OUT="${1:-$ROOT/dist/godot}"
+OUT="${1:-$ROOT/dist}"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 

@@ -1,6 +1,3 @@
-# Generated from src/data/waveMods.js by tools/data-to-godot.mjs — do not edit.
-# Functions (bossHp, bossName, isBossWave, rollWaveMod) are ported in data/d_wave_mods.gd.
-
 const WAVE_MODS = {
 	"fog": {
 		"name": "DENSE FOG",

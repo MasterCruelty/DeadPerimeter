@@ -1,6 +1,3 @@
-# Generated from src/data/vaccineMission.js by tools/data-to-godot.mjs — do not edit.
-# Functions (none) are ported in data/d_vaccine_mission.gd.
-
 const VACCINE_SCENARIOS = [
 	{
 		"name": "Highway 17 — Convoy",

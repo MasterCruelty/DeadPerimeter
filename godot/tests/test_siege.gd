@@ -1,6 +1,6 @@
 extends TestCase
 ## The siege simulation (sim/*) against the React numbers in
-## fixtures/siege_ref.json (tools/compare/siege-ref.mjs), determinism of
+## fixtures/siege_ref.json, determinism of
 ## a seeded wave, and the save round trip with the React save shape.
 
 const GameScript := preload("res://core/game.gd")

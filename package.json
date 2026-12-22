@@ -1,30 +1,16 @@
 {
   "name": "dead-perimeter",
   "private": true,
-  "version": "0.8.0",
+  "version": "1.0.0",
   "type": "module",
-  "description": "2D side-scrolling zombie siege survival game (React + Canvas 2D).",
+  "description": "Tools around the Godot project in godot/: sound rendering and web checks.",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "lint": "eslint src --ext .js,.jsx --report-unused-disable-directives --max-warnings 0",
-    "i18n:godot": "node tools/i18n-to-godot.mjs",
-    "data:godot": "node tools/data-to-godot.mjs",
-    "test:tools": "node --test tools/i18n-to-godot.test.mjs tools/audio/ogg.test.mjs",
-    "audio:render": "node tools/audio/render.mjs"
-  },
-  "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "test:tools": "node --test tools/audio/ogg.test.mjs",
+    "audio:render": "node tools/audio/render.mjs",
+    "web:smoke": "node tools/web-smoke.mjs"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.4",
-    "eslint": "^8.57.1",
-    "eslint-plugin-react": "^7.37.2",
-    "eslint-plugin-react-hooks": "^4.6.2",
-    "eslint-plugin-react-refresh": "^0.4.14",
-    "vite": "^5.4.10"
+    "esbuild": "^0.21.5"
   },
   "engines": {
     "node": ">=20"

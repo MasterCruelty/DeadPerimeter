@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Checks that the rendered files are the React engine's sounds: plays a
-// few events live through the React AudioEngine on a running
+// Checks that the rendered files are the engine's sounds: plays a
+// few events live through the AudioEngine on a running
 // AudioContext in headless Chromium (unseeded, as in the game), records
 // its output, and compares duration and spectral centroid with the
 // variations in godot/audio/ (decoded with ffmpeg).
@@ -36,7 +36,7 @@ const CASES = [
 const TAKES = 4;
 
 const entry = `
-import { AudioEngine } from ${JSON.stringify(join(ROOT, 'src/audio/AudioEngine.js'))};
+import { AudioEngine } from ${JSON.stringify(join(ROOT, 'tools/audio/engine/AudioEngine.js'))};
 window.live = async (fn, args, secs) => {
   const ctx = new AudioContext({ sampleRate: 32000 });
   await ctx.resume();

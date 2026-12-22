@@ -1,6 +1,3 @@
-# Generated from src/data/weapons.js by tools/data-to-godot.mjs — do not edit.
-# Functions (ammoPool, meleeOf, rollGear, wbase) are ported in data/d_weapons.gd.
-
 const FOUND_GUNS = ["ak", "smg", "revolver", "hunting", "dbarrel"]
 const GEAR_LOOT = {
 	"gunshop": {"gun": 0.9, "melee": 0.2, "guns": ["revolver", "hunting", "dbarrel", "smg"]},

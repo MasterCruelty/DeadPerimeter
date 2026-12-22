@@ -1,6 +1,3 @@
-# Generated from src/data/city.js by tools/data-to-godot.mjs — do not edit.
-# Functions (applyCityVisit, cityDayTick, cityDests, distOf, ensureCity, mkCity, riskOf, travelCost, travelSlots) are ported in data/d_city.gd.
-
 const DISTRICTS = [
 	{
 		"id": "oldtown",

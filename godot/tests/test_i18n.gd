@@ -1,5 +1,5 @@
 extends TestCase
-## t() semantics (core/i18n.gd), same as src/i18n/index.js.
+## t() semantics (core/i18n.gd) and the dictionary.
 
 const I18nScript := preload("res://core/i18n.gd")
 
@@ -72,8 +72,7 @@ func test_signal_and_setting() -> void:
 	eq(Engine.get_main_loop().root.get_node("Settings").get("lang"), "it", "choice persisted")
 
 
-func test_converted_data() -> void:
-	# The data written by tools/i18n-to-godot.mjs.
+func test_dictionary() -> void:
 	check(i18n.load_data(I18nScript.DATA_PATH), "loads")
 	eq(i18n.langs.map(func(l: Dictionary) -> String: return l["id"]), ["en", "it"])
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(I18nScript.DATA_PATH))
@@ -82,3 +81,8 @@ func test_converted_data() -> void:
 		if not (d["dicts"]["it"][k] is String):
 			check(false, "%s is not a string" % k)
 			break
+	# A placeholder the English text does not have would show as {name}.
+	var ph := RegEx.create_from_string("\\{\\w+\\}")
+	for k: String in d["dicts"]["it"]:
+		for m: RegExMatch in ph.search_all(d["dicts"]["it"][k]):
+			check(k.contains(m.get_string()), "%s in the Italian of: %s" % [m.get_string(), k])

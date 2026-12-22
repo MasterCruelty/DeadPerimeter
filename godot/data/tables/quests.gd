@@ -1,6 +1,3 @@
-# Generated from src/data/quests.js by tools/data-to-godot.mjs — do not edit.
-# Functions (sideJob, withArticle) are ported in data/d_quests.gd.
-
 const CLEAR_OFFER = "The {loc} is crawling. Clear it out so our runners can pass."
 const DELIVER_OFFER = "We are short on the basics. Can the stash spare this?"
 const FETCH_OFFER = "I need {item} — try the {loc}."

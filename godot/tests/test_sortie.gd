@@ -3,7 +3,7 @@ extends TestCase
 ## setups for city places, the Compact assault, pool destinations and
 ## the finale acts (layout, the dead, pickups, containers, rooms,
 ## hazards, survivors), and a scripted end through the finalize chain
-## (fixtures/sortie_ref.json, tools/compare/sortie-ref.mjs). Then the
+## (fixtures/sortie_ref.json). Then the
 ## combat rules, followers climbing, rooms, and the finale checkpoints.
 
 var ref: Dictionary

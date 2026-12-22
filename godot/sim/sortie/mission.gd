@@ -10,7 +10,7 @@ class_name Mission
 ## through Radio.push_radio(m, ...), floating texts and hit sparks to
 ## m.effects. All randomness goes through Rng, so a seeded mission
 ## replays exactly (and, with Rng.seed_mulberry, matches the React
-## build call for call: tools/compare/sortie-ref.mjs).
+## build call for call: tests/fixtures/sortie_ref.json).
 
 const MGY := Depth.MGY
 const JUMP_GRAV := 0.55

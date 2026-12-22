@@ -489,7 +489,7 @@ func _trace(n: int, m: Dictionary) -> void:
 
 
 ## One city sortie from a new game (at wave 2) with mulberry32 as the random
-## source, as tools/compare/campaign-ref.mjs --sorties plays it on the
+## source, as the reference run plays it on the
 ## React modules: [style, seed, place, state, seconds, kills, zombies,
 ## ammo, medicine, food, materials, containers, pickups, of].
 func one_sortie(style: String, sd: int, wave: int = 2) -> Array:

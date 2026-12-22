@@ -1,9 +1,9 @@
-// Runs in headless Chromium (bundled by render.mjs): drives the React
-// build's own sound code (src/audio/AudioEngine.js, music.js) on an
+// Runs in headless Chromium (bundled by render.mjs): drives the
+// sound code (engine/AudioEngine.js, engine/music.js) on an
 // OfflineAudioContext and hands back the rendered samples. Math.random
 // is replaced by a seeded generator so a job always renders the same.
-import { AudioEngine } from '../../src/audio/AudioEngine.js';
-import { __Music as Music } from '../../src/audio/music.js';
+import { AudioEngine } from './engine/AudioEngine.js';
+import { __Music as Music } from './engine/music.js';
 
 const realRandom = Math.random;
 function seed(s) {

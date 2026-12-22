@@ -1,6 +1,3 @@
-# Generated from src/data/rewards.js by tools/data-to-godot.mjs — do not edit.
-# Functions (boxValue, bundleValue, depthMul, destValueMul, pickupValue, waveMul) are ported in data/d_rewards.gd.
-
 const BOX_QTY = {
 	"ammo": [11, 19],
 	"turretAmmo": [8, 13],

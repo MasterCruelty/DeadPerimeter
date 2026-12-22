@@ -9,7 +9,7 @@
 // engine's master, so the sound on/off button silences it too. MUSIC
 // on/off is a separate, remembered setting.
 import { getAM } from './AudioEngine.js';
-import { WX } from '../constants.js';
+const WX = 162;   // World.WX: the fort's right edge
 
 const KEY = 'dp-music';
 let _on = true;

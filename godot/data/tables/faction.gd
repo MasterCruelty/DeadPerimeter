@@ -1,6 +1,3 @@
-# Generated from src/data/faction.js by tools/data-to-godot.mjs — do not edit.
-# Functions (discountOf, mkCompact, tierOf) are ported in data/d_faction.gd.
-
 const COMPACT = {
 	"name": "Northgate Compact",
 	"leader": "Col. Adaeze Voss",

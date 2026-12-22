@@ -1,6 +1,3 @@
-# Generated from src/data/missionExtras.js by tools/data-to-godot.mjs — do not edit.
-# Functions (rollMissionExtras) are ported in data/d_mission_extras.gd.
-
 const MISSION_CONDS = {
 	"night": {
 		"name": "NIGHT RAID",

@@ -1,6 +1,3 @@
-# Generated from src/data/humans.js by tools/data-to-godot.mjs — do not edit.
-# Functions (isHumanWaveNumber) are ported in data/d_humans.gd.
-
 const HTP = {
 	"knifeman": {
 		"hp": 50,

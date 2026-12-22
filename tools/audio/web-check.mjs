@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check of the sound in the exported web build: serves
-// dist/godot (or --dir), opens it in headless Chromium with
+// dist (or --dir), opens it in headless Chromium with
 // ?audiotest, and checks that
 //   - no sound starts before the first click (the page's AudioContext
 //     is not running, no buffer source started),
@@ -9,7 +9,7 @@
 //     (16 gunshot voices in the gate, 32 players, as Web Audio sources),
 //   - every event kind plays without a console error.
 //
-//   node tools/audio/web-check.mjs [--dir dist/godot]
+//   node tools/audio/web-check.mjs [--dir dist]
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
-const opt = { dir: join(ROOT, 'dist', 'godot'), port: '8766' };
+const opt = { dir: join(ROOT, 'dist'), port: '8766' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length - 1; i++) if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[i + 1];
 

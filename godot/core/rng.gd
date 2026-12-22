@@ -18,10 +18,9 @@ static func seed(s: int, ids: bool = false) -> void:
 		_id = 200
 
 
-## Replay mode for comparisons with the React build: rand() becomes
-## mulberry32(s), the generator the React reference scripts put in place
-## of Math.random (tools/compare/sortie-ref.mjs), and ids restart at 200
-## as on a page load, so the same calls give the same numbers in both.
+## Replay mode for the reference numbers of the tests: rand() becomes
+## mulberry32(s), the generator tests/fixtures/*_ref.json were made with,
+## and ids restart at 200, so the same calls give the same numbers.
 ## seed() leaves it.
 static func seed_mulberry(s: int) -> void:
 	_mb = Mulberry.new(s)
