@@ -435,6 +435,16 @@ static func _blit(ci: CanvasItem, id: String, x: float, mod: Variant = null) -> 
 	ci.draw_texture_rect(layer(id, mod), b, false)
 
 
+## The street, only the stretch on screen.
+static func _d_ground(ci: CanvasItem, cam_x: float, view: Transform2D) -> void:
+	var b := _box("ground")
+	var t := layer("ground")
+	var x0 := clampf(cam_x - 12.0, 0.0, b.size.x)
+	var r := Rect2(x0, b.position.y, minf(b.size.x - x0, World.CW / view.x.x + 24.0), b.size.y)
+	var k := t.get_width() / b.size.x
+	ci.draw_texture_rect_region(t, r, Rect2(x0 * k, 0, r.size.x * k, t.get_height()))
+
+
 # The sky, its clouds and the rows of buildings are composed into one
 # texture a few times a second (or when the camera moves): every frame
 # then draws one opaque layer instead of five blended ones.
@@ -549,7 +559,7 @@ static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mo
 	ci.draw_set_transform_matrix(view)
 	if Gfx.level == Gfx.HIGH:
 		d_mist(ci, now, cam_x, HORIZON - 34.0, 46.0, Color(0.42, 0.40, 0.46, 0.42))
-	_blit(ci, "ground", 0)
+	_d_ground(ci, cam_x, view)
 	d_street_fires(ci, now, cam_x)
 	d_lamps(ci, now, cam_x)
 	if Gfx.level == Gfx.HIGH or mod == "fog":
@@ -589,12 +599,15 @@ static func d_street_fires(ci: CanvasItem, now: float, cam_x: float) -> void:
 		var h: float = f["h"]
 		var fl := 0.80 + 0.20 * sin(now / 83 + i * 2) * sin(now / 47 + i)
 		if f["wreck"]:
-			Scenery.smoke(ci, Vector2(x, y - 8), Vector2(x + 18, y - 150), 20, 74, 44, now, i * 0.9, Color(0.34, 0.17, 0.10, 0.62), Color(0.11, 0.12, 0.15, 0.55))
+			if Gfx.level == Gfx.HIGH:
+				Scenery.smoke(ci, Vector2(x, y - 8), Vector2(x + 18, y - 150), 20, 74, 44, now, i * 0.9, Color(0.34, 0.17, 0.10, 0.62), Color(0.11, 0.12, 0.15, 0.55))
 			Scenery.flames(ci, Vector2(x - 8, y - 2), w * 0.7, h, now, i * 0.4)
 			Scenery.flames(ci, Vector2(x + 7, y), w * 0.6, h * 0.72, now, i * 0.4 + 0.45)
 		else:
 			Scenery.flames(ci, Vector2(x, y - 1), w * 1.25, h * 1.1, now, i * 0.7)
 		Scenery.light(ci, Vector2(x, y - 8), w * 2.6, w * 2.2, Color(1.0, 0.42, 0.12, 0.40 * fl))
+		if Gfx.level < Gfx.HIGH:
+			continue
 		# In the wet asphalt below.
 		Scenery.light(ci, Vector2(x, y + 34), w * 1.5, 18, Color(1.0, 0.40, 0.12, 0.16 * fl))
 
