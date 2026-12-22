@@ -27,7 +27,10 @@ godot/
 │                        live_paint.gd, decals.gd,
 │                        humanoid.gd, people.gd, weapons.gd, zombies.gd, portrait.gd,
 │                        background.gd, base.gd, siege_fx.gd, siege_view.gd, fx.gd,
-│                        lighting.gd, prewarm.gd, actor/postfx .gdshader
+│                        lighting.gd, prewarm.gd, actor/postfx .gdshader,
+│                        scenery.gd, skyline.gd, street_art.gd, places.gd,
+│                        building_art.gd, gap_art.gd, room_art.gd, furniture.gd,
+│                        props.gd, surface/scenery_tex/premult .gdshader (§4.2)
 ├── ui/                  style.gd, icons.gd, icons_siege.gd, rich_line.gd, hud.gd,
 │                        title_screen.gd, siege_screen.gd, command_screen.gd,
 │                        expedition_screen.gd, end_screen.gd, city_map.gd, …
@@ -234,6 +237,60 @@ with `Gfx.particles()`.
 Judging the painting: `godot/tools/actor_sheet.gd` (large sheets drawn by
 the live calls; `heads`, `portraits`, `life`, `effects` for the new parts), `siege_shot.gd --fight 200 --quality high`,
 `tools/web-smoke.mjs --perf 20 --only perf --quality medium --port 8791`.
+
+### 4.2 Scenery
+
+**Baking.** `Scenery.bake(key, rect, k, painter, clear)` runs a painter
+once through a `Scenery.Pen` into a viewport that renders one frame and
+then only is a texture; it can be drawn in the same frame. The pen has
+shapes, gradients, soft spots (`glow`, added or covering), text, and
+`surf(kind, ...)`: a wall, floor or roof whose material (concrete, brick,
+plaster, tiles, asphalt, planks, sheet, wallpaper, floors, steel) is
+computed per pixel by `surface.gdshader`, at bake time only. Shapes
+outside the layer are skipped, so a chunk of a street runs the whole
+street's painters. Painters take randomness from their own seeded
+generator (`Skyline.rng`) and must not depend on the chunk. Layers with a
+clear background hold premultiplied colour: draw them on an item with
+`Scenery.premult()` (there alpha 0 adds light: `Scenery.light`) or with
+Canvas2D's "premul". `release(prefix)` frees, `memory(prefix)` counts.
+Density: the screen's, at most 2 / 1.5 / 1.25 texels per unit on high /
+medium / low (`max_k`).
+
+**Moving textures** (`live_tex`, computed once by `scenery_tex.gdshader`):
+16 looping frames of fire (`Scenery.flames`), a rising smoke column
+(`Scenery.smoke`), clouds, mist.
+
+**Siege** (`Background`, `Base`): sky, far, mid, near rows at parallax 0 /
+0.14 / 0.30 / 0.50 and the street at 1. Rows and clouds are composed into
+one opaque texture when the camera moves and 10 times a second (on medium: every
+1.5 s, and mist only in fog).
+`CITY_FIRES` and `STREET_FIRES` are the only places where something
+burns: buildings, wrecks and barrels are painted under them, and
+`Lighting.siege_lights` lights them. Wave conditions choose the sky
+(`VARIANTS`); on the moonless night there is no moon and the floodlights
+are off (`Base.d_base(..., lamps)`). `Base.beam_angle` moves the beams and
+their light together. The fort has three textures by HP.
+
+**Sorties.** `Places.THEMES` gives each location its sign, materials,
+street and interiors, `Places.INTERIORS` the wall, floor, furniture and
+lamp of a room. `Places.plan_of(m)` lays the world out from the mission
+(buildings from `segs`, what fills the gaps, lamps, fires); the painter
+(`MissionBack`) and the lights (`MissionLights`) both read it, so light
+falls where a lamp hangs. Doors, stairs, floors, ledges and entrances
+take their place from the mission, never from the plan
+(`tests/test_scenery.gd`). `BuildingArt` (facade above `CUT_Y`, front
+torn open below), `GapArt` (shops, houses, alleys, sheds, highway),
+`RoomArt` (rooms, the finale's rooftop), `Furniture` (pieces and wall
+items; add the width to `WIDTH` / `WALL_WIDTH`). Streets are baked in
+480 px chunks while "Deploying…" shows and one per frame after it, and
+kept until the party leaves; going into a room keeps the street.
+`Props` paints what the player uses or takes cover behind, as lit frames.
+`MissionFront` adds dark near things at parallax 1.28 under the street's
+front edge (not on low).
+
+A new place: a row in `THEMES`; a new interior: a row in `INTERIORS`.
+Look at it with `tools/sortie_shot.gd --dest <id>`;
+`tools/scenery_stats.gd` prints paint time per layer and memory.
 
 ## 5. Screens
 
@@ -591,8 +648,7 @@ anti-aliased polyline), so a gun recoils, tilts for a reload or a blade
 swings without rasterising anything per frame. Gradients of glows and
 flashes are `GradientTexture2D`s made once (`Fx`). `Prewarm` spreads the
 rasterising of a wave's frames over idle frame time (the command center
-queues the next wave). The sky and city layers are composed into one
-texture when the camera moves (`Background._d_skyline`). Light, shadows,
+queues the next wave). Backdrop and fort: §4.2. Light, shadows,
 effects and graphics levels: §4.1.
 
 **Screen** (`ui/siege_screen.gd`): world, HD pass, HUD (`ui/hud.gd` =
@@ -750,11 +806,9 @@ makes `Rng.rand()` the mulberry32 stream that the reference script puts
 in place of Math.random, so a seeded street lays out exactly as in React.
 
 **Drawing.** Three world layers over the camera: `MissionBack`
-(Canvas2D: the sky and the backdrop baked into 900 px textures per
-world, the street band drawn every frame because its seams fan out from
-the screen centre, the structure layer — props, buildings, room doors,
-stairs, floors — as one retained group per world and door state, then
-door lamps, barricade gates, the goal beam, hazards); `MissionActors`
+(Canvas2D: the baked scenery of §4.2, then flames, lamps, door lamps,
+barricade gates, the goal beam, the flashlight's beam, hazards);
+`MissionActors`
 (a CanvasItem: corpses, then everything in the band sorted by depth;
 actors through the siege painters placed by `Depth.at_depth`, props as
 SpriteCache frames painted once by VecCanvas and keyed by what changes

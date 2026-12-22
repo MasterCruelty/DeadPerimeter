@@ -311,6 +311,8 @@ func _queue_prewarm() -> void:
 	# The next wave's frames, still waiting from the command center, would
 	# go first and use up the pause this street gets.
 	Prewarm.clear()
+	for job: Callable in MissionBack.prewarm_jobs(m, _key()):
+		Prewarm.add(job)
 	var seen := {}
 	for z: Dictionary in m["zombies"]:
 		var look := Zombies.zombie_look(z["type"], z)

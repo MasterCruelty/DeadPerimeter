@@ -1,23 +1,32 @@
 class_name MissionBack
-## The sortie world behind the actors (port of the backdrop half of
-## dMissionWorld in src/update/mission.js, with dIndoorBackdrop,
-## dOutdoorBackdrop, dDoorway, dBand, dProp, dBuilding, dLadder,
-## dPlatform, dHazard, dRoomDecor / dRoomDoor of src/render/rooms.js and
-## dBarricade of src/render/cityMission.js), drawn with Canvas2D in
-## world coordinates (the caller sets the camera).
+## The sortie world behind the actors: sky and distant city at their
+## parallax, then the street with everything that stands in it, baked in
+## chunks of CHUNK world pixels (Scenery.bake). Places.plan_of says what
+## is where; BuildingArt, GapArt, StreetArt and RoomArt paint it. Chunks
+## around the camera are painted ahead, one per frame, and kept until the
+## party leaves the street (Scenery.memory says what that holds).
 ##
-## Everything that does not move is recorded once into retained groups
-## (Canvas2D.group, keyed by the world and what changed in it): the sky,
-## the rest of the backdrop with the buildings' interiors and the rooms'
-## decor, and the structure layer (props, buildings, doors, stairs,
-## floors). Only what the React code animates is drawn every frame: the
-## stars (parallax), the street band (its seams fan out from the middle
-## of the screen), the door lamps, the barricade gates, the goal beam
-## and the hazards.
+## Drawn live: flames and smoke, lamps that flicker, door lamps, dust in
+## the light, the barricade gates, the goal beam, hazards and the lead's
+## flashlight. Canvas2D in world coordinates (the caller sets the
+## camera).
 
 const MGY := Depth.MGY
 const CH := 530.0
-const CHUNK := 900.0
+const CHUNK := 480.0
+const FAR := 0.12
+const MID := 0.30
+const SKY_H := MGY - 20.0
+
+## Colours of the night over each kind of street: sky top, middle,
+## horizon, glow of the fires, tint of the distant city.
+const NIGHT := {
+	town = ["#070914", "#1c1a30", "#4e3038", "#ff5a20", "#2a2440"],
+	medical = ["#05101c", "#10303f", "#2f5a64", "#ff8a4a", "#1c3a4a"],
+	yard = ["#0a0c0c", "#23281f", "#575038", "#ffa030", "#2e3428"],
+	highway = ["#080814", "#281e34", "#6a3a34", "#ff5a18", "#302540"],
+	rooftop = ["#060a18", "#142444", "#3a4a72", "#ff7030", "#202f52"],
+}
 
 
 static func _rect(g: Canvas2D, col: Variant, x: float, y: float, w: float, h: float) -> void:
@@ -39,13 +48,6 @@ static func _ellipse(g: Canvas2D, col: Variant, x: float, y: float, rx: float, r
 	g.fill()
 
 
-static func _line(g: Canvas2D, x0: float, y0: float, x1: float, y1: float) -> void:
-	g.begin_path()
-	g.move_to(x0, y0)
-	g.line_to(x1, y1)
-	g.stroke()
-
-
 static func _text(g: Canvas2D, s: String, x: float, y: float, font: String, col: Variant, align: String = "center") -> void:
 	g.font = font
 	g.fill_style = Css.c(col)
@@ -60,54 +62,108 @@ static func biome_of(key: Variant) -> Dictionary:
 
 # ── Frame ──────────────────────────────────────────────────────────
 
+static func _k() -> float:
+	return minf(SpriteCache.screen_scale(), Scenery.max_k())
+
+
+static func _tex(g: Canvas2D, t: Texture2D, r: Rect2, a: float = 1.0) -> void:
+	g.global_composite_operation = "premul"
+	g.draw_texture(t, r, Color(1, 1, 1, a))
+	g.global_composite_operation = "source-over"
+
+
+static func _light(g: Canvas2D, x: float, y: float, rx: float, ry: float, col: Color) -> void:
+	g.global_composite_operation = "lighter"
+	g.draw_texture(Fx.radial([[0.0, Color(1, 1, 1, 1)], [0.35, Color(1, 1, 1, 0.52)], [0.7, Color(1, 1, 1, 0.13)], [1.0, Color(1, 1, 1, 0)]]), Rect2(x - rx, y - ry, rx * 2, ry * 2), col)
+	g.global_composite_operation = "source-over"
+
+
+static func _flame(g: Canvas2D, x: float, y: float, w: float, h: float, now: float, seed: float) -> void:
+	g.global_composite_operation = "premul"
+	g.draw_texture_region(Scenery.live_tex(Scenery.FIRE), Rect2(x - w / 2, y - h, w, h), Scenery.fire_src(now, seed))
+	g.global_composite_operation = "source-over"
+
+
+## The bakes of the world `key` at this scale. Not by graphics level: a
+## step down must not stall on repainting the street.
+static func _prefix(key: String) -> String:
+	return "%s|%.2f|%s|" % [key, SpriteCache.screen_scale(), Settings.lang]
+
+
+static var _shown: String = ""
+static var _worlds: Array[String] = []
+
+
+## Frees the last sortie's textures (the siege is on screen again).
+static func forget() -> void:
+	for old: String in _worlds:
+		Scenery.release(old)
+	_worlds.clear()
+	_shown = ""
+
+
+## What a chunk shows that can change: which of its doors were opened.
+static func _doors_state(m: Dictionary, c: int) -> String:
+	var s := ""
+	for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
+		if absf(float(d["x"]) - (c + 0.5) * CHUNK) < CHUNK / 2 + 60:
+			s += "1" if d.get("visited", false) else "0"
+	return s
+
+
+static func chunk(m: Dictionary, pre: String, c: int) -> Texture2D:
+	var id := "%s%d|" % [pre, c]
+	var key := id + _doors_state(m, c)
+	if not Scenery.has(key):
+		Scenery.release(id)   # the same stretch with a door still shut
+	return Scenery.bake(key, Rect2(c * CHUNK, 0, CHUNK, CH), _k(), func(p: Scenery.Pen) -> void: paint_world(p, m))
+
+
 ## The world layer under the actors. `key` names this world (a street
-## or a room) for the retained groups.
+## or a room).
 static func draw(g: Canvas2D, m: Dictionary, now: float, key: String) -> void:
 	var W := float(m["W"])
-	var biome := biome_of(m.get("biomeKey"))
-	var outdoor: bool = not biome.get("indoor", false)
-	var stars_to := W
-	if m.get("segs") == null and m.get("indoorBiomeKey") != null and float(m.get("entranceX", 0)) > 0:
-		stars_to = float(m["entranceX"])
-	# The sky and the backdrop are baked into textures, CHUNK px of world
-	# a piece (one quad each instead of hundreds of translucent shapes).
+	var plan := Places.plan_of(m)
 	var cam := float(m.get("cameraX", 0.0))
-	var c0 := int(floor(maxf(0.0, cam - 20) / CHUNK))
-	var c1 := int(floor(minf(W, cam + 920) / CHUNK))
-	if outdoor:
-		for ci in range(c0, c1 + 1):
-			g.baked("%s|sky|%d" % [key, ci], Rect2(ci * CHUNK, 0, CHUNK, MGY - 80), func(c: Canvas2D) -> void: _sky(c, W, biome, stars_to))
-		_stars(g, m, W, stars_to)
-	var doors_state := ""
-	for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
-		doors_state += "1" if d.get("visited", false) else "0"
-	for ci in range(c0, c1 + 1):
-		g.baked("%s|bd|%d" % [key, ci], Rect2(ci * CHUNK, 0, CHUNK, CH), func(c: Canvas2D) -> void: _backdrop(c, m, biome))
-	d_band(g, m, biome)
-	g.group(key + "|st|" + doors_state, func(c: Canvas2D) -> void: _structure(c, m))
+	var pre := _prefix(key)
+	if pre != _shown:
+		# A room keeps its street for the way back; anything else goes.
+		var street := _prefix(key.get_slice("|", 0))
+		for old: String in _worlds:
+			if old != street and old != pre:
+				Scenery.release(old)
+		Scenery.release("siege|")
+		Scenery.release("fort|")
+		_worlds.clear()
+		_worlds.append(street)
+		if street != pre:
+			_worlds.append(pre)
+		_shown = pre
+	if plan["kind"] != "room":
+		_distance(g, m, plan, pre, cam)
+	var last := int((W - 1) / CHUNK)
+	var c0 := clampi(int(floor((cam - 12) / CHUNK)), 0, last)
+	var c1 := clampi(int(floor((cam + World.CW + 12) / CHUNK)), 0, last)
+	var before := Scenery.painted
+	for c in range(c0, c1 + 1):
+		_tex(g, chunk(m, pre, c), Rect2(c * CHUNK, 0, CHUNK, CH))
+	if Scenery.painted == before and Prewarm.pending() == 0:
+		for c: int in [c1 + 1, c0 - 1, c1 + 2]:
+			if c >= 0 and c <= last and not Scenery.has("%s%d|%s" % [pre, c, _doors_state(m, c)]):
+				chunk(m, pre, c)
+				break
+	_live(g, m, plan, now, cam)
 	if m.get("room") == null:
 		for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
-			_door_lamp(g, d, now)
-	# Barricade gates.
+			if float(d["x"]) > cam - 60 and float(d["x"]) < cam + 960:
+				_door_lamp(g, d, now)
 	if m.get("objective") == "explore" and m.get("room") == null:
 		for s: Dictionary in m.get("segs", []) if m.get("segs") is Array else []:
 			if s["locked"]:
-				d_barricade(g, s, now)
-	# Goal: a beam at the back and a lit line across the street.
+				d_barricade(g, s, now, pre)
 	if m["objective"] != "defend" and m["objective"] != "explore":
-		var gx := W - 30
-		var pulse := 0.6 + 0.4 * sin(now / 300.0)
-		var band := Depth.band_of(m)
-		_rect(g, Color(114 / 255.0, 188 / 255.0, 64 / 255.0, pulse * 0.4), gx - 3, MGY - 120, 6, 120)
-		g.fill_style = Color(114 / 255.0, 188 / 255.0, 64 / 255.0, pulse * 0.22)
-		g.begin_path()
-		g.move_to(gx - 3, MGY)
-		g.line_to(gx + 3, MGY)
-		g.line_to(gx + 5, MGY + band + 6)
-		g.line_to(gx - 5, MGY + band + 6)
-		g.close_path()
-		g.fill()
-		_text(g, I18n.t("★ GOAL ★"), gx - 26, MGY - 128, "bold 11px monospace", C.acc, "left")
+		_goal(g, m, W, now)
+	flashlight(g, m, now)
 	# On the ground: acid pools, then mines, at their depth, back to front.
 	var hz: Array = (m.get("hazards", []) as Array).duplicate()
 	hz.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Depth.dep(a) < Depth.dep(b))
@@ -127,834 +183,437 @@ static func _at_depth(g: Canvas2D, x: float, d: float, fn: Callable, y_off: floa
 	g.restore()
 
 
-# ── Backdrop ───────────────────────────────────────────────────────
-
-static func _sky(g: Canvas2D, W: float, biome: Dictionary, to: float) -> void:
-	g.fill_style = g.linear_gradient(0, 0, 0, MGY - 80).add_stop(0, Css.c(biome["sky"][0])).add_stop(1, Css.c(biome["sky"][1]))
-	g.fill_rect(0, 0, minf(W, to), MGY - 80)
-
-
-static func _stars(g: Canvas2D, m: Dictionary, W: float, to: float) -> void:
-	var cam := float(m.get("cameraX", 0.0))
-	for i in 60:
-		var sx := fmod(i * 173 + cam * 0.2, W)
-		if sx > to or sx < cam - 10 or sx > cam + 910:
-			continue
-		var sy := fmod(i * 97 + 17, MGY - 100)
-		_rect(g, Color(1, 1, 1, 0.3 + (i % 4) * 0.18), sx, sy, 1.5, 1.5)
+## Jobs that paint what the first frame of `m` shows (Prewarm).
+static func prewarm_jobs(m: Dictionary, key: String) -> Array[Callable]:
+	var out: Array[Callable] = []
+	var pre := _prefix(key)
+	var plan := Places.plan_of(m)
+	if plan["kind"] != "room":
+		for id: String in ["sky", "far", "mid"]:
+			out.append(func() -> void: _distant(id, m, plan, pre))
+	var c0 := int(maxf(0.0, float(m.get("cameraX", 0.0))) / CHUNK)
+	for c in range(c0, int((float(m["W"]) - 1) / CHUNK) + 1):
+		out.append(func() -> void: chunk(m, pre, c))
+	return out
 
 
-static func _backdrop(g: Canvas2D, m: Dictionary, biome: Dictionary) -> void:
-	var W := float(m["W"])
-	if m.get("segs") is Array:
-		_outdoor(g, W, biome)
-		for sg: Dictionary in m["segs"]:
-			var ib := biome_of(sg["biomeKey"])
-			var x0 := float(sg["x0"])
-			var w := float(sg["x1"]) - x0
-			g.save()
-			g.begin_path()
-			g.rect(x0, 0, w, CH)
-			g.clip()
-			g.translate(x0, 0)
-			_indoor(g, w, ib)
-			g.restore()
-			_doorway(g, x0, ib)
-			_doorway(g, float(sg["x1"]), ib)
-	elif biome.get("indoor", false):
-		_indoor(g, W, biome)
-	elif m.get("indoorBiomeKey") != null and float(m.get("entranceX", 0)) > 0:
-		var indoor := biome_of(m["indoorBiomeKey"])
-		var ex := float(m["entranceX"])
-		g.save()
-		g.begin_path()
-		g.rect(0, 0, ex, CH)
-		g.clip()
-		_outdoor(g, W, biome)
-		g.restore()
-		g.save()
-		g.begin_path()
-		g.rect(ex, 0, W - ex, CH)
-		g.clip()
-		_indoor(g, W, indoor)
-		g.restore()
-		_doorway(g, ex, indoor)
+# ── Distance ───────────────────────────────────────────────────────
+
+static func _far_w(W: float, f: float) -> float:
+	return ceilf(World.CW + maxf(0.0, W - World.CW) * f) + 40.0
+
+
+static func _distance(g: Canvas2D, m: Dictionary, plan: Dictionary, pre: String, cam: float) -> void:
+	# Nothing of it shows from inside a building that fills the view.
+	for b: Dictionary in plan["buildings"]:
+		if float(b["x0"]) - 30 < cam and float(b["x1"]) + 30 > cam + World.CW and float(b["top"]) < 30.0:
+			return
+	var W := float(plan["W"])
+	_tex(g, _distant("sky", m, plan, pre), Rect2(cam, 0, World.CW, SKY_H))
+	var fw := _far_w(W, FAR)
+	_tex(g, _distant("far", m, plan, pre), Rect2(cam * (1 - FAR) - 20, SKY_H - 300, fw, 300))
+	var mw := _far_w(W, MID)
+	_tex(g, _distant("mid", m, plan, pre), Rect2(cam * (1 - MID) - 20, SKY_H - 260, mw, 260))
+
+
+static func _distant(id: String, m: Dictionary, plan: Dictionary, pre: String) -> Texture2D:
+	var W := float(plan["W"])
+	var street: String = plan["street"]
+	var seed := int(plan["seed"])
+	var dark: bool = m.get("cond") == "night"
+	match id:
+		"sky":
+			return Scenery.bake(pre + id, Rect2(0, 0, World.CW, SKY_H), minf(_k(), 1.25), func(p: Scenery.Pen) -> void: _sky(p, street, seed, dark), false)
+		"far":
+			return Scenery.bake(pre + id, Rect2(0, SKY_H - 300, _far_w(W, FAR), 300), minf(_k(), 1.0), func(p: Scenery.Pen) -> void: _city(p, street, seed, _far_w(W, FAR), 0, dark))
+	return Scenery.bake(pre + id, Rect2(0, SKY_H - 260, _far_w(W, MID), 260), minf(_k(), 1.25), func(p: Scenery.Pen) -> void: _city(p, street, seed + 5, _far_w(W, MID), 1, dark))
+
+
+static func _sky(p: Scenery.Pen, street: String, seed: int, dark: bool) -> void:
+	var N: Array = NIGHT[street]
+	var W := float(World.CW)
+	var k := 0.5 if dark else 1.0
+	var c0 := BuildingArt.dim(Color(N[0]), k)
+	var c1 := BuildingArt.dim(Color(N[1]), k)
+	var c2 := BuildingArt.dim(Color(N[2]), k)
+	p.vgrad(0, 0, W, SKY_H * 0.48, c0, c1)
+	p.vgrad(0, SKY_H * 0.48, W, SKY_H * 0.52, c1, c2)
+	var r := Skyline.rng(seed)
+	for i in 3:
+		p.glow(r.randf() * W, SKY_H, 200 + r.randf() * 180, 110, Color(Color(N[3]), 0.20 + r.randf() * 0.12))
+	for i in 170:
+		var y := pow(r.randf(), 1.4) * SKY_H * 0.7
+		var s := r.randf()
+		p.rect(r.randf() * W, y, 0.9 if s < 0.94 else 1.5, 0.9 if s < 0.94 else 1.5, Color(0.86, 0.90, 1.0, (0.18 + s * 0.6) * (1.0 - y / SKY_H)))
+	# Streaks of smoke and cloud.
+	for i in 11:
+		var y := 60 + r.randf() * 190
+		p.glow(r.randf() * W, y, 150 + r.randf() * 190, 9 + r.randf() * 15, Color(c2.lerp(c1, r.randf()) * 1.15, 0.42), false)
+	if not dark:
+		var m := Lighting.MOON_POS
+		p.glow(m.x, m.y, 200, 180, Color(0.46, 0.56, 0.86, 0.28))
+		p.glow(m.x, m.y, 62, 62, Color(0.74, 0.82, 1.0, 0.40))
+		p.circ(m.x, m.y, 19, Color("#c9ccc6"))
+		for q: Array in [[-6, -4, 5, 4], [4, 4, 4, 3], [2, -9, 3, 2], [-4, 8, 3, 2.4], [10, -4, 2.6, 3]]:
+			p.ell(m.x + float(q[0]), m.y + float(q[1]), q[2], q[3], Color(0.52, 0.54, 0.54, 0.42))
+		p.glow(m.x + 11, m.y + 10, 18, 18, Color(0.10, 0.13, 0.22, 0.5), false)
+
+
+static func _city(p: Scenery.Pen, street: String, seed: int, w: float, detail: int, dark: bool) -> void:
+	var N: Array = NIGHT[street]
+	var B := SKY_H
+	var k := 0.6 if dark else 1.0
+	var tint := BuildingArt.dim(Color(N[4]), k)
+	var horizon := BuildingArt.dim(Color(N[2]), k)
+	var wall := tint.lerp(horizon, 0.34) if detail == 0 else BuildingArt.dim(tint, 0.72)
+	var pal := {wall = wall, side = BuildingArt.dim(wall, 0.76), rim = Color(0.62, 0.72, 0.96, 0.22 if detail == 0 else 0.34), dark = BuildingArt.dim(wall, 0.62), lit = Background.WARM,
+		lit_k = 0.05 if detail == 0 else 0.08, detail = detail}
+	var low := street == "highway" or street == "yard"
+	var h := 0.55 if low else 1.25 if street == "rooftop" else 1.0
+	if detail == 0:
+		Skyline.crane(p, fmod(seed * 7.0, w - 200.0) + 100, B, 190 * h + 40, 70, BuildingArt.dim(wall, 0.9), Color(0.62, 0.72, 0.96, 0.25))
+		Skyline.row(p, seed, -14, w, B, pal, {w0 = 26.0, w1 = 62.0, h0 = 80.0 * h, h1 = 232.0 * h, gap = 16.0, wave = 0.012})
 	else:
-		_outdoor(g, W, biome)
-	if m.get("room") != null:
-		_room_decor(g, m)
+		Skyline.row(p, seed, -14, w, B, pal, {w0 = 46.0, w1 = 98.0, h0 = 66.0 * h, h1 = 186.0 * h, gap = 44.0, wave = 0.010})
+		if street == "yard":
+			# Stacks of the works.
+			var x := 120.0
+			while x < w:
+				p.poly(PackedVector2Array([Vector2(x - 8, B), Vector2(x - 5, B - 190), Vector2(x + 5, B - 190), Vector2(x + 8, B)]), BuildingArt.dim(wall, 0.85))
+				for i in 3:
+					p.rect(x - 5.4, B - 186 + i * 12, 10.8, 4, BuildingArt.dim(wall, 1.3))
+				p.glow(x, B - 191, 6, 6, Color(1, 0.2, 0.1, 0.6))
+				x += 340.0
+	p.vgrad(0, B - 130, w, 130, Color(horizon, 0), Color(horizon.lerp(Color(N[3]), 0.12), 0.62 if detail == 0 else 0.42))
 
 
-## dOutdoorBackdrop without the sky and the stars (drawn before).
-static func _outdoor(g: Canvas2D, W: float, biome: Dictionary) -> void:
-	_circle(g, biome["accentLight"], W * 0.4, MGY - 120, 200)
-	var n := int(biome["bldgCount"])
-	var h_min := float(biome["bldgHRange"][0])
-	var h_max := float(biome["bldgHRange"][1])
-	for i in n:
-		var bx := (i * W / n) + 50 + (i % 3) * 30
-		var bw := 40.0 + (i * 7) % 70
-		var bh := h_min + fmod(i * 23, h_max - h_min)
-		_rect(g, biome["bldgFill"], bx, MGY - 80 - bh, bw, bh)
-		_rect(g, biome["bldgRoof"], bx, MGY - 80 - bh, bw, 4)
-		g.fill_style = Css.c(biome["bldgWindow"])
-		var wx := bx + 8
-		while wx < bx + bw - 5:
-			var wy := MGY - 80 - bh + 10
-			while wy < MGY - 90:
-				if sin((bx + wx) * 0.1 + wy * 0.07) > 0.2:
-					g.fill_rect(wx, wy, 8, 10)
-				wy += 18
-			wx += 14
-	g.fill_style = g.linear_gradient(0, MGY, 0, CH).add_stop(0, Css.c(biome["ground"][0])).add_stop(1, Css.c(biome["ground"][1]))
-	g.fill_rect(0, MGY, W, CH - MGY)
-	g.stroke_style = Css.c(biome["groundLine"])
-	g.line_width = 2
-	_line(g, 0, MGY, W, MGY)
+# ── The street ─────────────────────────────────────────────────────
+
+## Everything baked of the current world, in its coordinates.
+static func paint_world(p: Scenery.Pen, m: Dictionary) -> void:
+	var plan := Places.plan_of(m)
+	match plan["kind"]:
+		"room":
+			RoomArt.room(p, plan)
+		"rooftop":
+			RoomArt.rooftop(p, m, plan)
+		_:
+			_street(p, m, plan)
 
 
-static func _indoor(g: Canvas2D, W: float, biome: Dictionary) -> void:
-	var wall_top := 32.0
-	var wall_bot := MGY - 80
-	g.fill_style = g.linear_gradient(0, 0, 0, wall_top).add_stop(0, Css.c(biome["ceiling"][0])).add_stop(1, Css.c(biome["ceiling"][1]))
-	g.fill_rect(0, 0, W, wall_top)
-	_rect(g, biome["ceilingTrim"], 0, wall_top - 2, W, 2)
-	_rect(g, biome["wallFill"], 0, wall_top, W, wall_bot - wall_top)
-	g.stroke_style = Css.c(biome["wallDark"])
-	g.line_width = 1
-	var px := 0.0
-	while px < W:
-		_line(g, px, wall_top, px, wall_bot)
-		px += 100
-	var trim_y := wall_top + (wall_bot - wall_top) * 0.65
-	_rect(g, biome["wallTrim"], 0, trim_y - 2, W, 4)
-	if biome.get("windowCount") and biome.get("windowFill"):
-		var win_w := 90.0
-		var win_h := 70.0
-		var spacing := maxf(260.0, W / (float(biome["windowCount"]) * 3))
-		var wx := 120.0
-		while wx < W:
-			var wy := wall_top + 24
-			_rect(g, biome["windowFill"], wx, wy, win_w, win_h)
-			_rect(g, Color(1, 140 / 255.0, 60 / 255.0, 0.18), wx, wy + win_h * 0.6, win_w, win_h * 0.4)
-			_rect(g, biome["wallDark"], wx + win_w / 2 - 1, wy, 2, win_h)
-			_rect(g, biome["wallDark"], wx, wy + win_h / 2 - 1, win_w, 2)
-			g.stroke_style = Css.c(biome["wallTrim"])
-			g.line_width = 2
-			g.stroke_rect(wx, wy, win_w, win_h)
-			wx += spacing
-	_rect(g, biome["wallDark"], 0, MGY - 88, W, 8)
-	g.fill_style = g.linear_gradient(0, MGY, 0, CH).add_stop(0, Css.c(biome["ground"][0])).add_stop(1, Css.c(biome["ground"][1]))
-	g.fill_rect(0, MGY, W, CH - MGY)
-	g.stroke_style = Css.c(biome["groundLine"])
-	g.line_width = 2
-	_line(g, 0, MGY, W, MGY)
-	g.line_width = 0.5
-	var tx := 0.0
-	while tx < W:
-		_line(g, tx, MGY + 8, tx, CH)
-		tx += 60
-	var ls: float = float(biome["lightSpacing"]) if biome.get("lightSpacing") else 220.0
-	var light := Css.c(biome["lightColor"])
-	var lx := ls / 2
-	while lx < W:
-		match biome.get("lightFixture"):
-			"panel":
-				_rect(g, biome["ceilingTrim"], lx - 22, 4, 44, 7)
-				_rect(g, light, lx - 20, 5, 40, 4)
-			"bulb":
-				g.stroke_style = Css.c(biome["ceilingTrim"])
-				g.line_width = 1
-				_line(g, lx, wall_top, lx, wall_top + 18)
-				_circle(g, light, lx, wall_top + 22, 4)
-			"tile":
-				_rect(g, light, lx - 30, 2, 60, 8)
-				_rect(g, biome["ceilingTrim"], lx - 32, 8, 64, 2)
-		g.fill_style = g.radial_gradient(lx, 14, 0, lx, 14, 140).add_stop(0, light).add_stop(1, Color(0, 0, 0, 0))
-		g.fill_rect(lx - 140, 0, 280, 200)
-		g.fill_style = g.linear_gradient(lx, 12, lx, MGY - 20).add_stop(0, light).add_stop(0.6, Color(0, 0, 0, 0)).add_stop(1, Color(0, 0, 0, 0))
-		g.global_alpha = 0.35
-		g.begin_path()
-		g.move_to(lx - 14, 12)
-		g.line_to(lx + 14, 12)
-		g.line_to(lx + 60, MGY - 6)
-		g.line_to(lx - 60, MGY - 6)
-		g.close_path()
-		g.fill()
-		g.global_alpha = 0.18
-		_ellipse(g, light, lx, MGY - 1, 36, 4)
-		g.global_alpha = 1
-		lx += ls
-
-
-static func _doorway(g: Canvas2D, x: float, indoor: Dictionary) -> void:
-	var door_w := 60.0
-	var door_h := 110.0
-	var fx := x - door_w / 2
-	var fy := MGY - door_h
-	_rect(g, "#2a201a", fx - 14, fy - 18, door_w + 28, door_h + 18)
-	g.fill_style = Css.c("#3a2a1c")
-	var by := fy - 14
-	while by < fy + door_h:
-		var bx := fx - 12
-		while bx < fx + door_w + 12:
-			var off := (int(floor((by - (fy - 14)) / 6.0)) % 2) * 7
-			g.fill_rect(bx + off, by, 12, 4)
-			bx += 14
-		by += 6
-	_rect(g, indoor["ceiling"][1] if indoor.get("ceiling") else "#0a0a0a", fx, fy, door_w, door_h)
-	g.fill_style = g.linear_gradient(fx, fy, fx, fy + door_h).add_stop(0, Color(220 / 255.0, 200 / 255.0, 140 / 255.0, 0.18)).add_stop(1, Color(220 / 255.0, 200 / 255.0, 140 / 255.0, 0))
-	g.fill_rect(fx, fy, door_w, door_h)
-	g.fill_style = Color(1, 210 / 255.0, 130 / 255.0, 0.30)
-	g.begin_path()
-	g.move_to(fx - 4, MGY)
-	g.line_to(fx + door_w + 4, MGY)
-	g.line_to(fx + door_w + 28, MGY + 16)
-	g.line_to(fx - 28, MGY + 16)
-	g.close_path()
-	g.fill()
-	_rect(g, "#1a1410", fx - 4, MGY - 3, door_w + 8, 6)
-	_rect(g, "#1a1410", fx + 6, fy - 26, door_w - 12, 14)
-	_text(g, I18n.t("ENTER"), x, fy - 16, "bold 8px monospace", "#cc8800")
-	_rect(g, "#2a2018", fx + 8, fy - 24, 2, 2)
-	_rect(g, "#2a2018", fx + door_w - 10, fy - 24, 2, 2)
-
-
-# ── Street band ────────────────────────────────────────────────────
-
-static func d_band(g: Canvas2D, m: Dictionary, biome: Dictionary) -> void:
-	var band := Depth.band_of(m)
-	var W := float(m["W"])
-	var cam := float(m.get("cameraX", 0.0))
-	var x0 := cam - 40
-	var x1 := cam + 900 + 40
-	var cx := cam + 450
-	var front := MGY + band + 6
-	var fan := func(x: float, k: float) -> float: return x + (x - cx) * k
-	var indoor: Array = []
-	if m.get("room") != null or biome.get("indoor", false):
-		indoor = [[x0, x1]]
-	elif m.get("segs") is Array:
-		for sg: Dictionary in m["segs"]:
-			indoor.append([float(sg["x0"]), float(sg["x1"])])
-	elif m.get("indoorBiomeKey") != null and float(m.get("entranceX", 0)) > 0:
-		indoor = [[float(m["entranceX"]), W]]
-	var street := func(a: float, b: float) -> void:
-		_rect(g, Color(200 / 255.0, 200 / 255.0, 180 / 255.0, 0.06), a, MGY, b - a, 14)
-		g.stroke_style = Color(0, 0, 0, 0.28)
-		g.line_width = 1
-		var x: float = floor(a / 48) * 48
-		while x < b:
-			_line(g, x, MGY + 1, fan.call(x, 0.03), MGY + 14)
-			x += 48
-		_rect(g, Color(0, 0, 0, 0.42), a, MGY + 14, b - a, 3)
-		_rect(g, Color(220 / 255.0, 220 / 255.0, 200 / 255.0, 0.10), a, MGY + 13, b - a, 1)
-		g.stroke_style = Color(0, 0, 0, 0.16)
-		x = floor(a / 130) * 130
-		while x < b:
-			_line(g, x + 20, MGY + 18, fan.call(x + 20, 0.2), front)
-			x += 130
-		var dy := MGY + Js.rnd(band * 0.62)
-		g.fill_style = Color(210 / 255.0, 200 / 255.0, 150 / 255.0, 0.16)
-		x = floor(a / 70) * 70
-		while x < b:
-			g.fill_rect(x, dy, 30, 2)
-			x += 70
-		_rect(g, Color(220 / 255.0, 220 / 255.0, 200 / 255.0, 0.09), a, front, b - a, 1)
-		_rect(g, Color(0, 0, 0, 0.30), a, front + 1, b - a, CH - front)
-	var floor_ := func(a: float, b: float) -> void:
-		g.save()
-		g.begin_path()
-		g.rect(a, MGY, b - a, CH - MGY)
-		g.clip()
-		g.stroke_style = Color(0, 0, 0, 0.22)
-		g.line_width = 1
-		for k in range(1, 5):
-			var y := MGY + Js.rnd(band * pow(k / 4.4, 1.15))
-			_line(g, a, y, b, y)
-		g.stroke_style = Color(1, 1, 1, 0.05)
-		var x: float = floor(a / 60) * 60
-		while x < b:
-			_line(g, x, MGY + 2, fan.call(x, 0.14), front)
-			x += 60
-		_rect(g, Color(0, 0, 0, 0.22), a, MGY, b - a, 4)
-		_rect(g, Color(1, 1, 1, 0.07), a, front, b - a, 1)
-		_rect(g, Color(0, 0, 0, 0.34), a, front + 1, b - a, CH - front)
-		g.restore()
-	indoor.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
-	var from := x0
-	for seg: Array in indoor:
-		var l := maxf(float(seg[0]), x0)
-		var r := minf(float(seg[1]), x1)
-		if l > from:
-			street.call(from, l)
-		if r > l:
-			floor_.call(l, r)
-		from = maxf(from, r)
-	if from < x1:
-		street.call(from, x1)
-	g.fill_style = g.linear_gradient(0, MGY, 0, front).add_stop(0, Color(0, 0, 0, 0.22)).add_stop(1, Color(0, 0, 0, 0))
-	g.fill_rect(x0, MGY, x1 - x0, front - MGY)
-
-
-# ── Structure: props, buildings, doors, stairs, floors ─────────────
-
-static func _structure(g: Canvas2D, m: Dictionary) -> void:
-	for p: Dictionary in m.get("props", []):
-		d_prop(g, p)
-	for b: Dictionary in m.get("buildings", []) if m.get("buildings") is Array else []:
-		d_building(g, b)
-	if m.get("room") == null:
-		for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
-			d_room_door(g, d)
+static func _street(p: Scenery.Pen, m: Dictionary, plan: Dictionary) -> void:
+	var W := float(plan["W"])
+	p.vgrad(-20, MGY - 60, W + 40, 60, Color(0.03, 0.035, 0.05, 0.0), Color(0.03, 0.035, 0.05, 0.85))
+	for q: Dictionary in plan["gaps"]:
+		GapArt.piece(p, q)
+	_props(p, m, true)
+	_ground(p, plan)
+	for b: Dictionary in plan["buildings"]:
+		BuildingArt.building(p, b, plan["theme"], plan)
+		_inside_floor(p, b, plan)
+	if plan["theme"].get("canopy", false):
+		_canopy(p, plan)
+	for q: Dictionary in m.get("platforms", []) if m.get("platforms") is Array else []:
+		if q["type"] != "floor":
+			BuildingArt.ledge(p, float(q["x"]), float(q["y"]), float(q["w"]))
 	for l: Dictionary in m.get("ladders", []) if m.get("ladders") is Array else []:
-		d_ladder(g, l)
-	for p: Dictionary in m.get("platforms", []) if m.get("platforms") is Array else []:
-		d_platform(g, p)
+		if l["type"] != "stairs":
+			BuildingArt.ladder(p, l)
+	_props(p, m, false)
+	for f: Dictionary in plan["fires"]:
+		StreetArt.barrel(p, f["x"], MGY + 2, 1.0, Color("#5a4434"))
+		p.glow(f["x"], MGY + 8, 84, 14, Color(1.0, 0.42, 0.12, 0.34))
+	if m.get("objective") == "explore":
+		_checkpoint(p)
 
 
-static func d_prop(g: Canvas2D, p: Dictionary) -> void:
-	var x := float(p["x"])
-	var y := MGY
-	match p["type"]:
-		"lamppost-hospital":
-			_rect(g, "#384858", x - 1.5, y - 50, 3, 50)
-			_rect(g, "#aac8d8", x - 6, y - 56, 12, 6)
-			_circle(g, "rgba(180,220,255,0.20)", x, y - 53, 22)
-		"fence-military":
-			_rect(g, "#2a2820", x - 18, y - 28, 36, 2)
-			_rect(g, "#1a1812", x - 18, y - 28, 2, 28)
-			_rect(g, "#1a1812", x + 16, y - 28, 2, 28)
-			g.stroke_style = Css.c("rgba(80,80,60,0.5)")
-			g.line_width = 1
-			for dx in range(-16, 17, 4):
-				_line(g, x + dx, y - 26, x + dx, y)
-			for dy in range(-24, -1, 4):
-				_line(g, x - 16, y + dy, x + 16, y + dy)
-			g.stroke_style = Css.c("#484840")
-			g.begin_path()
-			for dx in range(-16, 17, 6):
-				g.arc(x + dx, y - 31, 3, 0, TAU)
-			g.stroke()
-		"streetlamp-broken":
-			_rect(g, "#1a1410", x - 1.5, y - 60, 3, 60)
-			_rect(g, "#1a1410", x - 1.5, y - 60, 18, 3)
-			_rect(g, "#3a1a08", x + 14, y - 64, 8, 6)
-			_circle(g, "rgba(255,80,0,0.18)", x + 18, y - 60, 10)
-		"wall-poster":
-			var py := MGY - 160
-			_rect(g, "#1a1410", x - 18, py, 36, 28)
-			_rect(g, "#9a8868", x - 16, py + 2, 32, 24)
-			_text(g, I18n.t("WANTED"), x, py + 11, "bold 6px monospace", "#1a1410")
-			_rect(g, "#3a2818", x - 10, py + 14, 20, 8)
-		"wall-flag":
-			var py := MGY - 175
-			_rect(g, "#3a2818", x - 22, py, 44, 2)
-			_rect(g, "#502a18", x - 20, py + 2, 40, 30)
-			_text(g, "★", x, py + 20, "bold 7px monospace", "#cca838")
-		"exit-sign":
-			var py := MGY - 180
-			_rect(g, "#1a0a0a", x - 18, py, 36, 14)
-			_rect(g, "#dd3322", x - 16, py + 2, 32, 10)
-			_text(g, I18n.t("EXIT"), x, py + 10, "bold 8px monospace", "#fff")
-			_circle(g, "rgba(220,50,30,0.20)", x, py + 7, 22)
+## Pavement, road and kerbs.
+static func _ground(p: Scenery.Pen, plan: Dictionary) -> void:
+	var W := float(plan["W"])
+	var front := MGY + Depth.BAND + 6
+	var street: String = plan["street"]
+	var seed := int(plan["seed"])
+	var r := Skyline.rng(seed + 2)
+	var road: Color = {town = Color("#4a464a"), medical = Color("#46505a"), yard = Color("#544f42"), highway = Color("#4c4a50")}[street]
+	var walk: Color = {town = Color("#6a6264"), medical = Color("#6a7880"), yard = Color("#6c6650"), highway = Color("#565256")}[street]
+	var top := MGY
+	if street != "highway":
+		top = MGY + 17
+		p.surf(Scenery.CONCRETE, -20, MGY, W + 40, 14, walk, Vector2(seed % 300, 0))
+		var x := 0.0
+		while x < W:
+			p.line(x, MGY, x - 3, MGY + 14, 0.8, Color(0, 0, 0, 0.5))
+			x += 34.0
+		p.rect(-20, MGY + 13, W + 40, 1.4, BuildingArt.dim(walk, 1.5))
+		p.rect(-20, MGY + 14.4, W + 40, 3.6, BuildingArt.dim(walk, 0.42))
+	p.surf(Scenery.EARTH if street == "yard" else Scenery.ASPHALT, -20, top, W + 40, front - top, road, Vector2(seed % 700, 0))
+	p.vgrad(-20, top, W + 40, 8, Color(0, 0, 0, 0.45), Color(0, 0, 0, 0))
+	var x := -20.0
+	var y := MGY + 44
+	if street == "highway":
+		p.rect(-20, MGY + 7, W + 40, 1.8, _c(0.84, 0.82, 0.76, 0.42))
+		p.rect(-20, front - 6, W + 40, 2.4, _c(0.84, 0.66, 0.22, 0.5))
+	while x < W:
+		if r.randf() < 0.86 and street != "yard":
+			p.rect(x, y, 34 * (0.7 + 0.3 * r.randf()), 2.4, _c(0.86, 0.82, 0.66, 0.22 + 0.22 * r.randf()))
+		x += 74.0
+	for i in int(W / 190):
+		var px := r.randf() * W
+		var py := top + 4 + r.randf() * (front - top - 16)
+		var pw := 30 + r.randf() * 70
+		p.poly(PackedVector2Array([Vector2(px, py), Vector2(px + pw, py + 1), Vector2(px + pw - 4, py + 10), Vector2(px - 5, py + 9)]), Color(0.03, 0.03, 0.04, 0.40), false)
+	for i in int(W / 420):
+		StreetArt.tyre_marks(p, r.randf() * W, top + 8 + r.randf() * 26, 160 + r.randf() * 120, StreetArt.rfn(r, 18))
+		StreetArt.manhole(p, r.randf() * W, top + 14 + r.randf() * 30)
+	var sky := Color(NIGHT[street][1]).lightened(0.16)
+	for i in int(W / 230):
+		StreetArt.puddle(p, r.randf() * W, top + 6 + r.randf() * (front - top - 14), 22 + r.randf() * 46, 3.4 + r.randf() * 3.6, r.randi() % 999, sky, r.randf())
+	for i in int(W / 420):
+		StreetArt.blood(p, 240 + r.randf() * (W - 300), MGY + 8 + r.randf() * 54, 18 + r.randf() * 16, r.randi() % 999)
+	StreetArt.litter(p, 0, W, MGY + 2, front - 3, int(W / 9), seed)
+	_kerb(p, -20, W + 40, front, walk)
 
 
-static func d_building(g: Canvas2D, b: Dictionary) -> void:
-	var indoor: Dictionary = DBiomes.BIOMES.get(b["biomeKey"], {})
-	var floor_y := float(b["floorY"])
-	var bx := float(b["x"])
-	var bw := float(b["w"])
-	var ceil_trim: String = indoor.get("ceilingTrim", "#1a1814")
-	var wall_dark: String = indoor.get("wallDark", "#1a1410")
-	var wall_fill: String = indoor.get("wallFill", "#3a2a18")
-	_rect(g, ceil_trim, bx, floor_y + 8, bw, 4)
-	var cx := bx + 80
-	while cx < bx + bw - 60:
-		_rect(g, wall_dark, cx - 4, floor_y + 6, 8, MGY - floor_y - 6)
-		_rect(g, wall_fill, cx - 3, floor_y + 8, 2, MGY - floor_y - 10)
-		_rect(g, ceil_trim, cx - 7, MGY - 6, 14, 6)
-		cx += 220
-	_rect(g, "rgba(0,0,0,0.18)", bx, floor_y - 50, bw, 50)
-	var far_x := bx + bw - 6
-	_rect(g, wall_dark, far_x, floor_y + 8, 6, MGY - floor_y - 6)
-	_rect(g, "#1a1410", far_x - 24, MGY - 50, 22, 50)
-	_rect(g, indoor["ceiling"][1] if indoor.get("ceiling") else "#1a1814", far_x - 22, MGY - 46, 18, 44)
-	_rect(g, "#bbb", far_x - 8, MGY - 24, 2, 4)
-	g.fill_style = Color(220 / 255.0, 200 / 255.0, 140 / 255.0, 0.10)
-	g.begin_path()
-	g.move_to(far_x - 24, MGY)
-	g.line_to(far_x, MGY)
-	g.line_to(far_x, MGY + 14)
-	g.line_to(far_x - 40, MGY + 14)
-	g.close_path()
-	g.fill()
+static func _c(r: float, g: float, b: float, a: float) -> Color:
+	return Color(r, g, b, a)
 
 
-static func d_ladder(g: Canvas2D, l: Dictionary) -> void:
-	var x := float(l["x"])
-	var y_top := float(l["yTop"])
-	var y_bot := float(l.get("yBot", MGY))
-	if l["type"] == "stairs":
-		var dir := float(l["slopeDir"])
-		var n := 6
-		var step_h := (y_bot - y_top) / n
-		var step_w := 12.0
-		for i in n:
-			var sx := x + dir * (i * step_w)
-			var sy := y_bot - (i + 1) * step_h
-			var left := minf(sx, sx + dir * step_w)
-			_rect(g, "#3a3530", left, sy, step_w + 1, step_h + 1)
-			_rect(g, "#5a554a", left, sy, step_w + 1, 2)
-			_rect(g, "#1a1814", left, sy + step_h - 1, step_w + 1, 1)
-		g.stroke_style = Css.c("#5a4030")
-		g.line_width = 2
-		_line(g, x, y_bot - 4, x + dir * n * step_w, y_top - 4)
-		g.stroke_style = Css.c("#3a281c")
-		g.line_width = 1
-		for i in range(0, n, 2):
-			var sx := x + dir * (i * step_w + step_w / 2)
-			var sy := y_bot - (i + 0.5) * step_h
-			_line(g, sx, sy, sx, sy - 14)
-	else:
-		g.stroke_style = Css.c("#3a3530")
-		g.line_width = 2
-		_line(g, x - 5, y_top, x - 5, y_bot)
-		_line(g, x + 5, y_top, x + 5, y_bot)
-		g.fill_style = Css.c("#5a554a")
-		var n := maxi(3, int(floor((y_bot - y_top) / 8)))
-		for i in n + 1:
-			g.fill_rect(x - 6, y_top + (float(i) / n) * (y_bot - y_top), 12, 1.5)
-		_rect(g, "rgba(140,60,20,0.4)", x - 6, y_bot - 14, 1, 12)
-		_rect(g, "rgba(140,60,20,0.4)", x + 5, y_bot - 18, 1, 16)
+## The near edge of the street and the dark in front of it.
+static func _kerb(p: Scenery.Pen, x: float, w: float, front: float, col: Color) -> void:
+	p.rect(x, front, w, 1.4, BuildingArt.dim(col, 1.35))
+	p.surf(Scenery.CONCRETE, x, front + 1.4, w, 8, BuildingArt.dim(col, 0.55))
+	p.vgrad(x, front + 9, w, CH - front - 9, _c(0.055, 0.055, 0.07, 1), _c(0.02, 0.02, 0.03, 1))
 
 
-static func d_platform(g: Canvas2D, p: Dictionary) -> void:
-	var x := float(p["x"])
-	var y := float(p["y"])
-	var w := float(p["w"])
-	if p["type"] == "floor":
-		_rect(g, "#3a3a36", x, y - 2, w, 6)
-		_rect(g, "#5a5a52", x, y - 2, w, 2)
-		_rect(g, "#1a1a16", x, y + 4, w, 4)
-		var s1 := x + 14
-		var s2 := x + w - 22
-		_rect(g, "#2a2a26", s1, y + 4, 8, MGY - y - 4)
-		_rect(g, "#2a2a26", s2, y + 4, 8, MGY - y - 4)
-		_rect(g, "#1a1a18", s1 - 3, y + 4, 14, 3)
-		_rect(g, "#1a1a18", s2 - 3, y + 4, 14, 3)
-		_rect(g, "rgba(0,0,0,0.25)", x, MGY - 1, w, 2)
-	else:
-		_rect(g, "#3a3530", x, y - 2, w, 5)
-		g.fill_style = Css.c("#5a554a")
-		var gx := x + 3
-		while gx < x + w - 3:
-			g.fill_rect(gx, y - 1, 3, 1)
-			gx += 6
-		_rect(g, "#2a2520", x + 4, y - 22, 2, 22)
-		_rect(g, "#2a2520", x + w - 6, y - 22, 2, 22)
-		_rect(g, "#2a2520", x + 4, y - 22, w - 8, 2)
-		_rect(g, "rgba(140,60,20,0.4)", x + 14, y + 3, 2, 12)
-		_rect(g, "rgba(140,60,20,0.4)", x + w - 24, y + 3, 2, 16)
-		g.stroke_style = Css.c("#2a2520")
-		g.line_width = 3
-		g.begin_path()
-		g.move_to(x + 6, y + 3)
-		g.line_to(x + 30, MGY)
-		g.move_to(x + w - 6, y + 3)
-		g.line_to(x + w - 30, MGY)
-		g.stroke()
-		_rect(g, "rgba(0,0,0,0.20)", x + 10, MGY - 1, w - 20, 2)
+## The floor of a building, from its back wall to the open front.
+static func _inside_floor(p: Scenery.Pen, b: Dictionary, plan: Dictionary) -> void:
+	var it: Dictionary = Places.INTERIORS[b["interior"]]
+	var x0 := maxf(-20.0, float(b["x0"]))
+	var x1 := minf(float(plan["W"]) + 20.0, float(b["x1"]))
+	if p.out(Rect2(x0 - 40, MGY, x1 - x0 + 80, 130)):
+		return
+	RoomArt._floor(p, it, x0, x1, Depth.BAND - 2, plan["lamps"], Color(it["lamp"]), int(b["seed"]), x0, x1)
+	# A sill where the wall line crosses the floor.
+	for x: float in [x0, x1]:
+		if x > -10 and x < float(plan["W"]) + 10:
+			p.poly(PackedVector2Array([Vector2(x - 4, MGY + 2), Vector2(x + 4, MGY + 2), Vector2(x + 4, MGY + Depth.BAND + 6), Vector2(x - 4, MGY + Depth.BAND + 6)]), Color(0.06, 0.055, 0.05, 0.85), false)
+			p.rect(x - 3, MGY + 2, 2.0, Depth.BAND + 4, Color(0.80, 0.72, 0.56, 0.34))
 
 
-# ── Room doors (render/rooms.js) ───────────────────────────────────
+## Props the mission placed: lamp posts and fences on the street
+## (`back` = behind the buildings' fronts), flags, posters and exit signs
+## inside.
+static func _props(p: Scenery.Pen, m: Dictionary, back: bool) -> void:
+	var plan := Places.plan_of(m)
+	for q: Dictionary in m.get("props", []):
+		var x := float(q["x"])
+		if q["type"] in ["wall-poster", "wall-flag", "exit-sign"]:
+			x = Places.hung_x(plan, x)
+		if p.out(Rect2(x - 60, 100, 120, 330)):
+			continue
+		match q["type"]:
+			"lamppost-hospital":
+				if not back:
+					StreetArt.lamp(p, x - 20, MGY + 3, 118, 1.0, true, 0.0, Color(0.17, 0.22, 0.27))
+					p.glow(x + 4, MGY - 122, 30, 24, Color(0.62, 0.84, 1.0, 0.6))
+					p.shade(PackedVector2Array([Vector2(x - 2, MGY - 120), Vector2(x + 10, MGY - 120), Vector2(x + 56, MGY + 20), Vector2(x - 48, MGY + 20)]),
+						PackedColorArray([Color(0.13, 0.19, 0.24), Color(0.13, 0.19, 0.24), Color(0, 0, 0), Color(0, 0, 0)]), true)
+			"streetlamp-broken":
+				if not back:
+					StreetArt.lamp(p, x - 20, MGY + 3, 112, 1.0, false, 0.03 if int(x) % 2 else -0.04, Color(0.15, 0.13, 0.13))
+			"fence-military":
+				if not back:
+					StreetArt.barrier(p, x - 22, MGY + 3, 42, 1.0, int(x))
+					StreetArt.barrier(p, x + 22, MGY + 3, 42, 1.0, int(x) + 7)
+					StreetArt.wire(p, x - 42, x + 42, MGY - 23, 5)
+			"wall-poster":
+				if not back:
+					Furniture.wall_item(p, "wanted", x - 24, MGY - 158, Skyline.rng(int(x)), Color.GRAY)
+			"wall-flag":
+				if not back:
+					Furniture.wall_item(p, "flag", x - 17, MGY - 176, Skyline.rng(int(x)), Color("#6a3020"))
+			"exit-sign":
+				if not back:
+					p.rect(x - 1, MGY - 200, 2, 14, Color(0.03, 0.03, 0.04))
+					p.rect(x - 19, MGY - 187, 38, 15, Color(0.03, 0.03, 0.04))
+					p.rect(x - 18, MGY - 186, 36, 13, Color(0.80, 0.16, 0.12))
+					p.text(x, MGY - 176, I18n.t("EXIT"), 9, Color(1, 0.95, 0.9))
+					p.glow(x, MGY - 180, 40, 26, Color(1.0, 0.22, 0.14, 0.34))
 
-static func _plaque_text(d: Dictionary) -> String:
-	var K: Dictionary = Rooms.ROOM_KINDS[d["kind"]]
-	return "%s %d" % [I18n.t(K["label"]), int(d["num"])] if d["kind"] == "apartment" or d["kind"] == "office" else I18n.t(K["label"])
+
+## Where the squad left the van: sandbags, a barrier, a sign.
+static func _checkpoint(p: Scenery.Pen) -> void:
+	StreetArt.barrier(p, 24, MGY + 1, 44, 1.0, 3)
+	var r := Skyline.rng(4)
+	for row in 3:
+		for i in 4 - row:
+			Base.bag(p, 168 + row * 8 + i * 17, MGY + 1 - row * 6.6, 9.4, r.randf())
+	StreetArt.sign_post(p, 226, MGY + 1, 1.05, 11, Color("#3a5a34"), "RALLY", Color("#d8dcc0"))
 
 
-## The door without its lamp (the lamp flickers: _door_lamp).
-static func d_room_door(g: Canvas2D, d: Dictionary) -> void:
-	var K: Dictionary = Rooms.ROOM_KINDS[d["kind"]]
-	var x := float(d["x"])
-	var y := MGY
-	var w := 30.0
-	var h := 60.0
-	var top := y - h
-	_rect(g, "#16120e", x - w / 2 - 6, top - 6, w + 12, h + 6)
-	_rect(g, "#2e2620", x - w / 2 - 4, top - 4, w + 8, h + 4)
-	_rect(g, "#3a3229", x - w / 2 - 8, y - 3, w + 16, 3)
-	if d.get("visited", false):
-		_rect(g, "#060504", x - w / 2, top, w, h)
-		_rect(g, "rgba(255,214,150,0.10)", x - w / 2, top, w * 0.55, h)
-		g.fill_style = Css.c(K["door"])
-		g.global_alpha = 0.85
-		g.begin_path()
-		g.move_to(x + w / 2, top)
-		g.line_to(x + w / 2 - 9, top + 4)
-		g.line_to(x + w / 2 - 9, y - 3)
-		g.line_to(x + w / 2, y)
-		g.close_path()
-		g.fill()
-		g.global_alpha = 1
-	else:
-		g.fill_style = g.linear_gradient(0, top, 0, y).add_stop(0, Css.c(K["door"])).add_stop(1, Css.c("#14100c"))
-		g.fill_rect(x - w / 2, top, w, h)
-		g.stroke_style = Color(0, 0, 0, 0.5)
-		g.line_width = 1
-		g.stroke_rect(x - w / 2 + 4.5, top + 5.5, w - 9, 20)
-		g.stroke_rect(x - w / 2 + 4.5, top + 31.5, w - 9, 22)
-		if d["kind"] == "clinic" or d["kind"] == "office":
-			_rect(g, "rgba(190,240,220,0.55)" if d["kind"] == "clinic" else "rgba(255,220,160,0.45)", x - 6, top + 8, 12, 14)
-			g.stroke_style = Css.c("rgba(40,40,40,0.6)")
-			g.begin_path()
-			g.move_to(x, top + 8)
-			g.line_to(x, top + 22)
-			g.move_to(x - 6, top + 15)
-			g.line_to(x + 6, top + 15)
-			g.stroke()
-		_circle(g, "#d8b850", x + w / 2 - 6, y - 30, 1.8)
-		_rect(g, "rgba(255,210,130,0.7)", x - w / 2, y - 2, w, 2)
-		if d["kind"] == "clinic":
-			_rect(g, "#c02020", x - 2, top + 34, 4, 12)
-			_rect(g, "#c02020", x - 6, top + 38, 12, 4)
-		if d["kind"] == "armory" or d["kind"] == "storage":
-			_rect(g, "#d8b020", x - w / 2, y - 12, w, 4)
-			g.fill_style = Css.c("#111")
-			for k in range(0, int(w), 6):
-				g.fill_rect(x - w / 2 + k, y - 12, 3, 4)
-	if int(d["seed"]) % 3 == 0:
-		_ellipse(g, "rgba(110,10,10,0.75)", x - 6, top + 30, 3.5, 4.5, 0.2)
-		for f in 4:
-			g.fill_rect(x - 9 + f * 2.2, top + 23 - (1 if f == 1 or f == 2 else 0), 1.4, 5)
-	_rect(g, "#1a1714", x - 4, top - 16, 8, 2)
-	var t := _plaque_text(d)
-	g.font = "bold 7px monospace"
-	var pw := g.measure_text(t) + 8
-	_rect(g, "#c8c0a8", x - pw / 2, top - 6 - 22, pw, 9)
-	_text(g, t, x, top - 6 - 15.5, "bold 7px monospace", "#1a1a14")
+## The roof over the pumps of a petrol station, on the first gap.
+static func _canopy(p: Scenery.Pen, plan: Dictionary) -> void:
+	var x := 262.0
+	var w := 236.0
+	var aw := Color(plan["theme"]["awning"])
+	for px: float in [x + 26, x + w - 34]:
+		p.rect(px - 1, MGY - 150, 10, 152, Color(0.03, 0.03, 0.04))
+		p.surf(Scenery.STEEL, px, MGY - 150, 8, 151, Color("#8a8a84"), Vector2(px, 0))
+		p.rect(px, MGY - 150, 1.4, 151, Color(1, 1, 1, 0.3))
+	p.poly(PackedVector2Array([Vector2(x - 2, MGY - 182), Vector2(x + w + 2, MGY - 174), Vector2(x + w + 2, MGY - 146), Vector2(x - 2, MGY - 150)]), Color(0.03, 0.03, 0.04))
+	p.surf_poly(Scenery.STEEL, PackedVector2Array([Vector2(x, MGY - 180), Vector2(x + w, MGY - 172), Vector2(x + w, MGY - 148), Vector2(x, MGY - 152)]), aw, Vector2(90, 0))
+	p.line(x, MGY - 180, x + w, MGY - 172, 1.4, Color(0.8, 0.86, 1, 0.6))
+	p.text(x + w / 2, MGY - 158, "ROUTE 9", 15, Color(0.94, 0.88, 0.72))
+	p.shade(PackedVector2Array([Vector2(x + 60, MGY - 147), Vector2(x + 170, MGY - 146), Vector2(x + 210, MGY + 20), Vector2(x + 20, MGY + 20)]),
+		PackedColorArray([Color(0.26, 0.22, 0.14), Color(0.26, 0.22, 0.14), Color(0, 0, 0), Color(0, 0, 0)]), true)
+	p.rect(x + 60, MGY - 148, 110, 2.6, Color(1.0, 0.93, 0.76))
+	for px: float in [x + 72, x + 134]:
+		p.glow(px + 13, MGY + 1, 26, 4, Color(0, 0, 0, 0.6), false)
+		Furniture.box(p, px, MGY - 50, 26, 50, Color("#93402e"))
+		p.rect(px + 4, MGY - 45, 18, 12, Color(0.05, 0.07, 0.08))
+		p.text(px + 13, MGY - 36.6, "0.00", 6, Color(1.0, 0.55, 0.2))
+		p.rect(px + 5, MGY - 28, 16, 9, Color(0.86, 0.80, 0.66, 0.8))
+		p.path(PackedVector2Array([Vector2(px + 26, MGY - 34), Vector2(px + 33, MGY - 26), Vector2(px + 32, MGY - 8), Vector2(px + 27, MGY - 14)]), 1.8, Color(0.03, 0.03, 0.04))
+
+
+# ── Live ───────────────────────────────────────────────────────────
+
+static func _live(g: Canvas2D, m: Dictionary, plan: Dictionary, now: float, cam: float) -> void:
+	for l: Dictionary in plan["lamps"]:
+		var x := float(l["x"])
+		if x < cam - 120 or x > cam + World.CW + 120:
+			continue
+		var on := Places.lamp_now(l, now)
+		if on <= 0.02:
+			continue
+		var col: Color = l["col"] if plan["kind"] != "room" else Color(Places.INTERIORS[plan["interior"]]["lamp"])
+		_light(g, x, float(l["y"]) + 3, 26, 20, Color(col, 0.62 * on))
+		if l["flick"]:
+			_light(g, x, float(l["y"]) + float(l["drop"]) * 0.45, float(l["drop"]) * 0.9, float(l["drop"]) * 0.7, Color(col, 0.16 * on))
+		# Dust turning in the light.
+		if Gfx.level == Gfx.HIGH:
+			g.fill_style = Color(col, 0.42 * on)
+			for i in 4:
+				var t := fposmod(now / (5200.0 + i * 700.0) + i * 0.27 + x * 0.013, 1.0)
+				var d := float(l["drop"]) * (0.2 + 0.7 * t)
+				g.fill_rect(x + sin(now / 1500.0 + i * 2.4 + x) * d * 0.4, float(l["y"]) + d, 1.1, 1.1)
+	for p: Dictionary in m.get("props", []):
+		if p["type"] == "streetlamp-broken" and float(p["x"]) > cam - 60 and float(p["x"]) < cam + 960:
+			var on := lamp_flicker(float(p["x"]), now)
+			_light(g, float(p["x"]) + 4, MGY - 114, 28, 22, Color(1.0, 0.56, 0.24, 0.8 * on))
+			_light(g, float(p["x"]) + 4, MGY - 40, 52, 92, Color(1.0, 0.50, 0.20, 0.15 * on))
+	for f: Dictionary in plan["fires"]:
+		var x := float(f["x"])
+		if x < cam - 120 or x > cam + World.CW + 120:
+			continue
+		var fl := 0.80 + 0.20 * sin(now / 83 + x) * sin(now / 47 + x)
+		_light(g, x, MGY - 26, 64, 58, Color(1.0, 0.42, 0.12, 0.42 * fl))
+		_flame(g, x, MGY - 15, 21, 33, now, f["seed"])
+
+
+## How bright a failing street lamp is now.
+static func lamp_flicker(x: float, now: float) -> float:
+	var s := sin(now / 260.0 + x) * sin(now / 91.0 + x * 0.7)
+	return 0.15 if s > 0.5 else 0.85 + 0.15 * s
 
 
 static func _door_lamp(g: Canvas2D, d: Dictionary, now: float) -> void:
 	var x := float(d["x"])
 	var top := MGY - 60
 	var on := 0.85 + 0.15 * sin(now / 900.0 + x)
-	_circle(g, Color(1, 214 / 255.0, 140 / 255.0, 0.16 * on), x, top - 12, 14)
-	_rect(g, Color(1, 226 / 255.0, 160 / 255.0, on), x - 3, top - 14, 6, 4)
+	_light(g, x, top - 11, 26, 22, Color(1, 214 / 255.0, 140 / 255.0, 0.62 * on))
+	_rect(g, Color(1, 226 / 255.0, 160 / 255.0, on), x - 4, top - 13, 8, 3)
 
 
-# ── Inside a room (render/rooms.js) ────────────────────────────────
-
-static func _picture(g: Canvas2D, x: float, y: float, w: float, h: float, r: Rng.Mulberry) -> void:
-	_rect(g, "#2a1c10", x - 2, y - 2, w + 4, h + 4)
-	var hue := floorf(r.next() * 360)
-	g.fill_style = g.linear_gradient(0, y, 0, y + h).add_stop(0, Css.c("hsl(%d,25%%,42%%)" % int(hue))).add_stop(1, Css.c("hsl(%d,20%%,22%%)" % (int(hue + 40) % 360)))
-	g.fill_rect(x, y, w, h)
-	g.fill_style = Color(0, 0, 0, 0.25)
+## The goal of a reach mission: a beam at the back, a lit line across.
+static func _goal(g: Canvas2D, m: Dictionary, W: float, now: float) -> void:
+	var gx := W - 30
+	var pulse := 0.6 + 0.4 * sin(now / 300.0)
+	var band := Depth.band_of(m)
+	_light(g, gx, MGY - 50, 60, 110, Color(0.45, 0.85, 0.28, 0.30 * pulse))
+	_rect(g, Color(114 / 255.0, 188 / 255.0, 64 / 255.0, pulse * 0.4), gx - 3, MGY - 120, 6, 120)
+	g.fill_style = Color(114 / 255.0, 188 / 255.0, 64 / 255.0, pulse * 0.30)
 	g.begin_path()
-	g.move_to(x, y + h)
-	g.line_to(x + w * 0.4, y + h * 0.45)
-	g.line_to(x + w * 0.7, y + h * 0.7)
-	g.line_to(x + w, y + h * 0.35)
-	g.line_to(x + w, y + h)
+	g.move_to(gx - 3, MGY)
+	g.line_to(gx + 3, MGY)
+	g.line_to(gx + 5, MGY + band + 6)
+	g.line_to(gx - 5, MGY + band + 6)
 	g.close_path()
 	g.fill()
+	_text(g, I18n.t("★ GOAL ★"), gx - 26, MGY - 128, "bold 11px monospace", C.acc, "left")
 
 
-static func _night_window(g: Canvas2D, x: float, y: float, w: float, h: float, curtain: String) -> void:
-	_rect(g, "#0a1220", x, y, w, h)
-	_circle(g, "rgba(200,215,255,0.8)", x + w * 0.7, y + h * 0.3, 6)
-	g.fill_style = Css.c("#05080e")
-	for k in 5:
-		g.fill_rect(x + k * w / 5, y + h - 14 - (k * 7) % 18, w / 5 - 2, 30)
-	_rect(g, "rgba(255,150,60,0.35)", x + w * 0.2, y + h - 8, 3, 3)
-	_rect(g, "rgba(255,150,60,0.35)", x + w * 0.55, y + h - 12, 2, 3)
-	g.stroke_style = Css.c("#2a2420")
-	g.line_width = 3
-	g.stroke_rect(x, y, w, h)
-	g.line_width = 2
-	_line(g, x + w / 2, y, x + w / 2, y + h)
-	if curtain != "":
-		g.fill_style = Css.c(curtain)
-		g.begin_path()
-		g.move_to(x - 8, y - 6)
-		g.quad_to(x + 8, y + h / 2, x - 2, y + h + 8)
-		g.line_to(x - 12, y + h + 8)
-		g.line_to(x - 12, y - 6)
-		g.fill()
-		g.begin_path()
-		g.move_to(x + w + 8, y - 6)
-		g.quad_to(x + w - 8, y + h / 2, x + w + 2, y + h + 8)
-		g.line_to(x + w + 12, y + h + 8)
-		g.line_to(x + w + 12, y - 6)
-		g.fill()
-	g.fill_style = Css.c("rgba(170,190,255,0.06)")
-	g.begin_path()
-	g.move_to(x, y + h)
-	g.line_to(x + w, y + h)
-	g.line_to(x + w + 70, MGY)
-	g.line_to(x + 50, MGY)
-	g.close_path()
-	g.fill()
+# ── Flashlight ─────────────────────────────────────────────────────
+
+const BEAM_L := 330.0
 
 
-static func _shelf_rack(g: Canvas2D, x: float, w: float, r: Rng.Mulberry) -> void:
-	var top := MGY - 150
-	_rect(g, "#3a3e40", x, top, 4, 150)
-	_rect(g, "#3a3e40", x + w - 4, top, 4, 150)
-	var cols := ["#7a5a32", "#6a4a28", "#5a6a3a", "#8a7a5a", "#4a5a6a"]
-	for lv in 4:
-		var y := top + 18 + lv * 36
-		_rect(g, "#4a4e50", x, y, w, 3)
-		var bx := x + 6
-		while bx < x + w - 14:
-			if r.next() < 0.25:
-				bx += 14 + r.next() * 10
-				continue
-			var bh := 10 + r.next() * 18
-			var bw := 10 + r.next() * 10
-			_rect(g, cols[int(floor(r.next() * 5))], bx, y - bh, minf(bw, x + w - 6 - bx), bh)
-			_rect(g, "rgba(0,0,0,0.25)", bx, y - bh, minf(bw, x + w - 6 - bx), 2)
-			bx += 14 + r.next() * 10
+static func _bc(k: float) -> Color:
+	return Color(k, k * 0.96, k * 0.85)
 
 
-static func _bed(g: Canvas2D, x: float, hospital: bool) -> void:
-	var y := MGY
-	_rect(g, "#8a9490" if hospital else "#3a2416", x - 4, y - 46, 8, 46)
-	_rect(g, "#5a6460" if hospital else "#2a1a0e", x, y - 18, 120, 8)
-	g.fill_rect(x + 114, y - 26, 6, 26)
-	_rect(g, "#d8dcd4" if hospital else "#c8b8a0", x + 2, y - 28, 112, 10)
-	_rect(g, "#9ab4c0" if hospital else "#6a3a3a", x + 34, y - 30, 80, 13)
-	_rect(g, "#e8e4d8", x + 6, y - 34, 24, 8)
-	_ellipse(g, "rgba(110,10,10,0.6)", x + 50, y - 26, 12, 3)
-	_rect(g, "#1a1612", x + 4, y - 10, 4, 10)
-	g.fill_rect(x + 110, y - 10, 4, 10)
+static func _beam_tex() -> Texture2D:
+	return Scenery.bake("flashlight", Rect2(0, -100, BEAM_L, 200), 0.75, func(p: Scenery.Pen) -> void:
+		# Two nested cones, each fading along its length and to its edges.
+		for c: Array in [[0.30, 0.42], [0.17, 0.34]]:
+			var n := 14
+			for i in n:
+				var a0 := float(c[0]) * (i / float(n) * 2.0 - 1.0)
+				var a1 := float(c[0]) * ((i + 1) / float(n) * 2.0 - 1.0)
+				var k0 := cos(a0 / float(c[0]) * PI / 2)
+				var k1 := cos(a1 / float(c[0]) * PI / 2)
+				for s in 6:
+					var t0 := s / 6.0
+					var t1 := (s + 1) / 6.0
+					var f0 := pow(1.0 - t0, 0.7) * float(c[1])
+					var f1 := pow(1.0 - t1, 0.7) * float(c[1])
+					var r0 := 6 + t0 * (BEAM_L - 8)
+					var r1 := 6 + t1 * (BEAM_L - 8)
+					p.shade(PackedVector2Array([Vector2(r0, sin(a0) * r0 * 1.06 + 3.0 * (a0 / float(c[0]))), Vector2(r1, sin(a0) * r1 * 1.06 + 3.0 * (a0 / float(c[0]))), Vector2(r1, sin(a1) * r1 * 1.06 + 3.0 * (a1 / float(c[0]))), Vector2(r0, sin(a1) * r0 * 1.06 + 3.0 * (a1 / float(c[0])))]),
+						PackedColorArray([_bc(f0 * k0), _bc(f1 * k0), _bc(f1 * k1), _bc(f0 * k1)]), true), false)
 
 
-static func _decor(g: Canvas2D, kind: String, r: Rng.Mulberry) -> void:
-	match kind:
-		"apartment":
-			_night_window(g, 470, 70, 110, 90, "#6a2a2a")
-			_picture(g, 230, 90, 54, 40, r)
-			_picture(g, 300, 100, 30, 38, r)
-			_bed(g, 640, false)
-			_rect(g, "#4a5a3a", 220, MGY - 40, 130, 24)
-			g.fill_rect(214, MGY - 34, 12, 30)
-			g.fill_rect(344, MGY - 34, 12, 30)
-			_rect(g, "#3a4a2c", 222, MGY - 22, 126, 16)
-			_rect(g, "#1a140e", 222, MGY - 6, 6, 6)
-			g.fill_rect(342, MGY - 6, 6, 6)
-			_rect(g, "#2a2018", 400, MGY - 30, 60, 30)
-			_rect(g, "#0a0a0a", 404, MGY - 72, 52, 40)
-			_rect(g, "rgba(120,150,180,0.12)", 408, MGY - 68, 30, 10)
-			_rect(g, "#c8c8bc", 150, MGY - 110, 46, 110)
-			_rect(g, "#a8a89c", 150, MGY - 72, 46, 2)
-			g.fill_rect(188, MGY - 100, 3, 20)
-			g.fill_rect(188, MGY - 62, 3, 24)
-			_ellipse(g, "rgba(120,40,30,0.35)", 300, MGY + 10, 120, 8)
-		"storage":
-			_shelf_rack(g, 170, 150, r)
-			_shelf_rack(g, 520, 150, r)
-			_shelf_rack(g, 690, 150, r)
-			g.fill_style = Css.c("#6a5030")
-			for k in 4:
-				g.fill_rect(360, MGY - 8 - k * 9, 100, 6)
-			_rect(g, "#4a6a7a", 372, MGY - 70, 76, 34)
-			_rect(g, "rgba(255,255,255,0.15)", 372, MGY - 70, 76, 4)
-			_rect(g, "#d8d0b8", 360, 90, 110, 28)
-			_text(g, I18n.t("NO SMOKING"), 415, 104, "bold 9px monospace", "#b02020")
-			_text(g, I18n.t("STAFF ONLY"), 415, 114, "7px monospace", "#333")
-		"office":
-			_rect(g, "#0a1220", 560, 70, 150, 100)
-			g.fill_style = Css.c("#b8b4a4")
-			for k in 14:
-				if k % 5 != 2:
-					g.fill_rect(560, 72 + k * 7, 150, 3)
-			g.stroke_style = Css.c("#2a2a2a")
-			g.line_width = 3
-			g.stroke_rect(560, 70, 150, 100)
-			_rect(g, "#e8ece8", 230, 80, 150, 80)
-			g.stroke_style = Css.c("#6a6a6a")
-			g.stroke_rect(230, 80, 150, 80)
-			g.stroke_style = Css.c("#2a4aa0")
-			g.line_width = 1.5
-			g.begin_path()
-			g.move_to(245, 100)
-			g.line_to(300, 100)
-			g.move_to(245, 112)
-			g.line_to(330, 112)
-			g.move_to(250, 140)
-			g.line_to(290, 125)
-			g.line_to(320, 135)
-			g.line_to(360, 105)
-			g.stroke()
-			g.stroke_style = Css.c("#b02020")
-			g.begin_path()
-			g.arc(345, 145, 9, 0, TAU)
-			g.stroke()
-			_circle(g, "#e8e4d8", 470, 90, 14)
-			g.stroke_style = Css.c("#222")
-			g.line_width = 2
-			g.begin_path()
-			g.arc(470, 90, 14, 0, TAU)
-			g.move_to(470, 90)
-			g.line_to(470, 80)
-			g.move_to(470, 90)
-			g.line_to(477, 94)
-			g.stroke()
-			_rect(g, "#5a3a24", 800, MGY - 26, 26, 26)
-			for k in 7:
-				_ellipse(g, "#3a5a2a", 813 + sin(k) * 12, MGY - 40 - k * 6, 7, 14, sin(k * 2) * 0.8)
-			_rect(g, "#2a2018", 170, MGY - 120, 4, 120)
-			g.fill_rect(160, MGY - 4, 24, 4)
-			_rect(g, "#4a3a5a", 168, MGY - 112, 14, 40)
-			_picture(g, 420, 130, 40, 30, r)
-		"clinic":
-			g.stroke_style = Css.c("rgba(40,60,50,0.35)")
-			g.line_width = 1
-			var yy := MGY - 120
-			while yy < MGY:
-				_line(g, 110, yy, Rooms.ROOM_W, yy)
-				yy += 14
-			var xx := 110.0
-			while xx < Rooms.ROOM_W:
-				_line(g, xx, MGY - 120, xx, MGY)
-				xx += 14
-			_rect(g, "#9aa0a0", 560, 60, 220, 3)
-			g.fill_style = Css.c("rgba(150,190,200,0.75)")
-			for k in 6:
-				g.fill_rect(560 + k * 9, 63, 8, 180 + (k % 2) * 6)
-			_bed(g, 640, true)
-			_rect(g, "#e8f4f0", 250, 80, 90, 60)
-			g.stroke_style = Css.c("#4a5450")
-			g.line_width = 3
-			g.stroke_rect(250, 80, 90, 60)
-			_rect(g, "#20282a", 262, 88, 66, 46)
-			g.stroke_style = Css.c("rgba(230,240,240,0.8)")
-			g.line_width = 2
-			for k in 4:
-				g.begin_path()
-				g.ellipse(295, 100 + k * 8, 22 - k * 2, 4, 0, PI, 0)
-				g.stroke()
-			_line(g, 295, 92, 295, 130)
-			_rect(g, "#d8dcd4", 400, 80, 60, 70)
-			_rect(g, "#c02020", 425, 95, 10, 34)
-			g.fill_rect(413, 107, 34, 10)
-			_rect(g, "#c8ccc4", 170, MGY - 60, 50, 10)
-			_rect(g, "#8a8e88", 190, MGY - 50, 10, 50)
-			g.fill_rect(193, MGY - 74, 4, 14)
-		"lockers":
-			for k in 8:
-				var x := 470.0 + k * 34
-				var open := r.next() < 0.3
-				_rect(g, "#4a5a6a", x, MGY - 130, 32, 130)
-				_rect(g, "#0a0c0e" if open else "#3a4a5a", x + 2, MGY - 126, 28, 122)
-				if not open:
-					g.fill_style = Color(0, 0, 0, 0.4)
-					for v in 4:
-						g.fill_rect(x + 8, MGY - 118 + v * 5, 16, 2)
-					_rect(g, "#c8c8c8", x + 24, MGY - 70, 3, 8)
-			_rect(g, "#5a4026", 500, MGY - 22, 220, 6)
-			g.fill_rect(510, MGY - 16, 6, 16)
-			g.fill_rect(704, MGY - 16, 6, 16)
-			_rect(g, "#8a6a40", 200, 80, 140, 90)
-			var cs := ["#e8e4d8", "#f0e090", "#e8e4d8", "#d8e8f0"]
-			for i in 4:
-				_rect(g, cs[i], 210 + i * 32, 90 + (i % 2) * 22, 26, 34)
-			_rect(g, "#b02020", 214, 94, 18, 3)
-		"armory":
-			_rect(g, "#6a5a40", 220, 70, 260, 130)
-			g.fill_style = Color(0, 0, 0, 0.25)
-			var yy := 76
-			while yy < 196:
-				var xx := 226
-				while xx < 476:
-					g.fill_rect(xx, yy, 2, 2)
-					xx += 10
-				yy += 10
-			for k in 4:
-				if r.next() < 0.35:
-					continue
-				var y := 90.0 + k * 28
-				_rect(g, "#1a1a18", 240, y, 150, 6)
-				g.fill_rect(250, y + 6, 14, 10)
-				g.fill_rect(330, y + 6, 8, 8)
-			_rect(g, "#2a3a5a", 560, 80, 120, 70)
-			_text(g, "★", 620, 124, "bold 22px monospace", "#d8b060")
-			for k in 5:
-				_ellipse(g, "#8a7a52", 170 + k * 22, MGY - 8, 12, 8)
-			_rect(g, "#4a5a32", 720, MGY - 40, 60, 40)
-			g.fill_rect(728, MGY - 72, 46, 32)
-			_text(g, "7.62", 738, MGY - 18, "bold 7px monospace", "#d8d0b0", "left")
-			_rect(g, "#d8d0b8", 560, 170, 150, 18)
-			_text(g, I18n.t("AUTHORIZED ONLY"), 635, 182, "bold 8px monospace", "#b02020")
+## The lead's flashlight: the lit air of its cone, behind the actors
+## (what it lights is in MissionLights).
+static func flashlight(g: Canvas2D, m: Dictionary, _now: float) -> void:
+	var s: Dictionary = m["soldier"]
+	if float(s["hp"]) <= 0 or s["state"] == "dead" or m["state"] != "active":
+		return
+	var f := Sortie.f(s, "facing", 1.0)
+	var dark: bool = m.get("cond") == "night" or CityMission.is_indoor_at(m, float(s["x"]))
+	g.save()
+	g.translate(float(s["x"]) + f * 16, MGY - 36 + Depth.dep(s) + Depth.sy(s) + Depth.jy(s))
+	g.scale(f, 1)
+	g.rotate(0.05)
+	g.global_composite_operation = "lighter"
+	g.draw_texture(_beam_tex(), Rect2(0, -100, BEAM_L, 200), Color(1, 1, 1, 0.58 if dark else 0.50))
+	g.global_composite_operation = "source-over"
+	g.restore()
 
 
-static func _room_decor(g: Canvas2D, m: Dictionary) -> void:
-	var d: Dictionary = m["room"]["door"]
-	var K: Dictionary = Rooms.ROOM_KINDS[d["kind"]]
-	var r := Rng.Mulberry.new(int(d["seed"]))
-	var RW := Rooms.ROOM_W
-	g.fill_style = g.linear_gradient(0, MGY - 90, 0, MGY).add_stop(0, Color(0, 0, 0, 0)).add_stop(1, Color(0, 0, 0, 0.35))
-	g.fill_rect(0, MGY - 90, RW, 90)
-	_rect(g, "rgba(0,0,0,0.45)", 0, MGY - 6, RW, 6)
-	_rect(g, "#0c0a08", 0, 0, 14, MGY)
-	g.fill_rect(RW - 14, 0, 14, MGY)
-	_decor(g, d["kind"], r)
-	g.stroke_style = Color(0, 0, 0, 0.35)
-	g.line_width = 1
-	for k in 3:
-		var x := 120 + r.next() * 680
-		var y := 40 + r.next() * 80
-		g.begin_path()
-		g.move_to(x, y)
-		for s in 5:
-			x += (r.next() - 0.5) * 24
-			y += 6 + r.next() * 10
-			g.line_to(x, y)
-		g.stroke()
-	if r.next() < 0.7:
-		var bx := 150 + r.next() * 600
-		_ellipse(g, "rgba(100,8,8,0.55)", bx, MGY + 6, 26, 4)
-		g.fill_rect(bx - 12, MGY - 60, 3, 40)
-		g.fill_rect(bx - 4, MGY - 54, 2, 30)
-	var x := Rooms.ROOM_EXIT_X
-	var top := MGY - 64
-	_rect(g, "#16120e", x - 22, top - 6, 44, 70)
-	_rect(g, "#05070a", x - 17, top, 34, 64)
-	_rect(g, "rgba(160,180,210,0.12)", x - 17, top, 34, 64)
-	g.fill_style = Css.c(K["door"])
-	g.begin_path()
-	g.move_to(x - 17, top)
-	g.line_to(x - 6, top + 4)
-	g.line_to(x - 6, MGY - 3)
-	g.line_to(x - 17, MGY)
-	g.close_path()
-	g.fill()
-	_rect(g, "#0c3a18", x - 18, top - 22, 36, 12)
-	_text(g, I18n.t("EXIT"), x, top - 13, "bold 8px monospace", "#5aff88")
+# ── Barricade gate ─────────────────────────────────────────────────
+
+const GATE_BOX := Rect2(-46, -118, 92, 126)
 
 
-# ── Barricade gate (render/cityMission.js) ─────────────────────────
-
-static func d_barricade(g: Canvas2D, s: Dictionary, now: float) -> void:
+static func d_barricade(g: Canvas2D, s: Dictionary, now: float, pre: String = "") -> void:
 	var x := float(s["x0"])
 	var y := MGY
 	var force := float(s.get("force", 0.0))
-	g.save()
-	g.translate(x, y)
-	g.group("barricade-gate", _gate)
-	g.restore()
+	_tex(g, Scenery.bake((pre if pre != "" else "sortie|") + "gate", GATE_BOX, _k(), _gate), Rect2(GATE_BOX.position + Vector2(x, y), GATE_BOX.size))
 	if force < 0.5:
-		g.stroke_style = Css.c("#a8a8a0")
-		g.line_width = 2
-		for k in 6:
-			g.begin_path()
-			g.ellipse(x - 14 + k * 5.5, y - 66 + (k % 2), 3, 2, 0, 0, TAU)
-			g.stroke()
-		_rect(g, "#c8a040", x - 4, y - 64, 9, 8)
-		g.stroke_style = Css.c("#c8a040")
+		g.stroke_style = Css.c("#0c0c0e")
+		g.line_width = 3.4
+		for pass_ in 2:
+			for k in 6:
+				g.begin_path()
+				g.ellipse(x - 14 + k * 5.5, y - 66 + (k % 2), 3, 2, 0, 0, TAU)
+				g.stroke()
+			g.stroke_style = Css.c("#b8b8b0")
+			g.line_width = 1.8
+		_rect(g, "#0c0c0e", x - 5, y - 65, 11, 10)
+		_rect(g, "#d8b048", x - 4, y - 64, 9, 8)
+		g.stroke_style = Css.c("#d8b048")
 		g.begin_path()
 		g.arc(x + 0.5, y - 64, 3.5, PI, TAU)
 		g.stroke()
@@ -970,49 +629,38 @@ static func d_barricade(g: Canvas2D, s: Dictionary, now: float) -> void:
 		g.arc(x, y - 122, 11, -PI / 2, -PI / 2 + TAU * force)
 		g.stroke()
 	var b := sin(now / 220.0) * 2
-	_text(g, I18n.t("TEARING DOWN…") if force > 0 else I18n.t("⛓ BARRICADE"), x, y - 106 + b, "bold 9px monospace", "#ff9a6a")
+	var t := I18n.t("TEARING DOWN…") if force > 0 else I18n.t("⛓ BARRICADE")
+	_text(g, t, x + 1, y - 119 + b, "bold 9px monospace", Color(0, 0, 0, 0.7))
+	_text(g, t, x, y - 120 + b, "bold 9px monospace", "#ff9a6a")
 
 
 ## The static part of a gate, at the origin (x = s.x0, y = MGY).
-static func _gate(g: Canvas2D) -> void:
-	g.fill_style = Css.c("#7a6a48")
+static func _gate(p: Scenery.Pen) -> void:
+	var ink := Color(0.03, 0.03, 0.038)
+	p.glow(0, 0, 44, 7, Color(0, 0, 0, 0.7), false)
+	# A car door and a mattress behind the boards.
+	p.poly(PackedVector2Array([Vector2(-32, -62), Vector2(24, -70), Vector2(30, -14), Vector2(-28, -8)]), ink)
+	p.surf_poly(Scenery.STEEL, PackedVector2Array([Vector2(-30, -60), Vector2(22, -68), Vector2(28, -16), Vector2(-26, -10)]), Color("#7a3a2c"), Vector2(30, 0))
+	p.poly(PackedVector2Array([Vector2(-22, -57), Vector2(14, -62), Vector2(16, -46), Vector2(-20, -42)]), Color(0.10, 0.14, 0.19))
+	p.line(-14, -56, -6, -44, 0.7, Color(0.7, 0.8, 0.95, 0.6))
+	for x: float in [-20.0, 13.0]:
+		p.rect(x - 1, -103, 9, 103, ink)
+		p.surf(Scenery.STEEL, x, -102, 7, 102, Color("#6e6a62"), Vector2(x, 0))
+		p.rect(x, -102, 1.2, 102, Color(1, 1, 1, 0.28))
+	for q: Array in [[-60.0, 0.30], [-44.0, -0.26], [-78.0, 0.05], [-26.0, 0.11], [-92.0, -0.08]]:
+		p.save()
+		p.at(0, q[0], 1, 1, q[1])
+		p.rect(-35, -5.4, 70, 10.8, ink)
+		p.surf(Scenery.PLANKS, -34, -4.4, 68, 8.8, Color("#a07848"), Vector2(float(q[0]) * 9, 1.4))
+		p.rect(-34, -4.4, 68, 1.0, Color(1, 0.94, 0.8, 0.35))
+		for nx: float in [-28.0, 27.0]:
+			p.circ(nx, 0, 1.2, ink)
+		p.restore()
+	var r := Skyline.rng(6)
 	for k in 3:
 		for j in 3 - k:
-			g.begin_path()
-			g.ellipse(-18 + j * 18 + k * 9, -7 - k * 11, 11, 7, 0, 0, TAU)
-			g.fill()
-	g.stroke_style = Color(0, 0, 0, 0.35)
-	g.line_width = 1
-	for k in 3:
-		_line(g, -30 + k * 9, -7 - k * 11, 30 - k * 9, -7 - k * 11)
-	_rect(g, "#3a2a18", -16, -96, 6, 96)
-	g.fill_rect(10, -96, 6, 96)
-	for pl: Array in [[-60, 0.32], [-44, -0.28], [-74, 0.05], [-28, 0.12]]:
-		g.save()
-		g.translate(0, pl[0])
-		g.rotate(pl[1])
-		_rect(g, "#6a4c2c", -30, -4, 60, 8)
-		_rect(g, "#3a2814", -26, -1, 2, 2)
-		g.fill_rect(24, -1, 2, 2)
-		g.restore()
-	g.fill_style = Css.c("#5a2a22")
-	g.begin_path()
-	g.move_to(-24, -52)
-	g.line_to(6, -58)
-	g.line_to(8, -32)
-	g.line_to(-22, -30)
-	g.close_path()
-	g.fill()
-	_rect(g, "rgba(140,170,190,0.35)", -18, -54, 18, 8)
-	g.stroke_style = Css.c("#8a8a80")
-	g.line_width = 1
-	g.begin_path()
-	for k in 9:
-		if k == 0:
-			g.move_to(-26, -98)
-		else:
-			g.line_to(-26 + k * 6.5, -98 + sin(k * 1.7) * 3)
-	g.stroke()
+			Base.bag(p, -18 + j * 18 + k * 9, -k * 7.4, 10.6, r.randf())
+	StreetArt.wire(p, -34, 34, -105, 5)
 
 
 # ── Hazards ────────────────────────────────────────────────────────
@@ -1024,30 +672,36 @@ static func d_hazard(g: Canvas2D, h: Dictionary, now: float) -> void:
 			return
 		var r := Sortie.f(h, "radius", 40.0)
 		var blink := sin(now / 220.0) * 0.5 + 0.5
-		g.stroke_style = Color(220 / 255.0, 60 / 255.0, 30 / 255.0, 0.18 + blink * 0.22)
+		g.stroke_style = Color(235 / 255.0, 70 / 255.0, 34 / 255.0, 0.30 + blink * 0.28)
 		g.line_width = 1.5
 		g.set_line_dash([4, 3])
 		g.begin_path()
 		g.ellipse(x, MGY + 1, r, 6, 0, 0, TAU)
 		g.stroke()
 		g.set_line_dash([])
-		_ellipse(g, "rgba(40,38,34,0.95)", x, MGY - 1, 10, 3.5)
-		_ellipse(g, "#2a2620", x, MGY - 2, 6, 2)
-		_rect(g, "#1a1814", x - 1.2, MGY - 5, 2.4, 4)
-		_circle(g, Color(1, 60 / 255.0, 20 / 255.0, 0.25 + blink * 0.55), x, MGY - 5, 3.5 + blink * 1.2)
-		_circle(g, "#ff6620", x, MGY - 5, 1.5)
+		_ellipse(g, "#08080a", x, MGY - 0.6, 11.4, 4.4)
+		_ellipse(g, "#5a5f42", x, MGY - 1.6, 10, 3.5)
+		_ellipse(g, "#7c8258", x, MGY - 2.4, 8, 2.4)
+		_ellipse(g, "#2a2620", x, MGY - 3, 4.6, 1.6)
+		_rect(g, "#1a1814", x - 1.4, MGY - 6, 2.8, 4)
+		_light(g, x, MGY - 6, 16, 12, Color(1, 0.22, 0.10, 0.35 + blink * 0.65))
+		_circle(g, "#ff7040", x, MGY - 6, 1.7)
 	elif h["type"] == "acid":
 		var w := float(h["w"])
-		_ellipse(g, "rgba(80,160,40,0.55)", x, MGY + 2, w / 2, 6)
-		g.fill_style = Css.c("rgba(140,220,80,0.4)")
+		_ellipse(g, Color(0.03, 0.07, 0.02, 0.8), x, MGY + 2.6, w / 2 + 3, 8)
+		_ellipse(g, "#3f7a1e", x, MGY + 2, w / 2, 6.4)
+		_ellipse(g, "#6cba34", x - w * 0.04, MGY + 1.4, w * 0.40, 4.4)
+		_ellipse(g, "#a6ec5a", x - w * 0.10, MGY + 0.6, w * 0.20, 1.9)
+		_light(g, x, MGY - 2, w * 0.8, 24, Color(0.45, 1.0, 0.25, 0.26 + 0.05 * sin(now / 300.0 + x)))
+		g.fill_style = Css.c("rgba(196,255,130,0.75)")
 		for bi in 4:
 			var bx := x - w / 2 + fmod(bi * 31 + int(now / 120), w)
 			var by := MGY + 1 + sin(now / 200.0 + bi) * 1.5
 			g.begin_path()
-			g.arc(bx, by, 2.2, 0, TAU)
+			g.arc(bx, by, 1.4 + (bi % 3) * 0.6, 0, TAU)
 			g.fill()
-		g.stroke_style = Css.c("rgba(180,255,80,0.8)")
+		g.stroke_style = Css.c("rgba(190,255,90,0.85)")
 		g.line_width = 1
 		g.begin_path()
-		g.ellipse(x, MGY + 2, w / 2, 6, 0, 0, TAU)
+		g.ellipse(x, MGY + 2, w / 2, 6.4, 0, 0, TAU)
 		g.stroke()

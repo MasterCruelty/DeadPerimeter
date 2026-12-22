@@ -1,17 +1,25 @@
 extends SceneTree
-## Saves a screenshot of a management screen at a prepared game state
-## (needs a display or xvfb-run):
+## Saves a screenshot of a page at a prepared game state (needs a
+## display or xvfb-run):
 ##
 ##   xvfb-run -s "-screen 0 1280x754x24" godot --path godot -s res://tools/screens_shot.gd -- \
 ##     --screen command --state rich --scroll 600 --lang it --out /tmp/cmd.png
 ##
-## screens: command, expedition, briefing, victory, gameover, result
+## screens: title, command, expedition, briefing, victory, gameover, result
 ## states: new (a fresh run), rich (wave 7, a sortie day with the
 ## workshop, research, armory, reserve, jobs, the Compact and a report).
+## --css 390x844 --dpr 2: the page as a phone of that size shows it
+## (run with --resolution 780x1688). --full 1: the whole page, scrolled
+## through and put together in one picture. --press <button>: pressed
+## before the shot. --save 1: the title with a saved run.
 
-var _opts := {out = "shot.png", screen = "command", state = "rich", scroll = "0", lang = "en", frames = "20", open = ""}
+var _opts := {out = "shot.png", screen = "command", state = "rich", scroll = "0", lang = "en", frames = "20", open = "", css = "", dpr = "1", full = "0", press = "", save = "0", wave = ""}
 var _frame := 0
 var _screen: Control
+var _scroll: ScrollContainer
+var _parts: Array[Image] = []
+var _tops: Array[int] = []
+var _wait := 0
 
 
 func _init() -> void:
@@ -25,33 +33,87 @@ func _init() -> void:
 func _process(_d: float) -> bool:
 	_frame += 1
 	if _frame == 1:
-		(root.get_node("Settings") as Node).call("load_from", "user://tests/settings.cfg")
-		(root.get_node("I18n") as Node).call("set_lang", _opts["lang"])
-		# Loaded here: the game's scripts need the autoloads, which exist
-		# only once the tree runs.
-		var F: GDScript = load("res://tests/screens_fixture.gd")
-		(load("res://core/rng.gd") as GDScript).call("seed", 7, true)
-		var gs: Dictionary = F.call("state", _opts["state"])
-		(root.get_node("Game") as Node).set("state", gs)
-		if _opts.has("dump"):
-			# The same state as a React save (persistence.js shape).
-			var snap: Dictionary = (load("res://core/game.gd") as GDScript).call("snapshot", gs)
-			var f := FileAccess.open(_opts["dump"], FileAccess.WRITE)
-			f.store_string(JSON.stringify(snap))
-			f.close()
-		(root.get_node("Game") as Node).set("save_path", "user://tests/shot_save.json")
-		_screen = F.call("screen", _opts["screen"], gs, _opts["open"])
-		var host := Control.new()
-		host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		root.add_child(host)
-		(load("res://render/sprite_cache.gd") as GDScript).call("set_screen_scale", minf(root.size.x / 900.0, root.size.y / 530.0))
-		host.add_child(_screen)
+		_open()
 	if _frame == 8:
-		var sc := _screen.find_child("Scroll", true, false) as ScrollContainer
-		if sc != null:
-			sc.scroll_vertical = int(_opts["scroll"])
-	if _frame >= int(_opts["frames"]):
-		var img := root.get_texture().get_image()
-		print(error_string(img.save_png(_opts["out"])), " ", _opts["out"], " ", img.get_size())
-		quit()
+		_scroll = _screen.find_child("Scroll", true, false) as ScrollContainer
+		if _opts["press"] != "":
+			(_screen.find_child(_opts["press"], true, false) as BaseButton).pressed.emit()
+		if _scroll != null:
+			_scroll.scroll_vertical = int(_opts["scroll"])
+	if _frame < int(_opts["frames"]):
+		return false
+	if _opts["full"] == "0" or _scroll == null:
+		_save(root.get_texture().get_image())
+		return true
+	# The whole page: one view at a time, then the pieces together.
+	if _wait > 0:
+		_wait -= 1
+		return false
+	_parts.append(root.get_texture().get_image())
+	_tops.append(_scroll.scroll_vertical)
+	var bar := _scroll.get_v_scroll_bar()
+	if _scroll.scroll_vertical >= int(bar.max_value - bar.page) - 1:
+		_join()
+		return true
+	_scroll.scroll_vertical += int(bar.page) - 20
+	_wait = 3
 	return false
+
+
+func _open() -> void:
+	(root.get_node("Settings") as Node).call("load_from", "user://tests/settings.cfg")
+	(root.get_node("I18n") as Node).call("set_lang", _opts["lang"])
+	# Loaded here: the game's scripts need the autoloads, which exist
+	# only once the tree runs.
+	var F: GDScript = load("res://tests/screens_fixture.gd")
+	(load("res://core/rng.gd") as GDScript).call("seed", 7, true)
+	var game: Node = root.get_node("Game")
+	game.set("save_path", "user://tests/shot_save_%s.json" % OS.get_process_id())
+	var css := Vector2.ZERO
+	if _opts["css"] != "":
+		var p := str(_opts["css"]).split("x")
+		css = Vector2(float(p[0]), float(p[1]))
+	var fit_size := Vector2(900, 530)
+	if css != Vector2.ZERO:
+		var S: GDScript = load("res://ui/screen_fit.gd")
+		var fit: Dictionary = S.call("fit", css * float(_opts["dpr"]), float(_opts["dpr"]), true, false)
+		fit_size = fit["size"]
+		S.set("small_page", fit_size != Vector2(900, 530))
+	root.content_scale_size = Vector2i(fit_size)
+	(load("res://render/sprite_cache.gd") as GDScript).call("set_screen_scale", minf(root.size.x / fit_size.x, root.size.y / fit_size.y))
+	var gs: Dictionary = F.call("state", _opts["state"])
+	if _opts["wave"] != "":
+		gs["wave"] = int(_opts["wave"])
+	game.set("state", gs)
+	if _opts.has("dump"):
+		# The same state as a React save (persistence.js shape).
+		var snap: Dictionary = (load("res://core/game.gd") as GDScript).call("snapshot", gs)
+		var f := FileAccess.open(_opts["dump"], FileAccess.WRITE)
+		f.store_string(JSON.stringify(snap))
+		f.close()
+	if _opts["screen"] == "title":
+		if _opts["save"] != "0":
+			game.call("save_game")
+		_screen = (load("res://ui/title_screen.gd") as GDScript).new()
+	else:
+		_screen = F.call("screen", _opts["screen"], gs, _opts["open"])
+	var host := Control.new()
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(host)
+	host.add_child(_screen)
+
+
+func _join() -> void:
+	var k := float(root.size.y) / root.get_visible_rect().size.y
+	var w := _parts[0].get_width()
+	var last := _tops[-1] - _tops[0]
+	var out := Image.create(w, roundi(last * k) + _parts[-1].get_height(), false, _parts[0].get_format())
+	for i in _parts.size():
+		out.blit_rect(_parts[i], Rect2i(0, 0, w, _parts[i].get_height()), Vector2i(0, roundi((_tops[i] - _tops[0]) * k)))
+	_save(out)
+
+
+func _save(img: Image) -> void:
+	print(error_string(img.save_png(_opts["out"])), " ", _opts["out"], " ", img.get_size())
+	(root.get_node("Game") as Node).call("clear_save")
+	quit()
