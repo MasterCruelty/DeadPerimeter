@@ -624,8 +624,8 @@ use few faces (`CineCast.crowd`) and every other frame of the walk.
 
 **Opening.** The screen before calls `Cine.prepare(name, params)`
 (`main.gd`, `_prepare_cine`: title and end screens the intro, command the
-evacuation, the siege a transmission or, with the base nearly gone, the
-defeat). That compiles the shaders (`shader_warm.gd`) and paints the
+evacuation, a cleared wave its transmission; never during a fight, so
+the defeat is not prepared). That compiles the shaders (`shader_warm.gd`) and paints the
 first 3 s one job at a time, resting four times as long after each, with
 at most about 28 MB of scenery; `forget_prepared` lets it go. A page at
 another scale than the cinematic (phones) paints on `SpriteCache`'s shelf,

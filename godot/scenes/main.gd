@@ -118,10 +118,11 @@ func _prepare_cine() -> void:
 	elif screen is CommandScreen and Command.can_evac(Game.state):
 		Cine.prepare("evac", Command.evac_plan(Game.state))
 	elif screen is SiegeScreen and Game.state.get("phase") == "siege":
+		# Only once the wave is cleared: painting hitches, and nothing may
+		# hitch in a fight. The defeat paints behind its waiting screen.
 		var gs := Game.state
-		if float(gs["baseHp"]) < float(gs["baseMaxHp"]) * 0.3:
-			Cine.prepare("defeat")
-		elif Transmissions.DATA.has(int(gs["wave"])) and not (gs.get("transmissionsDone", []) as Array).has(gs["wave"]):
+		if gs.get("waveComplete", false) and Transmissions.DATA.has(int(gs["wave"])) \
+				and not (gs.get("transmissionsDone", []) as Array).has(gs["wave"]):
 			Cine.prepare("transmission", {wave = int(gs["wave"])})
 	else:
 		Cine.forget_prepared()
