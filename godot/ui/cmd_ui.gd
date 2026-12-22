@@ -218,11 +218,6 @@ static func para(text: String, size: int, color: Color, min_w: float = 0.0) -> C
 	return r
 
 
-## lbl: 9px, txt at 60%, .04em, block, 2px below.
-static func lbl(text: String, color: Color = C.txt) -> Control:
-	return pad(txt(text, 9, Color(color, color.a * 0.75), false, false, 0.04), 0, 0, 0, 2)
-
-
 
 # ── Bars ───────────────────────────────────────────────────────────
 
@@ -262,10 +257,6 @@ static func bar(frac: float, fg: Color, h: float, w: float = 0.0, bg: Color = Co
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return b
 
-
-## A horizontal rule (hr).
-static func hr() -> Control:
-	return Style.hr()
 
 
 # ── Buttons ────────────────────────────────────────────────────────

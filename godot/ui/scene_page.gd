@@ -10,7 +10,8 @@ var scroll: ScrollContainer
 var center: MarginContainer
 var _bg: ColorRect
 var _crt: ShaderMaterial
-var _stage: Control
+var _port: SubViewport
+var _stage: TextureRect
 var _shade: TextureRect
 
 
@@ -25,13 +26,22 @@ func _init(mode: String = "hold") -> void:
 	_crt = mat
 	_bg.material = mat
 	add_child(_bg)
-	_stage = Control.new()
-	_stage.name = "Stage"
-	_stage.clip_contents = true
-	_stage.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_stage)
+	_port = SubViewport.new()
+	_port.disable_3d = true
+	_port.gui_disable_input = true
+	_port.transparent_bg = false
+	_port.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_port)
 	scene = TitleScene.new(mode)
-	_stage.add_child(scene)
+	scene.port = _port
+	_port.add_child(scene)
+	_stage = TextureRect.new()
+	_stage.name = "Stage"
+	_stage.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_stage.mouse_filter = MOUSE_FILTER_IGNORE
+	_stage.texture = _port.get_texture()
+	scene.picture = _stage
+	add_child(_stage)
 	_shade = TextureRect.new()
 	_shade.mouse_filter = MOUSE_FILTER_IGNORE
 	_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -68,9 +78,14 @@ func arrange() -> void:
 	var room := Vector2(size.x, size.y * 0.60) if up else size
 	var k := maxf(room.x / World.CW, room.y / World.CH) * (1.0 if up else 1.2)
 	_stage.size = room
-	scene.scale = Vector2(k, k)
+	# Drawn at the window's resolution, no finer than two to one.
+	var px := minf(SpriteCache.screen_scale(), 2.0)
+	_port.size = Vector2i((room * px).ceil())
+	scene.scale = Vector2(k, k) * px
 	# The street in front of the lanes is what falls out of the view.
-	scene.position = Vector2(-14.0 * k, room.y - World.CH * k) if up else Vector2(0, -4)
+	scene.position = (Vector2(-14.0 * k, room.y - World.CH * k) if up else Vector2(0, -4)) * px
+	if scene.is_shown():
+		scene.redraw()
 	_shade.size = room + Vector2(0, 1)
 	_shade.texture = _shadow(up)
 

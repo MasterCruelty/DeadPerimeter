@@ -11,9 +11,10 @@ extends SceneTree
 ## --css 390x844 --dpr 2: the page as a phone of that size shows it
 ## (run with --resolution 780x1688). --full 1: the whole page, scrolled
 ## through and put together in one picture. --press <button>: pressed
-## before the shot. --save 1: the title with a saved run.
+## before the shot. --save 1: the title with a saved run. --still 0: with
+## the page's movements. --quality low|medium|high (scenes).
 
-var _opts := {out = "shot.png", screen = "command", state = "rich", scroll = "0", lang = "en", frames = "20", open = "", css = "", dpr = "1", full = "0", press = "", save = "0", wave = "", still = "1"}
+var _opts := {out = "shot.png", screen = "command", state = "rich", scroll = "0", lang = "en", frames = "20", open = "", css = "", dpr = "1", full = "0", press = "", save = "0", wave = "", still = "1", quality = "high"}
 var _frame := 0
 var _screen: Control
 var _scroll: ScrollContainer
@@ -70,6 +71,7 @@ func _open() -> void:
 	var game: Node = root.get_node("Game")
 	game.set("save_path", "user://tests/shot_save_%s.json" % OS.get_process_id())
 	(load("res://ui/motion.gd") as GDScript).set("still", _opts["still"] != "0")
+	(load("res://render/gfx.gd") as GDScript).call("choose", _opts["quality"])
 	var css := Vector2.ZERO
 	if _opts["css"] != "":
 		var p := str(_opts["css"]).split("x")

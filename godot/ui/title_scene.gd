@@ -11,8 +11,12 @@ extends Control
 ## breached and burning, the dead walking past it).
 ##
 ## Its frames are painted over idle frame time before it shows; until
-## then the plain backdrop stands. It redraws at half rate, and less
-## (then not at all) on a machine that cannot keep up.
+## then the plain backdrop stands. ScenePage shows it through a viewport
+## of its own, drawn again about 30 times a second: the page over it
+## costs next to nothing. A machine that cannot keep up steps the
+## graphics level down as a siege would, then sees the scene move more
+## slowly, then stand still; one that is slow before the scene even
+## starts gets it as a picture.
 
 const MEN := [
 	{id = 9001, name = "Alpha", weapon = "rifle", x = 236.0, lane = 0},
@@ -34,9 +38,15 @@ var _rnd := RandomNumberGenerator.new()
 var _back: Control
 var _world: Control
 var _post: ColorRect
-var _every: int = 2
-var _frame: int = 0
+## The viewport it is drawn in and the picture that shows it.
+var port: SubViewport
+var picture: CanvasItem
+var _period: float = 32.0
 var _slow: float = 0.0
+var _drawn: int = 0
+var _still: bool = false
+var _wait_ms: float = 0.0
+var _wait_n: int = 0
 var _held: float = 0.0
 
 
@@ -98,8 +108,8 @@ func _ready() -> void:
 	add_child(_post)
 	Gfx.settle()
 	Decals.reset()
-	modulate.a = 0.0
-	visible = false
+	if picture != null:
+		picture.modulate.a = 0.0
 	queue()
 
 
@@ -135,6 +145,9 @@ func queue() -> void:
 
 func _process(delta: float) -> void:
 	if not _jobs.is_empty():
+		_wait_n += 1
+		if _wait_n > 5:
+			_wait_ms += minf(delta * 1000.0, 200.0)
 		var t0 := Time.get_ticks_usec()
 		var room := 1e9 if Motion.still else 9000.0
 		while not _jobs.is_empty() and Time.get_ticks_usec() - t0 < room:
@@ -142,40 +155,55 @@ func _process(delta: float) -> void:
 		if not _jobs.is_empty():
 			return
 		_shown = true
-		visible = true
-		if Motion.still:
-			# A picture of it: some seconds in, then held.
+		# Slow already with only the menu on screen: a picture will do.
+		_still = Motion.reduced() or (_wait_n > 15 and _wait_ms / (_wait_n - 5) > 55.0)
+		if _still:
+			# Some seconds in, then held.
 			for i in 260:
 				step(1000.0 / 60.0)
 	if not _shown:
 		return
-	_alpha = minf(1.0, _alpha + delta / 0.9) if not Motion.still else 1.0
-	modulate.a = _alpha
-	_frame += 1
-	_held += minf(delta * 1000.0, 60.0)
+	if _alpha < 1.0:
+		_alpha = minf(1.0, _alpha + delta / 0.9) if not _still else 1.0
+		if picture != null:
+			picture.modulate.a = _alpha
+	_held += delta * 1000.0
 	_watch(delta * 1000.0)
-	if _frame % _every != 0:
+	if _held < _period - 4.0 and not _still:
 		return
-	if not Motion.reduced():
-		step(_held)
+	if not _still:
+		step(minf(_held, 120.0))
 	_held = 0.0
+	redraw()
+	_drawn += 1
+	# Held still: a few frames for the sky, the light map and the painted
+	# layers, which are pictures of their own, to come through.
+	if _still and _drawn > (12 if Motion.still else 6):
+		set_process(false)
+
+
+func is_shown() -> bool:
+	return _shown
+
+
+func redraw() -> void:
 	_back.queue_redraw()
 	_world.queue_redraw()
 	var pass_on := Gfx.screen_pass()
 	_post.visible = pass_on
 	Lighting.apply(_post.material as ShaderMaterial if pass_on else null, Lighting.siege_lights(gs, now), now)
-	if Motion.reduced():
-		set_process(false)
+	if port != null:
+		port.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Slower and slower on a machine that cannot draw it at speed; the
-## graphics level of the game itself is not touched.
 func _watch(ms: float) -> void:
-	_slow = _slow + minf(ms, 200.0) if ms > 42.0 else maxf(0.0, _slow - ms)
-	if _slow > 2500.0:
+	if Gfx.adapt(ms) or Gfx.level > Gfx.LOW:
+		return
+	_slow = _slow + minf(ms, 250.0) if ms > 42.0 else maxf(0.0, _slow - ms)
+	if _slow > 1500.0:
 		_slow = 0.0
-		_every += 2
-		if _every > 6:
+		_period *= 3.0
+		if _period > 400.0:
 			set_process(false)
 
 
