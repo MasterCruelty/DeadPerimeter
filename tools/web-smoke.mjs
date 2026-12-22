@@ -9,7 +9,8 @@
 //
 //   node tools/web-smoke.mjs [--dir dist/godot] [--out smoke-out]
 //   node tools/web-smoke.mjs --dir dist --base godot/   (as on Pages)
-//   options: --locale it-IT (browser language), --dpr 2 (device pixel ratio)
+//   options: --locale it-IT (browser language), --dpr 2 (device pixel ratio),
+//   --quality high|medium|low (graphics level of the perf run; default automatic)
 //
 // Screenshots: <out>/title-en.png, title-it.png, command.png, siege.png,
 // command-it.png, command-en.png, expedition*.png, briefing / victory /
@@ -27,7 +28,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright');
 
-const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '' };
+const opt = { dir: join(ROOT, 'dist', 'godot'), out: 'smoke-out', port: '8765', base: '', locale: 'en-US', dpr: '1', perf: '', nofx: '', only: '', quality: '' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length - 1; i++) if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[i + 1];
 const out = resolve(opt.out);
@@ -36,6 +37,8 @@ mkdirSync(out, { recursive: true });
 const server = spawn('python3', ['-m', 'http.server', opt.port, '--bind', '127.0.0.1', '--directory', resolve(opt.dir)], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 await sleep(800);
+// A port already in use would silently test whatever is served there.
+if (server.exitCode !== null) { console.error(`FAIL port ${opt.port} is taken (use --port)`); process.exit(1); }
 
 const errors = [];
 const logs = [];
@@ -69,8 +72,10 @@ try {
       await sleep(250);
     }
   };
-  const click = async name => {
+  const click = async (name, page_ = page) => {
     await sleep(600);   // the layout and window.dpState settle
+    const page = page_;
+    const state = () => page.evaluate(() => window.dpState || null);
     const dpr = await page.evaluate(() => window.devicePixelRatio);
     const box = await page.locator('#canvas').boundingBox();
     // Scroll the page (wheel over the canvas) until the target is in view.
@@ -213,17 +218,12 @@ try {
   if (opt.perf) {
     // A crowded wave in a fresh page: frame rate while it fills up.
     const pp = await ctx.newPage();
-    await pp.addInitScript(([w, nofx]) => { window.dpTest = { wave: w, nofx }; }, [Number(opt.perf), !!opt.nofx]);
+    await pp.addInitScript(([w, nofx, quality]) => { window.dpTest = { wave: w, nofx, quality }; }, [Number(opt.perf), !!opt.nofx, opt.quality]);
     pp.on('pageerror', e => errors.push(String(e)));
     await pp.goto(`http://127.0.0.1:${opt.port}/${opt.base}index.html`);
     const st = () => pp.evaluate(() => window.dpState || null);
     const until = async (pred, ms) => { const end = Date.now() + ms; for (;;) { const x = await st(); if (x && pred(x)) return x; if (Date.now() > end) throw new Error('perf: timed out, last ' + JSON.stringify(x)); await sleep(250); } };
-    const tap = async name => {
-      await sleep(600);
-      const x = await st();
-      const box = await pp.locator('#canvas').boundingBox();
-      await pp.mouse.click(box.x + x.buttons[name][0], box.y + x.buttons[name][1]);
-    };
+    const tap = name => click(name, pp);
     await until(x => x.screen === 'Title', 120000);
     await tap('Begin');
     await sleep(1500);
