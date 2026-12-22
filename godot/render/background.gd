@@ -448,7 +448,7 @@ static var _sky_draw: Callable
 
 
 static func _cloud_step() -> float:
-	return 100.0 if Gfx.level == Gfx.HIGH else 200.0 if Gfx.level == Gfx.MEDIUM else 1e9
+	return 100.0 if Gfx.level == Gfx.HIGH else 1500.0 if Gfx.level == Gfx.MEDIUM else 1e9
 
 
 static func _draw_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mod: Variant) -> void:
@@ -552,7 +552,7 @@ static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mo
 	_blit(ci, "ground", 0)
 	d_street_fires(ci, now, cam_x)
 	d_lamps(ci, now, cam_x)
-	if Gfx.level > Gfx.LOW:
+	if Gfx.level == Gfx.HIGH or mod == "fog":
 		d_mist(ci, now * 1.3 + 9e4, cam_x, HORIZON - 4.0, 34.0, Color(0.50, 0.54, 0.62, 0.20 if mod != "fog" else 0.42))
 	if Gfx.level > Gfx.LOW:
 		d_embers(ci, view, now, cam_x)

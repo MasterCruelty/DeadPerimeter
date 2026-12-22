@@ -261,7 +261,8 @@ medium / low (`max_k`).
 
 **Siege** (`Background`, `Base`): sky, far, mid, near rows at parallax 0 /
 0.14 / 0.30 / 0.50 and the street at 1. Rows and clouds are composed into
-one opaque texture when the camera moves and 10 (5) times a second.
+one opaque texture when the camera moves and 10 times a second (on medium: every
+1.5 s, and mist only in fog).
 `CITY_FIRES` and `STREET_FIRES` are the only places where something
 burns: buildings, wrecks and barrels are painted under them, and
 `Lighting.siege_lights` lights them. Wave conditions choose the sky
