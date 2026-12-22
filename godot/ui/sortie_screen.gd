@@ -233,8 +233,8 @@ func _build_bar() -> void:
 		b.button_up.connect(func() -> void: _hold[key] = false)
 	hold.call("Up", "▲", "up")
 	hold.call("Down", "▼", "down")
-	for spec: Array in [["Jump", "⤒", "inputJump"], ["Door", "🚪", "inputInteract"], ["Roll", "🤸", "inputRoll"], ["Nade", "💣", "inputGrenade"],
-			["Melee", "🔪", "inputMelee"], ["Reload", "⟳", "inputReload"], ["Swap", "⇄", "inputSwap"]]:
+	for spec: Array in [["Jump", "C", "inputJump"], ["Door", "🚪", "inputInteract"], ["Roll", "🤸", "inputRoll"], ["Nade", "💣", "inputGrenade"],
+			["Melee", "🔪", "inputMelee"], ["Reload", "R", "inputReload"], ["Swap", "⇄", "inputSwap"]]:
 		var k: String = spec[2]
 		var b := _btn(spec[0], spec[1])
 		b.pressed.connect(func() -> void:
