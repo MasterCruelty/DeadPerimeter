@@ -110,7 +110,7 @@ func _fight(gs: Dictionary, now: float) -> void:
 	for k in 4:
 		zs.append({id = 90 + k * 3, type = ["walker", "walker", "runner", "walker"][k], x = 520.0 + k * 75.0, lane = k % 3, hp = 0.0, maxHp = 60.0, spd = 0.0, state = "dead", facing = -1, walkPhase = 0.0, atkTimer = 0.0, hurtTimer = 0.0, deadAt = now - ([5000.0, 180.0, 5000.0, 300.0][k])})
 	gs["zombies"] = zs
-	gs["bullets"] = [{x = 430.0, y = 357.0, dx = 9.0, dy = 0.0, life = 60.0}, {x = 470.0, y = 330.0, dx = 9.0, dy = 0.1, life = 60.0}, {x = 600.0, y = 330.0, dx = -4.0, dy = 0.3, spit = true, life = 60.0}]
+	gs["bullets"] = [{x = 430.0, y = 357.0, dx = 9.0, dy = 0.0, life = 60.0, dmg = 0.0}, {x = 470.0, y = 330.0, dx = 9.0, dy = 0.1, life = 60.0, dmg = 0.0}, {x = 600.0, y = 330.0, dx = -4.0, dy = 0.3, spit = true, life = 60.0, dmg = 0.0}]
 	var fx := []
 	for k in 5:
 		var drops := []
@@ -123,6 +123,8 @@ func _fight(gs: Dictionary, now: float) -> void:
 	fx.append({type = "slash", x = 540.0, y = 372.0, at = now - 60.0, dur = 230.0})
 	fx.append({type = "blast", x = 800.0, y = 398.0, r = 90.0, at = now - float(_o["fight"]), dur = 720.0, seed = 5.0})
 	gs["effects"] = fx
+	if not ResourceLoader.exists("res://render/decals.gd"):
+		return
 	var D: GDScript = load("res://render/decals.gd")
 	for k in 26:
 		D.call("blood", 520.0 + (k * 53) % 330, 334.0 + (k * 29) % 72, 14.0 + (k * 7) % 14, k * 5)

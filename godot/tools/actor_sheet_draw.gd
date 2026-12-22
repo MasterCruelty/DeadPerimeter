@@ -12,6 +12,7 @@ var _ox := 34.0
 
 func sheet_size() -> Vector2i:
 	if _cells.is_empty():
+		SpriteCache.set_screen_scale(float(o["zoom"]) / 1.5)
 		_build()
 	var k := float(o["zoom"])
 	return Vector2i(ceili(_cols * _cw * k), ceili(ceilf(_cells.size() / float(_cols)) * _ch * k))
@@ -19,7 +20,6 @@ func sheet_size() -> Vector2i:
 
 func _ready() -> void:
 	material = LivePaint.shader_material()
-	SpriteCache.set_screen_scale(float(o["zoom"]) / 1.5)
 
 
 func _sol(i: int, m: Dictionary = {}) -> Dictionary:
@@ -38,6 +38,11 @@ func _human(s: Dictionary, now: float) -> void:
 
 
 func _zombie(z: Dictionary, now: float) -> void:
+	# In the game only one unprepared frame is painted per tick; a sheet
+	# wants them all.
+	if z["state"] != "dead":
+		var af := Zombies.anim_frame(z, now)
+		Zombies.frame_sprite(z["type"], Zombies.zombie_look(z["type"], z), af["anim"], af["frame"])
 	_add(func(xf: Transform2D) -> void: Zombies.draw_zombie_body(self, z, now, xf))
 
 

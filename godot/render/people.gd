@@ -1,17 +1,11 @@
 class_name People
-## Human actors (port of src/render/actors/people.js).
-##
-## As in the React build the body (legs, torso, head) is a cached frame
-## per look, animation and frame. The React build draws the arms live
-## every frame, locked to a weapon that recoils and tilts; here the arms
-## and the weapon form a second cached frame keyed by the quantised gun
-## angle and recoil, because drawing vectors every frame is too slow in
-## GDScript on the web. Quantising to 0.02 rad / 0.5 px is below what
-## shows at play size.
-##
-## Ported so far: armed soldiers standing, aiming, firing and walking.
-## Reload, melee, roll, death, civilians and hostiles come with the
-## siege stage.
+## Human actors (from src/render/actors/people.js, repainted): soldiers,
+## survivors, the Compact, bandits, police. The body (legs, torso, head)
+## is a cached frame per look, animation and frame; the arms are cached
+## in bone space and placed live on the joints (LivePaint.arm), so they
+## stay locked to a gun that recoils, tilts for a reload or swings a
+## blade. Who looks like what is decided by look_seed as in the React
+## build, so a person has the same face, build and kit everywhere.
 
 const BOX_STAND := Rect2(-30, -74, 70, 80)
 ## Arms + weapon reach further forward than the body.
@@ -487,6 +481,9 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 		pivot = Vector2(G.shoulder.x + reach, G.shoulder.y - 2.0 + (1.0 - aim_k) * 5.0 + rl_tilt * 3.0)
 	else:
 		pivot = Vector2(G.shoulder.x + 1.5 - rl_tilt * 2.0, G.shoulder.y - 2.5 + rl_tilt * 2.0)
+	# The shoulder takes the kick: the whole body gives a little.
+	var give := Vector2(-rcl * (0.2 if is_pistol else 0.45), 0.0)
+	xf = xf * Transform2D(0.0, give)
 	var c := cos(tilt)
 	var sn := sin(tilt)
 	var to_world := func(p: Vector2) -> Vector2:
@@ -537,7 +534,7 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 	if is_knife:
 		LivePaint.blit(ci, melee_frame(DWeapons.melee_of(s)), xf * Transform2D(knife_ang, near_arm.hand))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	return {anchor = anchor, tilt = tilt, rcl = rcl}
+	return {anchor = anchor + give, tilt = tilt, rcl = rcl}
 
 
 ## Dodge roll (sortie): the tucked body turns one full forward

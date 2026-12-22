@@ -9,7 +9,7 @@ class_name SpriteCache
 ## changes enough, the cache is cleared and frames redraw at the new
 ## resolution on their next use.
 
-const MAX_FRAMES := 900
+const MAX_FRAMES := 1300
 ## Rasterising above this many texels per logical pixel adds memory, not
 ## detail.
 const MAX_K := 6.0
