@@ -11,7 +11,10 @@ var _cine: bool = false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	get_tree().root.size_changed.connect(_update_scale)
+	# Deferred: the window is still applying its own size when it tells us,
+	# and would put the old proportions back over the new view (seen when
+	# a phone is turned).
+	get_tree().root.size_changed.connect(_update_scale, CONNECT_DEFERRED)
 	_update_scale()
 	Gfx.choose(Settings.graphics)
 	Settings.changed.connect(func(key: String) -> void:
