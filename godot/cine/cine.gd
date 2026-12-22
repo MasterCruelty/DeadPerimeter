@@ -462,6 +462,8 @@ class CineView:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://render/postfx.gdshader")
 		post.material = mat
+		var over := Node2D.new()
+		add_child(over)
 		_hud = Control.new()
 		_fill(_hud)
 		ahead = Node2D.new()
@@ -469,7 +471,7 @@ class CineView:
 		ahead.draw.connect(func() -> void:
 			cine.call("_look_ahead")
 			RenderingServer.canvas_item_clear(ahead.get_canvas_item()))
-		stage = CineStage.new(world, post)
+		stage = CineStage.new(world, post, over)
 		stage.hud = Canvas2D.new(_hud.get_canvas_item())
 
 	func _fill(c: Control) -> void:

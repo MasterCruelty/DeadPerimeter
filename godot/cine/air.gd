@@ -142,3 +142,21 @@ static func puffs(ci: CanvasItem, v: Transform2D, now: float, n: int, x0: float,
 		var k := minf(1.0, minf(t, 1.0 - t) * 5.0)
 		Fx.stamp(ci, Fx.smoke_frame(i % 4), v, p, r * (0.7 + 0.7 * rnd(i, 3)), now / 9000.0 * (1.0 if i % 2 else -1.0) + i, Color(col, col.a * k))
 	ci.draw_set_transform_matrix(v)
+
+
+## The wind of a rotor at (x, y): dust thrown out along the ground and
+## the litter it picks up (`plain` layer). k = how close it is, 0..1.
+static func downwash(ci: CanvasItem, v: Transform2D, now: float, x: float, y: float, k: float, col: Color) -> void:
+	if k < 0.05:
+		return
+	for i in ceili(16 * Gfx.particles()):
+		var u := fposmod(now / 760.0 + rnd(i, 1), 1.0)
+		var side := 1.0 if i % 2 else -1.0
+		var q := Vector2(x + side * (30.0 + 300.0 * ease_out(u, 1.6)), y + 26.0 * rnd(i, 2) - 26.0 * u * u)
+		Fx.stamp(ci, Fx.smoke_frame(i % 4), v, q, 14.0 + 44.0 * u, now / 900.0 * side + i, Color(col, 0.40 * k * (1.0 - u) * minf(1.0, u * 7.0)))
+	for i in ceili(14 * Gfx.particles()):
+		var u := fposmod(now / 900.0 + rnd(i, 6), 1.0)
+		var side := 1.0 if i % 2 else -1.0
+		ci.draw_set_transform_matrix(v * Transform2D(now / 90.0 + i, Vector2(x + side * (40 + 420 * u), y - 70.0 * sin(u * PI) * rnd(i, 7))))
+		ci.draw_rect(Rect2(-3, -2, 6, 4), Color(0.62, 0.60, 0.54, 0.7 * k))
+	ci.draw_set_transform_matrix(v)

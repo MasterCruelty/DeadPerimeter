@@ -153,7 +153,7 @@ static func puppet(ci: CanvasItem, xf: Transform2D, look: Dictionary, o: Diction
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-const RUN_FRAMES := 12
+const RUN_FRAMES := 8
 
 
 ## Somebody running for their life: feet at (x, y). phase in strides.

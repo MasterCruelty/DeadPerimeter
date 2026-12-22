@@ -111,6 +111,54 @@ static func quote(g: Canvas2D, line: String, sub: String, col: Color, sub_col: C
 	text(g, sub, CW / 2.0, y + 22.0, 11.0, sub_col, a * clampf((t - 500.0) / 400.0, 0.0, 1.0), "center", 1.0, false)
 
 
+static func wrap_lines(g: Canvas2D, s: String, max_w: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var l := ""
+	for w in s.split(" "):
+		var t := w if l == "" else l + " " + w
+		if l != "" and g.measure_text(t) > max_w:
+			out.append(l)
+			l = w
+		else:
+			l = t
+	if l != "":
+		out.append(l)
+	return out
+
+
+## A line on the radio: who speaks, then the words as they come over the
+## wire. `t` = ms since it began; bottom: where the last line stands.
+static func radio_line(g: Canvas2D, who: String, line: String, col: Color, t: float, a: float, bottom: float = CH - 62.0, x0: float = 90.0, x1: float = CW - 90.0) -> void:
+	if a <= 0.0:
+		return
+	g.font = "bold 14px monospace"
+	var lines := wrap_lines(g, line, x1 - x0 - 40.0)
+	var h := 26.0 + lines.size() * 19.0
+	var y := bottom - h
+	var mid := (x0 + x1) / 2.0
+	var sh := g.linear_gradient(x0, 0.0, x1, 0.0)
+	sh.add_stop(0.0, Color(0, 0, 0, 0.0))
+	sh.add_stop(0.18, Color(0.01, 0.015, 0.015, 0.58 * a))
+	sh.add_stop(0.82, Color(0.01, 0.015, 0.015, 0.58 * a))
+	sh.add_stop(1.0, Color(0, 0, 0, 0.0))
+	g.fill_style = sh
+	g.fill_rect(x0, y - 6.0, x1 - x0, h + 12.0)
+	var rule := g.linear_gradient(x0, 0.0, x1, 0.0)
+	rule.add_stop(0.0, Color(col, 0.0))
+	rule.add_stop(0.5, Color(col, 0.85 * a))
+	rule.add_stop(1.0, Color(col, 0.0))
+	g.fill_style = rule
+	g.fill_rect(x0, y - 6.0, x1 - x0, 1.2)
+	text(g, who, mid, y + 10.0, 10.0, col, a, "center", 2.0)
+	var left := int(t / 28.0)
+	for i in lines.size():
+		# Every line keeps its place while it is typed.
+		g.font = "bold 14px monospace"
+		var lx := mid - g.measure_text(lines[i]) / 2.0
+		text(g, lines[i].substr(0, maxi(0, left)), lx, y + 31.0 + i * 19.0, 14.0, Color("#f2f2ea"), a)
+		left -= lines[i].length() + 1
+
+
 ## A headline in the middle of the picture with a rule and lines under
 ## it. rows = [[text, size, colour, from (ms)], ...]. `dirt`: scratched.
 static func card(g: Canvas2D, title: String, y: float, size: float, col: Color, glow: Color, t: float, rows: Array, dirt: bool = true) -> void:
@@ -155,6 +203,18 @@ static func card(g: Canvas2D, title: String, y: float, size: float, col: Color, 
 	g.restore()
 	for l: Array in rows:
 		text(g, l[0], CW / 2.0, float(l[4]), l[1], l[2], clampf((t - float(l[3])) / 900.0, 0.0, 1.0), "center", float(l[1]) * 0.12, float(l[1]) > 11.0)
+
+
+## A broken signal: torn bars and noise, k = 0..1.
+static func glitch(g: Canvas2D, k: float, now: float, col: Color = Color("#8cffa8")) -> void:
+	if k <= 0.0 or g.dry:
+		return
+	var f := int(now / 34.0)
+	for i in int(6 + 26 * k):
+		var y := CineAir.rnd(i, f) * CH
+		var h := 1.0 + 22.0 * k * pow(CineAir.rnd(i, f + 1), 3.0)
+		g.fill_style = Color(col.lerp(Color.BLACK, CineAir.rnd(i, f + 2)), 0.75 * k)
+		g.fill_rect(CineAir.rnd(i, f + 3) * CW * 0.5 - 60.0, y, CW * (0.3 + 0.8 * CineAir.rnd(i, f + 4)), h)
 
 
 # ── The logo ───────────────────────────────────────────────────────

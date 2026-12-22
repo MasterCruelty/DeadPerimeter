@@ -192,7 +192,7 @@ static func line(st: CineStage, t: float, ms: float, now: float) -> void:
 					CineCast.zombie(ci, v, 40 + i, "walker", x + (ms - dies) * 0.030, y, sc, now, {state = "dead", deadAt = now - (ms - dies), facing = -1.0})
 				else:
 					CineCast.zombie(ci, v, 40 + i, "runner" if i % 4 == 0 else "walker", maxf(x, 566.0 + i * 3.0), y, sc, now, {facing = -1.0, state = "attack" if x < 566.0 + i * 3.0 else "walk"})
-		CineVehicles.police(ci, v, 66, 500, 1.5, 1.0, now + 420.0), 1.0, 1.6)
+		CineVehicles.police(ci, v, 66, 500, 1.5, 1.0, now + 420.0), 1.0)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 7, 1100, -140, 505, 570, 90, 5200, Color(0.15, 0.10, 0.12, 0.55)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
@@ -377,7 +377,7 @@ static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 				_: CineCast.zombie(ci, v, 20 + i, "walker", b[1], b[2], b[3], now, {state = "dead", facing = f})
 		# One of the dead is up already, going the other way.
 		CineCast.zombie(ci, v, 14, "walker", 560.0 + ms * 0.012, 404, 1.0, now, {facing = 1.0})
-		_crows(ci, v, ms, now), 1.0, 1.6)
+		_crows(ci, v, ms, now), 1.0)
 	var hx := lerpf(520, 700, CineAir.ease(t))
 	var hy := lerpf(170, 196, t)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:

@@ -581,13 +581,13 @@ static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 			var sc := lerpf(0.86, 1.42, (y - 400.0) / 104.0)
 			if q[1] == 0:
 				var x := 40.0 + CineAir.rnd(i, 1) * 900.0 - ms * (0.125 + 0.05 * CineAir.rnd(i, 2))
-				var lk := People.look_of("civilian", [3, 5, 13, 18, 24, 31, 33, 36, 45][i % 9])
+				var lk := People.look_of("civilian", [3, 5, 13, 24, 33, 36][i % 6])
 				if i == 7 and ms > 1500.0:
 					CineCast.soldier(ci, v, CineCast.who("fallen", {id = 3, civilian = true, unarmed = true, state = "dead", deadAt = now - (ms - 1500.0), facing = -1.0}), x + (ms - 1500.0) * 0.14, y, sc, now)
 					continue
 				CineCast.runner(ci, v, lk, x, y, sc, -1.0, ms / 520.0 + CineAir.rnd(i, 3), {turn = -0.2 + 0.3 * CineAir.rnd(i, 5)})
 			else:
-				CineCast.zombie(ci, v, 30 + i, "runner" if i % 3 == 0 else "walker", 560.0 + CineAir.rnd(i, 7) * 480.0 - ms * (0.085 if i % 3 == 0 else 0.035), y, sc, now, {facing = -1.0}), 1.0, 1.7)
+				CineCast.zombie(ci, v, 30 + i, "runner" if i % 3 == 0 else "walker", 560.0 + CineAir.rnd(i, 7) * 480.0 - ms * (0.085 if i % 3 == 0 else 0.035), y, sc, now, {facing = -1.0}), 1.0)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 8, -160, 1060, 500, 570, 100, 4200, Color(0.15, 0.08, 0.08, 0.6)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:

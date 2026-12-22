@@ -12,6 +12,7 @@ extends RefCounted
 ##   st.plain(cb, par)   straight colours, no light on them
 ##   st.far(key) ... st.near()    the layers between are the distance (below)
 ##   st.light(p, r, k, col, par) / st.cone(...) / st.grade({...})
+##   st.top(cb)          over the light pass, under the lettering (panels)
 ##   st.hud              a Canvas2D over everything, for text and fades
 ##
 ## Callbacks are cb(ci: CanvasItem, v: Transform2D): v maps the shot's
@@ -73,6 +74,9 @@ var _far_sharp: bool = false
 var _painted: int = 0
 var _skip: bool = false
 var _post: ColorRect
+var _top: Node2D
+var _top_layers: Array[Layer] = []
+var _top_used: int = 0
 var _layers: Array[Layer] = []
 var _used: int = 0
 var _calls: Array = []
@@ -85,7 +89,8 @@ var _asked: Dictionary[String, bool] = {}
 static var _seen: Dictionary[String, int] = {}
 
 
-func _init(root: Node2D = null, post: ColorRect = null) -> void:
+func _init(root: Node2D = null, post: ColorRect = null, over: Node2D = null) -> void:
+	_top = over
 	_root = root
 	_main = root
 	_post = post
@@ -102,6 +107,7 @@ func _init(root: Node2D = null, post: ColorRect = null) -> void:
 
 func begin() -> void:
 	_used = 0
+	_top_used = 0
 	_in_far = false
 	_skip = false
 	_calls.clear()
@@ -121,6 +127,8 @@ func end(now: float) -> void:
 		if _layers[i].visible:
 			_layers[i].visible = false
 			_layers[i].cb = Callable()
+	for i in range(_top_used, _top_layers.size()):
+		_top_layers[i].visible = false
 	_post.visible = pass_on
 	Lighting.apply(_post.material as ShaderMaterial if pass_on else null, _scene, now)
 	_forget_old()
@@ -131,7 +139,7 @@ func clear() -> void:
 	for l in _layers:
 		l.cb = Callable()
 		l.visible = false
-	for l in _back_layers:
+	for l in _back_layers + _top_layers:
 		l.cb = Callable()
 		l.visible = false
 	_used = 0
@@ -239,7 +247,8 @@ func siege(key: String, now: float, hp: float, mod: Variant = null, extra: Calla
 		return
 	far(key, 1.0, true)
 	back(func(ci: CanvasItem, v: Transform2D) -> void:
-		Background.d_bg(ci, v, 0.0, now, mod)
+		# How far right the camera is, for the parallax of the skyline.
+		Background.d_bg(ci, v, maxf(0.0, -v.origin.x / v.x.length()), now, mod)
 		Base.d_base(ci, v, hp * 200.0, 200.0, now, 0.0 if mod == "night" else 1.0))
 	if extra.is_valid():
 		back(extra)
@@ -254,11 +263,26 @@ func back(cb: Callable, par: float = 1.0) -> void:
 
 ## closeup: the scale the figures are drawn at when larger than in play.
 func act(cb: Callable, par: float = 1.0, closeup: float = 0.0) -> void:
-	_layer(ACT, cb, view(par), snappedf(closeup * maxf(1.0, _zoom), 0.5) if closeup > 0.0 else 0.0)
+	# A few sizes only, so shots share their frames.
+	var need := closeup * maxf(1.0, _zoom)
+	_layer(ACT, cb, view(par), 0.0 if need < 1.9 else 2.0 if need < 2.4 else 3.0 if need < 3.5 else 4.5)
 
 
 func plain(cb: Callable, par: float = 1.0) -> void:
 	_layer(PLAIN, cb, view(par), 0.0)
+
+
+func top(cb: Callable, premultiplied: bool = false) -> void:
+	if dry:
+		_calls.append([cb, Transform2D.IDENTITY, 0.0])
+		return
+	var l := _next(_top_layers, _top_used, _top)
+	_top_used += 1
+	l.cb = cb
+	l.view = Transform2D.IDENTITY
+	l.material = Scenery.premult() if premultiplied else null
+	l.visible = true
+	l.queue_redraw()
 
 
 func _layer(kind: int, cb: Callable, v: Transform2D, closeup: float) -> void:
