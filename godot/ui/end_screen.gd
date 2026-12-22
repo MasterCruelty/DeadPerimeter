@@ -39,11 +39,19 @@ func _ready() -> void:
 	if gs.is_empty():
 		gs = Game.state
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_page = ScenePage.new("fallen" if kind == "gameover" else "quiet")
+	_page = ScenePage.new(scene_mode())
 	add_child(_page)
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: build())
 	resized.connect(func() -> void: build.call_deferred())
+
+
+## The view behind: morning for a run that brought the vaccine out.
+func scene_mode() -> String:
+	if kind == "gameover":
+		return "fallen"
+	var won: bool = kind == "victory" and finale is Dictionary and finale.get("tier") in ["gold", "silver"]
+	return "dawn" if won else "quiet"
 
 
 func music() -> Array:
@@ -77,20 +85,30 @@ func _center(c: Control) -> Control:
 	return c
 
 
-## The verdict over the scene: its emblem and its words, large.
-func _head(icon: String, title: String, col: Color) -> Control:
+## The verdict over the scene: its emblem and its words, as large as two
+## lines above the watchtower allow.
+func _head(icon: String, title: String, col: Color, panel_w: float) -> Control:
 	var up := size_small()
 	var v := CUI.vbox(8)
 	if not up:
-		v.add_child(Style.gap(12))
-	var i := UiArt.icon(icon, 60 if up else 72)
+		v.add_child(Style.gap(2 if size.y < 480.0 else 8))
+	var i := UiArt.icon(icon, 48 if up else 54)
 	i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if up else Control.SIZE_SHRINK_BEGIN
 	v.add_child(i)
-	var l := Style.label(title, 24 if up else 30, col, true, 0.04, HORIZONTAL_ALIGNMENT_CENTER if up else HORIZONTAL_ALIGNMENT_LEFT)
+	var l := Style.label(title, 24 if up else two_lines(title, size.x - panel_w - (112.0 if size.y < 480.0 else 58.0)), col, true, 0.04, HORIZONTAL_ALIGNMENT_CENTER if up else HORIZONTAL_ALIGNMENT_LEFT)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(ScenePage.over(l))
 	return v
+
+
+## The largest size at which `title` takes no more than two lines `w` wide.
+static func two_lines(title: String, w: float) -> int:
+	for s in range(30, 17, -1):
+		var f := Style.font(true, 0.04, s)
+		if f.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, w, s).y < f.get_height(s) * 2.5:
+			return s
+	return 17
 
 
 ## Figures of the run: [icon, label, value].
@@ -124,7 +142,7 @@ func build() -> void:
 func _briefing() -> void:
 	var squad := (gs.get("soldiers", []) as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead").size()
 	var reserve := (gs.get("reserve", []) as Array).size()
-	_box = _page.compose(_head("dish", I18n.t("FORT OMEGA — FINAL TRANSMISSION"), Color("#a8c4ff")), 500)
+	_box = _page.compose(_head("dish", I18n.t("FORT OMEGA — FINAL TRANSMISSION"), Color("#a8c4ff"), 500), 500)
 	var top := CUI.hbox(11)
 	var face := Face.new({npc = "command"}, 64)
 	face.ring = Color("#5a7acc")
@@ -166,7 +184,7 @@ func _victory() -> void:
 	var r: Dictionary = finale if finale is Dictionary else {}
 	var meta: Dictionary = TIERS.get(r.get("tier", ""), DEFAULT_TIER)
 	var icon := Icons.id_of(meta["emoji"])
-	_box = _page.compose(_head(icon if icon != "" else "skull", I18n.t(meta["title"]), Style.ink(Color(meta["color"]))), 470)
+	_box = _page.compose(_head(icon if icon != "" else "skull", I18n.t(meta["title"]), Style.ink(Color(meta["color"])), 470), 470)
 	_box.add_child(CUI.para(I18n.t(meta["blurb"]), 11, Color("#d2e0c6")))
 	if r.get("report") is Dictionary:
 		_box.add_child(CUI.report_card(r["report"], I18n.t("FINALE REPORT"), r["report"].get("record")))
@@ -186,7 +204,7 @@ func _victory() -> void:
 
 
 func _gameover() -> void:
-	_box = _page.compose(_head("skull", I18n.t("FORT OMEGA FALLEN"), CUI.BAD), 400)
+	_box = _page.compose(_head("skull", I18n.t("FORT OMEGA FALLEN"), CUI.BAD, 400), 400)
 	_box.add_child(_stats([["crescent", "Days", gs.get("day", 1)], ["shield", "Waves Cleared", int(gs.get("wave", 1)) - 1], ["skull", "Kills", gs.get("kills", 0)], ["star", "Score", gs.get("score", 0)],
 		["clock", "Play Time", fmt_play_time(gs)], ["helmet", "Soldiers Lost", gs.get("soldiersLost", 0)], ["bust", "Civilians Lost", gs.get("civiliansLost", 0)]], 2))
 	_box.add_child(Style.gap(14))

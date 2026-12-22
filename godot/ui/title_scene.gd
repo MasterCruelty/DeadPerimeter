@@ -7,7 +7,8 @@ extends Control
 ## random numbers of the game).
 ##
 ## Modes: "hold" (the title), "quiet" (the wall after the last night:
-## the men standing down among the fallen dead), "fallen" (the wall
+## the men standing down among the fallen dead), "dawn" (the same with
+## the sun coming up, for a run that brought the vaccine out), "fallen" (the wall
 ## breached and burning, the dead walking past it).
 ##
 ## Its frames are painted over idle frame time before it shows; until
@@ -77,7 +78,7 @@ func _stage() -> void:
 			# Everywhere, the fort's own ground included.
 			(zs[i] as Dictionary)["x"] = 40.0 + i * 61.0
 			(zs[i] as Dictionary)["lane"] = [0, 1, 2, 1, 0, 1, 2, 0, 2][i % 9]
-	elif mode == "quiet":
+	elif mode == "quiet" or mode == "dawn":
 		for i in zs.size():
 			var z: Dictionary = zs[i]
 			z["x"] = 270.0 + i * 44.0
@@ -85,7 +86,7 @@ func _stage() -> void:
 			z["deadAt"] = now - 20000.0
 	gs = {soldiers = men, zombies = zs, humans = [], effects = [], bullets = [], barricades = [], spawnQueue = [],
 		turrets = [{id = 9100, x = 190.0, y = 350.0, lane = 0, lastShot = 0.0}] if mode != "fallen" else [],
-		baseHp = 40.0 if mode == "fallen" else 300.0, baseMaxHp = 300.0, cameraX = 0.0, waveMod = null, shakeTimer = 0.0, waveEvent = null, squadTarget = null}
+		baseHp = 40.0 if mode == "fallen" else 300.0, baseMaxHp = 300.0, cameraX = 0.0, waveMod = "dawn" if mode == "dawn" else null, shakeTimer = 0.0, waveEvent = null, squadTarget = null}
 
 
 func _zombie(type: String, x: float, lane: int, id: int) -> Dictionary:
@@ -117,7 +118,7 @@ func _ready() -> void:
 func queue() -> void:
 	_jobs.clear()
 	for id: String in Background.LAYERS:
-		_jobs.append(Background.layer.bind(id, null))
+		_jobs.append(Background.layer.bind(id, gs["waveMod"]))
 	_jobs.append(Base.texture.bind(Base.stage_of(float(gs["baseHp"]) / 300.0)))
 	_jobs.append(People.bags_frame)
 	for gun: bool in [true, false]:
@@ -212,7 +213,7 @@ func _watch(ms: float) -> void:
 func step(ms: float) -> void:
 	now += ms
 	gs["cameraX"] = 14.0 - 14.0 * cos(now / 21000.0)
-	if mode == "quiet":
+	if mode == "quiet" or mode == "dawn":
 		return
 	for z: Dictionary in gs["zombies"]:
 		if mode == "fallen":
@@ -314,5 +315,5 @@ class Layer:
 		if front:
 			SiegeView.draw_world(self, scene.gs, scene.now, view, "siege", {})
 			return
-		Background.d_bg(self, view, float(scene.gs["cameraX"]), scene.now, null)
-		Base.d_base(self, view, float(scene.gs["baseHp"]), 300.0, scene.now, 1.0, false)
+		Background.d_bg(self, view, float(scene.gs["cameraX"]), scene.now, scene.gs["waveMod"])
+		Base.d_base(self, view, float(scene.gs["baseHp"]), 300.0, scene.now, 0.0 if scene.mode == "dawn" else 1.0, false)

@@ -75,13 +75,15 @@ func build() -> void:
 	# The logo with its line, over the sky.
 	var head := CUI.vbox(0)
 	_title = Logo.new()
-	_title.fit(minf(size.x - 60.0, 330.0) if up else 300.0 if low else 384.0)
+	_title.fit(minf(size.x - 60.0, 330.0) if up else 296.0 if low else 344.0)
 	_title.size_flags_horizontal = SIZE_SHRINK_CENTER if up else SIZE_SHRINK_BEGIN
-	if not up:
-		head.add_child(Style.gap(2 if low else 14))
+	var line := ScenePage.over(Style.label(I18n.t("FORT OMEGA · 30 WAVES · ONE WALL"), 11, Color("#dcebcc"), true, 0.12, HORIZONTAL_ALIGNMENT_CENTER if up else HORIZONTAL_ALIGNMENT_LEFT))
+	# The line runs above the logo: below it stands the watchtower.
+	if not up and not low:
+		head.add_child(Style.gap(4))
+	head.add_child(line)
+	head.add_child(Style.gap(2 if low else 5))
 	head.add_child(_title)
-	head.add_child(Style.gap(8))
-	head.add_child(ScenePage.over(Style.label(I18n.t("FORT OMEGA · 30 WAVES · ONE WALL"), 11, Color("#dcebcc"), true, 0.12, HORIZONTAL_ALIGNMENT_CENTER if up else HORIZONTAL_ALIGNMENT_LEFT)))
 	var v := _page.compose(head, 396)
 	var panel := v.get_parent()
 

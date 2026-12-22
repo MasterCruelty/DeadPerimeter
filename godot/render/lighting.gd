@@ -36,11 +36,13 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 		if sx > -260 and sx < World.CW + 260:
 			lights.append([sx, f["y"], 230.0 * float(f["s"]), 0.55 * flick(now, k), FIRE])
 	var mod: Variant = gs.get("waveMod")
-	if mod != "night":
+	if mod == "dawn":
+		lights.append([SUN_POS.x, SUN_POS.y, 760.0, 0.46, SUN])
+	elif mod != "night":
 		lights.append([World.CW * 0.56, 112.0, 560.0, 0.08 if mod == "fog" else 0.16, MOON])
 	_push(lights, Base.TOWER_X, World.GY - 228, 110, 0.55, WARM, cam)
 	_push(lights, World.WX / 2.0 + 49, World.GY - 84, 90, 0.45, WARM, cam)
-	if mod != "night":
+	if mod != "night" and mod != "dawn":
 		_push(lights, 754.0, World.GY - 150, 150, 0.7 * Background.lamp_level(now), WARM, cam)
 		for li in Base.LAMPS.size():
 			var lx: float = Base.LAMPS[li] - cam
@@ -89,6 +91,7 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 	match mod:
 		"night": scene.merge({moon = 0.75, ambient = 0.84, tint = Vector3(0.62, 0.7, 1.0), vignette = 0.52}, true)
 		"fog": scene.merge({moon = 0.4, ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
+		"dawn": scene.merge({moon = 0.0, ambient = 0.94, tint = Vector3(1.0, 0.86, 0.80), scatter = 0.12, bloom = 0.5, vignette = 0.26, sat = 1.0}, true)
 		"acid": scene.merge({tint = Vector3(0.78, 0.92, 0.72)}, true)
 	return scene
 
@@ -115,6 +118,10 @@ const LITE_SHADER := "res://render/postfx_lite.gdshader"
 ## The moon of the siege backdrop, in view units: it stands behind the
 ## street, so it rims the figures and throws their shadows at the viewer.
 const MOON_POS := Vector2(504.0, 112.0)
+
+## The low sun of the sunrise (weather "dawn", the end of a won run).
+const SUN_POS := Vector2(270.0, 160.0)
+const SUN := Vector3(1.0, 0.72, 0.42)
 
 static var _map: SubViewport
 static var _map_mat: ShaderMaterial

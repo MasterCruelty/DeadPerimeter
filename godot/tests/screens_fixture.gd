@@ -129,7 +129,7 @@ static func screen(kind: String, gs: Dictionary, open: String = "") -> Control:
 		"briefing":
 			return EndScreen.new(gs, "briefing")
 		"victory":
-			return EndScreen.new(gs, "victory", {tier = "silver", scenariosCleared = 3, vaccineDelivered = true})
+			return EndScreen.new(gs, "victory", {tier = open if EndScreen.TIERS.has(open) else "silver", scenariosCleared = 3, vaccineDelivered = open not in ["bronze", "failure"]})
 		"gameover":
 			return EndScreen.new(gs, "gameover")
 	var c := CommandScreen.new(gs)
