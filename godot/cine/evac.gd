@@ -31,8 +31,11 @@ static func schedule_evac_audio(evac: Dictionary, elapsed: float, now: float) ->
 	# Distant rotor as it comes in from off-screen, the near one on
 	# station, silence when it is gone.
 	fire.call("heliFar", elapsed > 50.0, {t = "heliStart", intensity = 0.55})
-	fire.call("heliStop1", elapsed > 1300.0, {t = "heliStop"})
 	fire.call("heliNear", elapsed > 1450.0, {t = "heliStart", intensity = 1.0})
+	fire.call("wind", elapsed > 50.0, {t = "windStart", intensity = 0.6})
+	for i in 7:
+		fire.call("step%d" % i, elapsed > 1900.0 + i * 260.0, {t = "step", floor = "metal" if i > 3 else "street", level = 1.4})
+	fire.call("door", elapsed > 4050.0, {t = "door"})
 	fire.call("heliOff", elapsed >= EVAC_DURATION - 200.0, {t = "heliStop"})
 	# Pilot and ground, one call per phase.
 	for c: Array in [["chatIn", 150.0, "evacIn", {cooldown = 100.0, pitch = "mid"}], ["chatBoard", 1900.0, "evacBoard", {cooldown = 100.0, urgent = true, pitch = "high"}], ["chatOut", 4200.0, "evacOut", {cooldown = 100.0, pitch = "low"}]]:

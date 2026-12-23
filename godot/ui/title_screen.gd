@@ -36,6 +36,10 @@ func _ready() -> void:
 
 ## The page is up and its scene in view (main.gd then prepares the next
 ## cinematic).
+func ambience() -> Dictionary:
+	return {night = 1.0, wind = 0.5, fire = 0.35}
+
+
 func settled() -> bool:
 	return _page.scene.settled()
 
@@ -176,6 +180,7 @@ func _actions() -> Control:
 		b.pressed.connect(func() -> void: continue_requested.emit())
 		_center_in(box, b)
 	var begin := Button.new()
+	begin.set_meta("snd", "confirm")
 	begin.name = "Begin"
 	begin.text = "⚔ " + (I18n.t("NEW OPERATION") if not sv.is_empty() else I18n.t("BEGIN OPERATION"))
 	Style.btn(begin, Color("#1c2b15") if not sv.is_empty() else Color("#3a721b"), Color("#5a8a40") if not sv.is_empty() else Color("#a8e070"))

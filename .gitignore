@@ -26,3 +26,6 @@ pnpm-debug.log*
 # Godot: editor cache and local check output
 godot/.godot/
 smoke-out/
+
+# Python
+__pycache__/

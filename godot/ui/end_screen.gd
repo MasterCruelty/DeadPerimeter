@@ -54,6 +54,10 @@ func scene_mode() -> String:
 	return "dawn" if won else "quiet"
 
 
+func ambience() -> Dictionary:
+	return {night = 1.0, wind = 0.4}
+
+
 func music() -> Array:
 	match kind:
 		"gameover": return ["title", 0.0, {}]
@@ -182,6 +186,7 @@ func _briefing() -> void:
 	_box.add_child(Style.gap(9))
 	var go := CUI.btn(I18n.t("📡 DEPLOY — MOVE OUT"), Color("#1f4a78"), Color("#8ab8f0"), 14, 22, 8, true, Color.WHITE)
 	go.name = "MoveOut"
+	go.set_meta("snd", "confirm")
 	go.pressed.connect(func() -> void: finale_requested.emit())
 	_box.add_child(_center(go))
 
@@ -203,6 +208,7 @@ func _victory() -> void:
 	_box.add_child(Style.gap(12))
 	var again := CUI.btn(I18n.t("↻ NEW OPERATION"), Color("#1f4a78"), Color("#8ab8f0"), 14, 22, 8, true, Color.WHITE)
 	again.name = "NewOperation"
+	again.set_meta("snd", "confirm")
 	again.pressed.connect(func() -> void: new_game_requested.emit())
 	_box.add_child(_center(again))
 	_box.add_child(Style.gap(8))
@@ -216,5 +222,6 @@ func _gameover() -> void:
 	_box.add_child(Style.gap(14))
 	var again := CUI.btn(I18n.t("↺ TRY AGAIN"), Color("#7a2018"), Color("#ff9a88"), 14, 26, 8, true, Color.WHITE)
 	again.name = "TryAgain"
+	again.set_meta("snd", "confirm")
 	again.pressed.connect(func() -> void: new_game_requested.emit())
 	_box.add_child(_center(again))

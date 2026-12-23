@@ -165,17 +165,20 @@ accept the outcome. Retries count against the finale's grade.
   has its own front, rooms and furniture, laid out differently each day.
   Raiders and Compact troopers have human voices, not the zombies'.
 - Opening, transmission, evacuation and game-over **cinematics**.
-- **Our own sounds**, synthesized by code with no recordings: zombies snarl, growl and shriek
-  through a synthesized vocal tract; reloads are built from real
-  mechanical steps (mag out, mag in, charging handle, bolt, pump).
+- **Our own sounds**, synthesized by code with no recordings. Each gun has
+  its own report, action and echo, in the street and indoors; the dead
+  moan, gurgle and shriek through a synthesized throat; reloads follow
+  the real steps (mag out, mag in, charging handle, bolt, pump).
+  Footsteps, ricochets, doors, fires, wind and the dead in the distance.
 - **Radio**: every line shows up in a radio panel with the speaker's
   portrait — Reyes, Hale, Jun, Voss, Command or the soldier who's
   talking — and every soldier speaks with their own voice
   (text-to-speech, picking the best natural voices on the device). The
   last messages stay in the radio log (command center and pause).
-- **Music**, synthesized like the rest: a dark drone with pulses that
-  follows the fight — it tightens in a surge, with a boss on the field
-  or the wall about to fall, and when zombies chase you on a sortie.
+- **Music**, synthesized like the rest: strings, brass, choir, piano and
+  drums around one theme. It follows the fight (a surge, a boss on the
+  field, the wall about to fall, a chase on a sortie), and every
+  cinematic has a score written to its timeline.
   Separate MUSIC switch next to SOUND.
 - Auto-save between waves, pause anywhere, touch controls on phones,
   upright or sideways.

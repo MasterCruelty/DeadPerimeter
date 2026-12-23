@@ -242,6 +242,10 @@ func _adapt(dt_ms: float) -> void:
 
 ## The music this screen asks for (main.gd feeds Audio 4 times a
 ## second): siegeHeat of music.js, or the command theme while placing.
+func ambience() -> Dictionary:
+	return {night = 1.0, fire = 0.5} if mode == "siege" else {night = 0.8}
+
+
 func music() -> Array:
 	if mode != "siege":
 		return ["command", 0.0, {}]

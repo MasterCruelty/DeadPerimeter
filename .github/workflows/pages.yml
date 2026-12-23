@@ -33,8 +33,8 @@ jobs:
         with:
           node-version: 20
 
-      # The sound files are rendered locally (tools/audio/render.mjs needs
-      # Chromium) and committed: check they are indexed and tag-free.
+      # The sound files are rendered locally (tools/audio/render.py)
+      # and committed: check they are indexed and tag-free.
       - name: Check the sound files
         run: node --test tools/audio/ogg.test.mjs
 

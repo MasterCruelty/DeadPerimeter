@@ -35,7 +35,8 @@ signal radio_logged(entry: Dictionary)
 
 const NAMES := ["intro", "transmission", "evac", "extraction", "defeat"]
 ## The loops a cinematic may have started; stopped when it ends.
-const STOP_LOOPS := [{t = "heliStop"}, {t = "windStop"}, {t = "cityHumStop"}, {t = "staticStop"}]
+const STOP_LOOPS := [{t = "heliStop"}, {t = "windStop"}, {t = "cityHumStop"}, {t = "staticStop"},
+	{t = "loopStop", n = "crowd"}, {t = "loopStop", n = "fire"}, {t = "loopStop", n = "engine"}, {t = "loopStop", n = "night"}]
 
 var _layer: CanvasLayer
 var _view: CineView
@@ -50,6 +51,8 @@ var defer_callbacks: bool = true
 var _clock: float = 100000.0
 ## True when the last frame was drawn to its end (tests).
 var last_frame_ok: bool = false
+## The score has started (with the picture, not behind the dark).
+var _scored: bool = false
 
 
 func _ready() -> void:
@@ -114,6 +117,7 @@ func play(cine_name: String, params: Dictionary = {}, on_done: Callable = Callab
 	_view.begin()
 	_hide_scene(true)
 	_ready_key = ""
+	_scored = false
 	_start_ahead()
 	_render()
 
@@ -233,7 +237,13 @@ func _render() -> void:
 	_view.fit_bars()
 	ctx.end_frame()
 	last_frame_ok = true
+	if not _opening and not _scored:
+		_scored = true
+		Audio.cue("extraction_failure" if _name == "extraction" and _state.get("tier") == "failure" else _name, elapsed() / 1000.0)
 	var q: Array = _state.get("soundQ", [])
+	# Positions in the sounds are those of the picture, 900 wide.
+	Audio.listener_x = 450.0
+	Audio.listener_zoom = 1.0
 	for e: Variant in q:
 		if e is Dictionary:
 			Audio.play(e)
@@ -556,7 +566,7 @@ func _speak_script(script: Array, now: float) -> void:
 	var i := int(_state.get("lineIdx", 0))
 	while i < script.size() and off >= float(script[i]["at"]):
 		var l: Dictionary = script[i]
-		Audio.speak(l["text"], {}, {pitch = l["pitch"], speaker = l["speaker"]})
+		Audio.speak(l["text"], {}, {npc = "command"} if l["speaker"] == "Command" else {pitch = l["pitch"], name = l["speaker"]})
 		i += 1
 	_state["lineIdx"] = i
 
@@ -610,6 +620,7 @@ func _finish(skipped: bool) -> void:
 	# loops running; the radio voice stops too.
 	for e: Dictionary in STOP_LOOPS:
 		Audio.play(e)
+	Audio.cue_stop()
 	if Audio.has_method("stop_speech"):
 		Audio.call("stop_speech")
 	_view.end()

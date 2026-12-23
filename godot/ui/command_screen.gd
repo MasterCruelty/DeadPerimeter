@@ -63,6 +63,10 @@ func _ready() -> void:
 	Prewarm.queue_siege(gs)
 
 
+func ambience() -> Dictionary:
+	return {room = 1.0}
+
+
 func music() -> Array:
 	return ["command", 0.0, {}]
 
@@ -406,6 +410,7 @@ func _build_foot() -> void:
 	var dep := CUI.btn(I18n.t("⚔ DEPLOY"), Color("#3f7a1c"), Color("#a8e070"), 12 if narrow else 14, 16 if narrow else 26, 7, true, Color.WHITE)
 	dep.name = "Deploy"
 	CUI.able(dep, alive.size() > 0)
+	dep.set_meta("snd", "confirm")
 	dep.pressed.connect(func() -> void: deploy_requested.emit())
 	if narrow:
 		var v := CUI.vbox(5)
@@ -592,6 +597,7 @@ func _order(id: String, icon: Control, title: String, price: String, bg: Color, 
 	b.name = id
 	CUI.style_button(b, bg, bd, CUI.WHITE_TXT, 10, true, 8, 4)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.set_meta("snd", "build")
 	b.pressed.connect(act)
 	_gate(b, can, tip)
 	return b
@@ -615,6 +621,7 @@ func _squad() -> void:
 	var rec := CUI.sbtn(I18n.t("+RECRUIT") + " 🥫20 🔧15", Color("#1f3a2c"), Color("#4a9a70"), 10, 10, 2)
 	rec.name = "Recruit"
 	_gate(rec, func() -> bool: return Command.can_recruit(gs))
+	rec.set_meta("snd", "confirm")
 	rec.pressed.connect(func() -> void: changed(Command.recruit(gs)))
 	var body := CUI.section(_box, "people", head, C.acc, rec)
 	if narrow:
@@ -815,6 +822,7 @@ func _soldier_card(s: Dictionary, i: int) -> Control:
 		var heal := CUI.sbtn(I18n.t("💊 HEAL {n}", {n = DQuests.heal_cost(gs)}), Color("#1d3a18"), Color("#5a9a3a"), 9, 7, 2)
 		heal.name = "Heal_%d" % i
 		_gate(heal, func() -> bool: return float(gs["resources"]["medicine"]) >= DQuests.heal_cost(gs))
+		heal.set_meta("snd", "heal")
 		heal.pressed.connect(func() -> void: changed(Command.heal_soldier(gs, i)))
 		acts.add_child(heal)
 	if not s.get("onRoof", false):
@@ -888,6 +896,7 @@ func _skills(s: Dictionary, i: int) -> Control:
 		plus.min_width = 24
 		CUI.able(plus, int(s.get("skillPts", 0)) > 0 and r < int(DProgression.SKILL_MAX))
 		var id: String = sk["id"]
+		plus.set_meta("snd", "confirm")
 		plus.pressed.connect(func() -> void: changed(Command.learn_skill(gs, i, id)))
 		plus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(plus)
@@ -918,6 +927,7 @@ func _perks(s: Dictionary, i: int) -> Control:
 			b.name = "Perk_%d_%s" % [i, p["id"]]
 			_gate(b, func() -> bool: return Command.can_pay(gs, p["cost"]), I18n.t("Pay {cost}", {cost = cost}))
 			var id: String = p["id"]
+			b.set_meta("snd", "build")
 			b.pressed.connect(func() -> void: changed(Command.upgrade_soldier(gs, i, id)))
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			line.add_child(b)
@@ -1031,6 +1041,7 @@ func _npc_card(n: Dictionary, q: Dictionary) -> Control:
 		acc.name = "Accept_" + str(n["id"])
 		CUI.able(acc, (q["active"] as Array).size() < int(DQuests.MAX_ACTIVE))
 		var nid: String = n["id"]
+		acc.set_meta("snd", "confirm")
 		acc.pressed.connect(func() -> void: changed(Quests.accept_job(gs, nid)))
 		bb.add_child(acc)
 		if not story:
@@ -1263,6 +1274,7 @@ func _recipe(r: Dictionary) -> Control:
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_gate(b, func() -> bool: return Command.can_pay(gs, r["cost"]), I18n.t("{name}: pay {cost}, get {out}", {name = I18n.t(r["name"]), cost = cost, out = out}))
 	var id: String = r["id"]
+	b.set_meta("snd", "build")
 	b.pressed.connect(func() -> void: changed(Command.craft(gs, id)))
 	return b
 
@@ -1327,6 +1339,7 @@ func _research(body: VBoxContainer) -> void:
 			_gate(st, func() -> bool: return active.is_empty() and Command.can_pay(gs, r["cost"]),
 				func() -> String: return I18n.t("Another research is already running") if not active.is_empty() else I18n.t("Begin research") if Command.can_pay(gs, r["cost"]) else I18n.t("Not enough resources"))
 			var id: String = r["id"]
+			st.set_meta("snd", "confirm")
 			st.pressed.connect(func() -> void: changed(Command.start_research(gs, id)))
 			foot.add_child(st)
 		cv.add_child(foot)

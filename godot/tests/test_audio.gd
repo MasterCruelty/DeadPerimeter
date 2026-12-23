@@ -1,6 +1,6 @@
 extends TestCase
 ## Sound and music player (audio/audio.gd) against the rendered files
-## (audio/sounds.json, tools/audio/render.mjs).
+## (audio/sounds.json, tools/audio/render.py).
 
 # Every soundQ event kind of the React build (processSounds) with the
 # fields its callers send.
@@ -26,6 +26,10 @@ const EVENTS: Array[Dictionary] = [
 	{t = "heliStart", intensity = 0.7}, {t = "heliStop"}, {t = "windStart", intensity = 0.6}, {t = "windStop"},
 	{t = "cityHum"}, {t = "cityHumStop"},
 	{t = "siren"}, {t = "scream"}, {t = "crackle"}, {t = "titleSting"},
+	{t = "bite"}, {t = "door"}, {t = "fall"}, {t = "ricochet"}, {t = "stone"}, {t = "scream", level = 0.3}, {t = "shot", w = "pistol", level = 0.2},
+	{t = "step"}, {t = "step", floor = "wood"}, {t = "step", floor = "tile"}, {t = "step", floor = "metal"},
+	{t = "ui", n = "click"}, {t = "ui", n = "hover"}, {t = "ui", n = "confirm"}, {t = "ui", n = "deny"}, {t = "ui", n = "build"}, {t = "ui", n = "heal"}, {t = "ui", n = "beep"},
+	{t = "loopStart", n = "fire", level = 1.0}, {t = "loopStart", n = "fire", level = 0.5}, {t = "loopStop", n = "fire"},
 	{t = "chatter", pitch = "low", syllables = 2}, {t = "chatter", pitch = 180.0, syllables = 6, urgent = true},
 ]
 
@@ -60,7 +64,7 @@ func test_every_event_has_files() -> void:
 		for bv: Array in e["v"]:
 			seen[str(bv)] = true
 		eq(seen.size(), (e["v"] as Array).size(), name + " variations")
-	for group: String in ["loop", "music", "sting"]:
+	for group: String in ["loop", "music", "sting", "cue"]:
 		for name: String in _idx[group]:
 			check(ResourceLoader.exists("res://audio/" + str(_idx[group][name]["file"])), "%s %s" % [group, name])
 	# What the player looks up for each React event kind.
@@ -86,7 +90,7 @@ func test_every_event_has_files() -> void:
 	for p: String in ["low", "mid", "high"]:
 		for s in range(2, 7):
 			check(events.has("chatter.%s.%d" % [p, s]) and events.has("chatter.%s.%du" % [p, s]), "chatter %s %d" % [p, s])
-	for k: String in ["heli", "wind", "static", "cityHum", "bed"]:
+	for k: String in ["heli", "wind", "static", "cityHum", "bed", "night", "fire", "room", "crowd", "engine"]:
 		check((_idx["loop"] as Dictionary).has(k), "loop " + k)
 	for k: String in ["title", "command", "siege.0", "siege.1", "siege.2", "siege.0b", "siege.1b", "siege.2b",
 			"sortie.0", "sortie.1", "sortie.2", "finale.0", "finale.1", "siege.low.0", "siege.low.1", "siege.low.2"]:
@@ -104,7 +108,7 @@ func test_size_budget() -> void:
 				bytes += FileAccess.get_file_as_bytes(dir + "/" + f).size()
 				files += 1
 	check(files > 30 and files < 400, "%d files" % files)
-	check(bytes < 5_500_000, "%d bytes" % bytes)
+	check(bytes < 12_000_000, "%d bytes" % bytes)
 
 
 # No tool or encoder tags in the files: the Vorbis comment header is
@@ -217,9 +221,63 @@ func test_music_off_and_duck() -> void:
 
 
 func test_chatter_pitch_presets() -> void:
-	eq(Audio.tts_pitch("low"), 0.92)
-	eq(Audio.tts_pitch(150.0), 0.97)
-	eq(Audio.tts_pitch(400.0), 1.06)
+	eq(Audio.tts_pitch("low"), 0.86)
+	eq(Audio.tts_pitch(115.0), 0.84)
+	eq(Audio.tts_pitch(400.0), 1.16)
+	for k: String in ["Alpha", "Bravo", "Reyes", ""]:
+		var r: float = Audio.tts_rate(k)
+		check(r >= 0.95 and r <= 1.09, "rate %s %.2f" % [k, r])
+
+
+# Every cutscene has its score, as long as the cutscene.
+func test_cutscene_scores() -> void:
+	var len := {intro = CineIntro.INTRO_DURATION, defeat = CineDefeat.DEFEAT_DURATION, evac = CineEvac.EVAC_DURATION,
+		extraction = CineExtraction.EXTRACTION_DURATION, extraction_failure = CineExtraction.EXTRACTION_DURATION}
+	for k: String in len:
+		check(float(_idx["cue"][k]["len"]) >= float(len[k]) / 1000.0, "cue " + k)
+	Audio.cue("intro", 3.0)
+	eq(Audio.music_debug()["cue"], "intro")
+	Audio.cue_stop()
+	eq(Audio.music_debug()["cue"], "")
+	Audio.cue("transmission")
+	eq(Audio.music_debug()["cue"], "transmission", "a loop: transmissions differ in length")
+	Audio.cue_stop()
+	Settings.music = false
+	Audio.cue("intro")
+	eq(Audio.music_debug()["cue"], "", "MUSIC off")
+	Settings.music = true
+
+
+# What the cutscenes' sound tables ask for exists.
+func test_cutscene_sounds_exist() -> void:
+	for row: Array in CineIntro.SOUNDS + CineDefeat.SOUNDS:
+		var e: Dictionary = row[1]
+		if str(e["t"]).begins_with("loop"):
+			check((_idx["loop"] as Dictionary).has(e["n"]), str(e))
+		elif e["t"] == "say":
+			check(FileAccess.get_file_as_string("res://cine/intro.gd").contains("I18n.t(\"%s\")" % str(e["line"]).replace("\"", "\\\"")), "spoken as captioned: " + str(e["line"]))
+
+
+func test_ambience_follows_the_screen() -> void:
+	Audio.set_ambience({night = 1.0, fire = 0.5})
+	eq((Audio.music_debug()["ambience"] as Array).size(), 2)
+	Audio.set_ambience({room = 1.0})
+	eq(Audio.music_debug()["ambience"], ["room"])
+	Audio.set_ambience({})
+	eq((Audio.music_debug()["ambience"] as Array).size(), 0)
+
+
+func test_buttons_click() -> void:
+	var b := Button.new()
+	Audio.add_child(b)
+	var before := Audio.started
+	b.pressed.emit()
+	eq(Audio.started - before, 1)
+	b.set_meta("snd", "")
+	Audio.tick(1.0)
+	b.pressed.emit()
+	eq(Audio.started - before, 1, "a silent button")
+	b.free()
 
 
 func _playing() -> int:

@@ -8,7 +8,7 @@
 //   - a long burst of automatic fire stays under the voice limits
 //     (16 gunshot voices in the gate, 32 players, as Web Audio sources),
 //   - every event kind plays without a console error,
-//   - with the music off, every effect is heard: its level at the
+//   - with the music and the ambience off, every effect is heard: its level at the
 //     speakers is measured one by one, and a burst does not clip.
 //
 //   node tools/audio/web-check.mjs [--dir dist]
@@ -128,10 +128,12 @@ try {
   check(src.maxLive - base <= 32 + 4, `Web Audio sources from effects within the 32-voice pool (max ${src.maxLive - base} over the music)`);
 
   const kinds = ['shell', 'hit', 'zatk', 'hhurt', 'pin', 'clink', 'roll', 'swap', 'roar', 'spit', 'pickup', 'thud', 'bhit', 'wclr', 'squelch',
-    'siren', 'scream', 'crackle', 'titleSting', 'explosion', 'grenade'].map(t => ({ t }));
+    'siren', 'scream', 'crackle', 'titleSting', 'explosion', 'grenade',
+    'bite', 'door', 'fall', 'ricochet', 'stone', 'step'].map(t => ({ t }));
   kinds.push({ t: 'reload', w: 'rifle', dur: 1900 }, { t: 'zdie', zt: 'runner' }, { t: 'groan', zt: 'walker' }, { t: 'hdie', deep: 0.3 },
     { t: 'melee', m: 'axe' }, { t: 'swish', m: 'knife' }, { t: 'mbreak', m: 'bat' }, { t: 'heliStart', intensity: 0.7 }, { t: 'heliStop' },
-    { t: 'windStart' }, { t: 'windStop' }, { t: 'staticStart', level: 0.8 }, { t: 'staticStop' }, { t: 'chatter', pitch: 'high', syllables: 4 });
+    { t: 'windStart' }, { t: 'windStop' }, { t: 'staticStart', level: 0.8 }, { t: 'staticStop' }, { t: 'chatter', pitch: 'high', syllables: 4 },
+    { t: 'ui', n: 'click' }, { t: 'ui', n: 'confirm' }, { t: 'ui', n: 'build' });
   for (const k of kinds) { await page.evaluate(j => window.dpAudio.play(j), JSON.stringify(k)); await sleep(60); }
   await sleep(1500);
 
@@ -150,12 +152,14 @@ try {
   };
   const m = (await state()).buttons.Music;
   await page.mouse.click(box.x + m[0], box.y + m[1]);
+  await page.evaluate(() => window.dpAudio.quiet());
   await sleep(4000);
   const floor = await peak(500);
-  check(floor < 0.001, `silence with the music off (peak ${floor.toFixed(5)})`);
+  check(floor < 0.001, `silence with the music and the ambience off (peak ${floor.toFixed(5)})`);
   const heard = [], silent = [];
   for (const k of [...['rifle', 'smg', 'mg', 'pistol', 'ak', 'shotgun', 'sniper', 'revolver', 'hunting', 'dbarrel'].map(w => ({ t: 'shot', w, x: 450 })), ...kinds.filter(k => !/Stop$/.test(k.t))]) {
-    if (/Start$/.test(k.t)) await sleep(500);
+    // The one before has to be over, or its tail would hide a mute one.
+    for (let i = 0; i < 25 && await peak(200) > 0.002; i++);
     const v = await peak(/Start$/.test(k.t) ? 2000 : k.t === 'reload' ? 1100 : 420, k);
     if (/Start$/.test(k.t)) { await page.evaluate(j => window.dpAudio.play(j), JSON.stringify({ t: k.t.replace('Start', 'Stop') })); await sleep(2500); }
     (v > 0.004 ? heard : silent).push(`${k.w || k.t} ${v.toFixed(3)}`);

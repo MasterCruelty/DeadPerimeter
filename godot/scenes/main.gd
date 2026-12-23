@@ -96,7 +96,10 @@ func _process(delta: float) -> void:
 		_prepare_cine()
 		# Music follows the screen (music.js stateFor; fed 4 times a second).
 		# Screens with their own music say so (siege heat, command theme).
-		if screen != null and screen.has_method("music"):
+		Audio.set_ambience(screen.call("ambience") if screen != null and screen.has_method("ambience") and not Cine.is_playing() else {})
+		if Cine.is_playing():
+			Audio.set_music("none")   # the cutscene has its own score
+		elif screen != null and screen.has_method("music"):
 			var m: Array = screen.call("music")
 			Audio.set_music(m[0], m[1], m[2])
 		else:

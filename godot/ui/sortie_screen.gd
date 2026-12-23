@@ -52,7 +52,7 @@ var _shake := Vector2.ZERO
 ## Fingers on the street: touch index -> the hold it drives.
 var _fingers: Dictionary = {}
 var _world_key: String = ""
-var _amb: String = ""
+var _step_at := Vector2(-1e6, 0.0)
 var _warm_until: float = 0.0
 var _last_frame_ms: float = 0.0
 ## Frame times (ms) and script time per frame, for the perf check.
@@ -216,7 +216,6 @@ func _exit_tree() -> void:
 	for c: Canvas2D in [_ctx_back, _ctx_front]:
 		if c != null:
 			c.free_items()
-	_ambience("none")
 	Audio.pause(false)
 
 
@@ -386,9 +385,6 @@ func _tick(delta: float) -> void:
 		m["_caseLost"] = VaccineCampaign.act_failure(campaign) == "case"
 	if m["state"] != "active" and _end.get_child_count() == 0 and Time.get_ticks_msec() > 0:
 		_build_end()
-	# Ambience: wind outdoors, room tone indoors, silence when it's over.
-	var indoor := CityMission.is_indoor_at(m, float(m["soldier"]["x"]))
-	_ambience("none" if m["state"] != "active" else "room" if indoor else "wind")
 	if paused and m["state"] == "active":
 		return
 	if frozen:
@@ -414,23 +410,10 @@ func _tick(delta: float) -> void:
 		_acc = 0.0
 	Audio.listener_x = float(m.get("cameraX", 0.0))
 	Audio.listener_zoom = 1.0
+	_footsteps()
 	Audio.play_all(m["soundQ"])
 	m["soundQ"].clear()
 	_shake = Moves.shake_offset(m) if not paused else Vector2.ZERO
-
-
-func _ambience(want: String) -> void:
-	if want == _amb:
-		return
-	if _amb == "wind":
-		Audio.play({t = "windStop"})
-	if _amb == "room":
-		Audio.play({t = "cityHumStop"})
-	if want == "wind":
-		Audio.play({t = "windStart", intensity = 0.45})
-	if want == "room":
-		Audio.play({t = "cityHum"})
-	_amb = want
 
 
 func now_ms() -> float:
@@ -486,6 +469,27 @@ func _adapt() -> void:
 
 
 ## Music this screen asks for (sortieHeat of music.js).
+## Wind and the dead outdoors, room tone indoors, silence when it's over.
+func ambience() -> Dictionary:
+	if m["state"] != "active":
+		return {}
+	return {room = 1.0} if Mission.indoor_at(m, float(m["soldier"]["x"])) else {wind = 0.6, night = 1.0}
+
+
+## The lead soldier's steps, one every STRIDE of ground covered.
+const STRIDE := 27.0
+
+func _footsteps() -> void:
+	var s: Dictionary = m["soldier"]
+	var at := Vector2(float(s["x"]), Depth.dep(s))
+	var d := at.distance_to(_step_at)
+	if Depth.aloft(s) or Moves.dodging(s) or d > 120.0:
+		_step_at = at
+	elif d >= STRIDE:
+		_step_at = at
+		Audio.play({t = "step", x = at.x, floor = "tile" if Mission.indoor_at(m, at.x) else "street"})
+
+
 func music() -> Array:
 	var sx := float(m["soldier"]["x"])
 	var n := 0
@@ -585,7 +589,6 @@ func finalize() -> void:
 	if _done:
 		return
 	_done = true
-	_ambience("none")
 	var result: Variant = MissionFinish.finalize(m, gs)
 	Game.save_game()
 	Audio.pause(false)
@@ -604,7 +607,6 @@ func retry_act() -> void:
 ## advanceOrFinishVaccine: the next act, or the end of the campaign.
 func advance_or_finish() -> void:
 	SortieReport.record_act(campaign, m)
-	_ambience("none")
 	if m["state"] == "won":
 		var nxt: Variant = VaccineCampaign.advance(campaign, gs)
 		if nxt != null:

@@ -12,7 +12,7 @@ const files = ['sfx', 'music'].flatMap(d => readdirSync(join(AUDIO, d)).filter(f
 
 test('every file is listed in sounds.json', () => {
   const idx = JSON.parse(readFileSync(join(AUDIO, 'sounds.json'), 'utf8'));
-  const listed = new Set([...Object.values(idx.banks), ...Object.values(idx.loop), ...Object.values(idx.music), ...Object.values(idx.sting)].map(e => e.file));
+  const listed = new Set([...Object.values(idx.banks), ...Object.values(idx.loop), ...Object.values(idx.music), ...Object.values(idx.sting), ...Object.values(idx.cue)].map(e => e.file));
   for (const f of files) assert.ok(listed.has(f.slice(AUDIO.length + 1)), f);
   assert.equal(listed.size, files.length);
 });

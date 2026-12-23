@@ -52,6 +52,15 @@ const DEAD_ZOMBIES := [
 const HITS := [400.0, 1200.0, 2200.0, 3100.0, 3900.0, 4500.0]
 
 
+# The rest of the battle, off screen: [ms, event].
+const SOUNDS := [
+	[50.0, {t = "loopStart", n = "fire", level = 1.0, tc = 0.6}], [900.0, {t = "hshout", deep = 0.8, x = 250.0}], [2000.0, {t = "groan", zt = "brute", x = 760.0}], [2700.0, {t = "hshout", deep = 0.2, x = 180.0}],
+	[4900.0, {t = "roar", x = 700.0}], [5000.0, {t = "thud", x = 560.0}], [5050.0, {t = "loopStart", n = "crowd", level = 0.35, tc = 0.6}], [6300.0, {t = "groan", zt = "runner", x = 650.0}],
+	[7600.0, {t = "melee", m = "knife", x = 380.0}], [8800.0, {t = "grenade", x = 780.0, level = 0.7}], [10300.0, {t = "groan", zt = "runner", x = 500.0}], [11500.0, {t = "bite", x = 420.0}],
+	[12000.0, {t = "loopStop", n = "crowd", tc = 0.8}], [13300.0, {t = "reload", w = "rifle", dur = 900.0}], [14600.0, {t = "groan", zt = "walker", x = 640.0}], [16600.0, {t = "zatk", x = 480.0}], [17600.0, {t = "bite", x = 460.0}], [18300.0, {t = "fall", x = 440.0}],
+	[19300.0, {t = "loopStart", n = "fire", level = 0.7, tc = 1.0}], [19500.0, {t = "loopStart", n = "night", level = 1.6, tc = 1.5}], [23800.0, {t = "staticStart", level = 1.0}], [34600.0, {t = "staticStop"}],
+]
+
 # Audio schedule for the cinematic.
 static func schedule_defeat_audio(defeat: Dictionary, elapsed: float) -> void:
 	if not (Js.g(defeat, "_fired")):
@@ -92,6 +101,8 @@ static func schedule_defeat_audio(defeat: Dictionary, elapsed: float) -> void:
 		i = i_i
 		var tm: Variant = _t4[i_i]
 		fire.call("groan" + Canvas2D.s(i), elapsed > tm, {t = "groan", now = elapsed, zt = "walker"})
+	for k in SOUNDS.size():
+		fire.call("s%d" % k, elapsed > float(SOUNDS[k][0]), SOUNDS[k][1])
 	# Final wind-down
 	fire.call("windOff", elapsed > (DEFEAT_DURATION - 800.0), {t = "windStop"})
 
