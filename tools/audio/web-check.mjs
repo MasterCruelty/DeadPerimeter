@@ -7,7 +7,9 @@
 //   - after a click the context runs and the title music starts,
 //   - a long burst of automatic fire stays under the voice limits
 //     (16 gunshot voices in the gate, 32 players, as Web Audio sources),
-//   - every event kind plays without a console error.
+//   - every event kind plays without a console error,
+//   - with the music off, every effect is heard: its level at the
+//     speakers is measured one by one, and a burst does not clip.
 //
 //   node tools/audio/web-check.mjs [--dir dist]
 import { spawn } from 'node:child_process';
@@ -132,6 +134,37 @@ try {
     { t: 'windStart' }, { t: 'windStop' }, { t: 'staticStart', level: 0.8 }, { t: 'staticStop' }, { t: 'chatter', pitch: 'high', syllables: 4 });
   for (const k of kinds) { await page.evaluate(j => window.dpAudio.play(j), JSON.stringify(k)); await sleep(60); }
   await sleep(1500);
+
+  // Each effect alone, music off: started is not enough, it must reach
+  // the speakers.
+  await page.evaluate(() => {
+    window.__peak = 0;
+    const d = new Float32Array(8192);
+    setInterval(() => { window.__an.getFloatTimeDomainData(d); for (const v of d) window.__peak = Math.max(window.__peak, Math.abs(v)); }, 60);
+  });
+  const peak = async (ms, evs) => {
+    await page.evaluate(() => { window.__peak = 0; });
+    if (evs) await page.evaluate(j => window.dpAudio.play(j), JSON.stringify(evs));
+    await sleep(ms);
+    return page.evaluate(() => window.__peak);
+  };
+  const m = (await state()).buttons.Music;
+  await page.mouse.click(box.x + m[0], box.y + m[1]);
+  await sleep(4000);
+  const floor = await peak(500);
+  check(floor < 0.001, `silence with the music off (peak ${floor.toFixed(5)})`);
+  const heard = [], silent = [];
+  for (const k of [...['rifle', 'smg', 'mg', 'pistol', 'ak', 'shotgun', 'sniper', 'revolver', 'hunting', 'dbarrel'].map(w => ({ t: 'shot', w, x: 450 })), ...kinds.filter(k => !/Stop$/.test(k.t))]) {
+    if (/Start$/.test(k.t)) await sleep(500);
+    const v = await peak(/Start$/.test(k.t) ? 2000 : k.t === 'reload' ? 1100 : 420, k);
+    if (/Start$/.test(k.t)) { await page.evaluate(j => window.dpAudio.play(j), JSON.stringify({ t: k.t.replace('Start', 'Stop') })); await sleep(2500); }
+    (v > 0.004 ? heard : silent).push(`${k.w || k.t} ${v.toFixed(3)}`);
+  }
+  console.log(`     peaks: ${heard.join(', ')}`);
+  check(silent.length === 0, `every effect is heard${silent.length ? ', silent: ' + silent.join(', ') : ` (${heard.length})`}`);
+  let top = 0;
+  for (let f = 0; f < 12; f++) top = Math.max(top, await peak(120, ['rifle', 'shotgun', 'mg', 'sniper'].map(w => ({ t: 'shot', w, x: 450 })).concat({ t: 'explosion' })));
+  check(top > 0.1 && top <= 1.1, `shots and explosions together do not clip (peak ${top.toFixed(2)})`);
   check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
 } catch (e) {
   console.log(`FAIL ${e.message}`);

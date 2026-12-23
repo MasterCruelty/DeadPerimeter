@@ -228,3 +228,15 @@ func _playing() -> int:
 		if c is AudioStreamPlayer2D and (c as AudioStreamPlayer2D).playing:
 			n += 1
 	return n
+
+
+# On the web AudioServer.add_bus() cuts Master off the speakers
+# (audio.gd, _setup_buses): the buses must come from the layout file.
+func test_buses_come_from_the_layout() -> void:
+	var l: AudioBusLayout = load("res://default_bus_layout.tres")
+	for i in 3:
+		eq(str(l.get("bus/%d/name" % i)) if i > 0 else AudioServer.get_bus_name(0), ["Master", "SFX", "Music"][i])
+		eq(AudioServer.get_bus_name(i), ["Master", "SFX", "Music"][i])
+	eq(AudioServer.bus_count, 3)
+	eq(AudioServer.get_bus_effect_count(0), 1)
+	check(not FileAccess.get_file_as_string("res://audio/audio.gd").contains("AudioServer.add_bus()\n"), "no bus made in code")

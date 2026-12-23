@@ -182,25 +182,15 @@ func _load_index(path: String) -> void:
 		_idx = d
 
 
+# The buses come from res://default_bus_layout.tres: Master (with the
+# React master limiter as a compressor, -10 dB, 6:1, 3 ms / 180 ms; the
+# web's sample playback skips bus effects), SFX and Music. Do not create
+# them with AudioServer.add_bus(): on the web (Godot 4.7.1) it puts the
+# new bus in front of Master in the page's audio graph, which cuts
+# Master off the speakers and silences every effect.
 func _setup_buses() -> void:
-	for name: String in ["SFX", "Music"]:
-		if AudioServer.get_bus_index(name) < 0:
-			AudioServer.add_bus()
-			var i := AudioServer.bus_count - 1
-			AudioServer.set_bus_name(i, name)
-			AudioServer.set_bus_send(i, "Master")
 	_sfx_bus = AudioServer.get_bus_index("SFX")
 	_music_bus = AudioServer.get_bus_index("Music")
-	# The React master limiter (DynamicsCompressor -10 dB, 6:1, 3 ms /
-	# 180 ms). Bus effects run where Godot mixes (desktop); the web's
-	# sample playback skips them.
-	if AudioServer.get_bus_effect_count(0) == 0:
-		var c := AudioEffectCompressor.new()
-		c.threshold = -10.0
-		c.ratio = 6.0
-		c.attack_us = 3000.0
-		c.release_ms = 180.0
-		AudioServer.add_bus_effect(0, c)
 
 
 func _on_setting(key: String) -> void:
@@ -229,14 +219,11 @@ func _input(event: InputEvent) -> void:
 
 
 ## Lets sound play (called on the first click or key; the browser only
-## starts audio after a user gesture). Also primes speech, as mobile
-## browsers want the first utterance inside a gesture.
+## starts audio after a user gesture). web/shell.html primes speech.
 func unlock() -> void:
 	if unlocked:
 		return
 	unlocked = true
-	if _tts_ok:
-		DisplayServer.tts_speak(" ", _pick_voice("", "en", false), 0)
 	if _music_state != "none":
 		var s := _music_state
 		_music_state = "none"
