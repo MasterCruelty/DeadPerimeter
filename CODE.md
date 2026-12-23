@@ -511,9 +511,25 @@ the skyline, inside the stage's own, would show a camera move late.
 | --- | --- |
 | `intro.gd` + `intro_city`, `intro_fall`, `intro_fort` | timeline, sounds and captions; shots 1-5, 6-10, 11-14 |
 | `defeat.gd`, `evac.gd`, `extraction.gd`, `transmission.gd` | the others; `CineExtraction.MOODS` is the light of each tier |
-| `cast.gd` | people and dead: `soldier`, `zombie`, `puppet` (a body posed limb by limb for acting), `runner`, `spurt` |
+| `fight.gd` | `CineFight`: the gunfights, worked out before they are shown |
+| `cast.gd` | people and dead: `soldier`, `zombie`, `puppet` (a body posed limb by limb for acting), `runner`, `stroller`, `fallen`, `spurt` |
 | `vehicles.gd`, `sets.gd`, `air.gd`, `titles.gd` | vehicles; streets and skies; rain, fire, smoke, dust; captions, cards, logo |
 | `radio.gd` | the siege's radio panel on the clock of the cinematic |
+
+**Fights.** A plan (`CineFight.plan(key, make)`) lists guns (place, weapon,
+when they fire) and foes (place, speed, hit points); `solve()` gives each
+round the nearest one in front of it, the ms it lands, and who falls to
+it. A gun with nobody to fire at stays quiet. `prey` marks the one that
+gets to a man, `cut` the one a knife stops, `rise` time to get up first.
+`cast(t, now)` returns everybody to draw sorted by depth, `lights` the
+muzzles, `CineFight.sound(state, key, plan, t)` queues the same shots,
+hits and falls. So: no shots or deaths in the `SOUNDS` tables that a plan
+already has. The aftermath of the defeat is the same plan, later.
+
+**Feet.** A figure that moves is given `dist`, the px it has covered, and
+takes its step from it (`WALK_STEP`, `RUN_STEP`, `dead_step`): change the
+speed freely, feet do not slide. Nobody is clamped to a limit in mid walk;
+give a foe a `stop` and what it does there (`then`).
 
 **Rehearsal.** A new shot brings figures and plates nobody has painted.
 `Cine._look_ahead` plays the scene up to 6 s ahead on a dry stage with a
@@ -557,7 +573,8 @@ keep static pieces cheap.
 Tests: `tests/test_cine.gd` (every cinematic to its end with no script
 error and one `on_done`; skips; extraction tiers; supply drop; graphics
 levels; opening, its cap and SKIP; preparation; plates released). They await frames, as the layers draw
-at the end of one.
+at the end of one. `tests/test_fight.gd`: every round fired is heard and
+arrives, the killed fall and stay, nobody walks through a man.
 Tools: `tools/cine_capture.gd` saves a frame every N ms of a cinematic
 (`--name --every --from --to --out --params --lang --quality`, `--run 1`
 to play it and print the slow frames); `tools/cine_canvas_check.gd`

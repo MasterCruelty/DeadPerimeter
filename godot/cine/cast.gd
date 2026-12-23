@@ -32,10 +32,28 @@ static func last_shot(now: float, gap: float, burst: int, rest: float, seed: flo
 	return now - (t - floorf(minf(t / gap, burst - 1.0)) * gap)
 
 
+## Ground covered by one cycle of a walk or a run, at scale 1. A figure
+## with `dist` (what it has walked, in shot space) takes its step from it,
+## so its feet stay where they land.
+const WALK_STEP := 44.0
+const RUN_STEP := 92.0
+const DEAD_STEP := {run = 84.0, creep = 42.0, stomp = 33.0, waddle = 26.0}
+
+
+static func dead_step(type: String, id: int) -> float:
+	return DEAD_STEP.get((Zombies.zombie_look(type, {id = id})["pose"] as Dictionary).get("gait", ""), 36.0) * bulk_of(type)
+
+
+static func bulk_of(type: String) -> float:
+	return 1.7 if type == "brute" else 1.35 if type == "tank" else 1.0
+
+
 ## Draws the person at (x, y) with shadow and muzzle flash; returns the
 ## muzzle in shot space (or null).
 static func soldier(ci: CanvasItem, v: Transform2D, s: Dictionary, x: float, y: float, sc: float, now: float, shadow: bool = true) -> void:
 	var dead: bool = s["state"] == "dead"
+	if s.has("dist"):
+		s["walkPhase"] = float(s["dist"]) / (WALK_STEP * sc) * TAU - now / 300.0
 	if shadow:
 		ci.draw_set_transform_matrix(v)
 		Fx.contact_shadow(ci, x, y + 1.0, sc, 26.0 if dead else 15.0)
@@ -75,7 +93,7 @@ static func casing(ci: CanvasItem, xf: Transform2D, R: Dictionary, shot: float, 
 
 ## The faces a crowd is made of: few, so the shots share their frames.
 static func crowd(i: int) -> int:
-	return [7, 5, 2, 14, 3][posmod(i, 5)]
+	return [7, 5, 2, 14, 3, 9, 21][posmod(i, 7)]
 
 
 ## `now` held to every other frame of the walk or the attack: a crowd
@@ -93,8 +111,14 @@ static func _half_rate(z: Dictionary, now: float) -> float:
 static func zombie(ci: CanvasItem, v: Transform2D, id: int, type: String, x: float, y: float, sc: float, now: float, o: Dictionary = {}) -> void:
 	var z := {id = id, type = type, state = "walk", facing = -1.0, walkPhase = id * 0.7, deadAt = 0.0, hurtTimer = 0.0, hp = 1.0, maxHp = 1.0}
 	z.merge(o, true)
+	var bulk := bulk_of(type)
+	if z.has("dist"):
+		z["walkPhase"] = id * 0.7 + float(z["dist"]) / (dead_step(type, id) * sc) * TAU - now / (230.0 if type == "runner" else 420.0)
+	if z.has("rise"):
+		# Getting up: the fall backwards, 0..1.
+		z["state"] = "dead"
+		z["deadAt"] = now - Zombies.FALL_MS * clampf(1.0 - float(z["rise"]), 0.0, 1.0)
 	var dead: bool = z["state"] == "dead"
-	var bulk := 1.7 if type == "brute" else 1.35 if type == "tank" else 1.0
 	ci.draw_set_transform_matrix(v)
 	Fx.contact_shadow(ci, x, y + 1.0, sc * bulk, 26.0 if dead else 15.0)
 	var rot := float(z.get("rot", 0.0))
@@ -179,6 +203,32 @@ static func puppet(ci: CanvasItem, xf: Transform2D, look: Dictionary, o: Diction
 
 
 const RUN_FRAMES := 8
+
+
+## Somebody walking with something to do with the hands: feet at (x, y),
+## `dist` walked so far. o: as puppet().
+static func stroller(ci: CanvasItem, v: Transform2D, look: Dictionary, x: float, y: float, sc: float, facing: float, dist: float, o: Dictionary = {}) -> void:
+	var phase := dist / (WALK_STEP * sc)
+	var f := posmod(int(phase * RUN_FRAMES), RUN_FRAMES)
+	var pose := Humanoid.walk_pose(float(f) / RUN_FRAMES)
+	var G := Humanoid.rig(pose)
+	var sw := sin(phase * TAU)
+	ci.draw_set_transform_matrix(v)
+	Fx.contact_shadow(ci, x, y + 1.0, sc, 14.0)
+	var p := {lean = pose["lean"], legs = "step%d" % f, legs_at = [pose["legF"], pose["legB"]], near = Vector2(3.0 - sw * 8.0, 18.0), far = Vector2(3.0 + sw * 8.0, 18.0)}
+	p.merge(o, true)
+	puppet(ci, at(v, x, y, sc, facing) * Transform2D(0.0, G.hip), look, p)
+	ci.draw_set_transform_matrix(v)
+
+
+## A person going down backwards: `k` 0 on their feet, 1 on the ground
+## (the game's own fall). For a body that was acting until then.
+static func fallen(ci: CanvasItem, v: Transform2D, look: Dictionary, x: float, y: float, sc: float, facing: float, k: float) -> void:
+	ci.draw_set_transform_matrix(v)
+	Fx.contact_shadow(ci, x, y + 1.0, sc, lerpf(15.0, 26.0, k))
+	var f := People.corpse_frame(look) if k >= 1.0 else People.fall_frame(look, int(clampf(k, 0.0, 0.99) * People.FALL_FRAMES))
+	LivePaint.blit(ci, f, at(v, x, y, sc, facing))
+	ci.draw_set_transform_matrix(v)
 
 
 ## Somebody running for their life: feet at (x, y). phase in strides.

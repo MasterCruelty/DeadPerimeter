@@ -273,9 +273,10 @@ func _scene(cine_name: String, st: CineStage, state: Dictionary, now: float) -> 
 # screen, CineTitles.waiting, for MAX_WAIT at most: after that the
 # picture comes up and the rest fills in.
 
-## How far ahead (ms) and the step between the moments looked at.
+## How far ahead (ms) and the step between the moments looked at: shorter
+## than a frame of a fall (80 ms).
 const LOOK_AHEAD := 6000.0
-const LOOK_STEP := 90.0
+const LOOK_STEP := 75.0
 ## Time per frame to spend on it: this much, or a share of a slow frame.
 const LOOK_BUDGET_MS := 7.0
 const LOOK_SHARE := 0.12

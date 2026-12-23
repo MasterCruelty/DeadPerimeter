@@ -87,6 +87,8 @@ static func schedule_audio(e: Dictionary, off: float) -> void:
 		fire.call("g3", off > 9900.0, {t = "roar", x = 160.0})
 		fire.call("heliAway", off > 12000.0, {t = "heliStart", intensity = 0.25})
 		fire.call("heliOff", off > 13800.0, {t = "heliStop"})
+	if Js.g(e, "tier") != "failure":
+		CineFight.sound(e, "lz", rooftop(), off)
 	fire.call("windOff", off > (EXTRACTION_DURATION - 400.0), {t = "windStop"})
 	fire.call("sting", off > CARD_AT, {t = "titleSting"})
 
@@ -95,6 +97,39 @@ const PAD_X := 560.0
 const LIFT := 9800.0
 const HAWK_SC := 1.22
 const DOOR_X := PAD_X - 12.0
+
+## The door gunner and what comes up the stairs. Those after the last
+## burst find an empty pad.
+const BURSTS := [7350.0, 7470.0, 7590.0, 8250.0, 8370.0, 8490.0, 9150.0, 9270.0, 9390.0]
+
+
+static func rooftop() -> CineFight:
+	return CineFight.plan("lz", func() -> CineFight:
+		var F := CineFight.new()
+		F.level = 0.6
+		F.gun({x = DOOR_X - 20.0, y = ROOF + 16.0, sc = 0.8, w = "rifle", facing = -1.0, times = BURSTS})
+		for i in 7:
+			var run := i == 1 or i == 4
+			F.foe({id = [2, 4, 7, 5, 23, 14, 21][i], type = "runner" if run else "walker", x = 96.0, y = ROOF + 14.0 + (i * 7) % 15, sc = 1.32, dir = 1.0, v = 0.105 if run else 0.044, at = 6350.0 + i * 620.0, hp = 3 if i < 3 else 99, stop = DOOR_X - 20.0 - i * 26.0 + 60.0 * (i % 2)})
+		return F.solve())
+
+
+## A soldier running with the rifle across the chest.
+static func _dash(ci: CanvasItem, v: Transform2D, who: Dictionary, x: float, y: float, sc: float, d: float, carries: bool, now: float) -> void:
+	var w: String = who.get("weapon", "rifle")
+	var at := Vector2(3.0, 11.0)
+	const TILT := 0.42
+	var gun := func(c: CanvasItem, xf: Transform2D, G: Humanoid.Rig) -> void:
+		var m := xf * Transform2D(TILT, G.shoulder + at) * Transform2D(0.0, -Weapons.wpt(w, "grip"))
+		LivePaint.blit(c, People.gun_frame(w), m)
+		LivePaint.blit(c, People.gun_part_frame(w), m)
+	var o := {turn = 0.30, far = at, far_hand = "palm", far_ang = TILT, near = at + (Weapons.wpt(w, "fore") - Weapons.wpt(w, "grip")).rotated(TILT), near_hand = "fore", near_ang = TILT, over = gun}
+	if carries:
+		o = {turn = 0.24, near = Vector2(10.0, 14.0), near_hand = "fist"}
+	CineCast.runner(ci, v, People.soldier_look(who), x, y, sc, 1.0, d / (CineCast.RUN_STEP * sc), o)
+	if carries:
+		_case(ci, v, x + 15.0 * sc, y - 21.0 * sc, sc * 0.9, now)
+
 
 ## The dawn of each tier.
 const MOODS := {
@@ -329,29 +364,28 @@ static func _landing(st: CineStage, e: Dictionary, off: float, now: float) -> vo
 				_cross(ci, v, 200.0 + i * 46.0, ROOF + 8.0, 1.25)
 		var aboard: Array = []
 		for i in crew.size():
-			if 120.0 + (off - 700.0 - i * 650.0) * 0.11 >= DOOR_X:
+			if 120.0 + (off - 700.0 - i * 650.0) * 0.16 >= DOOR_X:
 				aboard.append(CineCast.who(str(crew[i].get("name")), crew[i]))
 		if off < LIFT + 2600.0:
 			CineVehicles.hawk(ci, v, hp.x, hp.y, H["sc"], H["tilt"], now, off < LIFT + 600.0, 1.0, aboard.slice(-3))
+			var shot := CineFight.last_round(rooftop().guns[0], off)
+			var age := off - float(shot.get("t", -1e9))
+			if age < 260.0:
+				var m := hp + Vector2(-52.0, 0.0) * float(H["sc"])
+				if age < 80.0:
+					ci.draw_set_transform_matrix(CineCast.at(v, m.x, m.y, 1.0, -1.0))
+					Fx.muzzle_flash(ci, 0.0, 0.0, 17.0, 1.0 - age / 80.0, "rifle", floorf(off - age))
+				CineFight.tracer(ci, v, m, shot["to"], age)
 		# From the stairs to the door, bent under the rotor.
 		for i in range(crew.size() - 1, -1, -1):
 			var start := 700.0 + i * 650.0
-			var x := 120.0 + (off - start) * 0.11
+			var d := (off - start) * 0.16
+			var x := 120.0 + d
 			if off < start or x >= DOOR_X:
 				continue
-			var c := CineCast.who(str((crew[i] as Dictionary).get("name")), crew[i])
-			c.merge({state = "walk", walkPhase = i * 1.3, facing = 1.0}, true)
-			CineCast.soldier(ci, v, c, x, ROOF + 16.0 + (i % 2) * 5.0, 1.32, now * 1.6)
-			if i == 0 and e["vaccine"]:
-				_case(ci, v, x + 13.0, ROOF - 28.0 + 1.5 * sin(now / 120.0), 1.2, now)
-		for i in 5:
-			var start := 6600.0 + i * 900.0
-			if off < start:
-				continue
-			var run := i == 3
-			var x := 95.0 + (off - start) * (0.050 if run else 0.036)
-			var stop := DOOR_X - 60.0 - i * 34.0
-			CineCast.zombie(ci, v, [2, 7, 4, 5, 1][i], "runner" if run else "walker", minf(x, stop), ROOF + 14.0 + (i * 7) % 15, 1.32, now, {facing = 1.0, state = "walk" if x < stop else "idle"}), 1.0, 1.5)
+			var in_ := CineAir.ease((x - DOOR_X + 34.0) / 34.0)
+			_dash(ci, v, CineCast.who(str((crew[i] as Dictionary).get("name")), crew[i]), x, ROOF + 16.0 + (i % 2) * 5.0 - 18.0 * in_, lerpf(1.32, 0.92, in_), d, i == 0 and e["vaccine"], now)
+		CineFight.play(ci, v, rooftop().cast(off, now, false)), 1.0, 1.5)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void: CineAir.downwash(ci, v, now, PAD_X, ROOF + 18.0, H["low"], Color(M["haze"]) * Color(0.72, 0.72, 0.74)))
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -369,8 +403,11 @@ static func _landing(st: CineStage, e: Dictionary, off: float, now: float) -> vo
 	st.light(Vector2(98, ROOF - 104), 150, 0.6, Vector3(1.0, 0.25, 0.16))
 	if off < LIFT + 600.0:
 		st.light(hp + Vector2(-10, 4), 120, 0.7, Lighting.WARM)
-	if e["vaccine"] and off > 700.0 and 120.0 + (off - 700.0) * 0.11 < DOOR_X:
-		st.light(Vector2(133.0 + (off - 700.0) * 0.11, ROOF - 30), 110, 0.9, Vector3(0.35, 1.0, 0.5))
+	var burst := off - float(CineFight.last_round(rooftop().guns[0], off).get("t", -1e9))
+	if burst < 95.0:
+		st.light(hp + Vector2(-60, 0), 200, 1.1 * CineIntroFall.flash_k(burst), Lighting.MUZZLE)
+	if e["vaccine"] and off > 700.0 and 120.0 + (off - 700.0) * 0.16 < DOOR_X:
+		st.light(Vector2(133.0 + (off - 700.0) * 0.16, ROOF - 30), 110, 0.9, Vector3(0.35, 1.0, 0.5))
 
 
 # ── Highway 17 ─────────────────────────────────────────────────────
@@ -404,16 +441,18 @@ static func _highway(st: CineStage, e: Dictionary, off: float, now: float) -> vo
 		Scenery.light(ci, W + Vector2(-10, 26), 260, 22, Color(1.0, 0.45, 0.15, 0.45 * CineAir.flick(now))))
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.wreck(ci, v, W.x, W.y, 1.42, -0.03)
-		CineCast.soldier(ci, v, CineCast.who("Omega", {id = 7, state = "dead", weapon = "rifle"}), 800, 466, 1.5, now)
-		# They drift past; nobody here is worth stopping for.
-		for i in 6:
-			var x := CW + 40.0 + i * 150.0 - off * (0.034 + (i % 3) * 0.008)
-			if x > -80.0 and x < CW + 90.0:
-				CineCast.zombie(ci, v, [2, 7, 5, 1, 4, 3][i], "tank" if i == 4 else "walker", x, 462.0 + (i % 3) * 14.0, 1.5 + 0.12 * (i % 3), now, {facing = -1.0}), 1.0, 1.5)
+		CineCast.soldier(ci, v, CineCast.who("Omega", {id = 7, state = "dead", weapon = "rifle"}), 800, 466, 1.5, now), 1.0, 1.5)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.fire_row(ci, W.x - 92, W.x - 6, W.y - 32, 58, now, 5.0, 4)
 		CineAir.splashes(ci, now, 60, 412, 540, Color(0.8, 0.86, 1.0), 0.5))
+	# They drift past; nobody here is worth stopping for.
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
+		for i in 6:
+			var gone := off * (0.036 + 0.001 * (i % 3))
+			var x := CW + 20.0 + i * 118.0 - gone
+			if x > -80.0 and x < CW + 90.0:
+				CineCast.zombie(ci, v, [2, 7, 5, 14, 9, 21][i], "tank" if i == 4 else "walker", x, 470.0 + (i * 2 % 3) * 11.0, 1.55 + 0.08 * (i * 2 % 3), now, {facing = -1.0, dist = gone}), 1.0, 1.5)
 	# In front of everything: what they died for.
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void: _vial(ci, v, Vector2(318, 474), now), 1.05, 3.0)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:

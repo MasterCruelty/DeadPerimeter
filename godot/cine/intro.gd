@@ -14,33 +14,36 @@ const INTRO_DURATION := 50000.0
 
 # ── Sounds that belong to no shot fired on screen: [ms, event] ──
 const SOUNDS := [
-	# Quiet night: steps on the wet street, a car, a first distant shot.
-	[200.0, {t = "cityHum"}],
+	# Quiet night: two hands on the glass; steps, a growl, a grab.
+	[2150.0, {t = "siren", level = 0.25}], [3000.0, {t = "thud", x = 560.0, level = 1.2}], [3060.0, {t = "groan", zt = "walker", x = 560.0}],
 	[3700.0, {t = "step", x = 330.0}], [4250.0, {t = "step", x = 350.0}], [4800.0, {t = "step", x = 370.0}], [5350.0, {t = "step", x = 390.0}], [5900.0, {t = "step", x = 410.0}],
-	[5600.0, {t = "scream", level = 0.16}], [6300.0, {t = "shot", w = "pistol", x = 800.0, level = 0.12}],
+	[5450.0, {t = "groan", zt = "walker", x = 560.0}], [6000.0, {t = "crackle"}], [6480.0, {t = "zatk", x = 450.0}], [6540.0, {t = "scream", level = 0.55}], [6750.0, {t = "step", level = 1.2}],
 	# Outbreak.
 	[7050.0, {t = "loopStart", n = "crowd", level = 1.0, tc = 0.5}], [7100.0, {t = "scream", level = 0.8}], [7300.0, {t = "loopStart", n = "fire", level = 1.3, tc = 0.8}],
-	[7400.0, {t = "bite", x = 450.0}], [8400.0, {t = "scream", level = 0.6}], [9000.0, {t = "groan", zt = "walker", x = 420.0}], [9500.0, {t = "bhit", x = 760.0}],
-	[10600.0, {t = "scream", level = 1.0}], [11300.0, {t = "groan", zt = "runner", x = 250.0}], [12100.0, {t = "scream", level = 0.7}],
+	[7550.0, {t = "zatk", x = 450.0}], [7900.0, {t = "bite", x = 450.0}], [8000.0, {t = "scream", level = 0.9}], [9420.0, {t = "fall", x = 420.0, level = 1.3}], [9800.0, {t = "bite", x = 420.0, level = 0.7}],
+	[10600.0, {t = "scream", level = 1.0}], [11300.0, {t = "groan", zt = "runner", x = 750.0}], [12100.0, {t = "scream", level = 0.7}], [12900.0, {t = "groan", zt = "runner", x = 700.0}],
 	[10700.0, {t = "step", level = 1.5}], [10960.0, {t = "step", level = 1.5}], [11220.0, {t = "step", level = 1.5}], [11480.0, {t = "step", level = 1.5}], [11740.0, {t = "step", level = 1.5}], [12000.0, {t = "step", level = 1.5}],
 	[12260.0, {t = "step", level = 1.5}], [12520.0, {t = "step", level = 1.5}], [12780.0, {t = "step", level = 1.5}], [13040.0, {t = "step", level = 1.5}],
-	[13700.0, {t = "explosion", x = 820.0, level = 0.5}], [13800.0, {t = "scream", level = 0.9}], [14500.0, {t = "groan", zt = "walker", x = 600.0}], [15200.0, {t = "scream", level = 0.7}], [15400.0, {t = "siren", level = 0.4}],
+	[13800.0, {t = "scream", level = 0.9}], [14300.0, {t = "groan", zt = "walker", x = 600.0}], [14420.0, {t = "zatk", x = 600.0}], [14750.0, {t = "explosion", x = 600.0, level = 0.7}], [15000.0, {t = "scream", level = 0.7}], [15260.0, {t = "fall", x = 540.0}], [15400.0, {t = "siren", level = 0.4}],
 	# The police line.
 	[16000.0, {t = "loopStart", n = "crowd", level = 0.45, tc = 0.8}], [16300.0, {t = "siren", level = 0.8}], [20200.0, {t = "siren", level = 0.7}],
+	[18560.0, {t = "reload", w = "pistol", dur = 1100.0}], [18700.0, {t = "groan", zt = "runner", x = 800.0}],
 	[19700.0, {t = "say", line = "\"Hold the perimeter. Civilians evacuate west.\"", who = {name = "NHPD", pitch = "mid", urgent = true}}],
-	[18600.0, {t = "reload", w = "pistol", dur = 800.0}], [21000.0, {t = "groan", zt = "runner", x = 700.0}], [22300.0, {t = "groan", zt = "walker", x = 760.0}],
+	[21000.0, {t = "groan", zt = "runner", x = 700.0}], [22000.0, {t = "scream", level = 0.5}],
 	[23600.0, {t = "say", line = "\"…command, this is 0451. We can't hold.\"", who = {name = "0451", pitch = "high", urgent = true}}],
-	[24000.0, {t = "zatk", x = 470.0}], [24800.0, {t = "bite", x = 460.0}], [25700.0, {t = "hdie", deep = 0.3, x = 440.0}],
+	[23800.0, {t = "zatk", x = 400.0}], [24450.0, {t = "zdie", zt = "walker", x = 640.0}], [24850.0, {t = "fall", x = 680.0}], [24850.0, {t = "bite", x = 440.0}], [25450.0, {t = "fall", x = 420.0, level = 1.3}], [25700.0, {t = "hdie", deep = 0.3, x = 420.0}],
 	# It falls.
 	[26400.0, {t = "cityHumStop"}], [26400.0, {t = "loopStop", n = "crowd", tc = 0.3}], [26500.0, {t = "windStart", intensity = 1.0}],
-	[27200.0, {t = "crackle"}], [27700.0, {t = "groan", zt = "walker", x = 760.0}], [28200.0, {t = "crackle"}], [29550.0, {t = "fall"}],
-	[29800.0, {t = "groan", zt = "walker", x = 300.0}], [30200.0, {t = "crackle"}], [31100.0, {t = "groan", zt = "brute", x = 640.0}], [31200.0, {t = "crackle"}],
+	[27200.0, {t = "crackle"}], [27700.0, {t = "groan", zt = "brute", x = 760.0}], [28200.0, {t = "crackle"}], [29240.0, {t = "reload", w = "rifle", dur = 900.0}],
+	[29700.0, {t = "crackle"}], [30300.0, {t = "groan", zt = "walker", x = 540.0}], [31200.0, {t = "crackle"}],
 	# The convoy.
 	[31900.0, {t = "loopStop", n = "fire", tc = 1.0}], [32000.0, {t = "heliStart", intensity = 0.35}], [32000.0, {t = "loopStart", n = "engine", level = 0.8, tc = 0.8}],
+	[33500.0, {t = "thud", x = 740.0, level = 1.4}], [33520.0, {t = "bhit", x = 740.0}], [34140.0, {t = "fall", x = 700.0}],
 	[35500.0, {t = "loopStart", n = "engine", level = 1.4, tc = 0.2}], [35700.0, {t = "say", line = "\"All we have left, this is it.\"", who = {name = "Omega-7", pitch = "low"}}],
 	[38000.0, {t = "heliStop"}], [38200.0, {t = "loopStop", n = "engine", tc = 0.5}],
 	# Fort Omega.
-	[38600.0, {t = "loopStart", n = "night", level = 1.3, tc = 1.0}], [39300.0, {t = "swap"}], [40300.0, {t = "reload", w = "rifle", dur = 1100.0}],
+	[38600.0, {t = "loopStart", n = "night", level = 1.3, tc = 1.0}], [39300.0, {t = "swap"}],
+	[41350.0, {t = "shot", w = "sniper", x = 450.0}], [41400.0, {t = "zdie", zt = "walker", x = 460.0}], [41800.0, {t = "fall", x = 480.0, level = 0.5}], [42050.0, {t = "shell", x = 400.0}],
 	[43200.0, {t = "titleSting"}], [45600.0, {t = "groan", zt = "walker", x = 850.0}], [47500.0, {t = "windStop"}],
 ]
 
@@ -68,30 +71,13 @@ static func schedule_intro_audio(intro: Dictionary, elapsed: float) -> void:
 		intro["soundQ"] = []
 	for i in SOUNDS.size():
 		fire_once(intro, "s%d" % i, elapsed > float(SOUNDS[i][0]), SOUNDS[i][1])
-	# Cop firing close-up: 4 quick pistol shots up front
-	var _t24: Array = [16200.0, 16500.0, 16800.0, 17100.0, 17400.0, 17700.0, 18000.0, 18400.0]
-	for i_i: int in len(_t24):
-		var i: float = i_i
-		var tm: Variant = _t24[i_i]
-		fire_once(intro, "gunNear" + Canvas2D.s(i), elapsed > tm, {t = "shot", w = "pistol"})
-	# Police line wider: mixed fire
-	var _t25: Array = [19700.0, 20100.0, 20500.0, 20900.0, 21300.0, 21700.0, 22100.0, 22500.0, 22900.0, 23300.0]
-	for i_i: int in len(_t25):
-		var i: float = i_i
-		var tm: Variant = _t25[i_i]
-		fire_once(intro, "gunWide" + Canvas2D.s(i), elapsed > tm, {t = "shot", w = ("shotgun" if (fmod(i, 3.0)) == 0.0 else ("rifle" if (fmod(i, 2.0)) == 0.0 else "pistol"))})
-	# Cop dragged — his pistol firing wildly + final scream
-	var _t26: Array = [23700.0, 24100.0, 24500.0, 24900.0, 25300.0, 25700.0, 26100.0]
-	for i_i: int in len(_t26):
-		var i: float = i_i
-		var tm: Variant = _t26[i_i]
-		fire_once(intro, "gunDrag" + Canvas2D.s(i), elapsed > tm, {t = "shot", w = "pistol"})
-	# Last defender's rifle (rapid-fire)
-	var _t27: Array = [26700.0, 27000.0, 27300.0, 27600.0, 27900.0, 28200.0, 28500.0, 28800.0, 29100.0, 29400.0]
-	for i_i: int in len(_t27):
-		var i: float = i_i
-		var tm: Variant = _t27[i_i]
-		fire_once(intro, "lastShot" + Canvas2D.s(i), elapsed > tm, {t = "shot", w = "rifle"})
+	# The fights bring their own.
+	CineFight.sound(intro, "cop", CineIntroFall.cop_fight(), elapsed - 16000.0)
+	CineFight.sound(intro, "line", CineIntroFall.line_fight(), elapsed - 19500.0)
+	CineFight.sound(intro, "last", CineIntroFall.last_fight(), elapsed - 26500.0)
+	CineFight.sound(intro, "fort", CineIntroFort.fort_fight(), elapsed - 42500.0)
+	for i in CineIntroFall.DRAG_SHOTS.size():
+		fire_once(intro, "drag%d" % i, elapsed > 23500.0 + float(CineIntroFall.DRAG_SHOTS[i]), {t = "shot", w = "pistol", x = 470.0})
 	# Backstop: kill any lingering loop at the very end.
 	if elapsed >= INTRO_DURATION:
 		fire_once(intro, "finalHum", true, {t = "cityHumStop"})
