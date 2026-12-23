@@ -161,7 +161,7 @@ static func enter_room(m: Dictionary, door: Dictionary, party: Array, now: float
 	_place_party(party, ROOM_EXIT_X + 60, 1, 16)
 	_hide_fallen(m, true)
 	var K: Dictionary = ROOM_KINDS[door["kind"]]
-	m["soundQ"].append({t = "thud", x = ROOM_EXIT_X})
+	m["soundQ"].append({t = "door", x = ROOM_EXIT_X})
 	m["effects"].append({type = "txt", x = ROOM_EXIT_X + 120, y = MGY - 110, v = "🚪 " + I18n.t(K["name"]).to_upper() + ("" if door["visited"] else I18n.t(" — CHECK IT")), col = "#e8d8b0", at = now, dur = 1800.0})
 	door["visited"] = true
 
@@ -183,7 +183,7 @@ static func exit_room(m: Dictionary, party: Array, now: Variant = null) -> void:
 	if now != null and sd is Dictionary and sd["type"] == "sos" and sd["state"] == "active":
 		sd["timeLimit"] = float(sd["timeLimit"]) + float(now) - float(rm["enteredAt"])
 	if now != null:
-		m["soundQ"].append({t = "thud", x = door["x"]})
+		m["soundQ"].append({t = "door", x = door["x"]})
 
 
 ## Fallen squad members stay where they fell: hide street corpses while

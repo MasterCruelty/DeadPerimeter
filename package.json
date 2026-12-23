@@ -6,11 +6,8 @@
   "description": "Tools around the Godot project in godot/: sound rendering and web checks.",
   "scripts": {
     "test:tools": "node --test tools/audio/ogg.test.mjs",
-    "audio:render": "node tools/audio/render.mjs",
+    "audio:render": "python3 tools/audio/render.py",
     "web:smoke": "node tools/web-smoke.mjs"
-  },
-  "devDependencies": {
-    "esbuild": "^0.21.5"
   },
   "engines": {
     "node": ">=20"

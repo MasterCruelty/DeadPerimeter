@@ -11,6 +11,39 @@ const CH := float(World.CH)
 const INTRO_DURATION := 50000.0
 
 # ── Timeline ───────────────────────────────────────────────────
+
+# ── Sounds that belong to no shot fired on screen: [ms, event] ──
+const SOUNDS := [
+	# Quiet night: steps on the wet street, a car, a first distant shot.
+	[200.0, {t = "cityHum"}],
+	[3700.0, {t = "step", x = 330.0}], [4250.0, {t = "step", x = 350.0}], [4800.0, {t = "step", x = 370.0}], [5350.0, {t = "step", x = 390.0}], [5900.0, {t = "step", x = 410.0}],
+	[5600.0, {t = "scream", level = 0.16}], [6300.0, {t = "shot", w = "pistol", x = 800.0, level = 0.12}],
+	# Outbreak.
+	[7050.0, {t = "loopStart", n = "crowd", level = 1.0, tc = 0.5}], [7100.0, {t = "scream", level = 0.8}], [7300.0, {t = "loopStart", n = "fire", level = 1.3, tc = 0.8}],
+	[7400.0, {t = "bite", x = 450.0}], [8400.0, {t = "scream", level = 0.6}], [9000.0, {t = "groan", zt = "walker", x = 420.0}], [9500.0, {t = "bhit", x = 760.0}],
+	[10600.0, {t = "scream", level = 1.0}], [11300.0, {t = "groan", zt = "runner", x = 250.0}], [12100.0, {t = "scream", level = 0.7}],
+	[10700.0, {t = "step", level = 1.5}], [10960.0, {t = "step", level = 1.5}], [11220.0, {t = "step", level = 1.5}], [11480.0, {t = "step", level = 1.5}], [11740.0, {t = "step", level = 1.5}], [12000.0, {t = "step", level = 1.5}],
+	[12260.0, {t = "step", level = 1.5}], [12520.0, {t = "step", level = 1.5}], [12780.0, {t = "step", level = 1.5}], [13040.0, {t = "step", level = 1.5}],
+	[13700.0, {t = "explosion", x = 820.0, level = 0.5}], [13800.0, {t = "scream", level = 0.9}], [14500.0, {t = "groan", zt = "walker", x = 600.0}], [15200.0, {t = "scream", level = 0.7}], [15400.0, {t = "siren", level = 0.4}],
+	# The police line.
+	[16000.0, {t = "loopStart", n = "crowd", level = 0.45, tc = 0.8}], [16300.0, {t = "siren", level = 0.8}], [20200.0, {t = "siren", level = 0.7}],
+	[19700.0, {t = "say", line = "\"Hold the perimeter. Civilians evacuate west.\"", who = {name = "NHPD", pitch = "mid", urgent = true}}],
+	[18600.0, {t = "reload", w = "pistol", dur = 800.0}], [21000.0, {t = "groan", zt = "runner", x = 700.0}], [22300.0, {t = "groan", zt = "walker", x = 760.0}],
+	[23600.0, {t = "say", line = "\"…command, this is 0451. We can't hold.\"", who = {name = "0451", pitch = "high", urgent = true}}],
+	[24000.0, {t = "zatk", x = 470.0}], [24800.0, {t = "bite", x = 460.0}], [25700.0, {t = "hdie", deep = 0.3, x = 440.0}],
+	# It falls.
+	[26400.0, {t = "cityHumStop"}], [26400.0, {t = "loopStop", n = "crowd", tc = 0.3}], [26500.0, {t = "windStart", intensity = 1.0}],
+	[27200.0, {t = "crackle"}], [27700.0, {t = "groan", zt = "walker", x = 760.0}], [28200.0, {t = "crackle"}], [29550.0, {t = "fall"}],
+	[29800.0, {t = "groan", zt = "walker", x = 300.0}], [30200.0, {t = "crackle"}], [31100.0, {t = "groan", zt = "brute", x = 640.0}], [31200.0, {t = "crackle"}],
+	# The convoy.
+	[31900.0, {t = "loopStop", n = "fire", tc = 1.0}], [32000.0, {t = "heliStart", intensity = 0.35}], [32000.0, {t = "loopStart", n = "engine", level = 0.8, tc = 0.8}],
+	[35500.0, {t = "loopStart", n = "engine", level = 1.4, tc = 0.2}], [35700.0, {t = "say", line = "\"All we have left, this is it.\"", who = {name = "Omega-7", pitch = "low"}}],
+	[38000.0, {t = "heliStop"}], [38200.0, {t = "loopStop", n = "engine", tc = 0.5}],
+	# Fort Omega.
+	[38600.0, {t = "loopStart", n = "night", level = 1.3, tc = 1.0}], [39300.0, {t = "swap"}], [40300.0, {t = "reload", w = "rifle", dur = 1100.0}],
+	[43200.0, {t = "titleSting"}], [45600.0, {t = "groan", zt = "walker", x = 850.0}], [47500.0, {t = "windStop"}],
+]
+
 const SHOTS := [{"from": 0.0, "to": 3500.0, "draw": "cafeDrinker", "banner": "normal"}, {"from": 3500.0, "to": 7000.0, "draw": "quietStreet", "banner": "normal"}, {"from": 7000.0, "to": 10500.0, "draw": "zombieBite", "banner": "panic"}, {"from": 10500.0, "to": 13500.0, "draw": "familyFleeing", "banner": "panic"}, {"from": 13500.0, "to": 16000.0, "draw": "streetChaos", "banner": "panic"}, {"from": 16000.0, "to": 19500.0, "draw": "copFiring", "banner": "police"}, {"from": 19500.0, "to": 23500.0, "draw": "policeLine", "banner": "police"}, {"from": 23500.0, "to": 26500.0, "draw": "copDragged", "banner": "police"}, {"from": 26500.0, "to": 29500.0, "draw": "lastDefender", "banner": "collapse"}, {"from": 29500.0, "to": 32000.0, "draw": "streetDead", "banner": "collapse"}, {"from": 32000.0, "to": 35500.0, "draw": "convoyWide", "banner": "convoy"}, {"from": 35500.0, "to": 38500.0, "draw": "convoyClose", "banner": "convoy"}, {"from": 38500.0, "to": 42500.0, "draw": "soldierAiming", "banner": "fortOmega"}, {"from": 42500.0, "to": 50000.0, "draw": "fortWide", "banner": "fortOmega"}]
 
 static func find_shot(t: Variant) -> Variant:
@@ -19,7 +52,7 @@ static func find_shot(t: Variant) -> Variant:
 			return s
 	return Js.at(SHOTS, len(SHOTS) - 1.0)
 
-# ── Audio scheduling (re-aligned to the 45 s timeline) ─────────
+# ── Audio scheduling (the shots seen on screen, and SOUNDS) ─────────
 static func fire_once(intro: Dictionary, key: Variant, condition: bool, evt: Dictionary) -> void:
 	if not (condition):
 		return
@@ -33,21 +66,8 @@ static func schedule_intro_audio(intro: Dictionary, elapsed: float) -> void:
 		intro["_fired"] = {}
 	if not (Js.g(intro, "soundQ")):
 		intro["soundQ"] = []
-	# Scene 1 (0-7s): quiet city hum.
-	fire_once(intro, "hum", elapsed > 200.0, {t = "cityHum"})
-	# Scene 2 (7-16s): panic — zombie bite hit + sustained screams.
-	fire_once(intro, "biteHit", elapsed > 7400.0, {t = "zatk"})
-	fire_once(intro, "scream1", elapsed > 7100.0, {t = "scream"})
-	fire_once(intro, "scream2", elapsed > 8400.0, {t = "scream"})
-	fire_once(intro, "scream3", elapsed > 10600.0, {t = "scream"})
-	fire_once(intro, "scream4", elapsed > 12100.0, {t = "scream"})
-	fire_once(intro, "scream5", elapsed > 13800.0, {t = "scream"})
-	fire_once(intro, "scream6", elapsed > 15200.0, {t = "scream"})
-	# Scene 3 (16-26.5s): police containment — sirens + sustained fire.
-	fire_once(intro, "siren1", elapsed > 16100.0, {t = "siren"})
-	fire_once(intro, "siren2", elapsed > 17800.0, {t = "siren"})
-	fire_once(intro, "siren3", elapsed > 20200.0, {t = "siren"})
-	fire_once(intro, "siren4", elapsed > 22500.0, {t = "siren"})
+	for i in SOUNDS.size():
+		fire_once(intro, "s%d" % i, elapsed > float(SOUNDS[i][0]), SOUNDS[i][1])
 	# Cop firing close-up: 4 quick pistol shots up front
 	var _t24: Array = [16200.0, 16500.0, 16800.0, 17100.0, 17400.0, 17700.0, 18000.0, 18400.0]
 	for i_i: int in len(_t24):
@@ -66,30 +86,12 @@ static func schedule_intro_audio(intro: Dictionary, elapsed: float) -> void:
 		var i: float = i_i
 		var tm: Variant = _t26[i_i]
 		fire_once(intro, "gunDrag" + Canvas2D.s(i), elapsed > tm, {t = "shot", w = "pistol"})
-	fire_once(intro, "screamP1", elapsed > 24200.0, {t = "scream"})
-	fire_once(intro, "screamP2", elapsed > 25800.0, {t = "scream"})
-	# Scene 4 (26.5-32s): collapse — drop hum, start wind, last defender fires.
-	fire_once(intro, "humOff", elapsed > 26400.0, {t = "cityHumStop"})
-	fire_once(intro, "windOn", elapsed > 26500.0, {t = "windStart", intensity = 0.55})
 	# Last defender's rifle (rapid-fire)
 	var _t27: Array = [26700.0, 27000.0, 27300.0, 27600.0, 27900.0, 28200.0, 28500.0, 28800.0, 29100.0, 29400.0]
 	for i_i: int in len(_t27):
 		var i: float = i_i
 		var tm: Variant = _t27[i_i]
 		fire_once(intro, "lastShot" + Canvas2D.s(i), elapsed > tm, {t = "shot", w = "rifle"})
-	# Fire crackles
-	var _t28: Array = [27200.0, 28200.0, 29200.0, 30200.0, 31200.0]
-	for i_i: int in len(_t28):
-		var i: float = i_i
-		var tm: Variant = _t28[i_i]
-		fire_once(intro, "crack" + Canvas2D.s(i), elapsed > tm, {t = "crackle"})
-	# Scene C (32-38.5s): military convoy — heli (distant air support)
-	# + soft wind.
-	fire_once(intro, "heliFar", elapsed > 32000.0, {t = "heliStart", intensity = 0.45})
-	fire_once(intro, "heliFarOff", elapsed > 38000.0, {t = "heliStop"})
-	# Scene 5 (38.5-50s): Fort Omega — title sting + wind out for the hush.
-	fire_once(intro, "sting", elapsed > 43200.0, {t = "titleSting"})
-	fire_once(intro, "windOff", elapsed > 47500.0, {t = "windStop"})
 	# Backstop: kill any lingering loop at the very end.
 	if elapsed >= INTRO_DURATION:
 		fire_once(intro, "finalHum", true, {t = "cityHumStop"})

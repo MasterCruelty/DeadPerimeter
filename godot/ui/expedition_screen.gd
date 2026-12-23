@@ -52,6 +52,10 @@ func _ready() -> void:
 	Prewarm.queue_siege(gs)
 
 
+func ambience() -> Dictionary:
+	return {room = 1.0}
+
+
 func music() -> Array:
 	return ["command", 0.0, {}]
 
@@ -178,6 +182,7 @@ func _orders() -> void:
 	back.pressed.connect(func() -> void: back_requested.emit())
 	var dep := CUI.btn(I18n.t("⚔ DEPLOY"), Color("#1c2c40"), Color("#5a88b8"), 11 if narrow else 12, 12 if narrow else 16, 7)
 	dep.name = "Deploy"
+	dep.set_meta("snd", "confirm")
 	dep.pressed.connect(func() -> void: deploy_requested.emit())
 	if not result.is_empty():
 		var h := CUI.hbox(8)
@@ -200,6 +205,7 @@ func _orders() -> void:
 	var go := CUI.btn(label, Color("#3f7a1c"), Color("#a8e070"), 12 if narrow else 14, 12 if narrow else 22, 7, true, Color.WHITE)
 	go.name = "Launch"
 	CUI.able(go, can_launch())
+	go.set_meta("snd", "confirm")
 	go.pressed.connect(launch)
 	if narrow:
 		var v := CUI.vbox(5)

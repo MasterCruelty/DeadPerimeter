@@ -1,15 +1,13 @@
 extends Node
-## Sound and music (autoload `Audio`). Port of src/audio/AudioEngine.js
-## (processSounds), music.js (tickMusic) and radioVoice.js.
+## Sound and music (autoload `Audio`).
 ##
-## Game code never builds sounds: it sends the same event dictionaries
-## the React build pushed on its soundQ, e.g. {t = "shot", w = "rifle",
-## x = 812.0} or {t = "melee", m = "machete"}, and the music state the
-## React tickMusic() derived. The sounds are the React engine's own,
-## rendered at build time by tools/audio/render.mjs into Ogg files with
-## several variations each (index: res://audio/sounds.json): this player
-## picks a variation, applies the engine's throttles and voice limits,
-## pans by the source's x and drives the music layers.
+## Game code never builds sounds: it sends event dictionaries, e.g.
+## {t = "shot", w = "rifle", x = 812.0} or {t = "melee", m = "machete"},
+## and the music state. The sounds are synthesized beforehand by
+## tools/audio/render.py into Ogg files with several variations each
+## (index: res://audio/sounds.json): this player picks a variation,
+## applies throttles and voice limits, pans by the source's x, and drives
+## the music steps, the cutscene scores and the ambiences.
 ##
 ## Web: effects use the default "sample" playback, which hands each
 ## sound to Web Audio (no bus effects there, so panning is done by
@@ -52,7 +50,7 @@ var _win: Dictionary = {}              # window name -> [start, count]
 var _groan_gap: float = 0.0
 
 # Faders: a player whose gain glides to `target` with time constant
-# `tc` (the Web Audio setTargetAtTime of the React code).
+# `tc` (as Web Audio's setTargetAtTime).
 class Fader:
 	var p: AudioStreamPlayer
 	var g: float = 0.0
@@ -65,6 +63,8 @@ class Fader:
 var _loops: Dictionary = {}            # name -> Fader (heli, wind, static, cityHum, bed)
 var _music: Array[Fader] = []          # music layers, current one last
 var _low: Fader = null                 # siege low-wall voice
+var _cue: Fader = null                 # score of the cutscene now playing
+var _amb: Dictionary = {}              # ambience of the screen: loop name -> Fader
 var _music_state: String = "none"
 var _music_key: String = ""
 var _music_I: float = 0.0
@@ -90,6 +90,7 @@ var _tts_broken: bool = false
 var _tts_line: Dictionary = {}         # {id, started, failed, chatter, at}
 var _tts_id: int = 0
 var _hiss: Fader = null
+var _tts_beep: bool = false            # Central Command signs off with a tone
 
 var _sfx_bus: int = -1
 var _music_bus: int = -1
@@ -118,12 +119,14 @@ func _ready() -> void:
 	_apply_settings()
 	_tts_init()
 	_web_test_hook()
+	get_tree().node_added.connect(_on_node_added)
 
 
 # Browser check of the web build (tools/audio/web-check.mjs): with
 # ?audiotest in the address, window.dpAudio.play(json) sends sound
-# events and window.dpAudio.state() reports the player. Absent otherwise.
+# events, state() reports the player and quiet() turns the ambience off. Absent otherwise.
 var _js_cbs: Array[JavaScriptObject] = []
+var _no_ambience: bool = false
 
 
 func _web_test_hook() -> void:
@@ -141,10 +144,12 @@ func _web_test_hook() -> void:
 		st["live_shots"] = live_shots()
 		st["started"] = started
 		JavaScriptBridge.eval("window.dpAudioState = %s" % JSON.stringify(st)))
-	_js_cbs = [play_cb, state_cb]
+	var quiet_cb := JavaScriptBridge.create_callback(func(_args: Array) -> void: _no_ambience = true)
+	_js_cbs = [play_cb, state_cb, quiet_cb]
 	var o: JavaScriptObject = JavaScriptBridge.create_object("Object")
 	o.set("play", play_cb)
 	o.set("state", state_cb)
+	o.set("quiet", quiet_cb)
 	JavaScriptBridge.get_interface("window").set("dpAudio", o)
 
 
@@ -155,6 +160,8 @@ func stop_all() -> void:
 	_music.clear()
 	_dying.clear()
 	_low = null
+	_cue = null
+	_amb.clear()
 	_hiss = null
 	_music_state = "none"
 	_music_key = ""
@@ -204,6 +211,8 @@ func _apply_settings() -> void:
 	AudioServer.set_bus_mute(0, not Settings.sound)
 	if not Settings.sound:
 		_stop_speech()
+	if not Settings.music:
+		cue_stop()
 	if _music_state != "none":
 		set_music(_music_state, _music_I, _music_flags)
 
@@ -241,7 +250,9 @@ func play(e: Dictionary) -> void:
 	var p := _pan(e)
 	match t:
 		"shot", "fire":
-			_shot(str(e.get("w", "rifle")), p, bool(e.get("in", false)))
+			_shot(str(e.get("w", "rifle")), p, bool(e.get("in", false)), float(e.get("level", 1.0)))
+			if not e.has("level"):
+				_bullet_lands(p, t == "fire")
 		"shell":
 			_play("shell")
 		"reload":
@@ -271,8 +282,12 @@ func play(e: Dictionary) -> void:
 		"mbreak":
 			var m := str(e.get("m", "knife"))
 			_play("mbreak.%s" % (m if m == "bat" or m == "axe" else "knife"), p)
-		"explosion", "grenade", "pin", "roll", "swap", "spit":
-			_play(t, p)
+		"explosion", "grenade", "pin", "roll", "swap", "spit", "bite", "door", "fall", "ricochet", "stone":
+			_play(t, p, float(e.get("level", 1.0)))
+		"step":
+			_play("step.%s" % str(e.get("floor", "street")), p, float(e.get("level", 1.0)))
+		"ui":
+			_play("ui.%s" % str(e.get("n", "click")))
 		"clink":
 			if _throttle("clink", 0.06):
 				_play("clink", p)
@@ -280,11 +295,15 @@ func play(e: Dictionary) -> void:
 			if _throttle("roar", 0.6):
 				_play("roar", p)
 		"pickup", "wclr", "squelch", "siren", "scream", "crackle", "titleSting":
-			_play(t)
+			_play(t, p, float(e.get("level", 1.0)))
 		"thud", "bhit":
-			# Both strike the hit noise too, which resets its throttle.
-			_last["hit"] = _clock
-			_play(t)
+			_play(t, p)
+		"loopStart":
+			_loop_start(str(e.get("n", "")), float(e.get("level", 1.0)), float(e.get("tc", 0.6)))
+		"loopStop":
+			_loop_stop(str(e.get("n", "")), float(e.get("tc", 0.6)))
+		"say":
+			speak(str(e.get("line", "")), {}, e.get("who", {}))
 		"staticStart":
 			_loop_start("static", float(e.get("level", 0.5)), 0.4)
 		"staticStop":
@@ -353,7 +372,7 @@ func gun_key(w: String) -> String:
 # Gunshots: two reports of the same gun in the same instant play once;
 # past 8 live voices the extras (clatter, pump, bolt) drop, past 16 new
 # shots are skipped (AudioEngine._shotGate).
-func _shot(w: String, pan: float, indoor: bool) -> void:
+func _shot(w: String, pan: float, indoor: bool, level: float = 1.0) -> void:
 	var key := gun_key(w)
 	_shots = _shots.filter(func(s: Dictionary) -> bool: return float(s["end"]) > _clock)
 	if _shots.size() >= 16:
@@ -365,9 +384,44 @@ func _shot(w: String, pan: float, indoor: bool) -> void:
 	_shots.append({key = key, at = _clock, end = _clock + gate})
 	var ev := "shot.%s.%s" % [key, "in" if indoor and _idx["events"].has("shot.%s.in" % key) else "out"]
 	var v := _pick(ev)
-	_start(ev, v, pan)
-	if _shots.size() <= 8 and _idx["events"].has("shotx." + key):
+	_start(ev, v, pan, level)
+	if _shots.size() <= 8 and level >= 1.0 and _idx["events"].has("shotx." + key):
 		_start("shotx." + key, v, pan)
+
+
+# Where the bullet ends up: now and then a ricochet or a chipped wall
+# after the report; hostile fire also cracks past the listener.
+func _bullet_lands(pan: float, hostile: bool) -> void:
+	if hostile and _throttle("whiz", 0.12):
+		_later(0.03, "whiz", _pick("whiz"), clampf(pan * 0.3, -1.0, 1.0))
+	if _rng.randf() < (0.35 if hostile else 0.14) and _throttle("lands", 0.35):
+		var ev := "ricochet" if _rng.randf() < 0.45 else "stone"
+		_later(_rng.randf_range(0.06, 0.16), ev, _pick(ev), clampf(pan + _rng.randf_range(-0.6, 0.6), -1.0, 1.0))
+
+
+# ── Buttons ────────────────────────────────────────────────────────
+
+## Every button of the game clicks; one with the metadata "snd" plays
+## that ui sound instead ("" = none).
+func _on_node_added(n: Node) -> void:
+	if not n is BaseButton:
+		return
+	var b := n as BaseButton
+	if b.pressed.is_connected(_on_button):
+		return
+	b.pressed.connect(_on_button.bind(b))
+	b.mouse_entered.connect(_on_hover.bind(b))
+
+
+func _on_button(b: BaseButton) -> void:
+	var k := str(b.get_meta("snd", "click"))
+	if k != "" and _throttle("ui", 0.04):
+		play({t = "ui", n = k})
+
+
+func _on_hover(b: BaseButton) -> void:
+	if not b.disabled and b.is_visible_in_tree() and not ScreenFit.touch() and _throttle("hover", 0.05):
+		play({t = "ui", n = "hover"})
 
 
 ## Number of gunshot voices the gate counts as live (tests, debug).
@@ -514,6 +568,9 @@ func _stream(file: String) -> AudioStream:
 
 func _loop_start(name: String, level: float, tc: float) -> void:
 	if _loops.has(name) and not (_loops[name] as Fader).kill:
+		# Already running: it moves to the new level.
+		(_loops[name] as Fader).target = level
+		(_loops[name] as Fader).tc = tc
 		return
 	var l: Dictionary = _idx["loop"].get(name, {})
 	if l.is_empty():
@@ -522,6 +579,30 @@ func _loop_start(name: String, level: float, tc: float) -> void:
 	f.target = level
 	f.tc = tc
 	_loops[name] = f
+
+
+## Ambience of the screen, loop name -> level ({} = none). Call it a few
+## times a second: what is not named fades out.
+func set_ambience(want: Dictionary) -> void:
+	if not unlocked or not Settings.sound or _no_ambience:
+		want = {}
+	for k: String in _amb.keys():
+		if not want.has(k):
+			var f: Fader = _amb[k]
+			f.target = 0.0
+			f.tc = 0.5
+			f.kill = true
+			_dying.append(f)
+			_amb.erase(k)
+	for k: String in want:
+		if not _amb.has(k):
+			var l: Dictionary = _idx["loop"].get(k, {})
+			if l.is_empty():
+				continue
+			var len := float(l["len"]) - float(l.get("loop_offset", 0.0))
+			_amb[k] = _fader(str(l["file"]), float(l["db"]), "SFX", true, _rng.randf() * len * 0.9, float(l.get("loop_offset", 0.0)))
+			(_amb[k] as Fader).tc = 1.2
+		(_amb[k] as Fader).target = float(want[k])
 
 
 func _loop_stop(name: String, tc: float) -> void:
@@ -539,7 +620,7 @@ var _dying: Array[Fader] = []
 
 
 # `loop_offset`: where the loop restarts (the files start with a short
-# lead of the loop's end, see tools/audio/render.mjs); 0 for one-shots.
+# lead of the loop's end, see tools/audio/render.py); 0 for one-shots.
 func _fader(file: String, db: float, bus: String, loop: bool, from: float = 0.0, loop_offset: float = 0.0) -> Fader:
 	var f := Fader.new()
 	f.p = AudioStreamPlayer.new()
@@ -568,7 +649,7 @@ func bed(on: bool) -> void:
 			return
 		if _loops.has("bed"):
 			return
-		_loop_start("bed", 0.36, 1.4)
+		_loop_start("bed", 1.0, 1.4)
 		_bed_step = 0
 		_bed_next = _clock
 	else:
@@ -578,12 +659,11 @@ func bed(on: bool) -> void:
 func _bed_tick() -> void:
 	if not _loops.has("bed") or _clock < _bed_next:
 		return
-	# Kick pattern of AudioEngine._beat: strong, soft, medium, with
-	# loose gaps.
-	var levels := [0.26, 0.12, 0.20]
+	# Strong, soft, medium, with loose gaps.
+	var levels := [1.0, 0.46, 0.77]
 	var gaps := [[0.86, 0.3], [0.51, 0.19], [0.68, 0.32]]
 	var g: float = (_loops["bed"] as Fader).g
-	_play("bedKick", 0.0, levels[_bed_step] / 0.36 * g)
+	_play("bedKick", 0.0, levels[_bed_step] * g)
 	var gp: Array = gaps[_bed_step]
 	_bed_next = _clock + float(gp[0]) + _rng.randf() * float(gp[1])
 	_bed_step = (_bed_step + 1) % 3
@@ -680,6 +760,34 @@ func _music_level(state: String) -> void:
 	_music.append(f)
 
 
+## The score of a cutscene, `at` seconds in: a one-shot written to its
+## timeline ("cue" in the index), or a music loop. Stops with cue_stop().
+func cue(name: String, at: float = 0.0) -> void:
+	cue_stop()
+	if not unlocked or not Settings.sound or not Settings.music or _idx.is_empty():
+		return
+	var m: Dictionary = _idx["cue"].get(name, {})
+	var loop := m.is_empty()
+	if loop:
+		m = _idx["music"].get(name, {})
+	if m.is_empty() or (not loop and at >= float(m["len"])):
+		return
+	_cue = _fader(str(m["file"]), float(m["db"]), "Music", loop, at, float(m.get("loop_offset", 0.0)))
+	_cue.key = name
+	_cue.target = 1.0
+	_cue.tc = 0.02 if at < 0.5 else 0.3
+
+
+func cue_stop() -> void:
+	if _cue == null:
+		return
+	_cue.target = 0.0
+	_cue.tc = 0.35
+	_cue.kill = true
+	_dying.append(_cue)
+	_cue = null
+
+
 func _set_low(on: bool, lvl: int = 0) -> void:
 	var key := "siege.low.%d" % lvl
 	if _low != null and (_low.key != key or not on):
@@ -719,7 +827,7 @@ func _duck_pulse(sec: float) -> void:
 ## Music state and level now playing (tests, debug).
 func music_debug() -> Dictionary:
 	return {state = _music_state, key = _music_key, I = snappedf(_music_I, 0.01), layers = _music.size(),
-		low = _low != null, ducked = _duck_g < 0.99}
+		low = _low != null, cue = _cue.key if _cue != null else "", ambience = _amb.keys(), ducked = _duck_g < 0.99}
 
 
 # ── Frame update ───────────────────────────────────────────────────
@@ -756,8 +864,12 @@ func tick(dt: float) -> void:
 		_fade(f, dt)
 	if _low != null:
 		_fade(_low, dt)
+	if _cue != null:
+		_fade(_cue, dt)
 	for k: String in _loops:
 		_fade(_loops[k], dt)
+	for k: String in _amb:
+		_fade(_amb[k], dt)
 	if _hiss != null:
 		_fade(_hiss, dt)
 	if not _dying.is_empty():
@@ -775,22 +887,27 @@ func tick(dt: float) -> void:
 
 
 static func _glide(g: float, target: float, tc: float, dt: float) -> float:
-	return target + (g - target) * exp(-dt / maxf(tc, 1.0e-3))
+	return target if absf(g - target) < 1.0e-5 else target + (g - target) * exp(-dt / maxf(tc, 1.0e-3))
 
 
 func _fade(f: Fader, dt: float) -> void:
 	f.g = _glide(f.g, f.target, f.tc, dt)
-	f.p.volume_db = f.db + linear_to_db(maxf(f.g, 1.0e-5))
+	# Only when it moves: each write swaps the player's volumes under the
+	# mixer thread.
+	var v := f.db + linear_to_db(maxf(f.g, 1.0e-5))
+	if absf(v - f.p.volume_db) > 0.02:
+		f.p.volume_db = v
 
 
 # ── Radio voice ────────────────────────────────────────────────────
 
+## `voice`: pitch and rate of the spoken voice.
 const SPEAKERS := {
-	reyes = {name = "Dr. Elena Reyes", pitch = "high", female = true},
-	hale = {name = "Sgt. Marcus Hale", pitch = "low"},
-	jun = {name = "Jun Park", pitch = "mid"},
-	voss = {name = "Col. Adaeze Voss", pitch = "mid", female = true},
-	command = {name = "Central Command", pitch = "low"},
+	reyes = {name = "Dr. Elena Reyes", pitch = "high", female = true, voice = [1.06, 1.02]},
+	hale = {name = "Sgt. Marcus Hale", pitch = "low", voice = [0.82, 0.96]},
+	jun = {name = "Jun Park", pitch = "mid", voice = [1.14, 1.12]},
+	voss = {name = "Col. Adaeze Voss", pitch = "mid", female = true, voice = [0.9, 0.95]},
+	command = {name = "Central Command", pitch = "low", voice = [0.86, 0.94]},
 }
 const NOVELTY := "albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|organ|trinoids|whisper|wobble|zarvox|jester|superstar|junior|ralph|kathy|fred|princess|grand(ma|pa)|rocko|eddy|flo\\b|reed|sandy|shelley|espeak"
 const MALE := "\\bmale\\b|maschile|luca|diego|giuseppe|cosimo|paolo|benigno|gianni|rinaldo|lorenzo|alessandro|giorgio|daniel|arthur|guy|ryan|christopher|eric|roger|steffan|thomas|aaron|oliver|george|david|mark|james|rishi|alex\\b|tom\\b|liam|brian|andrew|william|connor|mitchell|prabhat|davis|tony|jason"
@@ -875,15 +992,23 @@ func _pick_voice(key: String, lang: String, female: bool) -> String:
 	return str(top[absi(h) % top.size()].get("id", ""))
 
 
+## Pitch of the spoken voice for a preset or a soldier's voice (Hz,
+## 115-235): wide enough to tell the squad apart, short of the range
+## where device voices turn into cartoons.
 static func tts_pitch(pitch: Variant) -> float:
 	if pitch is float or pitch is int:
-		return clampf(0.97 + (float(pitch) - 150.0) / 90.0 * 0.08, 0.9, 1.06)
+		return clampf(0.84 + (float(pitch) - 115.0) / 120.0 * 0.32, 0.84, 1.16)
 	match str(pitch):
 		"low":
-			return 0.92
+			return 0.86
 		"high":
-			return 1.04
+			return 1.1
 	return 0.98
+
+
+## Speaking rate: everyone has their own, steady pace.
+static func tts_rate(key: String) -> float:
+	return 0.96 + float(absi(key.hash()) % 5) * 0.03
 
 
 ## A radio line spoken by a voice: `line` is the English key, `params`
@@ -912,7 +1037,10 @@ func speak(line: String, params: Dictionary = {}, who: Dictionary = {}) -> void:
 	var local := I18n.t_if_any(line, params) if sl != "en" and not ranked_voices(sl).is_empty() else ""
 	var say := local if local != "" else I18n.fill(line, params)
 	var lang := sl if local != "" else "en"
-	if not _speak_tts(say, pitch, urgent, name, lang, bool(npc.get("female", false))):
+	say = say.replace("\"", "")
+	var v: Array = npc.get("voice", [tts_pitch(pitch), tts_rate(name)])
+	_tts_beep = str(who.get("npc", "")) == "command"
+	if not _speak_tts(say, pitch, urgent, name, lang, bool(npc.get("female", false)), v):
 		_chatter(pitch, clampi(roundi(line.length() / 5.0), 2, 6), urgent)
 
 
@@ -928,7 +1056,7 @@ func _chatter(pitch: Variant, syllables: int, urgent: bool) -> void:
 	_play("chatter.%s.%d%s" % [p, clampi(syllables, 2, 6), "u" if urgent else ""])
 
 
-func _speak_tts(text: String, pitch: Variant, urgent: bool, key: String, lang: String, female: bool) -> bool:
+func _speak_tts(text: String, pitch: Variant, urgent: bool, key: String, lang: String, female: bool, tone: Array = [1.0, 1.0]) -> bool:
 	if not _tts_ok or _tts_broken:
 		return false
 	var c := _re_emoji.sub(text, "", true).strip_edges()
@@ -941,10 +1069,10 @@ func _speak_tts(text: String, pitch: Variant, urgent: bool, key: String, lang: S
 		return false
 	_stop_speech()
 	_play("squelch", 0.0, 1.2 if urgent else 1.0)
-	_hiss_on(0.07 if urgent else 0.05)
+	_hiss_on(1.3 if urgent else 1.0)
 	_tts_id += 1
 	_tts_line = {id = _tts_id, started = false, failed = false, at = _clock, chatter = [pitch, clampi(roundi(text.length() / 5.0), 2, 6), urgent]}
-	DisplayServer.tts_speak(c, voice, 95, tts_pitch(pitch), 1.1 if urgent else 1.0, _tts_id, true)
+	DisplayServer.tts_speak(c, voice, 95, float(tone[0]) * (1.04 if urgent else 1.0), float(tone[1]) * (1.13 if urgent else 1.0), _tts_id, true)
 	return true
 
 
@@ -955,15 +1083,14 @@ func _stop_speech() -> void:
 	_tts_line = {}
 
 
-# The hiss under live speech: the radio static bed at the hiss level
-# (radioVoice.startHiss: band-passed noise at 0.05, 0.07 urgent).
+# The hiss under live speech: the radio static bed.
 func _hiss_on(level: float) -> void:
 	_hiss_off()
 	var l: Dictionary = _idx["loop"].get("static", {})
 	if l.is_empty():
 		return
 	_hiss = _fader(str(l["file"]), float(l["db"]), "SFX", true, 0.0, float(l.get("loop_offset", 0.0)))
-	_hiss.target = level / 0.045
+	_hiss.target = level
 	_hiss.tc = 0.015
 
 
@@ -992,6 +1119,8 @@ func _tts_ended(id: int) -> void:
 	if _tts_line.get("id", -1) != id:
 		return
 	_play("squelch", 0.0, 0.9)
+	if _tts_beep:
+		_later(0.09, "ui.beep", 0, 0.0)
 	_hiss_off()
 	duck(false)
 	_tts_line = {}
