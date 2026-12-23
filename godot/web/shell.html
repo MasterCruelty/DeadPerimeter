@@ -37,6 +37,42 @@ $GODOT_HEAD_INCLUDE
 </div>
 <script src="$GODOT_URL"></script>
 <script>
+// The browser plays the sound effects itself, outside the engine's
+// mixer, so the limiter of the game's Master bus never sees them:
+// several shots at once would clip. This puts the same limiter before
+// the speakers. The music comes from the engine (an audio worklet),
+// already limited, and goes straight through.
+(() => {
+  if (!window.AudioNode || !window.DynamicsCompressorNode) return;
+  const connect = AudioNode.prototype.connect;
+  const limiters = new WeakMap();
+  AudioNode.prototype.connect = function (to, ...rest) {
+    const ctx = this.context;
+    if (to !== ctx.destination || !(this instanceof GainNode) || limiters.get(ctx) === this) return connect.call(this, to, ...rest);
+    if (!limiters.has(ctx)) {
+      const c = new DynamicsCompressorNode(ctx, { threshold: -10, knee: 0, ratio: 6, attack: 0.003, release: 0.18 });
+      // The node raises everything by 5 dB (its make-up gain): undo it.
+      const g = new GainNode(ctx, { gain: 0.5623 });
+      limiters.set(ctx, g);
+      g.input = c;
+      connect.call(c, g);
+      connect.call(g, to);
+    }
+    connect.call(this, limiters.get(ctx).input);
+    return to;
+  };
+})();
+// Phones let a page speak only after a speak() made inside a tap: say
+// nothing, silently, on the first one (the game reads its input later,
+// outside the tap).
+(() => {
+  const kinds = ['pointerup', 'touchend', 'keydown'];
+  const prime = () => {
+    kinds.forEach(k => window.removeEventListener(k, prime, true));
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
+  };
+  kinds.forEach(k => window.addEventListener(k, prime, true));
+})();
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);
