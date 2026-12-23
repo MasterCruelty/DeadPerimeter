@@ -1,14 +1,17 @@
 # Dead Perimeter
 
-> A 2D side-scrolling **zombie siege survival** game in React + Canvas 2D.
+> A 2D side-scrolling **zombie siege survival** game made in Godot, played in the browser.
 > Hold **Fort Omega** for **30 waves**. Every third day, send squads into
 > the ruined city to scavenge, take jobs from the survivors at the fort, deal
 > with — or wipe out — a rogue military faction, and finally carry the
 > vaccine out in a playable three-act finale.
 
-![Build](https://img.shields.io/badge/build-vite%205-blue) ![Node](https://img.shields.io/badge/node-%3E%3D20-success) ![License](https://img.shields.io/badge/license-MIT-green)
+![Engine](https://img.shields.io/badge/engine-Godot%204.7.1-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
 **▶ [Play in the browser](https://mastercruelty.github.io/DeadPerimeter/)** — no install needed. Progress is saved in your browser.
+The first visit downloads about 17 MB; it needs a browser with WebGL 2.
+
+![Title screen](docs/screenshots/title.jpg)
 
 | | |
 | --- | --- |
@@ -18,7 +21,7 @@
 | **Sortie** — a street with depth: line up to hit, loot, get back to the van | **Rooms** — press E at a door: apartments, clinics, storage, armories |
 | ![Compound assault](docs/screenshots/assault.jpg) | ![Command center](docs/screenshots/command-center.jpg) |
 | **Assault on the Northgate Compact** — soldiers, not zombies | **Command center** — survivors' jobs, main story, journal |
-| ![Italian title screen](docs/screenshots/italian-menu.jpg) | ![Italian sortie](docs/screenshots/italian-room.jpg) |
+| ![Italian title screen](docs/screenshots/italian-menu.jpg) | ![Italian sortie](docs/screenshots/italian-sortie.jpg) |
 | **English / Italiano** — pick the language on the title screen | **Fully translated** — HUD, missions, story and radio voices |
 
 ---
@@ -152,15 +155,17 @@ accept the outcome. Retries count against the finale's grade.
   the command center (it follows the browser's language the first time).
   Everything is translated, radio voices included: they speak the chosen
   language when the device has a voice for it.
-- **HD graphics**: WebGL lighting over Canvas 2D — muzzle flashes,
-  flashlights, fires, bloom, grading — always at full quality.
-- Rigged, shaded characters and zombies drawn in code; no image assets.
-  Dozens of outfits for civilians, soldiers and the dead, and every
-  named mini-boss has its own look. Each soldier keeps the same face at
-  the wall, on sorties, on the radio and in the squad and reserve lists.
+- **Night lighting**: muzzle flashes, flashlights, fires, searchlights and
+  the moon light figures and scenery. Four graphics settings (auto, high,
+  medium, low) on the title screen and in the command center.
+- Everything is drawn by the game's own code: no image files. Dozens of
+  outfits for civilians, soldiers and the dead, and every named boss has
+  its own look. Each soldier keeps the same face at the wall, on sorties,
+  on the radio and in the squad and reserve lists. Every place in the city
+  has its own front, rooms and furniture, laid out differently each day.
   Raiders and Compact troopers have human voices, not the zombies'.
 - Opening, transmission, evacuation and game-over **cinematics**.
-- **Procedural audio** (no sound files): zombies snarl, growl and shriek
+- **Our own sounds**, synthesized by code with no recordings: zombies snarl, growl and shriek
   through a synthesized vocal tract; reloads are built from real
   mechanical steps (mag out, mag in, charging handle, bolt, pump).
 - **Radio**: every line shows up in a radio panel with the speaker's
@@ -172,43 +177,49 @@ accept the outcome. Retries count against the finale's grade.
   follows the fight — it tightens in a surge, with a boss on the field
   or the wall about to fall, and when zombies chase you on a sortie.
   Separate MUSIC switch next to SOUND.
-- Auto-save between waves, pause anywhere, touch controls on mobile.
+- Auto-save between waves, pause anywhere, touch controls on phones,
+  upright or sideways.
 
 ---
 
 ## Quick start
 
-Requires **Node.js 20+**.
+Requires [**Godot 4.7.1**](https://godotengine.org/download/archive/4.7.1-stable/)
+(standard version).
 
 ```bash
 git clone https://github.com/MasterCruelty/DeadPerimeter.git
 cd DeadPerimeter
-npm install
-npm run dev          # http://localhost:5173
+godot --path godot            # play; or open godot/project.godot and press F5
 ```
 
-Click the canvas once so the browser allows audio.
+Tests:
 
 ```bash
-npm run build        # static bundle in dist/, serve it anywhere
-npm run preview      # http://localhost:4173
+godot --headless --path godot --import                    # once, on a fresh checkout
+godot --headless --path godot -s res://tests/runner.gd    # add `-- test_siege` for one file
 ```
 
-### GitHub Pages
+### Web build
 
-Every push to `main` builds the game and publishes it on GitHub Pages
-(`.github/workflows/pages.yml`). One-time setup in the repository:
-**Settings → Pages → Build and deployment → Source: GitHub Actions**.
+```bash
+tools/export-web.sh                     # → dist/ (needs the 4.7.1 web export templates)
+python3 -m http.server -d dist 8000     # http://localhost:8000
+node tools/web-smoke.mjs                # walks through dist/ in Chromium (Playwright)
+```
+
+Every push to `main` runs the tests, exports the game and publishes it on
+GitHub Pages (`.github/workflows/pages.yml`). One-time setup in the
+repository: **Settings → Pages → Build and deployment → Source: GitHub
+Actions**.
 
 ### Docker
 
 ```bash
-docker compose up -d                 # production build on nginx → http://localhost:8080
-docker compose --profile dev up      # Vite dev server with hot reload → http://localhost:5173
+docker compose up -d                    # builds and serves it → http://localhost:8080
 ```
 
-The `Dockerfile` is multi-stage (`deps` → `build` → `prod` on
-`nginx:1.27-alpine`, plus a `dev` target).
+The first build downloads Godot and its export templates (about 1.3 GB).
 
 ---
 
@@ -248,34 +259,50 @@ The `Dockerfile` is multi-stage (`deps` → `build` → `prod` on
 | Trade dialog | `Y` / `N` |
 | Pause | `Esc` |
 
-On mobile, tap the left/right thirds of the canvas to move and the
-centre to fire; hold ▲ / ▼ to move in depth; jump, E (stairs, ladders,
-doors), roll, grenade, melee, reload and swap have their own buttons.
+On phones the command center scrolls with a finger, and siege and sorties
+have large buttons under the picture, or beside it when the phone is held
+sideways. On sorties, touch the left / right third of the picture to walk
+and the centre to fire.
 
 ---
 
 ## For developers
 
-The game state is a single mutable object updated by a `requestAnimationFrame`
-loop; React only renders the menus and panels from periodic snapshots.
-Everything is drawn in code (Canvas 2D + an optional WebGL post-process
-pass) and all sound is synthesized with Web Audio.
-
 ```
-src/
-├── DeadPerimeter.jsx   game loop, screens and management panels
-├── data/               tables: weapons, zombies, city, quests, faction, rewards, balance
-├── entities/           factories, gear, game state, save/load
-├── update/             simulation: siege, sortie missions, city layout, quests, faction
-├── render/             canvas drawing, rigged actors, lighting / post-fx, cinematics
-├── expedition/         sortie results, vaccine finale
-├── audio/              procedural sound engine, radio chatter, TTS
-└── ui/                 React panels (city map, Compact)
+godot/
+├── core/      settings, languages, saves
+├── data/      tables: weapons, zombies, city, quests, faction, rewards, balance
+├── sim/       rules: siege, sorties, quests, faction, reports
+├── render/    painters of figures, places and effects, lighting
+├── cine/      cinematics
+├── ui/        screens, HUD, icons, touch controls
+├── audio/     player and sound files
+├── i18n/      Italian dictionary
+├── scenes/    main scene and the flow between screens
+└── tests/     tests and the scripted player
+tools/         web export, browser checks, sound synthesis
 ```
 
-See [`CODE.md`](./CODE.md) for the module-by-module reference, invariants
-and recipes (adding a weapon, a zombie, a destination…), and
-[`PROJECT_STATE.md`](./PROJECT_STATE.md) for design notes.
+The rules run in fixed steps on plain dictionaries, apart from drawing, so
+whole campaigns can be played and checked without a window. Figures and
+scenery are painted by code once, kept as textures and lit on the GPU.
+Sounds are rendered from `tools/audio/` into the files the game plays.
+
+See [`CODE.md`](./CODE.md) for the reference: how each part works and how
+to change it.
+
+Version 1 was written in JavaScript (React, Canvas 2D). Runs saved with it
+carry over.
+
+### Third-party files
+
+| What | Licence |
+| --- | --- |
+| [Godot Engine](https://godotengine.org/license) 4.7.1, in the web build | MIT |
+| Liberation Mono (`godot/fonts/LiberationMono-*.ttf`) | SIL OFL 1.1, `godot/fonts/LICENSE-Liberation.txt` |
+| DejaVu Sans Mono (`godot/fonts/DejaVuSansMono*.ttf`) | Bitstream Vera licence, `godot/fonts/LICENSE-DejaVu.txt` |
+
+Everything else is made for this game.
 
 ## Support
 

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>$GODOT_PROJECT_NAME</title>
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #030504; color: #b8ccaa;
+  font-family: 'Courier New', 'Liberation Mono', monospace; touch-action: none; }
+#canvas { display: block; width: 100%; height: 100%; outline: none; }
+#canvas:focus { outline: none; }
+#status { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 35%, #0e1a0c 0%, #050805 55%, #020302 100%); visibility: hidden; }
+#status::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px); }
+#status-title { color: #72bc40; font-weight: bold; font-size: 28px; letter-spacing: .16em;
+  text-shadow: 0 0 18px rgba(114,188,64,0.45), 0 2px 0 #000; }
+#status-sub { font-size: 10px; letter-spacing: .35em; color: #cc3333; opacity: .8; margin: 0 0 18px; }
+#status-bar { width: 280px; height: 6px; border: 1px solid #1d3c12; background: rgba(4,8,4,0.97); }
+#status-fill { height: 100%; width: 0; background: #72bc40; box-shadow: 0 0 10px rgba(114,188,64,0.6); transition: width .2s; }
+#status-notice { display: none; max-width: 520px; margin-top: 16px; padding: 10px 14px; font-size: 12px; line-height: 1.6;
+  border: 1px solid #cc3333; background: rgba(40,8,8,0.9); white-space: pre-line; text-align: center; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This game needs a browser with canvas support.</canvas>
+<noscript>This game needs JavaScript.</noscript>
+<div id="status">
+  <div id="status-sub">● FORT OMEGA</div>
+  <div id="status-title">DEAD PERIMETER</div>
+  <div style="height:18px"></div>
+  <div id="status-bar"><div id="status-fill"></div></div>
+  <div id="status-notice"></div>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+  const status = document.getElementById('status');
+  const fill = document.getElementById('status-fill');
+  const notice = document.getElementById('status-notice');
+  let shown = true;
+  status.style.visibility = 'visible';
+
+  function fail(err) {
+    console.error(err);
+    notice.textContent = (err && err.message) ? err.message : String(err);
+    notice.style.display = 'block';
+    fill.style.background = '#cc3333';
+    engine.unload();
+  }
+
+  const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+  if (missing.length !== 0) {
+    fail(new Error('Your browser is missing what the game needs:\n' + missing.join('\n')));
+    return;
+  }
+  engine.startGame({
+    onProgress: function (current, total) {
+      if (total > 0) fill.style.width = Math.min(100, (100 * current) / total) + '%';
+    },
+  }).then(function () {
+    if (shown) { status.remove(); shown = false; }
+  }, fail);
+}());
+</script>
+</body>
+</html>

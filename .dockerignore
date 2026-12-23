@@ -1,7 +1,7 @@
 # Build artefacts and dependencies (rebuilt inside the image)
 node_modules
 dist
-.vite
+godot/.godot
 
 # VCS metadata (Docker doesn't need it; smaller context)
 .git
