@@ -28,7 +28,7 @@ static func phase_at(t: Variant) -> Variant:
 # man and falls first; Alpha is dug in at the wall and fights to the very
 # end. Times are ms from the start of the cinematic.
 const DEFENDERS := [
-	{name = "Alpha", x = WX + 14.0, lane = 0, weapon = "rifle", fallAt = 17500.0, hurtAt = 16800.0, line = "For Fort Omega!", urgent = true},
+	{name = "Alpha", x = WX + 26.0, lane = 0, weapon = "rifle", fallAt = 17500.0, hurtAt = 16800.0, line = "For Fort Omega!", urgent = true},
 	{name = "Bravo", x = WX + 110.0, lane = 1, weapon = "rifle", fallAt = 9500.0, hurtAt = 8700.0, line = "Mag dry!"},
 	{name = "Delta", x = WX + 80.0, lane = 2, weapon = "sniper", fallAt = 14000.0, hurtAt = 13300.0, line = "They're everywhere!", urgent = true},
 	{name = "Charlie", x = WX + 220.0, lane = 0, weapon = "shotgun", fallAt = 6500.0, hurtAt = 5700.0, line = "I'm hit!"},
@@ -36,28 +36,29 @@ const DEFENDERS := [
 ## Alpha's rifle is empty here: the knife.
 const DRY_AT := 16000.0
 
-# Who reaches each of them: from the side dx, at appearAt.
+## Who gets to each of them: the side it comes from, how fast.
 const KILLERS := [
-	{on = 3, type = "runner", dx = 28.0, appearAt = 5300.0, id = 2}, {on = 1, type = "walker", dx = 28.0, appearAt = 8300.0, id = 7}, {on = 2, type = "walker", dx = 28.0, appearAt = 12900.0, id = 0},
-	{on = 0, type = "walker", dx = 30.0, appearAt = 16300.0, id = 1}, {on = 0, type = "runner", dx = -26.0, appearAt = 16500.0, id = 4}, {on = 0, type = "walker", dx = 46.0, appearAt = 16800.0, id = 2},
+	{on = 3, type = "runner", dir = -1.0, id = 4}, {on = 1, type = "walker", dir = -1.0, id = 7}, {on = 2, type = "runner", dir = -1.0, id = 9},
+	{on = 0, type = "runner", dir = -1.0, id = 23}, {on = 0, type = "walker", dir = 1.0, id = 14},
 ]
+## The wall opens here, and when.
+const BREACH_X := WX - 30.0
+const BREACH_AT := 5500.0
+## Through it: when each one is on its feet inside. Alpha turns on them;
+## the last but one meets the knife.
+const INSIDE := [6900.0, 8200.0, 9600.0, 11000.0, 12600.0]
+const CUT_AT := 16350.0
 
-# The dead their fire leaves on the street.
-const DEAD_ZOMBIES := [
-	{x = WX + 320.0, lane = 0, killedAt = 1400.0}, {x = WX + 260.0, lane = 1, killedAt = 2300.0}, {x = WX + 380.0, lane = 0, killedAt = 3100.0},
-	{x = WX + 290.0, lane = 2, killedAt = 4000.0}, {x = WX + 350.0, lane = 1, killedAt = 4800.0}, {x = WX + 200.0, lane = 0, killedAt = 7200.0},
-	{x = WX + 270.0, lane = 2, killedAt = 8400.0}, {x = WX + 160.0, lane = 1, killedAt = 10500.0}, {x = WX + 180.0, lane = 0, killedAt = 11800.0},
-]
 
-const HITS := [400.0, 1200.0, 2200.0, 3100.0, 3900.0, 4500.0]
+const HITS := [400.0, 1200.0, 2200.0, 3100.0, 3900.0, 4500.0, BREACH_AT]
 
 
 # The rest of the battle, off screen: [ms, event].
 const SOUNDS := [
 	[50.0, {t = "loopStart", n = "fire", level = 1.0, tc = 0.6}], [900.0, {t = "hshout", deep = 0.8, x = 250.0}], [2000.0, {t = "groan", zt = "brute", x = 760.0}], [2700.0, {t = "hshout", deep = 0.2, x = 180.0}],
-	[4900.0, {t = "roar", x = 700.0}], [5000.0, {t = "thud", x = 560.0}], [5050.0, {t = "loopStart", n = "crowd", level = 0.35, tc = 0.6}], [6300.0, {t = "groan", zt = "runner", x = 650.0}],
-	[7600.0, {t = "melee", m = "knife", x = 380.0}], [8800.0, {t = "grenade", x = 780.0, level = 0.7}], [10300.0, {t = "groan", zt = "runner", x = 500.0}], [11500.0, {t = "bite", x = 420.0}],
-	[12000.0, {t = "loopStop", n = "crowd", tc = 0.8}], [13300.0, {t = "reload", w = "rifle", dur = 900.0}], [14600.0, {t = "groan", zt = "walker", x = 640.0}], [16600.0, {t = "zatk", x = 480.0}], [17600.0, {t = "bite", x = 460.0}], [18300.0, {t = "fall", x = 440.0}],
+	[4900.0, {t = "roar", x = 700.0}], [5500.0, {t = "explosion", x = 200.0, level = 0.9}], [5050.0, {t = "loopStart", n = "crowd", level = 0.35, tc = 0.6}], [6300.0, {t = "groan", zt = "runner", x = 650.0}],
+	[8800.0, {t = "grenade", x = 780.0, level = 0.7}], [10300.0, {t = "groan", zt = "runner", x = 500.0}], 
+	[12000.0, {t = "loopStop", n = "crowd", tc = 0.8}], [16000.0, {t = "swap", x = 200.0}], [14600.0, {t = "groan", zt = "walker", x = 640.0}], 
 	[19300.0, {t = "loopStart", n = "fire", level = 0.7, tc = 1.0}], [19500.0, {t = "loopStart", n = "night", level = 1.6, tc = 1.5}], [23800.0, {t = "staticStart", level = 1.0}], [34600.0, {t = "staticStop"}],
 ]
 
@@ -80,21 +81,9 @@ static func schedule_defeat_audio(defeat: Dictionary, elapsed: float) -> void:
 		var i: float = i_i
 		var tm: Variant = _t2[i_i]
 		fire.call("bhit" + Canvas2D.s(i), elapsed > tm, {t = "bhit"})
-	# Phase 2 — overrun: gunshots galore + zombie attack noises.
-	var i: float = 0.0
-	while i < 18.0:
-		fire.call("shot" + Canvas2D.s(i), elapsed > (5100.0 + (i * 320.0)), {t = "shot", w = ("shotgun" if (fmod(i, 4.0)) == 0.0 else ("rifle" if (fmod(i, 2.0)) == 0.0 else "pistol"))})
-		i += 1.0
-	var _t3: Array = [5400.0, 6800.0, 8300.0, 9700.0, 11200.0]
-	for i_i: int in len(_t3):
-		i = i_i
-		var tm: Variant = _t3[i_i]
-		fire.call("zatk" + Canvas2D.s(i), elapsed > tm, {t = "zatk"})
-	# Phase 3 — last stand: heroic chatter.
-	i = 0.0
-	while i < 8.0:
-		fire.call("shotLS" + Canvas2D.s(i), elapsed > (12200.0 + (i * 420.0)), {t = "shot", w = ("rifle" if (fmod(i, 3.0)) == 0.0 else "pistol")})
-		i += 1.0
+	# The fight brings its own.
+	CineFight.sound(defeat, "defeat", battle(), elapsed)
+	var i := 0.0
 	# Phase 4 — silence: zombie groans drift in.
 	var _t4: Array = [19500.0, 20800.0, 22200.0, 23300.0]
 	for i_i: int in len(_t4):
@@ -124,100 +113,48 @@ static func schedule_defender_voices(defeat: Dictionary, elapsed: float, now: fl
 
 # ── The fight ──────────────────────────────────────────────────
 
-## The shots heard: when, and whose they are.
-static func shot_of(i: int, at: float) -> float:
-	var d: Dictionary = DEFENDERS[i]
-	var o := -1e9
-	for k in 18:
-		var q := 5100.0 + k * 320.0
-		# Heard shots go round those still standing.
-		if q <= at and q < float(d["hurtAt"]) and (k + i) % 4 == 0:
-			o = q
-	if i == 0:
-		for k in 8:
-			if 12200.0 + k * 420.0 <= at:
-				o = maxf(o, 12200.0 + k * 420.0)
-	# Before that and in between, their own rhythm.
-	var gap: float = {rifle = 150.0, sniper = 1300.0, shotgun = 900.0}[d["weapon"]]
-	var own := CineCast.last_shot(at, gap, 3 if d["weapon"] == "rifle" else 1, 640.0 if d["weapon"] == "rifle" else 80.0, i * 0.43)
-	return maxf(o, own) if own > 0.0 else o
-
-
-static func _defender(ci: CanvasItem, v: Transform2D, i: int, at: float, now: float) -> void:
-	var d: Dictionary = DEFENDERS[i]
-	var y := World.lane_y(int(d["lane"]))
-	var sc := World.lane_sc(int(d["lane"]))
-	var s := CineCast.who(d["name"], {id = i + 1, weapon = d["weapon"], walkPhase = i * 1.3})
-	if at >= float(d["fallAt"]):
-		s.merge({state = "dead", deadAt = now - (at - float(d["fallAt"]))}, true)
-		CineCast.soldier(ci, v, s, d["x"], y, sc, now)
-		return
-	var hurt := at >= float(d["hurtAt"])
-	if hurt:
-		s["hurtTimer"] = 90.0 + 90.0 * sin(at / 70.0)
-	if i == 0 and at >= DRY_AT:
-		s.merge({state = "knife", shootAt = now - fposmod(at - DRY_AT, 430.0)}, true)
-		CineCast.soldier(ci, v, s, d["x"], y, sc, now)
-		return
-	var shot := shot_of(i, at)
-	s.merge({state = "shoot" if at - shot < 230.0 else "idle", shootAt = now - (at - shot)}, true)
-	CineCast.soldier(ci, v, s, d["x"], y, sc, now)
-	var m := CineCast.muzzle(s, d["x"], y, sc, now)
-	CineIntroFall.tracer(ci, v, m, m + Vector2(430, 8.0 - i * 5.0), at - shot)
-	if hurt:
-		CineCast.spurt(ci, v, Vector2(float(d["x"]) + 6 * sc, y - 42 * sc), -0.7, 0.7 * sc, fposmod(at - float(d["hurtAt"]), 380.0), i)
-
-
-## Everybody in the street at `at`, back lane first.
-static func _action(ci: CanvasItem, v: Transform2D, at: float, now: float) -> void:
-	var total := int(14.0 + minf(1.0, at / 16000.0) * 28.0)
-	for lane: int in [2, 1, 0]:
-		var y := World.lane_y(lane)
-		var sc := World.lane_sc(lane)
-		for k in DEAD_ZOMBIES.size():
-			var dz: Dictionary = DEAD_ZOMBIES[k]
-			if int(dz["lane"]) == lane and at >= float(dz["killedAt"]):
-				CineCast.zombie(ci, v, CineCast.crowd(k), "walker", dz["x"], y, sc, now, {state = "dead", deadAt = now - (at - float(dz["killedAt"])), facing = -1.0 if k % 2 else 1.0})
-		# Those about to fall still come on.
-		for k in DEAD_ZOMBIES.size():
-			var dz: Dictionary = DEAD_ZOMBIES[k]
-			var left := float(dz["killedAt"]) - at
-			if int(dz["lane"]) == lane and left > 0.0 and left < 5000.0:
-				CineCast.zombie(ci, v, CineCast.crowd(k), "walker", float(dz["x"]) + left * 0.045, y, sc, now, {walkPhase = k * 0.9, facing = -1.0})
-		var i := lane
-		while i < total:
-			var start := fmod(i * 500.0, 5000.0)
-			var x := CW + 40.0 + fmod(i * 22.0, 220.0) - (at - start) / 1000.0 * (12.0 + (i % 5) * 4.0) * 1.5
-			if at >= start and x < CW + 30.0:
-				var type := "tank" if i % 7 == 0 and at > 8000.0 else "runner" if i % 4 == 0 else "walker"
-				CineCast.zombie(ci, v, CineCast.crowd(i), type, maxf(x, WX + 250.0 + i * 5.0), y, sc, now, {walkPhase = (i) * 0.7, facing = -1.0})
-			i += 3
-		if at > 6500.0:
-			# Through the breach, along the wall.
-			for j in mini(10, int((at - 6500.0) / 600.0)):
-				var x2 := WX - 62.0 - j * 17.0 + (at - 6500.0 - j * 600.0) * 0.006
-				if j % 3 == lane and x2 > 20.0:
-					CineCast.zombie(ci, v, CineCast.crowd(20 + j), "runner" if j % 4 == 0 else "walker", x2, y, sc, now, {walkPhase = (20 + j) * 0.7, facing = 1.0})
-		for j in DEFENDERS.size():
-			if int(DEFENDERS[j]["lane"]) == lane:
-				_defender(ci, v, j, at, now)
+static func battle() -> CineFight:
+	return CineFight.plan("defeat", func() -> CineFight:
+		var F := CineFight.new()
+		F.level = 0.7
+		F.reach = 860.0
+		for i in DEFENDERS.size():
+			var d: Dictionary = DEFENDERS[i]
+			F.gun({x = d["x"], y = World.lane_y(d["lane"]), sc = World.lane_sc(d["lane"]), w = d["weapon"], name = d["name"], who = {id = i + 1}, both = i < 2,
+				burst = [140.0, 3, 760.0] if d["weapon"] == "rifle" else [1500.0, 1, 0.0] if d["weapon"] == "sniper" else [1050.0, 1, 0.0],
+				from = 250.0, dry = DRY_AT if i == 0 else INF, blade = i == 0})
 		for k: Dictionary in KILLERS:
-			var on: Dictionary = DEFENDERS[k["on"]]
-			if int(on["lane"]) != lane or at < float(k["appearAt"]):
-				continue
-			# He comes in over half a second, then stays on the body.
-			var come := CineAir.ease((at - float(k["appearAt"])) / 520.0)
-			var side := signf(float(k["dx"]))
-			var x3 := float(on["x"]) + float(k["dx"]) * sc + side * 70.0 * (1.0 - come)
-			CineCast.zombie(ci, v, k["id"], k["type"], x3, y + 1.0, sc, now, {facing = -side, state = "attack" if come > 0.8 else "walk", rot = -side * 0.12 if at > float(on["fallAt"]) else 0.0})
+			var d: Dictionary = DEFENDERS[k["on"]]
+			var sc := World.lane_sc(d["lane"])
+			var v := 0.105 if k["type"] == "runner" else 0.036
+			# There as he cries out; from the street, or from the breach.
+			var due := float(d["hurtAt"]) - 120.0
+			var from: float = 940.0 if float(k["dir"]) < 0.0 else BREACH_X
+			var rise := 0.0 if float(k["dir"]) < 0.0 else 900.0
+			var way := absf(from - float(d["x"])) - 25.0 * sc
+			var at := due - way / v - rise
+			if at < 0.0:
+				from += at * v
+				at = 0.0
+			F.foe({id = k["id"], type = k["type"], x = from, y = World.lane_y(d["lane"]) + (8.0 if int(d["lane"]) == 2 else 1.0), sc = sc, dir = k["dir"], v = v, at = at, rise = rise, prey = k["on"], lag = float(d["fallAt"]) - due})
+		for i in INSIDE.size():
+			F.foe({id = CineCast.crowd(20 + i), x = BREACH_X - 6.0, y = World.lane_y(0) - 2.0, sc = World.lane_sc(0), dir = 1.0, v = 0.010, at = float(INSIDE[i]) - 900.0, rise = 900.0, hp = 2})
+		F.foe({id = 5, x = 420.0, y = World.lane_y(0), sc = World.lane_sc(0), v = 0.05, at = 12600.0, stop = float(DEFENDERS[0]["x"]) + 32.0, then = "attack", cut = CUT_AT})
+		# The rest of the horde: more than they have rounds for.
+		for i in CineAir.few(42):
+			var lane := i % 3
+			var type := "tank" if i % 13 == 9 else "runner" if i % 6 == 4 else "walker"
+			F.foe({id = CineCast.crowd(i), type = type, x = 600.0 + i * 27.0 if i < 12 else 950.0, y = World.lane_y(lane) + (8.0 if lane == 2 else (i % 2) * 3.0), sc = World.lane_sc(lane), at = 0.0 if i < 12 else (i - 11) * 480.0,
+				v = 0.026 if type == "tank" else 0.060 if type == "runner" else 0.026 + 0.010 * CineAir.rnd(i, 3), hp = 9 if type == "tank" else 3, stop = WX + 170.0 + i * 11.0})
+		return F.solve())
 
 
 ## Fires that spread inside the perimeter, and the breach itself.
 static func _breach(ci: CanvasItem, v: Transform2D, at: float, now: float) -> void:
 	ci.draw_set_transform_matrix(v)
-	if at > 5500.0:
-		var k := CineAir.ease_out((at - 5500.0) / 900.0)
-		var x := WX - 32.0
+	if at > BREACH_AT:
+		var k := CineAir.ease_out((at - BREACH_AT) / 300.0)
+		var x := BREACH_X
 		var hole := PackedVector2Array()
 		for i in 15:
 			var a := -PI + PI * i / 14.0
@@ -261,7 +198,7 @@ static func _fight(st: CineStage, at: float, ms: float, now: float) -> void:
 					var r := 14.0 + 46.0 * a
 					var k := 0.40 * (1.0 - a)
 					ci.draw_texture_rect(Scenery.soft(), Rect2(WX - 10 + i * 4 + 30 * a - r, GY - 150 + i * 34 + 24 * a - r, r * 2, r * 2), false, Color(0.55 * k, 0.40 * k, 0.32 * k, k)))
-	st.act(func(ci: CanvasItem, v: Transform2D) -> void: _action(ci, v, at, now), 1.0, -2.0)
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void: CineFight.play(ci, v, battle().cast(at, now)), 1.0, -2.0)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		CineAir.embers(ci, Rect2(-20, 20, 940, 520), now, 30 + int(50 * minf(1.0, at / 12000.0)), 1.6, 1.0), 0.0)
@@ -274,16 +211,12 @@ static func _fight(st: CineStage, at: float, ms: float, now: float) -> void:
 		st.light(Vector2(f["x"], f["y"]), 240, 0.5 * CineAir.flick(now, float(f["x"])), FIRE)
 	for f: Dictionary in Background.STREET_FIRES:
 		st.light(Vector2(f["x"], float(f["y"]) - 8), 170, 0.6 * CineAir.flick(now, float(f["x"])), FIRE)
-	if at > 5500.0:
+	if at > BREACH_AT:
 		st.light(Vector2(WX - 30, GY - 40), 260, 1.2 * CineAir.flick(now, 1.0), FIRE)
 	for i in 5:
 		if clampf((at - 6000.0) / 6000.0, 0.0, 1.0) > i / 5.0:
 			st.light(Vector2([WX - 50.0, WX - 10.0, WX + 44.0, WX + 112.0, WX + 184.0][i], GY - 84), 150, 0.75 * CineAir.flick(now, i), FIRE)
-	for i in DEFENDERS.size():
-		var d: Dictionary = DEFENDERS[i]
-		if at < float(d["hurtAt"]) and not (i == 0 and at >= DRY_AT):
-			var sc := World.lane_sc(int(d["lane"]))
-			st.light(Vector2(float(d["x"]) + 42 * sc, World.lane_y(int(d["lane"])) - 43 * sc), 170 * sc, 1.0 * CineIntroFall.flash_k(at - shot_of(i, at)), FLASH)
+	battle().lights(st, at, 1.0, 170.0)
 
 
 # ── The beats ──────────────────────────────────────────────────
@@ -296,9 +229,8 @@ static func _shot(st: CineStage, at: float, now: float) -> void:
 	var centre := Vector2(lerpf(356, 414, a), lerpf(300, 282, a)).lerp(Vector2(392, 300), b).lerp(Vector2(246, 352), c)
 	st.camera(centre, lerpf(lerpf(lerpf(1.26, 1.10, a), 1.22, b), 2.05 + 0.10 * clampf((at - 15200.0) / 3800.0, 0.0, 1.0), c))
 	st.handheld(now, lerpf(1.3, 2.0, b))
-	var shot := shot_of(0, at)
 	if c > 0.4 and at < DRY_AT:
-		st.jolt(at - shot, 2.6, 160.0)
+		st.jolt(at - float(CineFight.last_round(battle().guns[0], at).get("t", -1e9)), 2.6, 160.0)
 
 
 static func _aftermath(st: CineStage, ms: float, now: float) -> void:
@@ -307,22 +239,8 @@ static func _aftermath(st: CineStage, ms: float, now: float) -> void:
 	st.handheld(now, 0.5)
 	st.siege("defeat", now, 0.01, "night")
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void: _breach(ci, v, 9000.0, now))
-	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		var end := 23000.0
-		for lane: int in [2, 1, 0]:
-			var y := World.lane_y(lane)
-			var sc := World.lane_sc(lane)
-			for k in DEAD_ZOMBIES.size():
-				var dz: Dictionary = DEAD_ZOMBIES[k]
-				if int(dz["lane"]) == lane:
-					CineCast.zombie(ci, v, CineCast.crowd(k), "walker", dz["x"], y, sc, now, {state = "dead", facing = -1.0 if k % 2 else 1.0})
-			for j in DEFENDERS.size():
-				if int(DEFENDERS[j]["lane"]) == lane:
-					_defender(ci, v, j, end, now)
-			for i in 6:
-				if i % 3 == lane:
-					var f := 1.0 if i % 2 == 0 else -1.0
-					CineCast.zombie(ci, v, CineCast.crowd(40 + i), "walker", WX - 60.0 + i * 104.0 + f * ms * 0.010, y, sc, now, {walkPhase = (40 + i) * 0.7, facing = f}), 1.0, -2.0)
+	# The same street, the same bodies, the same dead.
+	st.act(func(ci: CanvasItem, v: Transform2D) -> void: CineFight.play(ci, v, battle().cast(19000.0 + ms, now)), 1.0, -2.0)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		CineAir.bank(ci, Rect2(-20, 330, 940, 170), now, 620, 14, Color(0.34, 0.30, 0.34), 0.42)

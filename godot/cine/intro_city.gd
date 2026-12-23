@@ -1,7 +1,8 @@
 class_name CineIntroCity
-## The intro's first five shots: a cafe at 03:17 when the alert comes, a
-## quiet wet street, the first bite, a mother and child running, the
-## street falling apart. t = 0..1 through the shot, ms = since it began.
+## The intro's first five shots: a cafe at 03:17 when the alert comes and
+## something walks up to the glass, a wet street with somebody under a
+## failing lamp, the first bite, a mother and child running, the street
+## falling apart. t = 0..1 through the shot, ms = since it began.
 
 const CW := float(World.CW)
 const CH := float(World.CH)
@@ -13,6 +14,8 @@ const FIRE := Lighting.FIRE
 # ── 1.1 The cafe ───────────────────────────────────────────────────
 
 const TABLE_Y := 416.0
+## Two hands on the window.
+const GLASS_AT := 3000.0
 
 
 static func _cafe_out(p: Scenery.Pen) -> void:
@@ -136,6 +139,7 @@ static func _phone(ci: CanvasItem, hand: Transform2D, col: Color) -> void:
 static func cafe(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.camera(Vector2(lerpf(452, 402, CineAir.ease(t)), lerpf(264, 262, CineAir.ease(t))), lerpf(1.03, 1.14, CineAir.ease(t)))
 	st.handheld(now, 0.7)
+	st.jolt(ms - GLASS_AT, 7.0, 380.0)
 	# The alert: the phone goes red, he understands, sirens pass outside.
 	var alert := ms > 1500.0
 	var since := ms - 1500.0
@@ -167,6 +171,23 @@ static func cafe(st: CineStage, t: float, ms: float, now: float) -> void:
 			var l2 := 10.0 + 30.0 * CineAir.rnd(i, 5)
 			ci.draw_line(Vector2(x2, y2 - l2), Vector2(x2 + sin(y2 * 0.1), y2), Color(0.16, 0.19, 0.25, 0.10), 1.2)
 			ci.draw_circle(Vector2(x2, y2), 1.7, Color(0.42, 0.48, 0.60, 0.35)), 0.6)
+	# One of those outside comes straight for the light and hits the pane.
+	var came := CineAir.ease((ms - 2100.0) / 900.0)
+	var slam := ms - GLASS_AT
+	if ms > 2150.0:
+		st.act(func(ci: CanvasItem, v: Transform2D) -> void:
+			var x := lerpf(730.0, 566.0, came) + (3.0 * sin(slam / 9.0) * maxf(0.0, 1.0 - slam / 240.0) if slam > 0.0 else 0.0)
+			CineCast.zombie(ci, v, 9, "walker", x, 498.0, 3.7, 260.0 * (TAU * 0.25 + 0.12 * sin(now / 90.0)) if slam > 0.0 else now, {state = "attack" if slam > 0.0 else "walk", walkPhase = 0.0, facing = -1.0, dist = 164.0 * came} if slam <= 0.0 else {state = "attack", walkPhase = 0.0, facing = -1.0}), 0.62, 3.5)
+		st.back(func(ci: CanvasItem, v: Transform2D) -> void:
+			ci.draw_set_transform_matrix(v)
+			# Wet glass in front of it: it is a shape before it is a face.
+			var a := lerpf(0.60, 0.10, came) * CineAir.ease((ms - 2150.0) / 350.0)
+			ci.draw_rect(Rect2(452, 60, 240, 320), Color(0.05 * a, 0.06 * a, 0.10 * a, a))
+			if slam > 0.0:
+				# What its hands leave.
+				for i in 3:
+					var q := Vector2(500 + i * 19, 226 + (i * 29) % 44)
+					ci.draw_line(q, q + Vector2(5, 26 + 10 * minf(1.0, slam / 400.0)), Color(0.34, 0.03, 0.02, 0.7), 5.0 - i, true), 0.66)
 	st.plate("cafe|room|" + Settings.lang, Rect2(-40, -10, 980, 442), _cafe_room, 0.8, 1.1)
 	var live := ms > 1500.0
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
@@ -187,10 +208,10 @@ static func cafe(st: CineStage, t: float, ms: float, now: float) -> void:
 	var jerk := CineAir.ease((ms - 1500.0) / 200.0)
 	var buzz := sin(now / 13.0) * 0.35 * (1.0 if alert and fposmod(since, 640.0) < 300.0 else 0.0)
 	var mood := "blink" if (ms > 620.0 and ms < 740.0) or (ms > 1420.0 and ms < 1500.0) else "aim" if up > 0.3 else "calm"
-	if ms > 3050.0:
+	if ms > GLASS_AT:
 		mood = "shout"
 	var pc := Color(1.0, 0.25, 0.18).lerp(Color(1.0, 0.7, 0.62), blink) if alert else Color(0.62, 0.80, 1.0)
-	var o := {lean = lerpf(0.20, 0.05, up) - 0.05 * jerk * (1.0 - up), turn = lerpf(0.26, -0.13, up), mood = mood, breath = sin(now / (820.0 if not alert else 330.0)),
+	var o := {lean = lerpf(0.20, 0.05, up) - 0.05 * jerk * (1.0 - up) - 0.20 * CineAir.ease_out((ms - GLASS_AT) / 170.0), turn = lerpf(0.26, -0.13, up), mood = mood, breath = sin(now / (820.0 if not alert else 330.0)),
 		near = Vector2(17.2 - 3.0 * up + buzz, 5.0 + 5.0 * up), near_ang = -1.15 + 0.35 * up, near_hand = "cup",
 		far = Vector2(17.0, 15.5), far_hand = "fist", far_ang = 0.2,
 		held = func(ci: CanvasItem, h: Transform2D) -> void: _phone(ci, h * Transform2D(1.15, Vector2(1.6, -1.6)), pc)}
@@ -210,7 +231,7 @@ static func cafe(st: CineStage, t: float, ms: float, now: float) -> void:
 			var q := Vector2(606 + i * 3 + sin(now / 700.0 + i * 2.0 + s * 5.0) * (3.0 + 9.0 * s), TABLE_Y - 30.0 - s * 92.0)
 			var a := 0.16 * minf(1.0, s * 5.0) * (1.0 - s)
 			ci.draw_texture_rect(Scenery.soft(), Rect2(q.x - 7 - 15 * s, q.y - 17, 14 + 30 * s, 34), false, Color(0.9 * a, 0.85 * a, 0.8 * a, a * 0.5)), 1.12)
-	if alert:
+	if alert and since < 1150.0:
 		_alert_card(st, since)
 	st.grade({ambient = 0.50, tint = Vector3(0.84, 0.76, 0.86), moon = 0.0, scatter = 0.34, vignette = 0.62, bloom = 0.8, sat = 1.02})
 	for x: float in [120.0, 372.0, 624.0]:
@@ -261,7 +282,7 @@ static func _tv(ci: CanvasItem, now: float, live: bool) -> void:
 ## The message on his screen, next to the phone.
 static func _alert_card(st: CineStage, t: float) -> void:
 	var g := st.hud
-	var k := CineAir.ease_out(t / 260.0, 3.0)
+	var k := CineAir.ease_out(t / 260.0, 3.0) * clampf((1150.0 - t) / 200.0, 0.0, 1.0)
 	var shake := sin(t / 14.0) * 1.6 * maxf(0.0, 1.0 - fposmod(t, 640.0) / 300.0)
 	var p := st.view(1.0) * Vector2(452, 218) + Vector2(shake, 12.0 * (1.0 - k))
 	g.save()
@@ -319,14 +340,15 @@ static func _street(p: Scenery.Pen) -> void:
 
 
 static func street(st: CineStage, t: float, ms: float, now: float) -> void:
-	var cx := lerpf(400, 612, CineAir.ease(t * 0.94 + 0.03))
-	st.camera(Vector2(cx, 262), 1.10)
+	# Along the pavement, then in on the man coming home.
+	var close := CineAir.ease((ms - 1700.0) / 1300.0)
+	st.camera(Vector2(lerpf(400, 800, CineAir.ease(ms / 2700.0)), lerpf(262, 338, close)), lerpf(1.10, 1.95, close))
 	st.handheld(now, 0.6)
 	# Near the end the power dips, twice, then half the street stays off.
 	var pw := 1.0
 	if ms > 2500.0:
 		var u := ms - 2500.0
-		pw = 0.12 if u < 90.0 or (u > 190.0 and u < 300.0) else 0.9 if u < 480.0 else 0.30 + 0.05 * sin(now / 40.0)
+		pw = 0.12 if u < 90.0 or (u > 190.0 and u < 300.0) else 0.9 if u < 480.0 else 0.42 + 0.06 * sin(now / 40.0)
 	st.far("st")
 	st.plate("st|sky", Rect2(-30, -30, 960, 420), func(p: Scenery.Pen) -> void:
 		CineSets.sky(p, Rect2(-30, -30, 960, 420), [Color("#060a16"), Color("#0e1830"), Color("#26304c"), Color("#5a4648")])
@@ -354,12 +376,9 @@ static func street(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.car(ci, v, 262, 416, 0.98, -1.0, Color("#38485e"))
 		CineVehicles.car(ci, v, 1000, 416, 0.98, 1.0, Color("#6a2c26"))
-		CineCast.soldier(ci, v, CineCast.who("late", {id = 31, civilian = true, unarmed = true, state = "walk", facing = -1.0}), 1010.0 - ms * 0.045, 398, 1.02, now)
-		_couple(ci, v, 318.0 + ms * 0.040, 404, now)
-		CineCast.soldier(ci, v, CineCast.who("night", {id = 12, civilian = true, unarmed = true, state = "walk", facing = 1.0}), 420.0 + ms * 0.046, 400, 1.02, now + 400)
-		# Under the lamp that fails, somebody who is not waiting for a bus.
-		var turned := ms > 2650.0
-		CineCast.zombie(ci, v, 3, "walker", 714.0 - maxf(0.0, ms - 2700.0) * 0.022, 399, 1.02, now * (1.0 if turned else 0.35), {state = "walk" if turned else "idle", facing = -1.0 if turned else 1.0})
+		_couple(ci, v, 330.0, 404, ms, now)
+		CineCast.soldier(ci, v, CineCast.who("night", {id = 12, civilian = true, unarmed = true, state = "walk", facing = 1.0, dist = ms * 0.034}), 470.0 + ms * 0.034, 400, 1.02, now)
+		_late(ci, v, ms, now)
 		_cat(ci, v, 900.0 - ms * 0.16, 452, now))
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
@@ -375,17 +394,62 @@ static func street(st: CineStage, t: float, ms: float, now: float) -> void:
 		st.light(Vector2(x, 350), 130, 0.55 * pw, LAMP)
 
 
-## Two people under one umbrella.
-static func _couple(ci: CanvasItem, v: Transform2D, x: float, y: float, now: float) -> void:
-	CineCast.soldier(ci, v, CineCast.who("her", {id = 24, civilian = true, unarmed = true, state = "walk", facing = 1.0}), x - 13, y - 2, 1.0, now + 300)
-	CineCast.soldier(ci, v, CineCast.who("him", {id = 8, civilian = true, unarmed = true, state = "walk", facing = 1.0}), x + 10, y, 1.04, now)
-	var f := SpriteCache.frame("cine|umbrella", Rect2(-36, -30, 72, 62), func(g: VecCanvas) -> void:
+## Under the lamp that fails somebody stands with his back turned. A man
+## comes home late, looking at his feet.
+const TURNS_AT := 1900.0
+const GRABS_AT := 3020.0
+
+
+static func _late(ci: CanvasItem, v: Transform2D, ms: float, now: float) -> void:
+	var stop := 838.0
+	var walked := minf(ms, 2420.0) * 0.046
+	var x := stop + 2420.0 * 0.046 - walked
+	var zx := 742.0 + clampf(ms - TURNS_AT, 0.0, GRABS_AT - TURNS_AT) * 0.066
+	var on := ms > GRABS_AT
+	var lk := People.look_of("civilian", 31)
+	if ms < 2420.0:
+		CineCast.stroller(ci, v, lk, x, 400, 1.02, -1.0, walked, {turn = 0.24, near = Vector2(4, 13), far = Vector2(5, 13)})
+	else:
+		# He sees it; a step back; hands up.
+		var k := CineAir.ease_out((ms - 2420.0) / 260.0)
+		var g := CineAir.ease((ms - GRABS_AT) / 300.0)
+		ci.draw_set_transform_matrix(v)
+		Fx.contact_shadow(ci, x + 6.0 * k, 401, 1.02, 14.0)
+		CineCast.puppet(ci, CineCast.at(v, x + 6.0 * k, 400.0 - 23.0 * 1.02, 1.02, -1.0), lk, {lean = -0.16 * k - 0.16 * g, turn = -0.1, mood = "shout", legs = "brace",
+			near = Vector2(4, 13).lerp(Vector2(15, -5), k), far = Vector2(5, 13).lerp(Vector2(14, -9), k), near_hand = "open", far_hand = "open"})
+	CineCast.zombie(ci, v, 3, "walker", zx, 401, 1.02, now, {state = "attack" if on else "walk" if ms > TURNS_AT + 160.0 else "idle", facing = 1.0 if ms > TURNS_AT else -1.0, dist = zx - 742.0})
+
+
+## Two people under one umbrella, until they look behind them.
+static func _couple(ci: CanvasItem, v: Transform2D, x0: float, y: float, ms: float, now: float) -> void:
+	const HEARD := 2700.0
+	const V := 0.034
+	var d := minf(ms, HEARD) * V
+	var x := x0 + d
+	var her := People.look_of("civilian", 24)
+	var him := People.look_of("civilian", 8)
+	var flee := ms - HEARD - 330.0
+	var shade := func(c: CanvasItem, h: Transform2D) -> void: LivePaint.blit(c, _umbrella(), h * Transform2D(PI / 2.0 + 0.05 * sin(now / 420.0) - 0.10, Vector2(0, 0)) * Transform2D(0.0, Vector2(-2, -28)))
+	if flee < 0.0:
+		var look := CineAir.ease((ms - HEARD) / 180.0)
+		CineCast.stroller(ci, v, her, x - 15, y - 2, 1.0, 1.0, d + 11.0, {turn = 0.10 * look, mood = "shout" if look > 0.5 else "calm", near = Vector2(9, 11)})
+		CineCast.stroller(ci, v, him, x + 9, y, 1.04, 1.0, d, {near = Vector2(4, 6), near_ang = -PI / 2.0, near_hand = "fist", held = shade, mood = "shout" if look > 0.5 else "calm"})
+		return
+	# They let it fall and run back the way they came.
+	var r := flee * 0.17
+	CineCast.runner(ci, v, her, x - 15 - r * 1.04, y - 2, 1.0, -1.0, r / CineCast.RUN_STEP)
+	CineCast.runner(ci, v, him, x + 9 - r, y, 1.04, -1.0, r / CineCast.RUN_STEP + 0.4)
+	var u := minf(1.0, flee / 380.0)
+	LivePaint.blit(ci, _umbrella(), v * Transform2D(2.2 * u, Vector2(x + 22 + 16 * u, lerpf(y - 62, y - 10, u * u))))
+
+
+static func _umbrella() -> SpriteCache.Frame:
+	return SpriteCache.frame("cine|umbrella", Rect2(-36, -30, 72, 62), func(g: VecCanvas) -> void:
 		Props.seg(g, 0, -22, 0, 26, 2.4, INK)
 		Props.seg(g, 0, -22, 0, 26, 1.2, Color("#8a8f96"))
 		Paint.shape(g, [Vector2(-32, -2), Vector4(-28, -25, 0, -26), Vector4(28, -25, 32, -2), Vector4(24, -8, 16, -2), Vector4(8, -8, 0, -2), Vector4(-8, -8, -16, -2), Vector4(-24, -8, -32, -2)], Color("#7a2420"))
 		for q: float in [-16.0, 0.0, 16.0]:
 			Humanoid._curve(g, Vector2(0, -26), Vector2(q * 0.8, -18), Vector2(q, -3), Color(0, 0, 0, 0.35), 0.8), 1.8, true)
-	LivePaint.blit(ci, f, v * Transform2D(0.05 * sin(now / 420.0), Vector2(x + 8, y - 66 + sin(now / 210.0) * 1.2)))
 
 
 static func _cat(ci: CanvasItem, v: Transform2D, x: float, y: float, now: float) -> void:
@@ -409,13 +473,20 @@ static func woman() -> Dictionary:
 		shirt = Color("#a0764a"), sleeve = Color("#a0764a"), sleeves = "long", torsoDetail = Humanoid._civ_torso(Color("#a0764a"), 0), pants = Color("#26262e"), belt = Color("#5a3a20"), eyewear = null, pack = null, vest = null, placket = true, collar = true, nape = false, browShade = false, scarKind = 0, plaster = false, grime = 0, watch = false, eyeCol = Color("#4a6a7a")})
 
 
+## He reaches her; he bites; her knees go; they hit the ground.
+const BITE_AT := 900.0
+const DOWN_AT := 1750.0
+const GROUND_AT := 2450.0
+
+
 static func bite(st: CineStage, t: float, ms: float, now: float) -> void:
-	var hit := 900.0
-	var age := ms - hit
+	var age := ms - BITE_AT
 	var punch := CineAir.ease_out(age / 260.0)
-	st.camera(Vector2(456, lerpf(262, 236, punch)), 1.04 + 0.12 * punch + 0.04 * t)
+	var sink := CineAir.ease((ms - DOWN_AT) / (GROUND_AT - DOWN_AT))
+	st.camera(Vector2(lerpf(456, 420, sink), lerpf(lerpf(262, 236, punch), 318, sink)), 1.04 + 0.12 * punch + 0.04 * t + 0.05 * sink)
 	st.handheld(now, 2.4 if age > 0.0 else 1.6)
 	st.jolt(age, 9.0)
+	st.jolt(ms - GROUND_AT, 9.0, 360.0)
 	CineSets.burning_city(st, "bite", 400, now, [[180, 120, 44], [470, 150, 40], [760, 104, 50], [980, 140, 40]], 120, 1.0)
 	st.plate("bite|street", Rect2(-60, 380, 1040, 190), func(p: Scenery.Pen) -> void:
 		CineSets.road(p, -60, 980, 400, 570, [[150, Color(1.0, 0.45, 0.16), 90.0], [470, Color(1.0, 0.40, 0.14), 80.0], [760, Color(1.0, 0.45, 0.16), 100.0]], 1.0, 21, Color("#3a3032"))
@@ -423,8 +494,8 @@ static func bite(st: CineStage, t: float, ms: float, now: float) -> void:
 		StreetArt.blood(p, 520, 480, 60, 6), 1.0)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.car(ci, v, 786, 424, 1.7, -1.0, Color("#5a5e62"))
-		CineCast.zombie(ci, v, 21, "walker", 150.0 + ms * 0.012, 428, 1.7, now, {facing = 1.0})
-		CineCast.zombie(ci, v, 14, "walker", 60.0 + ms * 0.016, 436, 1.8, now + 700, {facing = 1.0}), 0.8, 1.7)
+		CineCast.zombie(ci, v, 21, "walker", 130.0 + ms * 0.030, 428, 1.7, now, {facing = 1.0, dist = ms * 0.030})
+		CineCast.zombie(ci, v, 14, "walker", 40.0 + ms * 0.036, 436, 1.8, now, {facing = 1.0, dist = ms * 0.036}), 0.8, 1.7)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.fire_glow(ci, Vector2(760, 370), 190, 130, now, 0.55)
@@ -439,23 +510,33 @@ static func bite(st: CineStage, t: float, ms: float, now: float) -> void:
 			ci.draw_rect(Rect2(-80, -60, 1060, 680), Color(0.40 * a, 0.03 * a, 0.02 * a, a)), 0.8)
 	# She holds him off with both hands; then his weight wins.
 	var lk := woman()
-	var sway := sin(now / 86.0) * 0.022 + sin(now / 37.0) * 0.010
-	var push := CineAir.ease(ms / hit) if age < 0.0 else 1.0
-	var o := {lean = -0.10 - 0.10 * push - 0.10 * punch + sway, turn = lerpf(-0.10, -0.34, punch) + sway * 2.0, mood = "shout", legs = "brace", breath = sin(now / 130.0),
-		near = Vector2(15.0 - 4.0 * punch + sin(now / 61.0), -5.0 + 4.0 * punch), near_ang = -0.5, near_hand = "open",
-		far = Vector2(12.0 + 4.0 * sin(now / 120.0) * punch, -11.0 - 5.0 * punch * absf(sin(now / 150.0))), far_ang = -1.1, far_hand = "open"}
-	var zx := lerpf(620, 545, CineAir.ease(ms / hit)) - 12.0 * punch
-	var zt := lerpf(0.0, 1.0, clampf(ms / hit, 0.0, 1.0))
-	# His attack is held where the head comes down on the shoulder.
-	var znow := 260.0 * (TAU * 0.25 + 0.34 * sin(now / 150.0)) if age > -120.0 else 260.0 * TAU * (0.02 + 0.2 * zt)
+	var sway := (sin(now / 86.0) * 0.022 + sin(now / 37.0) * 0.010) * (1.0 - sink)
+	var push := CineAir.ease(ms / BITE_AT)
+	var weak := CineAir.ease((ms - DOWN_AT + 350.0) / 700.0)
+	var step := int(sink * 3.99)
+	var o := {lean = -0.10 - 0.10 * push - 0.10 * punch + sway, turn = lerpf(-0.10, -0.34, punch) + sway * 2.0, mood = "shout" if ms < GROUND_AT + 250.0 else "shut", breath = sin(now / 130.0),
+		legs = "brace" if step == 0 else "sink%d" % step, legs_at = [Vector2(0.52, 0.66).lerp(Vector2(1.15, 1.30), step / 3.0), Vector2(-0.42, 0.3).lerp(Vector2(0.75, 1.15), step / 3.0)],
+		near = Vector2(15.0 - 4.0 * punch + sin(now / 61.0) * (1.0 - weak), -5.0 + 4.0 * punch).lerp(Vector2(7.0, 15.0), weak), near_ang = lerpf(-0.5, 0.9, weak), near_hand = "open",
+		far = Vector2(12.0 + 4.0 * sin(now / 120.0) * punch * (1.0 - weak), -11.0 - 5.0 * punch * absf(sin(now / 150.0)) * (1.0 - weak)).lerp(Vector2(2.0, -17.0), sink), far_ang = -1.1, far_hand = "open"}
+	var hip := Vector2(392, 508 - 23.6 * 4.6).lerp(Vector2(356, 478), sink)
+	var lies := -1.32 * sink
+	var zx := lerpf(655, 545, push) - 38.0 * punch
+	# The head comes down on the shoulder and stays there, tearing.
+	var znow := 260.0 * (TAU * (0.21 + 0.018 * sin(now / 55.0))) if age > -110.0 else 260.0 * TAU * (0.02 + 0.10 * push)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
-		Fx.contact_shadow(ci, 392, 508, 4.4, 17.0)
-		CineCast.puppet(ci, CineCast.at(v, 392, 508 - 23.6 * 4.6, 4.6), lk, o)
-		CineCast.zombie(ci, v, 7, "walker", zx, 486, 4.7, znow, {state = "attack", walkPhase = 0.0, facing = -1.0, rot = -0.10 * punch})
+		Fx.contact_shadow(ci, lerpf(392, 330, sink), 508, 4.4, lerpf(17.0, 34.0, sink))
+		CineCast.puppet(ci, CineCast.at(v, hip.x, hip.y, 4.6, 1.0, lies), lk, o)
+		if sink < 0.62:
+			CineCast.zombie(ci, v, 7, "walker", zx - 60.0 * sink, 486 + 70.0 * sink, 4.7, znow, {state = "attack", walkPhase = 0.0, facing = -1.0, rot = -0.10 * punch - 0.62 * sink})
+		else:
+			# On his knees beside her, his head at her neck.
+			var j := CineAir.ease((sink - 0.62) / 0.38)
+			CineCast.zombie(ci, v, 7, "walker", lerpf(500, 446, j), 514, 4.7, now if ms > GROUND_AT else 0.0, {state = "feed", walkPhase = 0.0, facing = -1.0, rot = -0.12 * j})
 		if age > 0.0:
-			for i in 7:
-				CineCast.spurt(ci, v, Vector2(420 + CineAir.rnd(i, 1) * 14, 286 + CineAir.rnd(i, 2) * 14), -2.2 + 1.9 * CineAir.rnd(i, 3), 1.7 + 1.2 * CineAir.rnd(i, 4), fposmod(age - i * 130.0, 1150.0) if age > i * 130.0 else -1.0, i), 1.0, 4.5)
+			var neck := Vector2(424, 292).lerp(Vector2(250, 474), sink)
+			for i in 6:
+				CineCast.spurt(ci, v, neck + Vector2(CineAir.rnd(i, 1) * 14, CineAir.rnd(i, 2) * 14), -2.2 + 1.9 * CineAir.rnd(i, 3), (1.7 + 1.2 * CineAir.rnd(i, 4)) * (1.0 - 0.45 * sink), fposmod(age - i * 160.0, 1150.0) if age > i * 160.0 else -1.0, i), 1.0, 4.5)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 5, -160, 1060, 500, 570, 80, 5200, Color(0.07, 0.03, 0.03, 0.6)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
@@ -469,6 +550,28 @@ static func bite(st: CineStage, t: float, ms: float, now: float) -> void:
 
 
 # ── 2.2 Mother and child ───────────────────────────────────────────
+
+const TEDDY_AT := 1620.0
+
+
+## The boy's bear. Seen again where the street is quiet.
+static func teddy(ci: CanvasItem, v: Transform2D, p: Vector2, sc: float, rot: float) -> void:
+	var f := SpriteCache.frame("cine|teddy", Rect2(-12, -14, 24, 28), func(g: VecCanvas) -> void:
+		var c := Color("#a8743e")
+		for q: Array in [[-5.0, 8.5, 3.4], [5.0, 8.5, 3.4], [-7.2, 0.6, 2.8], [7.2, 0.6, 2.8], [-4.4, -10.6, 2.3], [4.4, -10.6, 2.3]]:
+			Paint.blob(g, q[0], q[1], q[2], q[2], 0.0, Paint.shade(c, -0.10))
+		Paint.blob(g, 0, 3, 6.4, 7.0, 0.0, c)
+		Paint.blob(g, 0, 3.6, 3.8, 4.4, 0.0, Paint.shade(c, 0.22))
+		Paint.blob(g, 0, -6.4, 6.0, 5.4, 0.0, c)
+		Paint.blob(g, 0, -4.6, 2.7, 2.1, 0.0, Paint.shade(c, 0.30))
+		for q: Array in [[-2.4, -7.4, 0.9], [2.4, -7.4, 0.9], [0.0, -5.5, 0.9]]:
+			Props.dot(g, q[0], q[1], q[2], INK)
+		Props.box(g, -4.6, -1.8, 9.2, 2.0, Color("#b8302a"), 5.0, 0.6), 2.4, true)
+	ci.draw_set_transform_matrix(v)
+	Fx.contact_shadow(ci, p.x, p.y + 7.0 * sc, sc * 0.6, 14.0)
+	LivePaint.blit(ci, f, v * Transform2D(rot, p) * Transform2D(0.0, Vector2(sc, sc), 0.0, Vector2.ZERO))
+	ci.draw_set_transform_matrix(v)
+
 
 static func family(st: CineStage, t: float, ms: float, now: float) -> void:
 	var scroll := -ms * 0.42 + 900.0
@@ -501,7 +604,8 @@ static func family(st: CineStage, t: float, ms: float, now: float) -> void:
 		CineAir.bank(ci, Rect2(-60, 330, 1040, 110), now, 460, -60, Color(0.46, 0.22, 0.14), 0.45))
 	# The child stumbles; she hauls him up without stopping.
 	var fall := CineAir.window(ms, 1500.0, 2150.0, 220.0)
-	var ph := ms / 560.0
+	var run := ms * 0.42
+	var ph := run / (CineCast.RUN_STEP * 3.05)
 	var mx := 372.0 - 16.0 * fall + 8.0 * sin(now / 500.0)
 	var kx := mx + 74.0 + 16.0 * fall
 	var lk := CineCast.look("civilian", 52, "mother", {skin = Color("#b98262"), hair = Color("#1e1410"), beard = null, stubble = false, soft = true, jaw = 0.86, nose = 0.74, bulk = -0.4, limbK = 0.92, headgear = Humanoid.hair_cut(Color("#1e1410"), "pony"), shirt = Color("#6e2f38"), sleeve = Color("#6e2f38"), sleeves = "long",
@@ -509,10 +613,16 @@ static func family(st: CineStage, t: float, ms: float, now: float) -> void:
 	var kid := CineCast.look("civilian", 61, "kid", {skin = Color("#c08a6a"), hair = Color("#2a1a12"), beard = null, stubble = false, soft = true, jaw = 0.8, nose = 0.55, bulk = -1.2, limbK = 0.86, headgear = Humanoid.hair_cut(Color("#2a1a12"), "short"), shirt = Color("#c99a34"), sleeve = Color("#c99a34"), sleeves = "long",
 		torsoDetail = Humanoid._civ_torso(Color("#c99a34"), 0), pants = Color("#3a4c6a"), boots = Color("#a03a30"), eyewear = null, pack = "assault", packCol = Color("#3c6a8a"), vest = null, nape = false, browShade = false, scarKind = 0, plaster = false, belt = null})
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		for q: Array in [[4, "runner", 840.0, 0.055, 2.2, 440.0], [9, "walker", 905.0, 0.030, 2.2, 432.0], [23, "runner", 1010.0, 0.075, 2.3, 446.0], [17, "walker", 985.0, 0.030, 2.1, 430.0]]:
-			CineCast.zombie(ci, v, q[0], q[1], float(q[2]) - ms * float(q[3]), q[5], q[4], now, {facing = -1.0}), 1.0, 2.5)
+		# They keep up with her, and gain.
+		for q: Array in [[4, 850.0, 0.052, 2.2, 440.0], [9, 940.0, 0.036, 2.15, 430.0], [23, 1030.0, 0.080, 2.3, 446.0]]:
+			CineCast.zombie(ci, v, q[0], "runner", float(q[1]) - ms * float(q[2]), q[4], q[3], now, {facing = -1.0, dist = run + ms * float(q[2])})
+		# What he drops when he stumbles stays behind.
+		if ms > TEDDY_AT:
+			var u := (ms - TEDDY_AT) / 1000.0
+			var h := maxf(0.0, 46.0 + 70.0 * u - 420.0 * u * u)
+			teddy(ci, v, Vector2(kx + 22.0 + (ms - TEDDY_AT) * 0.42 * minf(1.0, 0.4 + u), 474.0 - h), 1.7, 1.45 + (9.0 * u if h > 0.0 else 3.4)), 1.0, 2.5)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		CineCast.runner(ci, v, kid, kx, 470.0, 1.95, -1.0, ph * 1.18 + 0.3, {head_k = 1.22, lean = 0.34 + 0.55 * fall, near = Vector2(12, -13), near_hand = "open", bend = -1.0, turn = -0.3 - 0.3 * fall})
+		CineCast.runner(ci, v, kid, kx, 470.0, 1.95, -1.0, run / (CineCast.RUN_STEP * 1.95) + 0.3, {head_k = 1.22, lean = 0.34 + 0.55 * fall, near = Vector2(12, -13), near_hand = "open", bend = -1.0, turn = -0.3 - 0.3 * fall})
 		CineCast.runner(ci, v, lk, mx, 472.0, 3.05, -1.0, ph, {turn = 0.14 * fall - 0.24, far = Vector2(-12.0 - 2.0 * fall, 15.0), far_hand = "fist", far_bend = -1.0}), 1.0, 3.0)
 	# Things of the street tear past the lens.
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
@@ -535,10 +645,24 @@ static func family(st: CineStage, t: float, ms: float, now: float) -> void:
 
 # ── 2.3 The street falls apart ─────────────────────────────────────
 
+const BOOM_AT := 1250.0
+## Who is running (x, depth 0..1, speed, look), and who is after them.
+## caught = the ms somebody is reached; thrown = by the bus.
+const RUNNERS := [
+	{x = 95.0, d = 0.10, v = 0.150, id = 3}, {x = 210.0, d = 0.75, v = 0.165, id = 5}, {x = 318.0, d = 0.35, v = 0.150, id = 24}, {x = 420.0, d = 0.95, v = 0.170, id = 13},
+	{x = 575.0, d = 0.22, v = 0.028, id = 33, thrown = true}, {x = 640.0, d = 0.62, v = 0.155, id = 36}, {x = 700.0, d = 0.05, v = 0.150, id = 8}, {x = 742.0, d = 0.86, v = 0.110, id = 31, caught = 900.0},
+	{x = 850.0, d = 0.45, v = 0.165, id = 12}, {x = 930.0, d = 0.70, v = 0.170, id = 24}, {x = 1010.0, d = 0.30, v = 0.175, id = 5},
+]
+const HUNTERS := [
+	{x = 812.0, d = 0.88, v = 0.150, id = 4, on = 7}, {x = 905.0, d = 0.15, v = 0.130, id = 9}, {x = 780.0, d = 0.52, v = 0.034, id = 2}, {x = 676.0, d = 0.28, v = 0.040, id = 14, thrown = true},
+	{x = 880.0, d = 0.95, v = 0.040, id = 5}, {x = 960.0, d = 0.60, v = 0.036, id = 21}, {x = 990.0, d = 0.05, v = 0.140, id = 23}, {x = 1040.0, d = 0.80, v = 0.150, id = 4},
+]
+
+
 static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.camera(Vector2(lerpf(470, 436, t), 268), lerpf(1.20, 1.0, CineAir.ease(t)))
 	st.handheld(now, 1.6)
-	var boom := ms - 1250.0
+	var boom := ms - BOOM_AT
 	st.jolt(boom, 13.0, 700.0)
 	CineSets.burning_city(st, "chaos", 372, now, [[190, 130, 40], [420, 160, 46], [640, 120, 40], [900, 150, 50], [1130, 120, 40]], 260, 1.0)
 	st.plate("chaos|street", Rect2(-60, 220, 1040, 350), func(p: Scenery.Pen) -> void:
@@ -574,25 +698,12 @@ static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 			Scenery.light(ci, Vector2(520, 330), 420, 300, Color(1.0, 0.56, 0.2, 1.0 * (1.0 - k)))
 			CineAir.fire_row(ci, 440 - 30 * k, 610 + 30 * k, 372, (90 + 220 * CineAir.ease_out(k)) * (1.0 - 0.5 * k), now, 9.0, 6))
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		var crowd: Array = []
-		for i in CineAir.few(13):
-			crowd.append([i, 0, 400.0 + fposmod(i * 47.0, 104.0)])
-		for i in CineAir.few(9):
-			crowd.append([i, 1, 404.0 + fposmod(i * 61.0, 104.0)])
-		crowd.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
-		for q: Array in crowd:
-			var i: int = q[0]
-			var y: float = q[2]
-			var sc := lerpf(0.86, 1.42, (y - 400.0) / 104.0)
-			if q[1] == 0:
-				var x := 40.0 + CineAir.rnd(i, 1) * 900.0 - ms * (0.125 + 0.05 * CineAir.rnd(i, 2))
-				var lk := People.look_of("civilian", [3, 5, 13, 24, 33, 36][i % 6])
-				if i == 7 and ms > 1500.0:
-					CineCast.soldier(ci, v, CineCast.who("fallen", {id = 3, civilian = true, unarmed = true, state = "dead", deadAt = now - (ms - 1500.0), facing = -1.0}), x + (ms - 1500.0) * 0.14, y, sc, now)
-					continue
-				CineCast.runner(ci, v, lk, x, y, sc, -1.0, ms / 520.0 + CineAir.rnd(i, 3), {turn = -0.2 + 0.3 * CineAir.rnd(i, 5)})
-			else:
-				CineCast.zombie(ci, v, CineCast.crowd(30 + i), "runner" if i % 3 == 0 else "walker", 560.0 + CineAir.rnd(i, 7) * 480.0 - ms * (0.085 if i % 3 == 0 else 0.035), y, sc, now, {walkPhase = (30 + i) * 0.7, facing = -1.0}), 1.0)
+		var all: Array = []
+		for i in RUNNERS.size():
+			all.append([float(RUNNERS[i]["d"]) - (0.01 if RUNNERS[i].has("thrown") else 0.0), _flees.bind(i, ms, now)])
+		for i in HUNTERS.size():
+			all.append([HUNTERS[i]["d"], _hunts.bind(i, ms, now)])
+		CineFight.play(ci, v, all))
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 8, -160, 1060, 500, 570, 100, 4200, Color(0.15, 0.08, 0.08, 0.6)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
@@ -603,3 +714,47 @@ static func chaos(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.light(Vector2(98, 350), 260, 1.0 * CineAir.flick(now, 5.0), FIRE)
 	st.light(Vector2(900, 330), 300, 0.7, FIRE)
 	st.cone(Vector2(hx, 134), sweep, 0.17, 460, 0.9, Vector3(0.86, 0.92, 1.0), 0.5)
+
+
+static func _depth(d: float) -> Vector2:
+	return Vector2(404.0 + 100.0 * d, lerpf(0.88, 1.42, d))
+
+
+static func _flees(ci: CanvasItem, v: Transform2D, i: int, ms: float, now: float) -> void:
+	var r: Dictionary = RUNNERS[i]
+	var q := _depth(r["d"])
+	var lk := People.look_of("civilian", r["id"])
+	var end: float = r.get("caught", BOOM_AT + 60.0 if r.has("thrown") else INF)
+	var d := minf(ms, end) * float(r["v"])
+	var x := float(r["x"]) - d
+	if ms < end:
+		CineCast.runner(ci, v, lk, x, q.x, q.y, -1.0, d / (CineCast.RUN_STEP * q.y) + CineAir.rnd(i, 3), {turn = -0.2 + 0.3 * CineAir.rnd(i, 5)})
+		return
+	# Reached from behind, or thrown by the blast: down, and there he stays.
+	var u := (ms - end) / 480.0
+	var k := CineAir.ease_out(u)
+	var far := 58.0 if r.has("thrown") else 12.0
+	CineCast.fallen(ci, v, lk, x + far * k, q.x - (sin(minf(1.0, u) * PI) * 16.0 if r.has("thrown") else 0.0), q.y, -1.0, u)
+	if u < 1.2:
+		CineCast.spurt(ci, v, Vector2(x, q.x - 46.0 * q.y), -1.0, q.y, u * 480.0, i)
+
+
+static func _hunts(ci: CanvasItem, v: Transform2D, i: int, ms: float, now: float) -> void:
+	var z: Dictionary = HUNTERS[i]
+	var q := _depth(z["d"])
+	var type := "runner" if float(z["v"]) > 0.1 else "walker"
+	var o := {facing = -1.0, dist = ms * float(z["v"])}
+	var x := float(z["x"]) - ms * float(z["v"])
+	if z.has("on"):
+		var prey: Dictionary = RUNNERS[z["on"]]
+		var at := float(prey["caught"])
+		var lies := float(prey["x"]) - at * float(prey["v"])
+		if ms > at - 60.0:
+			var k := CineAir.ease((ms - at + 60.0) / 620.0)
+			x = lerpf(float(z["x"]) - (at - 60.0) * float(z["v"]), lies + 48.0 * q.y, k)
+			o = {facing = -1.0, state = "attack" if k < 0.8 else "feed"}
+	elif z.has("thrown") and ms > BOOM_AT + 40.0:
+		var u := ms - BOOM_AT - 40.0
+		x = float(z["x"]) - (BOOM_AT + 40.0) * float(z["v"]) + 62.0 * CineAir.ease_out(u / 480.0)
+		o = {facing = -1.0, state = "dead", deadAt = now - u, way = 0}
+	CineCast.zombie(ci, v, z["id"], type, x, q.x, q.y, now, o)

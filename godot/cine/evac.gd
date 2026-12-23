@@ -1,7 +1,8 @@
 class_name CineEvac
 ## Helicopter evacuation (story, timeline, texts and sounds of
-## src/render/evac.js): the Black Hawk comes in low over Fort Omega, the
-## civilians are lifted aboard one by one and it leaves over the city.
+## src/render/evac.js): the Black Hawk sets down in front of Fort Omega, the
+## civilians run for the door while the garrison keeps the street, and it
+## leaves over the city.
 
 const CW := float(World.CW)
 const CH := float(World.CH)
@@ -13,9 +14,20 @@ const EVAC_DURATION := 5400.0
 const PHASE_ARRIVE := 1500.0
 const PHASE_BOARD := 4000.0
 
-## Where it hovers: over the apron, clear of the wall.
-const HOVER := Vector2(WX + 190.0, GY - 176.0)
+## Where it stands: on the apron, clear of the wall.
+const HOVER := Vector2(WX + 196.0, GY - 38.0)
 const HAWK_SC := 0.92
+
+
+static func cover() -> CineFight:
+	return CineFight.plan("evac", func() -> CineFight:
+		var F := CineFight.new()
+		F.level = 0.55
+		for i in 2:
+			F.gun({x = WX + 322.0 + i * 62.0, y = World.lane_y(i), sc = World.lane_sc(i), w = "rifle", name = ["Alpha", "Bravo"][i], who = {id = i + 1}, burst = [130.0, 3, 620.0], from = 500.0, to = 4900.0})
+		for i in CineAir.few(8):
+			F.foe({id = CineCast.crowd(30 + i), type = "runner" if i % 4 == 2 else "walker", x = 730.0 + i * 38.0, y = World.lane_y(i % 3), sc = World.lane_sc(i % 3), v = 0.085 if i % 4 == 2 else 0.036, hp = 2})
+		return F.solve())
 
 
 static func schedule_evac_audio(evac: Dictionary, elapsed: float, now: float) -> void:
@@ -35,6 +47,8 @@ static func schedule_evac_audio(evac: Dictionary, elapsed: float, now: float) ->
 	fire.call("wind", elapsed > 50.0, {t = "windStart", intensity = 0.6})
 	for i in 7:
 		fire.call("step%d" % i, elapsed > 1900.0 + i * 260.0, {t = "step", floor = "metal" if i > 3 else "street", level = 1.4})
+	fire.call("touch", elapsed > PHASE_ARRIVE - 60.0, {t = "thud", x = 360.0, level = 0.8})
+	CineFight.sound(evac, "evac", cover(), elapsed)
 	fire.call("door", elapsed > 4050.0, {t = "door"})
 	fire.call("heliOff", elapsed >= EVAC_DURATION - 200.0, {t = "heliStop"})
 	# Pilot and ground, one call per phase.
@@ -51,11 +65,11 @@ static func flight(t: float) -> Dictionary:
 		var k := CineAir.ease_out(t / PHASE_ARRIVE, 2.4)
 		# Nose up as it brakes.
 		var flare := sin(clampf((t - 300.0) / 1200.0, 0.0, 1.0) * PI)
-		return {p = Vector2(lerpf(-330.0, HOVER.x, k), lerpf(96.0, HOVER.y, CineAir.ease(t / PHASE_ARRIVE))) + bob * k, tilt = lerpf(0.10, 0.0, k) - 0.17 * flare, door = t > 900.0}
+		return {p = Vector2(lerpf(-330.0, HOVER.x, k), lerpf(96.0, HOVER.y, CineAir.ease(t / PHASE_ARRIVE))) + bob * (1.0 - k), tilt = lerpf(0.10, 0.0, k) - 0.17 * flare, door = t > 900.0}
 	if t < PHASE_BOARD:
-		return {p = HOVER + bob, tilt = 0.012 * sin(t / 410.0), door = true}
+		return {p = HOVER + Vector2(0, 0.6 * sin(t / 45.0)), tilt = 0.0, door = true}
 	var u := minf(1.0, (t - PHASE_BOARD) / (EVAC_DURATION - PHASE_BOARD))
-	return {p = HOVER + bob * (1.0 - u) + Vector2((CW + 330.0 - HOVER.x) * u * u, -120.0 * u - 40.0 * u * u), tilt = 0.20 * CineAir.ease(u * 2.2), door = u < 0.35}
+	return {p = HOVER + Vector2((CW + 330.0 - HOVER.x) * u * u, -170.0 * u - 130.0 * u * u), tilt = 0.20 * CineAir.ease(u * 2.2), door = u < 0.35}
 
 
 static func draw(st: CineStage, evac: Dictionary, now: float) -> void:
@@ -77,42 +91,31 @@ static func draw(st: CineStage, evac: Dictionary, now: float) -> void:
 		CineAir.beam(ci, lamp, aim, 0.13, 330, Color(1.0, 0.95, 0.80, 0.42 * low), 6.0)
 		Scenery.light(ci, Vector2(WX - 40, GY + 6), 150, 26, Color(1.0, 0.93, 0.76, 0.42 * low)))
 	var n := int(evac.get("civCount", 0) if evac.get("civCount") != null else 0)
-	var slot := (PHASE_BOARD - PHASE_ARRIVE) / maxf(1.0, n)
+	# One after the other, the last with time to spare.
+	var slot := 1000.0 / maxf(1.0, n)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		# Its shadow on the street.
 		Fx.glow_ellipse(ci, Vector2(p.x, GY + 6), 150, 13, Fx.SHADOW, Color(1, 1, 1, 0.75 * low))
-		# Two of the garrison keep the street while they climb.
-		var cover := CineCast.last_shot(now, 150.0, 3, 700.0, 0.2)
-		for i in 2:
-			var s := CineCast.who(["Alpha", "Bravo"][i], {id = i + 1, state = "shoot" if i == 0 and now - cover < 230.0 else "idle", shootAt = cover if i == 0 else 0.0, facing = 1.0})
-			CineCast.soldier(ci, v, s, WX + 300.0 + i * 74.0, World.lane_y(i), World.lane_sc(i), now)
+		if F["door"] or t < PHASE_BOARD:
+			CineVehicles.hawk(ci, v, p.x, p.y, HAWK_SC, F["tilt"], now, F["door"], 1.0, [CineCast.who("Dust", {id = 41})] if F["door"] else [])
+		CineFight.play(ci, v, cover().cast(t, now))
 		for i in range(n - 1, -1, -1):
 			var x := 28.0 + i * (19.0 if n < 8 else 130.0 / n)
 			var who := CineCast.who("evac%d" % i, {id = 9000 + i, civilian = true, unarmed = true, npc = true, walkPhase = i * 1.7})
-			var start := PHASE_ARRIVE + i * slot
-			var u := (t - start) / slot
-			if u >= 0.94 or t >= PHASE_BOARD:
-				continue
-			if u <= 0.0:
-				# Bent under the wind of the rotor, waving, then ready.
+			var start := PHASE_ARRIVE + 60.0 + (n - 1 - i) * slot
+			if t < start:
 				CineCast.soldier(ci, v, who, x, GY + (i % 2) * 5.0 - 2.0, 0.96, now)
 				continue
-			var foot := p + CineVehicles.DOOR * HAWK_SC + Vector2(0, 118)
-			if u < 0.38:
-				who["state"] = "walk"
-				CineCast.soldier(ci, v, who, lerpf(x, foot.x, u / 0.38), GY, 0.96, now * 2.1)
+			# Bent under the rotor, and a step up into the door.
+			var door := HOVER.x + CineVehicles.DOOR.x * HAWK_SC
+			var d := (t - start) * 0.235
+			if x + d >= door:
 				continue
-			# The hoist takes them up to the door.
-			var k := CineAir.ease((u - 0.38) / 0.56)
-			var door := p + CineVehicles.DOOR * HAWK_SC
-			var q := Vector2(foot.x, GY).lerp(door + Vector2(0, 14), k) + Vector2(sin(now / 170.0) * 5.0 * (1.0 - k), 0)
-			ci.draw_set_transform_matrix(v)
-			ci.draw_line(door + Vector2(6, -26), q + Vector2(3, -52 * lerpf(0.96, 0.62, k)), Color(0.80, 0.80, 0.70, 0.9), 1.3, true)
-			var lk := People.soldier_look(who)
-			CineCast.puppet(ci, CineCast.at(v, q.x, q.y - 24.0 * lerpf(0.96, 0.62, k), lerpf(0.96, 0.62, k), 1.0, 0.10 * sin(now / 210.0)), lk, {lean = 0.04, turn = -0.3, legs = "sprawl", near = Vector2(4, -17), far = Vector2(5, -17), bend = -1.0, far_bend = -1.0, mood = "shut"}))
-	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		CineVehicles.hawk(ci, v, p.x, p.y, HAWK_SC, F["tilt"], now, F["door"], 1.0, [CineCast.who("Dust", {id = 41})] if F["door"] else []))
+			var up := CineAir.ease((x + d - door + 26.0) / 26.0)
+			CineCast.runner(ci, v, People.soldier_look(who), x + d, GY + (i % 2) * 5.0 - 2.0 - 15.0 * up, lerpf(0.96, 0.72, up), 1.0, d / (CineCast.RUN_STEP * 0.96), {turn = 0.25}))
+	if not F["door"] and t >= PHASE_BOARD:
+		st.act(func(ci: CanvasItem, v: Transform2D) -> void: CineVehicles.hawk(ci, v, p.x, p.y, HAWK_SC, F["tilt"], now, false))
 	# The wind of the rotor: dust thrown out along the ground, litter.
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void: CineAir.downwash(ci, v, now, p.x, GY + 8.0, low, Color(0.52, 0.45, 0.38)))
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
@@ -125,6 +128,7 @@ static func draw(st: CineStage, evac: Dictionary, now: float) -> void:
 	for c: Array in L["cones"]:
 		st.cone(Vector2(c[0], c[1]), c[2], c[3], c[4], c[5], c[6])
 	st.cone(lamp, aim, 0.17, 420, 1.25 * low, Lighting.FLOOD)
+	cover().lights(st, t, 1.0, 170.0)
 	st.light(p + Vector2(-8, 4), 110, 0.8 if F["door"] else 0.0, Lighting.WARM)
 	if fposmod(now, 1000.0) < 130.0:
 		st.light(p + Vector2(-156, -46), 170, 0.9, Vector3(1.0, 0.15, 0.1))

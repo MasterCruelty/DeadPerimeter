@@ -353,7 +353,7 @@ const BOX_DEAD_F := Rect2(-42, -58, 146, 80)
 const BOX_FALL_F := Rect2(-60, -84, 164, 106)
 ## idle: standing, head half up, up, half down, lolling, a twitch
 ## (idle_frame picks them). fall_b ends otherwise, fall_f goes on its face.
-const FR := {walk = 16, attack = 9, idle = 6, fall = 6, fall_b = 6, fall_f = 6}
+const FR := {walk = 16, attack = 9, idle = 6, feed = 6, fall = 6, fall_b = 6, fall_f = 6}
 const FALLS := ["fall", "fall_b", "fall_f"]
 ## fall_b is the plain fall up to this frame.
 const FALL_SPLIT := 3
@@ -789,6 +789,15 @@ static func pose_for(type: String, look: Dictionary, anim: String, f: int) -> Di
 		open = 0.75 + hit * 0.35
 		af = Vector2(1.85 - hit * 0.75, -0.55 + hit * 0.35)
 		ab = Vector2(1.7 - sin(w - 0.7) * 0.65, -0.45 + sin(w - 0.7) * 0.3)
+	elif anim == "feed":
+		# On its knees over a body: the head goes down, tears, comes up.
+		var tug := sin(w)
+		pose = Humanoid.kneel_pose()
+		pose["lean"] = 0.92 + 0.10 * tug
+		pose["head"] = 0.30 + 0.26 * tug
+		open = 0.55 + 0.3 * maxf(0.0, -tug)
+		af = Vector2(0.62 + 0.18 * tug, -0.30)
+		ab = Vector2(0.40 - 0.16 * tug, -0.20)
 	else:
 		# Standing: each body on its own legs, the trunk hanging forward.
 		var hk := Humanoid.scatter(Humanoid.hash_of("stand" + str(look.get("key", ""))))
@@ -1244,9 +1253,11 @@ static func corpse(type: String, look: Dictionary, way: int = 0) -> SpriteCache.
 		1.9 if type == "brute" else 1.3, true)
 
 
-## Which way zombie `id` dies, and how its body differs from the next one
+## Which way zombie `id` dies (`way` in the record decides it), and how its body differs from the next one
 ## of the same look: a little longer or shorter, turned, higher or lower.
 static func way_of(z: Dictionary) -> int:
+	if z.has("way"):
+		return int(z["way"])
 	return Humanoid.scatter(Humanoid.hash_of("die%d" % int(z.get("id", 0)))) % FALLS.size()
 
 
@@ -1287,10 +1298,10 @@ static func idle_frame(id: int, now: float) -> int:
 ## Animation and frame of a zombie at `now`.
 static func anim_frame(z: Dictionary, now: float) -> Dictionary:
 	var type: String = z.get("type", "walker")
-	var anim := "attack" if z["state"] == "attack" else "walk" if z["state"] == "walk" else "idle"
+	var anim: String = z["state"] if str(z["state"]) in ["attack", "walk", "feed"] else "idle"
 	if anim == "idle":
 		return {anim = anim, frame = idle_frame(int(z.get("id", 0)), now)}
-	var speed := 260.0 if anim == "attack" else 230.0 if type == "runner" else 420.0 if anim == "walk" else 900.0
+	var speed := 260.0 if anim == "attack" else 170.0 if anim == "feed" else 230.0 if type == "runner" else 420.0 if anim == "walk" else 900.0
 	var p := fposmod((now / speed + float(z.get("walkPhase", 0.0))) / TAU, 1.0)
 	var n: int = FR[anim]
 	return {anim = anim, frame = int(p * n) % n}

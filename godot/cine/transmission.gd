@@ -16,6 +16,18 @@ const DROP_X := WX + 330.0
 const WEATHER := {10: null, 20: "fog", 25: "night"}
 
 
+## What the noise of the drop brings, and the watch: from the landing on.
+static func watch() -> CineFight:
+	return CineFight.plan("tx", func() -> CineFight:
+		var F := CineFight.new()
+		F.level = 0.6
+		F.gun({x = WX + 236.0, y = World.lane_y(0), sc = World.lane_sc(0), w = "shotgun", name = "Bravo", who = {id = 2}, times = [-1100.0, 900.0]})
+		F.gun({x = WX + 120.0, y = World.lane_y(1), sc = World.lane_sc(1), w = "rifle", name = "Delta", who = {id = 3}, times = [-560.0, -430.0, -300.0]})
+		for i in 3:
+			F.foe({id = [7, 21, 5][i], x = [700.0, 780.0, 850.0][i], y = World.lane_y([1, 0, 0][i]), sc = World.lane_sc([1, 0, 0][i]), v = 0.036, at = -3600.0, hp = [3, 3, 3][i]})
+		return F.solve())
+
+
 ## The line on the air at `off` ms, or {}.
 static func current_line(t: Dictionary, off: float) -> Dictionary:
 	var cur: Dictionary = {}
@@ -46,6 +58,7 @@ static func schedule_tx_audio(t: Dictionary, off: float) -> void:
 		fire.call("heliIn", off > (Js.g(data, "dropAt") - 1800.0), {t = "heliStart", intensity = 0.7})
 		fire.call("heliOut", off > (Js.g(data, "dropAt") + 2600.0), {t = "heliStop"})
 		fire.call("thud", off > (Js.nz(Js.g(data, "landAt"), Js.g(data, "dropAt") + 4000.0)), {t = "thud"})
+		CineFight.sound(t, "tx", watch(), off - float(data["landAt"]))
 	fire.call("staticOff", off > (Js.g(data, "durMs") - 600.0), {t = "staticStop"})
 
 static func draw(st: CineStage, t: Dictionary, now: float) -> void:
@@ -67,15 +80,18 @@ static func draw(st: CineStage, t: Dictionary, now: float) -> void:
 	var hy := 128.0 - 18.0 * sin(clampf((off - (drop - 1800.0)) / 4400.0, 0.0, 1.0) * PI)
 	var flying := has_drop and off > drop - 1800.0 and off < drop + 2600.0
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		# The night watch on the wall's apron, listening.
-		for i in 3:
-			var s := CineCast.who(["Alpha", "Bravo", "Delta"][i], {id = i + 1, facing = 1.0 if i != 1 else -1.0, weapon = ["rifle", "shotgun", "rifle"][i]})
-			if has_drop and off > land + 500.0 and i == 0:
+		# The night watch in front of the wall, listening; what the drop
+		# brings out of the dark is theirs.
+		var F := watch()
+		var all := F.cast(off - land, now)
+		all.append([World.lane_y(0) - 1.0, func(c: CanvasItem, w: Transform2D) -> void:
+			var s := CineCast.who("Alpha", {id = 1, weapon = "rifle"})
+			var go := clampf(off - land - 1100.0, 0.0, 130.0 / 0.045) * 0.045
+			if has_drop and go > 0.0:
 				# One goes for the crate.
-				s["state"] = "walk"
-				CineCast.soldier(ci, v, s, minf(DROP_X - 40.0, WX + 190.0 + (off - land - 500.0) * 0.05), GY, 1.0, now)
-				continue
-			CineCast.soldier(ci, v, s, WX + [190.0, 236.0, 120.0][i], World.lane_y([0, 0, 1][i]), World.lane_sc([0, 0, 1][i]), now)
+				s.merge({state = "walk" if go < 130.0 else "idle", dist = go}, true)
+			CineCast.soldier(c, w, s, DROP_X - 170.0 + go, World.lane_y(0) - 1.0, 1.0, now)])
+		CineFight.play(ci, v, all)
 		if flying:
 			CineVehicles.hawk(ci, v, hx, hy, 0.62, 0.10, now, off > drop - 700.0 and off < drop + 700.0))
 	if has_drop and off >= drop:
@@ -120,6 +136,8 @@ static func draw(st: CineStage, t: Dictionary, now: float) -> void:
 		st.light(Vector2(l[0], l[1]), l[2], l[3], l[4])
 	for c: Array in L["cones"]:
 		st.cone(Vector2(c[0], c[1]), c[2], c[3], c[4], c[5], c[6])
+	if has_drop:
+		watch().lights(st, off - land, 1.0, 170.0)
 	if flying:
 		st.cone(Vector2(hx + 30, hy + 24), 1.25 + 0.2 * sin(now / 500.0), 0.15, 420, 0.9, Lighting.FLOOD)
 	if has_drop and off > land:

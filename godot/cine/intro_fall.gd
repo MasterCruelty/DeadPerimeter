@@ -1,8 +1,8 @@
 class_name CineIntroFall
 ## Shots 6-10 of the intro: a policeman firing beside his car, the
 ## containment line, the line breaking, the last soldier in the street,
-## the street afterwards. Every shot that is heard is fired: the times
-## are those of CineIntro.schedule_intro_audio, from the shot's start.
+## the street afterwards. The shooting is CineFight's: every round fired
+## is heard and has somebody at the end of it.
 
 const FIRE := Lighting.FIRE
 const FLASH := Lighting.MUZZLE
@@ -10,32 +10,9 @@ const RED := Vector3(1.0, 0.16, 0.10)
 const BLUE := Vector3(0.22, 0.42, 1.0)
 
 
-## ms of the last of `times` that has passed, or -1e9.
-static func last_of(times: Array, ms: float) -> float:
-	var o := -1e9
-	for q: float in times:
-		if ms >= q:
-			o = q
-	return o
-
-
 ## The light of a muzzle flash `age` ms old.
 static func flash_k(age: float) -> float:
 	return clampf(1.0 - age / 95.0, 0.0, 1.0) if age >= 0.0 else 0.0
-
-
-## A round's streak on its way.
-static func tracer(ci: CanvasItem, v: Transform2D, from: Vector2, to: Vector2, age: float, col: Color = Color(1.0, 0.86, 0.5)) -> void:
-	var d := (to - from).length()
-	var a := age * 6.5
-	if age < 0.0 or a > d + 90.0:
-		return
-	var u := (to - from) / d
-	ci.draw_set_transform_matrix(v)
-	var p0 := from + u * clampf(a - 90.0, 0.0, d)
-	var p1 := from + u * clampf(a, 0.0, d)
-	ci.draw_line(p0, p1, Color(col, 0.35), 3.4)
-	ci.draw_line(p0.lerp(p1, 0.4), p1, col, 1.3)
 
 
 ## Night behind the police: dark towers, two of them burning.
@@ -61,12 +38,23 @@ static func _dark_city(st: CineStage, key: String, base: float, now: float, fire
 
 # ── 3.1 The policeman ──────────────────────────────────────────────
 
-const COP_SHOTS := [200.0, 500.0, 800.0, 1100.0, 1400.0, 1700.0, 2000.0, 2400.0]
+const COP_SHOTS := [200.0, 520.0, 800.0, 1120.0, 1400.0, 1700.0, 2000.0, 2350.0]
+## Dry; and the one that comes out of the smoke while he reloads.
+const COP_DRY := 2560.0
+
+
+static func cop_fight() -> CineFight:
+	return CineFight.plan("cop", func() -> CineFight:
+		var F := CineFight.new()
+		F.gun({x = 330.0, y = 430.0, sc = 4.3, w = "pistol", name = "0451", who = {id = 5, police = true}, times = COP_SHOTS, dry = COP_DRY})
+		for i in CineAir.few(12):
+			F.foe({id = CineCast.crowd(60 + i), x = 600.0 + i * 36.0 + 20.0 * CineAir.rnd(i, 2), y = 412.0 + fposmod(i * 17.0, 30.0), sc = 1.35, v = 0.030 + 0.012 * CineAir.rnd(i, 4), hp = 1 if i % 3 else 2})
+		return F.solve())
 
 
 static func cop(st: CineStage, t: float, ms: float, now: float) -> void:
-	var shot := last_of(COP_SHOTS, ms)
-	var age := ms - shot
+	var F := cop_fight()
+	var age := F.since_shot(ms)
 	st.camera(Vector2(lerpf(430, 468, CineAir.ease(t)), lerpf(272, 264, t)), lerpf(1.02, 1.14, t))
 	st.handheld(now, 1.7)
 	st.jolt(age, 3.4, 170.0)
@@ -76,16 +64,13 @@ static func cop(st: CineStage, t: float, ms: float, now: float) -> void:
 		StreetArt.litter(p, -40, 960, 412, 540, 60, 7)
 		StreetArt.lamp(p, 726, 396, 146, 1.0, false), 1.0)
 	var s := CineVehicles.strobe_state(now)
-	var man := CineCast.who("0451", {id = 5, police = true, weapon = "pistol", state = "shoot" if age < 260.0 else "idle", shootAt = now - age if age < 1e6 else 0.0})
-	if ms > 2620.0:
-		# Dry: he drops the magazine and looks at what is coming.
-		man.merge({state = "reload", reloadStart = now - (ms - 2620.0)}, true)
+	var man := F.man(F.guns[0], ms, now)
 	var mz := CineCast.muzzle(man, 330, 512, 4.3, now)
+	# From the layer of the dead to his.
+	var far := st.view(1.0).affine_inverse() * st.view(0.85)
 	# What he is firing at: shapes in the smoke, closer every second.
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		for i in CineAir.few(11):
-			var x := 640.0 + fposmod(i * 53.0, 330.0) - ms * (0.018 + 0.006 * (i % 3))
-			CineCast.zombie(ci, v, CineCast.crowd(60 + i), "walker", x, 412 + fposmod(i * 17.0, 30.0), 1.35, now, {walkPhase = (60 + i) * 0.7, facing = -1.0}), 0.85, 1.4)
+		CineFight.play(ci, v, F.cast(ms, now, false)), 0.85, 1.4)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		CineAir.bank(ci, Rect2(-60, 300, 1100, 130), now, 520, -26, Color(0.36, 0.24, 0.26), 0.62)
@@ -96,7 +81,11 @@ static func cop(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.police(ci, v, 214, 446, 2.35, 1.0, now, false)
 		CineCast.soldier(ci, v, man, 330, 512, 4.3, now)
-		tracer(ci, v, mz, Vector2(980, mz.y + 14), age - 12.0), 1.0, 4.3)
+		if age < 260.0:
+			CineFight.tracer(ci, v, mz, far * (CineFight.last_round(F.guns[0], ms)["to"] as Vector2), age - 12.0)
+		if ms > COP_DRY - 260.0:
+			var run := (ms - COP_DRY + 260.0) * 0.33
+			CineCast.zombie(ci, v, 9, "runner", 960.0 - run, 520, 3.7, now, {facing = -1.0, dist = run}), 1.0, 4.3)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		# Brass on the asphalt.
 		ci.draw_set_transform_matrix(v)
@@ -118,16 +107,37 @@ static func cop(st: CineStage, t: float, ms: float, now: float) -> void:
 
 # ── 3.2 The line ───────────────────────────────────────────────────
 
-const LINE_SHOTS := [200.0, 600.0, 1000.0, 1400.0, 1800.0, 2200.0, 2600.0, 3000.0, 3400.0, 3800.0]
+## Two cars across the road, a third nearer: they fire from behind them.
 const OFFICERS := [
-	{x = 236.0, y = 414.0, w = "pistol", swat = false, id = 5}, {x = 410.0, y = 412.0, w = "shotgun", swat = true, id = 2},
-	{x = 150.0, y = 462.0, w = "rifle", swat = true, id = 7}, {x = 330.0, y = 470.0, w = "pistol", swat = false, id = 9},
-	{x = 452.0, y = 476.0, w = "rifle", swat = true, id = 4}, {x = 546.0, y = 438.0, w = "shotgun", swat = false, id = 11},
+	{x = 222.0, y = 416.0, w = "pistol", swat = false, id = 5}, {x = 418.0, y = 418.0, w = "shotgun", swat = true, id = 2},
+	{x = 128.0, y = 474.0, w = "rifle", swat = true, id = 7}, {x = 330.0, y = 470.0, w = "pistol", swat = false, id = 9, kneel = true},
+	{x = 452.0, y = 478.0, w = "rifle", swat = true, id = 4, kneel = true}, {x = 552.0, y = 440.0, w = "shotgun", swat = false, id = 11},
 ]
 
 
+static func _line_sc(y: float) -> float:
+	return lerpf(0.98, 1.36, (y - 406.0) / 92.0)
+
+
+static func line_fight() -> CineFight:
+	return CineFight.plan("line", func() -> CineFight:
+		var F := CineFight.new()
+		F.level = 0.75
+		for i in OFFICERS.size():
+			var o: Dictionary = OFFICERS[i]
+			F.gun({x = o["x"], y = o["y"], sc = _line_sc(o["y"]), w = o["w"], name = "off", who = {id = o["id"], police = true, swat = o["swat"], kneel = o.get("kneel", false)},
+				burst = [130.0, 3, 780.0] if o["w"] == "rifle" else [620.0, 1, 180.0] if o["w"] == "pistol" else [1150.0, 1, 0.0], from = 150.0, to = 4000.0})
+		# One of them is reached before the end.
+		F.foe({id = 23, type = "runner", x = 1010.0, y = 441.0, sc = _line_sc(441.0), v = 0.160, prey = 5, lag = 560.0})
+		for i in CineAir.few(17):
+			var y := 406.0 + fposmod(i * 29.0, 92.0)
+			var fast := i % 4 == 0
+			F.foe({id = CineCast.crowd(40 + i), type = "runner" if fast else "walker", x = (780.0 if fast else 640.0) + CineAir.rnd(i, 1) * 400.0, y = y, sc = _line_sc(y), v = 0.110 if fast else 0.030 + 0.012 * CineAir.rnd(i, 3)})
+		return F.solve())
+
+
 static func line(st: CineStage, t: float, ms: float, now: float) -> void:
-	st.camera(Vector2(lerpf(392, 508, CineAir.ease(t)), 272), lerpf(1.18, 1.08, t))
+	st.camera(Vector2(lerpf(400, 520, CineAir.ease(t)), 306), lerpf(1.38, 1.24, t))
 	st.handheld(now, 1.5)
 	_dark_city(st, "line", 380, now, [[330, 120, 40], [560, 130, 40], [800, 150, 46], [1090, 110, 40]], 330, 0.7)
 	st.plate("line|street", Rect2(-60, 220, 1140, 350), func(p: Scenery.Pen) -> void:
@@ -150,50 +160,16 @@ static func line(st: CineStage, t: float, ms: float, now: float) -> void:
 		CineAir.fire_row(ci, 866, 934, 366, 82, now, 3.0, 4)
 		CineAir.smoke(ci, Vector2(900, 340), Vector2(1000, -40), 50, 190, 100, now, 1.0, Color(0.44, 0.18, 0.08, 0.8), Color(0.08, 0.06, 0.08, 0.8))
 		CineAir.bank(ci, Rect2(-60, 300, 1160, 110), now, 560, -22, Color(0.36, 0.26, 0.30), 0.5))
-	var n := LINE_SHOTS.size()
-	# Who fires which of the shots heard; everybody also fires unheard.
-	var guns: Array = []
-	for i in OFFICERS.size():
-		var o: Dictionary = OFFICERS[i]
-		var base := CineCast.last_shot(now, 420.0 if o["w"] == "pistol" else 170.0 if o["w"] == "rifle" else 900.0, 3 if o["w"] == "rifle" else 1, 520.0 if o["w"] == "rifle" else 60.0, i * 0.37)
-		var mine := last_of(LINE_SHOTS.filter(func(q: float) -> bool: return LINE_SHOTS.find(q) % OFFICERS.size() == i), ms)
-		if ms - mine < now - base:
-			base = now - (ms - mine)
-		guns.append(base)
+	var F := line_fight()
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		# People still getting out behind the cars.
 		for i in 5:
-			CineCast.runner(ci, v, People.look_of("civilian", [3, 5, 13, 24, 36][i]), 330.0 + i * 74.0 - ms * (0.105 + 0.02 * (i % 2)), 398.0, 0.94, -1.0, ms / 520.0 + i * 0.3)
-		CineVehicles.police(ci, v, 196, 428, 1.12, 1.0, now)
-		CineVehicles.police(ci, v, 392, 432, 1.12, 1.0, now + 250.0)
-		var all: Array = []
-		for i in OFFICERS.size():
-			all.append([float(OFFICERS[i]["y"]), 0, i])
-		for i in CineAir.few(17):
-			all.append([406.0 + fposmod(i * 29.0, 92.0), 1, i])
-		all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		for q: Array in all:
-			var y: float = q[0]
-			var i: int = q[2]
-			var sc := lerpf(0.98, 1.36, (y - 406.0) / 92.0)
-			if q[1] == 0:
-				var o: Dictionary = OFFICERS[i]
-				var s := CineCast.who("off", {id = o["id"], police = true, swat = o["swat"], weapon = o["w"], state = "shoot" if now - float(guns[i]) < 230.0 else "idle", shootAt = guns[i]})
-				# One of them is reached before the end.
-				if i == 5 and ms > 2900.0:
-					s.merge({state = "dead", deadAt = now - (ms - 2900.0)}, true)
-				CineCast.soldier(ci, v, s, o["x"], y, sc, now)
-				if s["state"] != "dead":
-					var m := CineCast.muzzle(s, o["x"], y, sc, now)
-					tracer(ci, v, m, m + Vector2(420, 6.0 - i * 3.0), now - float(guns[i]))
-			else:
-				var x := 660.0 + CineAir.rnd(i, 1) * 430.0 - ms * (0.030 if i % 4 else 0.062)
-				var dies := 500.0 + i * 330.0
-				if i % 3 == 1 and ms > dies:
-					CineCast.zombie(ci, v, CineCast.crowd(40 + i), "walker", x + (ms - dies) * 0.030, y, sc, now, {walkPhase = (40 + i) * 0.7, state = "dead", deadAt = now - (ms - dies), facing = -1.0})
-				else:
-					CineCast.zombie(ci, v, CineCast.crowd(40 + i), "runner" if i % 4 == 0 else "walker", maxf(x, 566.0 + i * 3.0), y, sc, now, {walkPhase = (40 + i) * 0.7, facing = -1.0, state = "attack" if x < 566.0 + i * 3.0 else "walk"})
-		CineVehicles.police(ci, v, 66, 500, 1.5, 1.0, now + 420.0), 1.0)
+			CineCast.runner(ci, v, People.look_of("civilian", [3, 5, 13, 24, 36][i]), 330.0 + i * 74.0 - ms * (0.105 + 0.02 * (i % 2)), 398.0, 0.94, -1.0, ms * (0.105 + 0.02 * (i % 2)) / (CineCast.RUN_STEP * 0.94) + i * 0.3)
+		var all := F.cast(ms, now)
+		all.append([428.0, func(c: CanvasItem, w: Transform2D) -> void: CineVehicles.police(c, w, 196, 428, 1.12, 1.0, now)])
+		all.append([432.0, func(c: CanvasItem, w: Transform2D) -> void: CineVehicles.police(c, w, 392, 432, 1.12, 1.0, now + 250.0)])
+		all.append([500.0, func(c: CanvasItem, w: Transform2D) -> void: CineVehicles.police(c, w, 66, 500, 1.5, 1.0, now + 420.0)])
+		CineFight.play(ci, v, all), 1.0)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 7, 1100, -140, 505, 570, 90, 5200, Color(0.15, 0.10, 0.12, 0.55)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
@@ -205,22 +181,26 @@ static func line(st: CineStage, t: float, ms: float, now: float) -> void:
 		var s2 := CineVehicles.strobe_state(now + float(q[2]))
 		st.light(Vector2(float(q[0]) - 12, q[1]), 260, 1.3 * s2.x, RED)
 		st.light(Vector2(float(q[0]) + 12, q[1]), 260, 1.3 * s2.y, BLUE)
-	for i in OFFICERS.size():
-		var o: Dictionary = OFFICERS[i]
-		if i != 5 or ms < 2900.0:
-			st.light(Vector2(float(o["x"]) + 50, float(o["y"]) - 50), 200, 1.2 * flash_k(now - float(guns[i])), FLASH)
+	F.lights(st, ms, 1.2)
 	st.light(Vector2(900, 350), 380, 1.15 * CineAir.flick(now), FIRE)
-	st.jolt(ms - last_of(LINE_SHOTS, ms), 1.6, 160.0)
+	st.jolt(F.since_shot(ms), 1.6, 160.0)
 
 
 # ── 3.3 0451 ───────────────────────────────────────────────────────
 
-const DRAG_SHOTS := [200.0, 600.0, 1000.0, 1400.0, 1800.0, 2200.0, 2600.0]
+## Held from behind, he drops the one in front with three; the rest go
+## into the sky as he is pulled down.
+const DRAG_SHOTS := [260.0, 560.0, 900.0, 1500.0, 1800.0, 2200.0]
+const DRAG_KILL := 900.0
+const DRAG_DOWN := 1350.0
 
 
 static func dragged(st: CineStage, t: float, ms: float, now: float) -> void:
-	var age := ms - last_of(DRAG_SHOTS, ms)
-	st.camera(Vector2(456, lerpf(284, 306, CineAir.ease(t))), lerpf(1.06, 1.24, CineAir.ease(t)), lerpf(0.0, -0.035, t))
+	var age := 1e9
+	for q: float in DRAG_SHOTS:
+		if ms >= q:
+			age = ms - q
+	st.camera(Vector2(456, lerpf(284, 322, CineAir.ease(t))), lerpf(1.06, 1.24, CineAir.ease(t)), lerpf(0.0, -0.035, t))
 	st.handheld(now, 2.4)
 	st.jolt(age, 4.0, 170.0)
 	_dark_city(st, "drag", 378, now, [[420, 120, 40], [700, 140, 40], [980, 120, 44], [1160, 150, 40]], 520, 0.8)
@@ -232,7 +212,7 @@ static func dragged(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.police(ci, v, 142, 430, 2.1, 1.0, now, false)
 		for i in 5:
-			CineCast.zombie(ci, v, CineCast.crowd(70 + i), "walker", 700.0 + i * 62.0 - ms * 0.020, 420 + (i * 13) % 26, 1.6, now, {walkPhase = (70 + i) * 0.7, facing = -1.0}), 0.86, 2.0)
+			CineCast.zombie(ci, v, CineCast.crowd(70 + i), "walker", 700.0 + i * 62.0 - ms * 0.034, 420 + (i * 13) % 26, 1.6, now, {facing = -1.0, dist = ms * 0.034}), 0.86, 2.0)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		# His own headlights behind them, through the smoke.
@@ -241,15 +221,18 @@ static func dragged(st: CineStage, t: float, ms: float, now: float) -> void:
 		CineAir.beam(ci, Vector2(292, 384), 0.02, 0.17, 760, Color(1.0, 0.92, 0.72, 0.50), 12.0)
 		Scenery.light(ci, Vector2(292, 384), 64, 44, Color(1.0, 0.94, 0.78, 0.95)), 0.86)
 	var lk := People.look_of("police", Humanoid.hash_of("0451|5"))
-	# Pulled down between two of them, firing at the sky.
-	var pull := CineAir.ease(t)
-	var hx := 446.0 + sin(now / 170.0) * 5.0 - 18.0 * pull
-	var hy := 482.0 + 14.0 * pull + sin(now / 120.0) * 3.0
+	var pull := CineAir.ease((ms - DRAG_DOWN) / 750.0)
+	var fight := (1.0 - pull)
+	var hx := 446.0 + sin(now / 170.0) * 5.0 * fight - 54.0 * pull
+	var hy := lerpf(508.0 - 22.0 * 4.2, 486.0, pull * pull) + sin(now / 120.0) * 3.0 * fight
+	var lies := -1.22 * pull
 	var kick := maxf(0.0, 1.0 - age / 160.0)
-	var aim := -1.15 - 0.5 * pull + 0.20 * sin(now / 210.0)
-	var o := {lean = -0.34 - 0.36 * pull + 0.04 * sin(now / 95.0), turn = -0.22 + 0.10 * sin(now / 160.0), mood = "shout" if age > 120.0 else "shut", legs = "kick" if fposmod(now, 620.0) < 310.0 else "sprawl", breath = sin(now / 120.0),
+	# Level at the one in front, then wherever his arm is thrown.
+	var aim := lerpf(-0.06, -1.0 + 0.30 * sin(now / 150.0), CineAir.ease((ms - DRAG_DOWN + 100.0) / 350.0)) - 0.12 * kick
+	var bx := 760.0 - minf(ms, DRAG_KILL) * 0.085
+	var o := {lean = -0.24 + 0.05 * sin(now / 95.0) * fight, turn = -0.22 + 0.10 * sin(now / 160.0), mood = "shout" if age > 120.0 else "shut", legs = "brace" if ms < DRAG_DOWN else "kick" if fposmod(now, 460.0) < 230.0 else "sprawl", breath = sin(now / 120.0),
 		near = Vector2(cos(aim), sin(aim)) * (19.0 - 2.5 * kick), near_ang = aim - 0.10 * kick, near_hand = "wrap",
-		far = Vector2(11.0 + 3.0 * sin(now / 130.0), 6.0), far_hand = "open",
+		far = Vector2(6.0 + 4.0 * sin(now / 130.0), -8.0).lerp(Vector2(12.0, 4.0 + 5.0 * sin(now / 110.0)), pull), far_hand = "open",
 		held = func(ci: CanvasItem, h: Transform2D) -> void:
 			var g := h * Transform2D(0.0, -Weapons.wpt("pistol", "grip"))
 			LivePaint.blit(ci, People.gun_frame("pistol"), g)
@@ -257,14 +240,31 @@ static func dragged(st: CineStage, t: float, ms: float, now: float) -> void:
 			if age < 90.0:
 				var m := Weapons.wpt("pistol", "muzzle")
 				ci.draw_set_transform_matrix(g)
-				Fx.muzzle_flash(ci, m.x, m.y, 14.0, 1.0 - age / 90.0, "pistol", floorf(now - age))}
+				Fx.muzzle_flash(ci, m.x, m.y, 14.0, 1.0 - age / 90.0, "pistol", floorf(now - age))
+			if age < 220.0:
+				var w := st.view(1.0)
+				var at := w.affine_inverse() * g * Weapons.wpt("pistol", "muzzle")
+				CineFight.tracer(ci, w, at, Vector2(bx - 6.0, 340.0) if ms < DRAG_DOWN else at + Vector2(cos(aim + lies), sin(aim + lies)) * 900.0, age)}
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
-		var z1 := now * 0.8
-		CineCast.zombie(ci, v, 2, "walker", hx - 176.0 + 26.0 * pull, 500, 3.8, z1, {state = "attack", facing = 1.0, rot = 0.10})
-		CineCast.puppet(ci, CineCast.at(v, hx, hy, 4.2), lk, o)
-		CineCast.zombie(ci, v, 14, "walker", hx + 214.0 - 34.0 * pull, 516, 4.0, z1 + 500.0, {state = "attack", facing = -1.0, rot = -0.24})
+		# In front: three rounds, and down on its back.
+		var zb := {facing = -1.0, dist = minf(ms, DRAG_KILL) * 0.085}
+		if ms > DRAG_KILL + 30.0:
+			zb = {facing = -1.0, state = "dead", deadAt = now - (ms - DRAG_KILL - 30.0), way = 0}
+		elif age < 180.0:
+			zb["hurtTimer"] = 180.0 - age
+		CineCast.zombie(ci, v, 14, "walker", bx + 46.0 * CineAir.ease_out((ms - DRAG_KILL) / 460.0), 512, 4.0, now, zb)
+		for i in 3:
+			CineCast.spurt(ci, v, Vector2(760.0 - DRAG_SHOTS[i] * 0.085 - 8.0, 330.0 + i * 12.0), -0.5, 2.0, ms - float(DRAG_SHOTS[i]) - 30.0, i)
+		# Behind: its arms round him, and its weight.
+		var hold := Vector2(hx - 118.0 + 20.0 * CineAir.ease(ms / 500.0), 506.0)
+		if pull < 0.7:
+			CineCast.zombie(ci, v, 2, "walker", hold.x - 20.0 * pull, hold.y, 4.1, 260.0 * TAU * (0.20 + 0.02 * sin(now / 60.0)), {state = "attack", walkPhase = 0.0, facing = 1.0, rot = 0.06 - 0.10 * pull})
+		CineCast.puppet(ci, CineCast.at(v, hx, hy, 4.2, 1.0, lies), lk, o)
+		if pull >= 0.7:
+			CineCast.zombie(ci, v, 2, "walker", hx - 196.0, 520, 4.1, now, {state = "feed", walkPhase = 0.0, facing = 1.0})
 		for i in 5:
-			CineCast.spurt(ci, v, Vector2(hx - 34 + 12 * CineAir.rnd(i, 1), hy - 76), -2.4 + 1.2 * CineAir.rnd(i, 3), 1.5 + CineAir.rnd(i, 4), fposmod(ms - 700.0 - i * 210.0, 1050.0) if ms > 700.0 + i * 210.0 else -1.0, i), 1.0, 4.2)
+			var neck := Vector2(hx - 20.0, hy - 96.0).lerp(Vector2(hx - 128.0, hy - 34.0), pull)
+			CineCast.spurt(ci, v, neck + Vector2(12 * CineAir.rnd(i, 1), 0), -2.4 + 1.2 * CineAir.rnd(i, 3), 1.5 + CineAir.rnd(i, 4), fposmod(ms - 1250.0 - i * 210.0, 1050.0) if ms > 1250.0 + i * 210.0 else -1.0, i), 1.0, 4.2)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 7, -160, 1060, 520, 580, 100, 4600, Color(0.16, 0.12, 0.12, 0.6)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
@@ -282,11 +282,24 @@ static func dragged(st: CineStage, t: float, ms: float, now: float) -> void:
 
 # ── 4.1 The last one in the street ─────────────────────────────────
 
-const LAST_SHOTS := [200.0, 500.0, 800.0, 1100.0, 1400.0, 1700.0, 2000.0, 2300.0, 2600.0, 2900.0]
+## Threes, and a step back after each. The big one takes all of it.
+const LAST_SHOTS := [200.0, 300.0, 400.0, 950.0, 1050.0, 1150.0, 1700.0, 1800.0, 1900.0, 2350.0, 2450.0, 2550.0]
+const LAST_DRY := 2720.0
+
+
+static func last_fight() -> CineFight:
+	return CineFight.plan("last", func() -> CineFight:
+		var F := CineFight.new()
+		F.gun({x = 400.0, y = 430.0, sc = 3.9, w = "rifle", name = "Last", who = {id = 7}, times = LAST_SHOTS, dry = LAST_DRY})
+		for i in CineAir.few(13):
+			var tank := i == 6
+			F.foe({id = CineCast.crowd(80 + i), type = "tank" if tank else "walker", x = 700.0 if tank else 560.0 + i * 34.0 + 16.0 * CineAir.rnd(i, 2), y = 414.0 + fposmod(i * 19.0, 34.0), sc = 1.5, v = 0.040 if tank else 0.030 + 0.012 * CineAir.rnd(i, 4), hp = 40 if tank else 1 if i % 2 else 2})
+		return F.solve())
 
 
 static func defender(st: CineStage, t: float, ms: float, now: float) -> void:
-	var age := ms - last_of(LAST_SHOTS, ms)
+	var F := last_fight()
+	var age := F.since_shot(ms)
 	st.camera(Vector2(lerpf(478, 428, CineAir.ease(t)), 264), lerpf(1.16, 1.04, t))
 	st.handheld(now, 1.8)
 	st.jolt(age, 3.0, 150.0)
@@ -300,9 +313,7 @@ static func defender(st: CineStage, t: float, ms: float, now: float) -> void:
 		StreetArt.crater(p, 700, 470, 60, 3), 1.0)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.humvee(ci, v, 168, 424, 1.75, 1.0, Vector2(2.0, -0.02))
-		for i in CineAir.few(13):
-			var x := 640.0 + fposmod(i * 47.0, 360.0) - ms * (0.022 + 0.008 * (i % 3))
-			CineCast.zombie(ci, v, CineCast.crowd(80 + i), "tank" if i == 6 else "walker", x, 414 + fposmod(i * 19.0, 34.0), 1.5, now, {walkPhase = (80 + i) * 0.7, facing = -1.0}), 0.86, 1.8)
+		CineFight.play(ci, v, F.cast(ms, now, false)), 0.86, 1.8)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
 		if Gfx.level > Gfx.LOW:
@@ -312,14 +323,22 @@ static func defender(st: CineStage, t: float, ms: float, now: float) -> void:
 		if Gfx.level > Gfx.LOW:
 			CineAir.bank(ci, Rect2(420, 290, 640, 140), now, 420, -30, Color(0.60, 0.28, 0.16), 0.62), 0.86)
 	# He gives ground a step at a time.
-	var x0 := 386.0 - 30.0 * t
-	var man := CineCast.who("Last", {id = 7, weapon = "rifle", state = "shoot" if age < 230.0 else "idle", shootAt = now - age if age < 1e6 else 0.0})
+	var man := F.man(F.guns[0], ms, now)
+	var gone := 0.0
+	for q: float in [480.0, 1230.0, 1980.0]:
+		gone += 42.0 * CineAir.ease((ms - q) / 400.0)
+		if ms > q and ms < q + 400.0:
+			man["state"] = "walk"
+	man["dist"] = -gone
+	var x0 := 430.0 - gone
+	var far := st.view(1.0).affine_inverse() * st.view(0.86)
 	var mz := CineCast.muzzle(man, x0, 514, 3.9, now)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineCast.soldier(ci, v, CineCast.who("Mate", {id = 12, state = "dead", facing = 1.0, weapon = "rifle"}), 240, 476, 2.4, now)
 		CineCast.zombie(ci, v, 9, "walker", 640, 500, 2.8, now, {state = "dead", facing = -1.0})
 		CineCast.soldier(ci, v, man, x0, 514, 3.9, now)
-		tracer(ci, v, mz, Vector2(990, mz.y + 22), age - 10.0), 1.0, 3.9)
+		if age < 260.0:
+			CineFight.tracer(ci, v, mz, far * (CineFight.last_round(F.guns[0], ms)["to"] as Vector2), age), 1.0, 3.9)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineAir.puffs(ci, v, now, 8, 1080, -160, 510, 575, 95, 4800, Color(0.20, 0.10, 0.08, 0.55)), 1.3)
 	st.back(func(ci: CanvasItem, _v: Transform2D) -> void:
@@ -332,6 +351,9 @@ static func defender(st: CineStage, t: float, ms: float, now: float) -> void:
 
 
 # ── 4.2 Afterwards ─────────────────────────────────────────────────
+
+const RISES_AT := 700.0
+
 
 static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 	st.camera(Vector2(lerpf(420, 470, t), 272), lerpf(1.16, 1.04, CineAir.ease(t)))
@@ -371,7 +393,7 @@ static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 			StreetArt.blood(p, 90 + i * 128, 416 + (i * 41) % 84, 44, 90 + i), 1.0)
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineVehicles.police(ci, v, 786, 420, 1.35, -1.0, -1.0)
-		var bodies := [[0, 120, 414, 1.1], [1, 236, 430, 1.2], [2, 372, 422, 1.15], [1, 470, 446, 1.3], [0, 610, 428, 1.2], [3, 700, 452, 1.35], [1, 846, 470, 1.45], [2, 300, 480, 1.5], [0, 560, 496, 1.6], [3, 120, 492, 1.55]]
+		var bodies := [[0, 120, 414, 1.1], [1, 236, 430, 1.2], [2, 372, 422, 1.15], [1, 470, 446, 1.3], [0, 610, 428, 1.2], [3, 700, 452, 1.35], [1, 846, 470, 1.45], [2, 300, 480, 1.5], [3, 120, 492, 1.55]]
 		for i in bodies.size():
 			var b: Array = bodies[i]
 			var f := 1.0 if i % 2 else -1.0
@@ -381,7 +403,12 @@ static func dead(st: CineStage, t: float, ms: float, now: float) -> void:
 				2: CineCast.soldier(ci, v, CineCast.who("s", {id = 7 + i, weapon = "rifle", state = "dead", facing = f}), b[1], b[2], b[3], now)
 				_: CineCast.zombie(ci, v, CineCast.crowd(20 + i), "walker", b[1], b[2], b[3], now, {walkPhase = (20 + i) * 0.7, state = "dead", facing = f})
 		# One of the dead is up already, going the other way.
-		CineCast.zombie(ci, v, 14, "walker", 560.0 + ms * 0.012, 404, 1.0, now, {facing = 1.0})
+		CineCast.zombie(ci, v, 14, "walker", 560.0 + ms * 0.018, 404, 1.0, now, {facing = 1.0, dist = ms * 0.018})
+		CineIntroCity.teddy(ci, v, Vector2(652, 474), 1.15, 1.25)
+		# And this one is getting up now.
+		var up := (ms - RISES_AT) / 900.0
+		var on := maxf(0.0, ms - RISES_AT - 1000.0) * 0.040
+		CineCast.zombie(ci, v, 21, "walker", 540.0 + on, 474, 1.5, now, {facing = 1.0, rise = up, way = 0} if up < 1.0 else {facing = 1.0, dist = on, state = "walk" if on > 0.0 else "idle"})
 		_crows(ci, v, ms, now), 1.0)
 	var hx := lerpf(520, 700, CineAir.ease(t))
 	var hy := lerpf(170, 196, t)
