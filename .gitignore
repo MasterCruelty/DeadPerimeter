@@ -29,3 +29,6 @@ smoke-out/
 
 # Python
 __pycache__/
+
+# Voice models and takes (tools/audio/voices.py)
+tools/audio/.voices/

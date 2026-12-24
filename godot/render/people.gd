@@ -260,8 +260,14 @@ const BOX_MELEE := Rect2(-8, -8, 36, 19)
 const BOX_BAGS := Rect2(-26, -12, 50, 21)
 
 
+## The names women go by, in the squad and among the survivors.
+const WOMEN := ["Iris", "Nova", "Sierra", "Lena", "Rosa", "Nora", "Ada"]
+
+
 static func _extra_of(s: Dictionary) -> Dictionary:
 	var extra := {}
+	if WOMEN.has(s.get("name")):
+		extra["woman"] = true
 	if s.get("jacket"):
 		extra["jacket"] = s["jacket"]
 	if s.get("colonel", false):

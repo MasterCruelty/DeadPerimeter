@@ -62,17 +62,6 @@ $GODOT_HEAD_INCLUDE
     return to;
   };
 })();
-// Phones let a page speak only after a speak() made inside a tap: say
-// nothing, silently, on the first one (the game reads its input later,
-// outside the tap).
-(() => {
-  const kinds = ['pointerup', 'touchend', 'keydown'];
-  const prime = () => {
-    kinds.forEach(k => window.removeEventListener(k, prime, true));
-    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
-  };
-  kinds.forEach(k => window.addEventListener(k, prime, true));
-})();
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);

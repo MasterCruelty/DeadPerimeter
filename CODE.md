@@ -593,7 +593,7 @@ game plays them.
 | file | what |
 | --- | --- |
 | `dsp.py` | noise, oscillators, filters, struck metal and wood, spaces (street, room, hall), mastering |
-| `voice.py` | a throat: vocal folds, breath, moving formants. Zombies, soldiers, screams, wordless radio speech |
+| `voice.py` | a throat: vocal folds, breath, moving formants. Zombies, soldiers, screams, wordless radio chatter |
 | `sfx.py` | every effect, one function each, and the table `SOUNDS`: variations and loudness |
 | `places.py` | ambient loops: `LOOPS` |
 | `score.py` | instruments and music: `MUSIC`, `STINGS`, `CUES` |
@@ -676,16 +676,42 @@ and free of tags. Rendering is not in CI; the files are committed.
   frames.
 - `duck(on)`: music to 0.32 under a radio voice (12 s at most);
   `pause(on)`: everything to 0.18 (the pause menu).
-- `speak(line, params, who)`: `DisplayServer.tts_speak` (Web Speech on
-  the web; `audio/general/text_to_speech` is on) in these terms: the line in the game language when the device has a voice for
-  it, else the English line; natural voices first, novelty voices out,
-  female for Reyes and Voss, a steady voice, pitch and pace per speaker
-  (`SPEAKERS`, `tts_pitch`, `tts_rate`); click + hiss around it, music ducked. No voice, or no start
-  within 3 s: the procedural chatter (after two failures, chatter only).
+- `speak(line, params, who)`: the recorded line in the game's language
+  (below), with the click and hiss around it and the music ducked.
+  `stop_speech()` cuts it, `speech_left()` is what remains of it. A line
+  nobody recorded is wordless chatter and is noted in `Audio.unvoiced`.
 - Settings: SOUND off mutes the master bus and stops speech; MUSIC off
   stops the music (and lets the drum bed play in a siege).
 - Unlock: nothing plays before the first click, key or touch on the web
-  (`unlocked`); the click also primes speech.
+  (`unlocked`).
+
+**Radio voices** (`audio/speech.gd`, `audio/voices/`, `audio/voices.json`).
+Every line is recorded beforehand with [Piper](https://github.com/OHF-Voice/piper1-gpl),
+so it sounds the same on every device and offline.
+
+- Voices: `reyes`, `hale`, `jun`, `voss`, `command`; for the squad three
+  men (`m1`-`m3`) and two women (`f1`, `f2`). `Speech.voice_of` picks a
+  soldier's from the face (`soft` in the look: `People.WOMEN` and the
+  civilians drawn as women) and the soldier's `voicePitch`. Callsigns of
+  the cinematics have theirs in `Speech.CALLSIGNS`.
+- `godot/tools/voice_list.gd` lists every line, its values ({name},
+  {boss}, {item}, {lane}) and who can say it. **A new or changed line, in
+  either language: add it there, then run the recorder.**
+  `tests/test_speech.gd` fails when one is missing.
+- `tools/audio/voices.py` records: `CAST` gives each voice its Piper
+  model, tone, pace and radio drive; `SAY` spells what is read wrong.
+  Each line is said several times and the take a speech recognizer
+  understands best is kept; lines it understands badly are printed.
+  Models and takes stay in `tools/audio/.voices/` (not in git), so only
+  new lines are recorded again.
+
+      pip install -r tools/audio/requirements-voices.txt
+      python3 tools/audio/voices.py
+
+- The files are 16 kHz Vorbis, up to 40 s of clips each, mixed by the
+  engine (*stream* playback).
+- `Radio.push_radio`: a routine call does not cut a named voice, and the
+  panel stays up as long as the line lasts.
 
 `tools/audio/web-check.mjs` checks the exported build in Chromium: no
 sound before a click, sound at the output after it, the music in the

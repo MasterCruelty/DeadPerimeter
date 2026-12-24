@@ -622,8 +622,7 @@ func _finish(skipped: bool) -> void:
 	for e: Dictionary in STOP_LOOPS:
 		Audio.play(e)
 	Audio.cue_stop()
-	if Audio.has_method("stop_speech"):
-		Audio.call("stop_speech")
+	Audio.stop_speech()
 	_view.end()
 	_layer.visible = false
 	_hide_scene(false)

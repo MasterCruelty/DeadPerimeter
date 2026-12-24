@@ -153,8 +153,8 @@ accept the outcome. Retries count against the finale's grade.
 ### Presentation
 - **English and Italian**: pick the language on the title screen or in
   the command center (it follows the browser's language the first time).
-  Everything is translated, radio voices included: they speak the chosen
-  language when the device has a voice for it.
+  Everything is translated, and the radio voices are recorded in both
+  languages.
 - **Night lighting**: muzzle flashes, flashlights, fires, searchlights and
   the moon light figures and scenery. Four graphics settings (auto, high,
   medium, low) on the title screen and in the command center.
@@ -172,8 +172,9 @@ accept the outcome. Retries count against the finale's grade.
   Footsteps, ricochets, doors, fires, wind and the dead in the distance.
 - **Radio**: every line shows up in a radio panel with the speaker's
   portrait — Reyes, Hale, Jun, Voss, Command or the soldier who's
-  talking — and every soldier speaks with their own voice
-  (text-to-speech, picking the best natural voices on the device). The
+  talking. Reyes, Hale, Jun, Voss and Command each have their own voice;
+  the soldiers share five, three men's and two women's. The lines are
+  recorded with Piper and play offline. The
   last messages stay in the radio log (command center and pause).
 - **Music**, synthesized like the rest: strings, brass, choir, piano and
   drums around one theme. It follows the fight (a surge, a boss on the
@@ -304,6 +305,23 @@ carry over.
 | [Godot Engine](https://godotengine.org/license) 4.7.1, in the web build | MIT |
 | Liberation Mono (`godot/fonts/LiberationMono-*.ttf`) | SIL OFL 1.1, `godot/fonts/LICENSE-Liberation.txt` |
 | DejaVu Sans Mono (`godot/fonts/DejaVuSansMono*.ttf`) | Bitstream Vera licence, `godot/fonts/LICENSE-DejaVu.txt` |
+
+| Radio lines (`godot/audio/voices/`), recorded with [Piper](https://github.com/OHF-Voice/piper1-gpl) | see below |
+
+The voices, from the [Piper catalogue](https://huggingface.co/rhasspy/piper-voices), and the recordings behind them:
+
+| Voice | Recordings |
+| --- | --- |
+| Italian: Paola | OHF-Voice, CC0 |
+| Italian: Serena | committa/serena-synthetic-it-27h, CC BY 4.0 |
+| Italian: Riccardo | LibriVox, from the M-AILABS speech dataset, © 2017-2019 the original creators @ M-AILABS |
+| English: Joe, Mike, Kathleen | OHF-Voice, CC0 |
+| English: John, Norman, Kristin | LibriVox, public domain |
+| English: Bryce | Bryce Beattie, public domain |
+| English: LJ Speech | Keith Ito, public domain |
+| English: Cori | LibriVox, public domain |
+
+Paola and Kathleen were trained starting from the Hi-Fi Multi-Speaker English TTS Dataset (NVIDIA, CC BY 4.0). The recordings were changed: tone, pace and a radio's sound.
 
 Everything else is made for this game.
 

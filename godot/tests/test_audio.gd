@@ -220,15 +220,6 @@ func test_music_off_and_duck() -> void:
 	check(not Audio.music_debug()["ducked"], "restored")
 
 
-func test_chatter_pitch_presets() -> void:
-	eq(Audio.tts_pitch("low"), 0.86)
-	eq(Audio.tts_pitch(115.0), 0.84)
-	eq(Audio.tts_pitch(400.0), 1.16)
-	for k: String in ["Alpha", "Bravo", "Reyes", ""]:
-		var r: float = Audio.tts_rate(k)
-		check(r >= 0.95 and r <= 1.09, "rate %s %.2f" % [k, r])
-
-
 # Every cutscene has its score, as long as the cutscene.
 func test_cutscene_scores() -> void:
 	var len := {intro = CineIntro.INTRO_DURATION, defeat = CineDefeat.DEFEAT_DURATION, evac = CineEvac.EVAC_DURATION,

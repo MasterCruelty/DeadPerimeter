@@ -139,6 +139,15 @@ func _build() -> void:
 			for i in 18:
 				var w2 := {soldier = _sol(i, {civilian = true} if i > 13 else {veteran = true} if i > 11 else {})}
 				_add(func(xf: Transform2D) -> void: _portrait(w2, xf, 52.0 if i < 10 else 30.0))
+		"women":
+			_cols = 7
+			_cw = 90.0
+			_ox = 40.0
+			for kind: Dictionary in [{}, {civilian = true}, {veteran = true}]:
+				for i in 7:
+					var w3 := {soldier = _sol(3 + i, kind).merged({name = People.WOMEN[i]}, true)}
+					_add(func(xf: Transform2D) -> void: _portrait(w3, xf, 52.0))
+					_human(w3["soldier"], now)
 		"life":
 			# One soldier idle for eight seconds; a grenade throw; a hit.
 			for f in 16:
