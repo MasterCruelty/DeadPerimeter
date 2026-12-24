@@ -2,3 +2,5 @@ numpy==2.5.3
 scipy==1.18.1
 piper-tts==1.9.2
 faster-whisper==1.2.1
+pyworld==0.3.5
+setuptools<81          # pyworld asks for pkg_resources

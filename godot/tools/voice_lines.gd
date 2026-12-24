@@ -3,7 +3,7 @@ extends SceneTree
 ##
 ##   godot --headless --path godot -s res://tools/voice_lines.gd -- lines.json
 ##
-## The file: [{lang, voice, text, gap}], each once.
+## The file: [{lang, voice, text, gap, mood}], each once.
 
 var _frames := 0
 

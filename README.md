@@ -174,7 +174,8 @@ accept the outcome. Retries count against the finale's grade.
   portrait — Reyes, Hale, Jun, Voss, Command or the soldier who's
   talking. Reyes, Hale, Jun, Voss and Command each have their own voice;
   the soldiers share five, three men's and two women's. The lines are
-  recorded with Piper and play offline. The
+  recorded with Piper, acted to fit the moment (a shout, a wound, a
+  loss), and play offline. The
   last messages stay in the radio log (command center and pause).
 - **Music**, synthesized like the rest: strings, brass, choir, piano and
   drums around one theme. It follows the fight (a surge, a boss on the
@@ -321,7 +322,7 @@ The voices, from the [Piper catalogue](https://huggingface.co/rhasspy/piper-voic
 | English: LJ Speech | Keith Ito, public domain |
 | English: Cori | LibriVox, public domain |
 
-Paola and Kathleen were trained starting from the Hi-Fi Multi-Speaker English TTS Dataset (NVIDIA, CC BY 4.0). The recordings were changed: tone, pace and a radio's sound.
+Paola and Kathleen were trained starting from the Hi-Fi Multi-Speaker English TTS Dataset (NVIDIA, CC BY 4.0). The lines were changed: tone, pace, melody and a radio's sound.
 
 Everything else is made for this game.
 

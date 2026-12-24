@@ -13,8 +13,10 @@ func run(path: String) -> void:
 			var key := "%s|%s|%s" % [l["speech"], e["voice"], text]
 			if text == "":
 				push_error("no %s for: %s" % [l["id"], e["line"]])
+			elif seen.get(key, e["mood"]) != e["mood"]:
+				push_error("two ways of saying: %s (%s, %s)" % [key, seen[key], e["mood"]])
 			elif not seen.has(key):
-				seen[key] = true
-				out.append({lang = l["speech"], voice = e["voice"], text = text, gap = e["gap"]})
+				seen[key] = e["mood"]
+				out.append({lang = l["speech"], voice = e["voice"], text = text, gap = e["gap"], mood = e["mood"]})
 	FileAccess.open(path, FileAccess.WRITE).store_string(JSON.stringify(out, " "))
 	print("%d lines" % out.size())

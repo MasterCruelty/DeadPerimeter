@@ -88,6 +88,25 @@ func test_a_line_plays_and_ends() -> void:
 	eq(Audio.unvoiced, {}, "nobody is left without a voice")
 
 
+# Every line of the moods' table is a line of the game, and what is
+# sent as urgent is not said calmly.
+func test_moods() -> void:
+	var said := {}
+	for e in VoiceList.all():
+		said[e["line"]] = e["mood"]
+	for m: String in VoiceList.MOOD:
+		for l: String in VoiceList.MOOD[m]:
+			eq(said.get(l, ""), m, l)
+	var re := RegEx.create_from_string("line = \"([^\"]+)\"[^\\n]*urgent = true")
+	var n := 0
+	for dir: String in ["res://sim/", "res://sim/sortie/"]:
+		for f in DirAccess.get_files_at(dir):
+			for r in re.search_all(FileAccess.get_file_as_string(dir + f)) if f.ends_with(".gd") else []:
+				n += 1
+				check(said.get(r.get_string(1), "") in ["alarm", "shout", "hurt", "cold"], "%s is said %s" % [r.get_string(1), said.get(r.get_string(1), "")])
+	check(n > 6, "urgent lines: %d" % n)
+
+
 # In a cutscene the next line must not cut the one before.
 func test_cutscene_lines_fit() -> void:
 	var n := 0

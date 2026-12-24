@@ -932,7 +932,7 @@ func speak(line: String, params: Dictionary = {}, who: Dictionary = {}) -> void:
 	_play("squelch", 0.0, 1.2 if urgent else 1.0)
 	_hiss_on(1.3 if urgent else 1.0)
 	_speech.stream = stream
-	_speech.volume_db = float(Speech.index()["db"][clip[0]]) + (1.5 if urgent else 0.0)
+	_speech.volume_db = float(Speech.index()["db"][clip[0]])
 	_speech.play(float(clip[1]))
 	_speech_end = _clock + float(clip[2]) + 0.02
 	_speech_beep = voice == "command"

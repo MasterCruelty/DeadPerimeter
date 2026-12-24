@@ -700,6 +700,11 @@ so it sounds the same on every device and offline.
   `tests/test_speech.gd` fails when one is missing.
 - `tools/audio/voices.py` records: `CAST` gives each voice its Piper
   model, tone, pace and radio drive; `SAY` spells what is read wrong.
+  `MOODS` says how a line is acted: tone, melody, pace, brightness,
+  tremor, breath and level, put on Piper's reading with a vocoder. The
+  mood of each line is in `voice_list.gd` (`CALLS`, `MOOD`, else the
+  voice's own `MANNERS`): shouted on the move, strained when hit, low
+  and slow for the dead, flat for Command, cold for Voss.
   Each line is said several times and the take a speech recognizer
   understands best is kept; lines it understands badly are printed.
   Models and takes stay in `tools/audio/.voices/` (not in git), so only

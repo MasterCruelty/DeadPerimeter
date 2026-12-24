@@ -25,6 +25,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
+import pyworld
 from scipy.signal import butter, resample_poly, sosfilt, sosfiltfilt
 
 HERE = Path(__file__).resolve().parent
@@ -39,6 +40,28 @@ BANK = 40.0           # seconds in a file
 GAP = .06
 PEAK = .891
 LOUD = -21.0          # dB of the loudest 300 ms
+
+# How a line is said (godot/tools/voice_list.gd gives each its mood):
+#   tone    semitones over the voice's own pitch
+#   melody  how far the voice goes up and down (1: as Piper reads it)
+#   pace    length of the speech
+#   push    dB between the top and the bottom of the voice: a shout is
+#           bright, a tired voice is dull
+#   slope   semitones gained (+) or lost (-) from the first word to the last
+#   shake   semitones of tremor
+#   breath  air in the voice, 0-1
+#   loud    dB
+MOODS = {
+    'calm':  dict(tone=0, melody=1.0, pace=1.0, push=0, slope=0, shake=0, breath=0, loud=0),
+    'flat':  dict(tone=-.7, melody=.6, pace=1.03, push=0, slope=0, shake=0, breath=0, loud=0),
+    'cold':  dict(tone=-1.5, melody=.75, pace=1.14, push=-2, slope=-1, shake=0, breath=.08, loud=0),
+    'bark':  dict(tone=2.0, melody=1.2, pace=.92, push=4, slope=-.5, shake=0, breath=0, loud=1),
+    'alarm': dict(tone=3.2, melody=1.3, pace=.88, push=5, slope=.5, shake=0, breath=0, loud=1.5),
+    'shout': dict(tone=5.0, melody=1.35, pace=.9, push=8, slope=0, shake=0, breath=0, loud=2.5),
+    'hurt':  dict(tone=3.5, melody=1.45, pace=1.08, push=4, slope=-4, shake=.5, breath=.25, loud=1.5),
+    'grim':  dict(tone=-2.2, melody=.65, pace=1.18, push=-5, slope=-2, shake=.12, breath=.15, loud=-2),
+    'glad':  dict(tone=2.2, melody=1.45, pace=.97, push=2, slope=1, shake=0, breath=0, loud=.5),
+}
 
 # Voice of the game -> (model, tone, pace, drive). Tone moves pitch and
 # throat together (below 1: a bigger man); pace is the length of the
@@ -104,38 +127,79 @@ def models(offline):
 
 def take_file(l):
     model, tone, pace, _ = CAST[l['lang']][l['voice']]
-    fit = f"|{l['gap']}" if l['gap'] else ''
-    return STORE / 'takes' / (hashlib.sha1(f"{model}|{tone}|{pace}|{l['lang']}|{say(l['text'], l['lang'])}{fit}".encode()).hexdigest()[:20] + '.npy')
+    mood = sorted(MOODS[l['mood']].items())
+    return STORE / 'takes' / (hashlib.sha1(f"{model}|{tone}|{pace}|{l['lang']}|{say(l['text'], l['lang'])}|{l['gap']}|{mood}".encode()).hexdigest()[:20] + '.npy')
 
 
-_voice, _ear = {}, None
+def pitch(x):
+    """The melody every 5 ms (0 where there is no voice)."""
+    f, t = pyworld.harvest(x, SR, f0_floor=65, f0_ceil=520)
+    return pyworld.stonemask(x, f, t, SR), t
+
+
+def act(x, mood, home):
+    """Says `x` in a mood; `home` is the voice's own pitch (Hz)."""
+    m = MOODS[mood]
+    f, t = pitch(x)
+    v = f > 0
+    if v.sum() < 8:
+        return x
+    spec, air = pyworld.cheaptrick(x, f, t, SR), pyworld.d4c(x, f, t, SR)
+    st = 12 * np.log2(f[v] / home)
+    mid = np.median(st)
+    # Piper wanders from line to line: most of that is taken out, so that
+    # a mood sounds like itself every time.
+    at = (t[v] - t[v][0]) / max(t[v][-1] - t[v][0], .1)
+    new = .3 * mid + m['tone'] + (st - mid).clip(-7, 7) * m['melody'] + m['slope'] * (at - .5)
+    new += m['shake'] * np.sin(2 * np.pi * 6.3 * t[v] + 1.7 * np.sin(2 * np.pi * 1.1 * t[v]))
+    f[v] = home * 2 ** (new / 12)
+    hz = np.linspace(0, SR / 2, spec.shape[1])
+    spec *= 10 ** (m['push'] * (np.log2(hz.clip(250, 4000) / 1000) / 2) / 10)
+    air = np.maximum(air, (m['breath'] * (hz / 2500).clip(0, 1)) ** .5) if m['breath'] else air
+    return pyworld.synthesize(f, spec, air.clip(1e-6, 1 - 1e-6), SR)
+
+
+_voice, _home, _ear = {}, {}, None
+
+
+def speech(l, text, stretch=1.0, life=.45):
+    """Piper's reading, at the pitch of the cast."""
+    from piper import PiperVoice, SynthesisConfig
+    model, tone, pace, _ = CAST[l['lang']][l['voice']]
+    if model not in _voice:
+        _voice[model] = PiperVoice.load(STORE / 'models' / (model + '.onnx'))
+    c = list(_voice[model].synthesize(text, SynthesisConfig(length_scale=pace * tone * stretch, noise_scale=life, noise_w_scale=.55)))
+    rate = c[0].sample_rate
+    x = np.concatenate([a for q in c for a in (q.audio_float_array, np.zeros(int(.12 * rate)))])
+    f = Fraction(tone).limit_denominator(50)
+    x = resample_poly(x, f.denominator, f.numerator)              # played slower or faster, as a tape
+    return (resample_poly(x, *Fraction(SR, rate).as_integer_ratio()) if rate != SR else x).astype(float)
+
+
+HOME = {'en': 'The road is quiet tonight. We walk back to the fort before dark.', 'it': 'La strada è tranquilla stanotte. Torniamo al forte prima del buio.'}
 
 
 def record(l):
     """Says one line, listens to it, keeps the best take. Returns how well
     it was understood (0-1) and what was heard."""
     from faster_whisper import WhisperModel
-    from piper import PiperVoice, SynthesisConfig
     global _ear
     if _ear is None:
         _ear = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=1)
-    model, tone, pace, _ = CAST[l['lang']][l['voice']]
-    if model not in _voice:
-        _voice[model] = PiperVoice.load(STORE / 'models' / (model + '.onnx'))
+    who = l['lang'], l['voice']
+    if who not in _home:
+        f = np.concatenate([pitch(speech(l, HOME[l['lang']]))[0] for _ in range(3)])
+        _home[who] = float(np.median(f[f > 0]))
     text = say(l['text'], l['lang'])
     best = (-1.0, '', None)
-    f = Fraction(tone).limit_denominator(50)
+    stretch = MOODS[l['mood']]['pace']
     for k in range(TAKES * (2 if len(text) < 26 else 1)):
-        c = list(_voice[model].synthesize(text, SynthesisConfig(length_scale=pace * tone, noise_scale=.45, noise_w_scale=.55)))
-        rate = c[0].sample_rate
-        x = np.concatenate([a for q in c for a in (q.audio_float_array, np.zeros(int(.12 * rate)))])
-        x = resample_poly(x, f.denominator, f.numerator)          # played slower or faster, as a tape
-        if rate != SR:
-            x = resample_poly(x, *Fraction(SR, rate).as_integer_ratio())
+        x = speech(l, text, stretch)
         if l['gap'] and len(x) / SR > l['gap'] - .4:                 # the next line is waiting: quicker
-            pace *= max(.8, (l['gap'] - .5) * SR / len(x))
+            stretch *= max(.8, (l['gap'] - .5) * SR / len(x))
             if k < TAKES - 1:
                 continue
+        x = act(x, l['mood'], _home[who])
         heard = ''.join(s.text for s in _ear.transcribe(np.pad(x, 4000).astype('f4'), language=l['lang'], beam_size=1)[0])
         ok = max(difflib.SequenceMatcher(None, plain(heard), plain(t)).ratio() for t in (text, l['text']))
         if ok > best[0]:
@@ -146,7 +210,7 @@ def record(l):
     return l, best[0], best[1]
 
 
-def radio(x, drive):
+def radio(x, drive, loud):
     """Through a field radio: no lows, no highs, an even level, a little grit."""
     win = np.convolve(np.abs(x), np.ones(160) / 160, 'same')
     k = np.nonzero(win > .012)[0]
@@ -158,7 +222,7 @@ def radio(x, drive):
     x = np.tanh(x / np.sqrt(np.mean(x ** 2)) * .35 * drive) / drive
     x = sosfiltfilt(butter(3, 3900, fs=SR, output='sos'), x)
     n = min(len(x), int(.3 * SR))
-    x = x * 10 ** (LOUD / 20) / np.sqrt(np.convolve(x ** 2, np.ones(n) / n, 'valid').max())
+    x = x * 10 ** ((LOUD + loud) / 20) / np.sqrt(np.convolve(x ** 2, np.ones(n) / n, 'valid').max())
     x[:80] *= np.linspace(0, 1, 80)
     x[-400:] *= np.linspace(1, 0, 400)
     return x
@@ -169,7 +233,7 @@ def write(job):
     name, clips = job
     at, o, parts = [], 0, []
     for l in clips:
-        y = radio(np.load(take_file(l)).astype(float), CAST[l['lang']][l['voice']][3])
+        y = radio(np.load(take_file(l)).astype(float), CAST[l['lang']][l['voice']][3], MOODS[l['mood']]['loud'])
         at.append([round(o / SR, 4), round(len(y) / SR, 4)])
         parts += [y, np.zeros(int(GAP * SR))]
         o += len(y) + int(GAP * SR)
