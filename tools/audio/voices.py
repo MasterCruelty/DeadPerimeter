@@ -176,40 +176,6 @@ def speech(l, text, stretch=1.0, life=.45):
     return (resample_poly(x, *Fraction(SR, rate).as_integer_ratio()) if rate != SR else x).astype(float)
 
 
-HOME = {'en': 'The road is quiet tonight. We walk back to the fort before dark.', 'it': 'La strada è tranquilla stanotte. Torniamo al forte prima del buio.'}
-
-
-def record(l):
-    """Says one line, listens to it, keeps the best take. Returns how well
-    it was understood (0-1) and what was heard."""
-    from faster_whisper import WhisperModel
-    global _ear
-    if _ear is None:
-        _ear = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=1)
-    who = l['lang'], l['voice']
-    if who not in _home:
-        f = np.concatenate([pitch(speech(l, HOME[l['lang']]))[0] for _ in range(3)])
-        _home[who] = float(np.median(f[f > 0]))
-    text = say(l['text'], l['lang'])
-    best = (-1.0, '', None)
-    stretch = MOODS[l['mood']]['pace']
-    for k in range(TAKES * (2 if len(text) < 26 else 1)):
-        x = speech(l, text, stretch)
-        if l['gap'] and len(x) / SR > l['gap'] - .4:                 # the next line is waiting: quicker
-            stretch *= max(.8, (l['gap'] - .5) * SR / len(x))
-            if k < TAKES - 1:
-                continue
-        x = act(x, l['mood'], _home[who])
-        heard = ''.join(s.text for s in _ear.transcribe(np.pad(x, 4000).astype('f4'), language=l['lang'], beam_size=1)[0])
-        ok = max(difflib.SequenceMatcher(None, plain(heard), plain(t)).ratio() for t in (text, l['text']))
-        if ok > best[0]:
-            best = (ok, heard, x)
-        if ok >= GOOD:
-            break
-    np.save(take_file(l), best[2].astype('f4'))
-    return l, best[0], best[1]
-
-
 def radio(x, drive, loud):
     """Through a field radio: no lows, no highs, an even level, a little grit."""
     win = np.convolve(np.abs(x), np.ones(160) / 160, 'same')
@@ -228,12 +194,55 @@ def radio(x, drive, loud):
     return x
 
 
+HOME = {'en': 'The road is quiet tonight. We walk back to the fort before dark.', 'it': 'La strada è tranquilla stanotte. Torniamo al forte prima del buio.'}
+
+
+def on_air(l, x):
+    return radio(x, CAST[l['lang']][l['voice']][3], MOODS[l['mood']]['loud'])
+
+
+def listen(l, x):
+    """How well a line is understood over the radio (0-1), and what was heard."""
+    from faster_whisper import WhisperModel
+    global _ear
+    if _ear is None:
+        _ear = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=1)
+    heard = ''.join(s.text for s in _ear.transcribe(np.pad(on_air(l, x), 4000).astype('f4'), language=l['lang'], beam_size=1)[0])
+    return max(difflib.SequenceMatcher(None, plain(heard), plain(t)).ratio() for t in (say(l['text'], l['lang']), l['text'])), heard
+
+
+def record(l):
+    """Says one line, listens to it, keeps the best take. Returns how well
+    it was understood (0-1) and what was heard."""
+    who = l['lang'], l['voice']
+    if who not in _home:
+        f = np.concatenate([pitch(speech(l, HOME[l['lang']]))[0] for _ in range(3)])
+        _home[who] = float(np.median(f[f > 0]))
+    text = say(l['text'], l['lang'])
+    best = (-1.0, '', None)
+    stretch = MOODS[l['mood']]['pace']
+    for k in range(TAKES * (2 if len(text) < 26 else 1)):
+        x = speech(l, text, stretch)
+        if l['gap'] and len(x) / SR > l['gap'] - .4:                 # the next line is waiting: quicker
+            stretch *= max(.8, (l['gap'] - .5) * SR / len(x))
+            if k < TAKES - 1:
+                continue
+        x = act(x, l['mood'], _home[who])
+        ok, heard = listen(l, x)
+        if ok > best[0]:
+            best = (ok, heard, x)
+        if ok >= GOOD:
+            break
+    np.save(take_file(l), best[2].astype('f4'))
+    return l, best[0], best[1]
+
+
 def write(job):
     """One file of clips; returns its gain (dB) and where each clip is."""
     name, clips = job
     at, o, parts = [], 0, []
     for l in clips:
-        y = radio(np.load(take_file(l)).astype(float), CAST[l['lang']][l['voice']][3], MOODS[l['mood']]['loud'])
+        y = on_air(l, np.load(take_file(l)).astype(float))
         at.append([round(o / SR, 4), round(len(y) / SR, 4)])
         parts += [y, np.zeros(int(GAP * SR))]
         o += len(y) + int(GAP * SR)
