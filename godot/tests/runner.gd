@@ -36,6 +36,7 @@ func _run() -> int:
 	# Keep the player's settings, run and records untouched.
 	(root.get_node("Settings") as Node).call("load_from", dir + "settings.cfg")
 	(root.get_node("Game") as Node).set("save_path", dir + "run.json")
+	(load("res://core/profile.gd") as GDScript).call("load_from", dir + "profile.cfg")
 	(load("res://sim/report.gd") as GDScript).set("records_path", dir + "run_records.json")
 	var only := OS.get_cmdline_user_args()
 	var files := PackedStringArray()

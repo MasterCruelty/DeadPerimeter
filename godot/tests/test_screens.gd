@@ -45,7 +45,7 @@ func test_tabs_are_not_cut() -> void:
 			var f := b.get_theme_font("font")
 			var need := f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x + 13 + 4 + b.get_theme_stylebox("normal").get_minimum_size().x
 			check(b.size.x >= need - 0.5, "%s %s: %d px of %d" % [lang, b.text, int(b.size.x), int(need)])
-		eq(n, 8, "a tab for each section")
+		eq(n, 9, "a tab for each section")
 		host.queue_free()
 
 

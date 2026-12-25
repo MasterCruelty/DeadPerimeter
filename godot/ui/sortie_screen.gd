@@ -147,6 +147,7 @@ func _checkpoint_banner() -> void:
 # ── Nodes ──────────────────────────────────────────────────────────
 
 func _ready() -> void:
+	add_to_group("pad")
 	name = "Sortie"
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
@@ -373,7 +374,7 @@ func _process(delta: float) -> void:
 		_tick(delta)
 	# Only the clock moves the picture: nothing to draw between its steps.
 	var still := paused or frozen or _done
-	if _redraw.due(_steps > 0 or warming, warming or not still, [size, SpriteCache.screen_scale(), Gfx.level, _post.visible, I18n.lang, m["state"], m.get("cameraX"), hud_out, _key(), key_hints()], m.get("radioMsg"), delta):
+	if _redraw.due(_steps > 0 or warming, warming or not still, [size, SpriteCache.screen_scale(), Gfx.level, _post.visible, I18n.lang, m["state"], m.get("cameraX"), hud_out, _key(), key_hints(), Pad.active], m.get("radioMsg"), delta):
 		_draw_layers()
 	_adapt()
 	var ms := Time.get_ticks_msec()
@@ -684,6 +685,10 @@ func _touch(t: InputEventScreenTouch) -> void:
 		_fingers.erase(t.index)
 	for k: String in ["tleft", "tright", "tshoot"]:
 		_hold[k] = _fingers.values().has(k)
+
+
+func pad_map() -> String:
+	return "trade" if m.get("dialog") is Dictionary else "menu" if paused or m.get("state") != "active" else "sortie"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

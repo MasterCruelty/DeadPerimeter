@@ -493,7 +493,8 @@ static func d_ability(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	if a["who"] == "":
 		return
 	HudKit.plate(ci, Rect2(x, y, w, 19), HudKit.OK if a["on"] else HudKit.EDGE, 1.0, Color.TRANSPARENT, HudKit.FACE, 4)
-	HudKit.key(ci, x + 6, y + 13, "V")
+	x += maxf(0.0, HudKit.key(ci, x + 6, y + 13, "V") - 12.0)
+	w -= x - (CW - 209.0 + 80.0)
 	HudKit.icon(ci, Icons.split(a["icon"])[0], x + 22, y + 3, 13, 1.0 if a["on"] else 0.5)
 	HudKit.squeezed(ci, x + 38, y + 13, a["text"], 9, w - 43, HudKit.OK if a["on"] else HudKit.DIM, a["on"])
 
@@ -555,6 +556,6 @@ static func d_report_grade(ci: CanvasItem, rep: Dictionary, cx: float, y: float,
 # ── Pause panel (the mission branch of the frame loop) ─────────────
 
 static func d_pause(ci: CanvasItem) -> void:
-	Hud.d_paused(ci, I18n.t("⏸ SORTIE PAUSED"), ["A/D or ←/→ move · Space / mouse hold: fire", "hold fire while moving back = backpedal shooting",
+	Hud.d_paused(ci, I18n.t("⏸ SORTIE PAUSED"), Pad.help(["A/D or ←/→ move · Space / mouse hold: fire", "hold fire while moving back = backpedal shooting",
 		"W/S: move in depth · C: jump · E: stairs, ladders, doors", "stand by ★ containers to search them",
-		"Shift: dodge roll · G: grenade · F: melee", "R: reload · Q: swap gun / melee weapon · V: ability"], CH / 2 - 94, 188)
+		"Shift: dodge roll · G: grenade · F: melee", "R: reload · Q: swap gun / melee weapon · V: ability"], "sortie"), CH / 2 - 94, 188)

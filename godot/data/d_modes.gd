@@ -5,7 +5,7 @@ class_name DModes
 const MODES := {
 	campaign = {name = "CAMPAIGN", icon = "🏰", desc = "Thirty waves, then the vaccine run."},
 	endless = {name = "ENDLESS", icon = "🧱", desc = "No last wave: from the thirtieth on the dead get tougher every night. How far do you get?"},
-	daily = {name = "DAILY CHALLENGE", icon = "⏱", desc = "Ten waves with today's rules, the same for everybody. Only the score counts."},
+	daily = {name = "DAILY", icon = "⏱", desc = "Ten waves with today's rules, the same for everybody. Only the score counts."},
 }
 const DAILY_WAVES := 10
 ## Wave the campaign must have reached to open endless mode.

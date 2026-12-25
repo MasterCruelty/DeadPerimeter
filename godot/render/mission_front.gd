@@ -202,7 +202,7 @@ static func prompt(g: Canvas2D, x: float, y: float, text: String, now: float) ->
 	g.fill_rect(x - w / 2 + 5, y - 11 + b, 14, 12)
 	g.fill_style = Css.c("#111")
 	g.text_align = "center"
-	g.fill_text("E", x - w / 2 + 12, y - 1.5 + b)
+	g.fill_text(Pad.label("E"), x - w / 2 + 12, y - 1.5 + b)
 	g.fill_style = Css.c("#e8d8b0")
 	g.fill_text(text, x + 9, y - 1.5 + b)
 	g.text_align = "left"

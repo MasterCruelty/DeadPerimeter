@@ -137,3 +137,45 @@ func test_endless_goes_on() -> void:
 	check(GameScript.restore(GameScript.snapshot(gs))["phase"] == "management", "a save past wave 30 goes back to the fort")
 	g.free()
 	_profile()
+
+
+## The daily challenge from the title to its end screen, then endless
+## mode from the briefing, through main.tscn.
+func test_modes_on_the_screens() -> void:
+	_profile()
+	var tree := Engine.get_main_loop() as SceneTree
+	Cine.defer_callbacks = false
+	SortieBridge.defer = false
+	var main: Control = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	tree.root.add_child(main)
+	TitleScreen.mode = "daily"
+	(main.get("screen") as TitleScreen).build()
+	check((main.get("screen") as Control).find_child("Today", true, false) != null, "the rules are shown")
+	main.call("begin", "daily")
+	check(main.get("screen") is CommandScreen, "straight to the command center")
+	eq(Game.slot, "daily")
+	eq(Game.peek_save()["date"], RunModes.today())
+	Game.state["wave"] = 11
+	main.call("_on_siege_ended", "daily-over")
+	check(main.get("screen") is EndScreen and (main.get("screen") as Control).find_child("ToTitle", true, false) != null, "its end screen")
+	check(Game.peek_save().is_empty(), "the save is gone")
+	(main.get("screen") as Control).emit_signal("title_requested")
+	check(main.get("screen") is TitleScreen, "back to the title")
+	main.call("begin", "campaign")
+	Cine.skip()
+	eq(Game.slot, "campaign")
+	Game.state["wave"] = 31
+	Game.state["phase"] = "vaccine-briefing"
+	main.call("show_briefing")
+	((main.get("screen") as Control).find_child("Endless", true, false) as Button).pressed.emit()
+	check(main.get("screen") is CommandScreen, "back at the fort")
+	eq([Game.slot, Game.state["phase"], RunModes.mode(Game.state)], ["endless", "management", "endless"])
+	eq(Game.peek_save()["wave"], 31)
+	Game.use_slot("campaign")
+	check(Game.peek_save().is_empty(), "the campaign is over")
+	Game.use_slot("endless")
+	Game.clear_save()
+	Game.use_slot("campaign")
+	TitleScreen.mode = "campaign"
+	main.free()
+	_profile()

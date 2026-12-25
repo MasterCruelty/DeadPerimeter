@@ -126,6 +126,7 @@ static func face(ci: CanvasItem, who: Variant, x: float, y: float, px: float, ri
 
 ## A key cap; returns its width. `y` is the text's baseline.
 static func key(ci: CanvasItem, x: float, y: float, k: String, size: int = 8, alpha: float = 1.0) -> float:
+	k = Pad.label(k)
 	var w := maxf(size + 3.0, width(k, size, true) + 6.0)
 	var r := Rect2(x, y - size - 0.5, w, size + 4.0)
 	ci.draw_style_box(_box(Color("#2a3a22"), Color("#7a9a62"), 2, alpha, 1), r)
@@ -141,7 +142,7 @@ static func hints(ci: CanvasItem, x: float, y: float, s: String, size: int, max_
 	var total := 0.0
 	for p in parts:
 		var k := p.get_slice(" ", 0)
-		total += maxf(size + 3.0, width(k, size, true) + 6.0) + 3.0 + width(p.substr(k.length() + 1), size) + 9.0
+		total += maxf(size + 3.0, width(Pad.label(k), size, true) + 6.0) + 3.0 + width(p.substr(k.length() + 1), size) + 9.0
 	var q := minf(1.0, max_w / maxf(1.0, total - 9.0))
 	ci.draw_set_transform(Vector2(x, y), 0.0, Vector2(q, 1.0))
 	var at := 0.0

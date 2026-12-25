@@ -48,6 +48,8 @@ func _process(_d: float) -> bool:
 			(load("res://ui/screen_fit.gd") as GDScript).set("fake_touch", true)
 		change_scene_to_file("res://scenes/main.tscn")
 	elif _f == 4:
+		if _o.has("pad"):
+			root.get_node("Pad").call("_enter")
 		(load("res://render/gfx.gd") as GDScript).call("choose", _o["quality"])
 		if _o["lang"] != "":
 			(root.get_node("I18n") as Node).call("set_lang", _o["lang"])

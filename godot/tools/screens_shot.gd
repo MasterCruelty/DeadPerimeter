@@ -36,6 +36,8 @@ func _process(_d: float) -> bool:
 	if _frame == 1:
 		_open()
 	if _frame == 8:
+		if _opts.has("pad"):
+			root.get_node("Pad").call("_enter")
 		_scroll = _screen.find_child("Scroll", true, false) as ScrollContainer
 		if _opts["press"] != "":
 			(_screen.find_child(_opts["press"], true, false) as BaseButton).pressed.emit()

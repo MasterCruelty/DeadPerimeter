@@ -36,6 +36,20 @@ The days in between are for the fort: build, research, heal, repair the
 wall, craft, recruit, call the evac and trade with the Compact. The
 command center shows when the next sortie window opens.
 
+### Ways to play
+- **Campaign**: thirty waves, then the vaccine run.
+- **Endless**: opens once you clear wave 30. Start it from the title, or
+  stay at the wall with the squad you have instead of leaving with the
+  vaccine. Past the thirtieth wave the dead get tougher every night.
+- **Daily challenge**: ten waves with three rules set by the date, two
+  against you and one in your favour, the same for everybody. It keeps
+  the best score of the day.
+- **Starting bonuses**: seven, one per run, opened by what you have done
+  over all your runs (waves cleared, kills, silent kills, a finished
+  campaign or challenge).
+
+Each mode has its own save.
+
 ### The siege
 - Hold the wall across **three depth lanes** with up to 6 soldiers, a
   rooftop sniper, machine-gun turrets and barricades. Zoom in on the
@@ -43,6 +57,9 @@ command center shows when the next sortie window opens.
 - Waves come in surges with short lulls. **Wave conditions** change the
   night: fog, moonless night, runner stampede, heavy assault, spitter
   pack. A named **mini-boss** shows up every 5th wave.
+- **Orders** to the selected soldier or to everybody: hold (they stay
+  put and fire only at close range, for 30% more damage), focus fire on
+  one enemy, fall back to the wall.
 - **Radio events** mid-wave: cover a survivor running for the gate, or
   send someone out for a parachuted supply crate.
 - From wave 4, every 5 waves, **armed survivor gangs** attack instead of
@@ -89,6 +106,13 @@ command center shows when the next sortie window opens.
 - Armed survivors and Compact soldiers react like soldiers: they wake
   up when you come within their range, answer fire when shot from afar
   and alert each other.
+- **Sneak** (`X`): the sleeping dead look one way and turn round now and
+  then. Stay out of their sight and a blade from behind kills without a
+  sound; a shot wakes the street.
+- Leave **right away or at night**: in the dark there are more of them
+  and more to take, and you set out already sneaking.
+- Some jobs run against the clock: a street about to be **bombed**, a
+  **supply crate** others are coming for.
 - Daily twists: night raids, hordes, picked-over places, side objectives
   (crack a military cache, burn a nest, answer an SOS), car alarms,
   traders and bandits.
@@ -119,6 +143,10 @@ command center shows when the next sortie window opens.
 - **Found guns** (AK-47, MP5, .357 Revolver, Hunting Rifle, Double
   Barrel) and **melee weapons** that wear out (bat, machete, fire axe).
   Spares go to the **armory**.
+- Every soldier has a **role** with an ability to use in sieges and on
+  sorties: the **medic** heals who is close by, the **engineer** mends the
+  wall and opens barricades, the **gunner** suppresses, the **scout** marks
+  the worst enemies.
 - Soldiers earn **XP and levels** (up to 10) and spend skill points on
   Marksman, Fast Hands, Toughness, Brawler and Endurance.
 - A **workbench** (per-soldier perks, crafting) and a **research lab**
@@ -131,6 +159,10 @@ a place, hand over supplies. Their **six-step main story** unlocks
 permanent upgrades: an infirmary, a radio room (+1 sortie on sortie
 days), a generator, faster research, a veteran rifleman, and a better
 shot at the finale. The **journal** keeps track.
+
+Some mornings bring a **decision**: a stranger with a bandaged arm, a
+convoy asking for ammunition, a family at the gate. What you choose costs
+something now and may come back days later.
 
 ### The Northgate Compact
 The radio room's first catch is a broadcast from **National Guard
@@ -195,7 +227,7 @@ accept the outcome. Retries count against the finale's grade.
   cinematic has a score written to its timeline.
   Separate MUSIC switch next to SOUND.
 - Auto-save between waves, pause anywhere, touch controls on phones,
-  upright or sideways.
+  upright or sideways, and a gamepad.
 
 ---
 
@@ -250,6 +282,8 @@ The first build downloads Godot and its export templates (about 1.3 GB).
 | Move the soldier / the whole squad | Click a spot in a lane |
 | Pan the camera | `←` `→` / `A` `D`, or click the radar |
 | 2× speed | `F` |
+| Hold / focus fire / to the wall | `H` / `T` or click an enemy / `B` |
+| Ability of a soldier | `E` |
 | Smoke canister | `G` or the smoke button |
 | Zoom | Mouse wheel, `+` / `−` or the 🔍 buttons |
 | Pause | `Esc` |
@@ -270,12 +304,33 @@ The first build downloads Godot and its export templates (about 1.3 GB).
 | Grenade (`W` `S` held: toward the back / the front) | `G` |
 | Reload | `R` |
 | Swap gun / melee weapon | `Q` |
+| Sneak | `X` |
+| Ability of the soldier in front | `V` |
 | Search a container | Stand next to it until the ring fills |
 | Enter / leave a room | `E` at the door (or the 🚪 E button) |
 | Get past a barricade | Stand at it to tear it down (loud) — or bring bolt cutters |
 | Leave | Walk back to the van |
 | Trade dialog | `Y` / `N` |
 | Pause | `Esc` |
+
+**Gamepad** (Xbox names)
+
+| Button | Siege | Sortie |
+| --- | --- | --- |
+| Left stick | Cursor | Move, also in depth |
+| Right stick | Pan | |
+| `A` | Click: move there, pick a target or a button | Jump |
+| `B` | Hold | Dodge roll |
+| `X` | Ability | Melee |
+| `Y` | Focus fire | Doors, stairs, ladders |
+| `LB` / `RB` | Soldier before / after | Grenade / reload |
+| `LT` / `RT` | To the wall / smoke | Ability / fire |
+| D-pad | Up, down: zoom. Right: 2× speed | Up: swap weapon. Down: sneak |
+| `Start` | Pause | Pause |
+
+In the menus the left stick moves the cursor, the D-pad jumps from button
+to button, `A` presses and the right stick scrolls. The hints on screen
+show the pad's buttons while you use it.
 
 On phones the command center scrolls with a finger, and siege and sorties
 have large buttons under the picture, or beside it when the phone is held

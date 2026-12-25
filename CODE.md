@@ -78,7 +78,8 @@ Stretch mode **`canvas_items`**, aspect **`keep`**:
 | --- | --- | --- |
 | `Settings` | `core/settings.gd` | `lang`, `sound`, `music`, `graphics` in `user://settings.cfg`; `changed(key)` |
 | `I18n` | `core/i18n.gd` | `t(text, params)`, `t_if_any`, `set_lang`, `langs`, `lang_changed` |
-| `Game` | `core/game.gd` | `state` (`gs`, the whole run), `new_game/save_game/load_game/peek_save/clear_save` |
+| `Game` | `core/game.gd` | `state` (`gs`, the whole run), `new_game/save_game/load_game/peek_save/clear_save`, `use_slot(mode)` |
+| `Pad` | `ui/pad.gd` | the gamepad (§5) |
 
 `user://` is a folder on desktop and IndexedDB in the browser (the
 engine syncs it some frames after a file is closed: a page closed within
@@ -102,6 +103,14 @@ character.
 upgrades older versions step by step; newer, unversioned or broken files
 are ignored (no CONTINUE). Bump `SAVE_VERSION` and add a migration step
 whenever the shape changes. Saved: between waves only, as in React.
+Endless mode and the daily challenge have files of their own beside it
+(`save_endless.json`, `save_daily.json`; `Game.use_slot`). A saved
+challenge of another date is dropped by the title screen.
+
+**Profile** (`core/profile.gd`, `user://profile.cfg`): what outlives a run,
+i.e. highest waves, kills, silent kills, daily scores, the chosen starting
+bonus. `RunModes.note` writes it after every wave and at the end of a run;
+tests point it at a file of theirs with `Profile.load_from(path)`.
 
 ## 4. Drawing
 
@@ -397,6 +406,18 @@ finds the size at which a title takes two lines. It lives in a `SubViewport` red
 frame before it fades in. A machine that is slow already with the menu
 alone, or that asks for less motion, gets one held picture. `Logo` draws
 the title's letters itself (stencil, barbed wire, claw marks).
+
+**Gamepad** (`ui/pad.gd`). The pad has no input path of its own: `Pad`
+turns its buttons into the key and mouse events the screens already
+handle, marked with `device = Pad.DEVICE`, through `Window.push_input`.
+Which map holds comes from `Pad.map()`: `cine` during a cinematic, what
+`pad_map()` of the screen in the group `pad` answers (`siege`, `place`,
+`sortie`, `trade`, `menu`), else `menu`. A new key on one of those screens
+needs a place in `Pad.KEYS` and `Pad.LABELS`. In `menu` the D-pad moves the
+cursor to the nearest enabled button that way (`_jump`), scrolling it into
+view, so a page needs no focus order. `Pad.active` lasts until the mouse or
+the keyboard is touched; `HudKit.key` and `hints` pass their caps through
+`Pad.label`.
 
 **Links.** `Links.open(url)`: `window.open` on the web (from the click,
 so pop-up blockers allow it), the system browser elsewhere.
@@ -803,6 +824,20 @@ lines go through `Radio.push_radio` (`sim/radio.gd` = `audio/radio.js`,
 voice by `Audio.speak`). Mid-wave events: `sim/siege_events.gd`; wave
 report and records: `sim/report.gd`.
 
+**Roles and orders.** `DRoles` (`data/d_roles.gd`) has the four roles,
+`Roles` (`sim/roles.gd`) uses their abilities here and on sorties: `abilAt`
+on the soldier, `markUntil` / `slowUntil` on an enemy, on the clock of the
+place. `SquadOrders` (`sim/orders.gd`): `hold` on the soldier, `gs.focusId`
+for the squad's target, `to_wall`. Neither draws from `Rng`.
+
+**Modes** (`sim/run_modes.gd`, `data/d_modes.gd`). `gs.run` = {mode, date,
+twists, bonus, counted, quiet, news}. The last wave is
+`RunModes.last_wave(gs)`, never `BALANCE.maxWaves`, which is the campaign's.
+Twists and endless mode's growth multiply the difficulty numbers in
+`DDifficulty.level_mul`; the rules of a day come from a hash of the UTC
+date. `Siege.end_of_day` stops at the last wave (`vaccine-briefing`, or
+`daily-over`); `RunModes.go_endless` calls the rest of it, `next_day`.
+
 **Drawing.** `SiegeView.draw_world` keeps the React order (backdrop,
 fort, per lane back to front: dead then live zombies, humans, soldiers,
 barricades; turrets, effects, bullets, event, condition, marker).
@@ -836,7 +871,8 @@ DEPLOY → `Siege.start_wave(Game.state)` → `SiegeScreen`; its
 plays first: `Cine.play("transmission")`, then
 `Transmissions.apply_drop`); `"gameover"` → clear the save →
 `Cine.play("defeat")` → title; `"vaccine-briefing"` (wave 30 cleared) →
-saved, then the finale's briefing (§13).
+saved, then the finale's briefing (§13); `"daily-over"` → clear the save →
+end screen `daily`.
 
 **Tests** (`tests/test_siege.gd`): spawn counts per wave and condition,
 human waves, wave-clear ammo, perks / skills, XP and levels and the wave
@@ -871,6 +907,12 @@ envoy, assault_outcome), `Volunteers` (update/volunteers.js), and in
 screen then saves (`Game.save_game`) and rebuilds, as each React handler
 called saveGame and setUi. `Report.report_rows` gives the rows of any
 report (wave, sortie, campaign).
+
+**Decisions** (`data/d_events.gd`, `sim/day_events.gd`). Some mornings
+`DayEvents.morning` puts one in `gs.dayEvent`, by a hash of the day;
+`choose(gs, i)` pays and gives at once, what comes later waits in
+`gs.eventLater` and is told in `gs.dayNews`. `Game.EVENT_KEYS` lists what
+the save keeps of them.
 
 **Pages.** `CUI.page(host, max_w)`: a scroll container, the column
 centred, `max_w` its width. Around it, strips that do not scroll. In the
@@ -1011,12 +1053,19 @@ CHECKPOINT / ACCEPT THE OUTCOME; at the end `finished(result)` carries
 finishVaccineCampaign's result + `report` + `party`, with gs.phase
 "victory" (main.gd clears the save and plays the extraction). Input:
 A/D, W/S, Space or mouse held (below the HUD bar), C, E, Shift, G, F,
-R, Q, Y/N in the trade dialog, Esc pause; touch: the thirds of the view
+R, Q, X, V, Y/N in the trade dialog, Esc pause; touch: the thirds of the view
 (left / fire / right) and the button strip in the gutter under the
 street (▲ ▼ C 🚪 🤸 💣 🔪 R ⇄ ⏸ 🔊). Shake is off when the browser asks
 for reduced motion. Ambience: wind outdoors, room tone indoors.
 Music: `sortie` / `finale` with sortieHeat. The first frames after a
 start rasterise the street's frames (`Prewarm`), up to 1.5 s.
+
+**Sneaking** (`sim/sortie/stealth.gd`): `m.sneak`, `m._loudUntil` (no hiding
+before), `m.quiet` (kills in their sleep, for the report and the profile).
+`Stealth.seen` decides who wakes; the cone drawn in front of a sleeper is
+the same shape. The expedition screen sets `dest.night` to leave after dark;
+`m.dark` is true for that and for a night raid. Against the clock: `strike`
+(`m.strike`, the bombs) and the side job `drop`.
 
 **Dev entry.** `?sortie=<location id>` in the web build's address (or
 `compound`, `finale`) starts a new run straight into it with the first
@@ -1121,7 +1170,11 @@ Where the rules differ from version 1 on purpose:
   (`LEVELS`, `gs.difficulty`) are new. Difficulty scales how many
   enemies a wave has, their health
   (sieges and the enemies a sortie starts with), the damage taken in a
-  siege and what Command sends; a save without it is on "normal".
+  siege and what Command sends; a save without it is on "normal";
+- roles, orders, decisions, sneaking, night departures, endless mode and
+  the daily challenge are new. A sortie that uses none of them draws the
+  same numbers as before; whole runs differ, because soldiers have a role
+  from the first day and the bot answers the decisions.
 
 The runner awaits tests that need frames, and fails a test that leaves a
 script or engine error behind (`expected_errors` lists wanted ones).

@@ -62,6 +62,7 @@ func _init(state: Dictionary, place_kind: String = "") -> void:
 
 
 func _ready() -> void:
+	add_to_group("pad")
 	name = "Siege"
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
@@ -160,7 +161,7 @@ func _ability_state() -> Array:
 
 func _show_orders() -> void:
 	var ab := _ability_state()
-	var now := [SquadOrders.holding(gs), gs.get("focusId") != null, ab]
+	var now := [SquadOrders.holding(gs), gs.get("focusId") != null, ab, Pad.active]
 	if now == _orders_shown:
 		return
 	_orders_shown = now
@@ -169,9 +170,11 @@ func _show_orders() -> void:
 		(_order_btns[id] as Button).self_modulate = Color(1.5, 1.7, 1.3) if on else Color.WHITE
 	lit.call("Hold", now[0])
 	lit.call("Focus", now[1])
+	for q: Array in [["Hold", "H"], ["Focus", "T"], ["Wall", "B"]]:
+		(_order_btns[q[0]] as Button).text = Pad.label(q[1])
 	var b: Button = _order_btns["Ability"]
 	b.icon = Icons.texture(Icons.split(ab[0])[0], Vector2i(12, 12))
-	b.text = ab[2] if ab[2] != "" else "E"
+	b.text = ab[2] if ab[2] != "" else Pad.label("E")
 	b.modulate = Color.WHITE if ab[1] else Color(1, 1, 1, 0.5)
 
 
@@ -288,7 +291,7 @@ func _process(delta: float) -> void:
 		_pan_placement(minf(delta * 1000.0, 50.0))
 		var target := clampf(float(_place["mouseWorldX"]) - World.CW / 2.0, 0.0, World.WORLD_W - World.CW)
 		_place["cameraX"] = float(_place.get("cameraX", target)) + (target - float(_place.get("cameraX", target))) * 0.18
-	if _redraw.due(_steps > 0 or mode == "placement", mode == "placement" or not (paused or frozen or _ended), [size, SpriteCache.screen_scale(), Gfx.level, _post.visible, Settings.sound, I18n.lang,
+	if _redraw.due(_steps > 0 or mode == "placement", mode == "placement" or not (paused or frozen or _ended), [size, SpriteCache.screen_scale(), Gfx.level, _post.visible, Settings.sound, Pad.active, I18n.lang,
 			gs.get("cameraX"), Siege.zoom_of(gs), gs.get("selectedSoldierId"), gs.get("squadTarget"), gs.get("squadLane"), hud_out, gs.get("focusId"), SquadOrders.holding(gs)], gs.get("radioMsg"), delta):
 		_back.queue_redraw()
 		_world.queue_redraw()
@@ -461,6 +464,21 @@ func click(p: Vector2) -> void:
 		return
 	var w := Siege.screen_to_world(gs, p - _shake)
 	Siege.click_world(gs, w.x, w.y)
+
+
+func pad_map() -> String:
+	return "place" if mode == "placement" else "menu" if paused or gs.get("phase") != "siege" else "siege"
+
+
+## The soldier before or after the selected one (gamepad).
+func next_soldier(step: int) -> void:
+	var g := Siege.ground_soldiers(gs)
+	if g.is_empty():
+		return
+	var i := g.map(func(s: Dictionary) -> int: return s["id"]).find(gs.get("selectedSoldierId"))
+	i = posmod(i + step, g.size()) if i >= 0 else 0 if step > 0 else g.size() - 1
+	if gs.get("selectedSoldierId") != g[i]["id"]:
+		Siege.select_index(gs, i)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

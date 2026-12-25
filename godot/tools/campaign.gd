@@ -41,6 +41,7 @@ func _run() -> void:
 	(root.get_node("Settings") as Node).call("load_from", "user://tests/settings-%s.cfg" % tag)
 	var game := root.get_node("Game")
 	game.set("save_path", "user://tests/campaign-%s.json" % tag)
+	(load("res://core/profile.gd") as GDScript).call("load_from", "user://tests/profile-%s.cfg" % tag)
 	var i18n := root.get_node("I18n")
 	i18n.set("missing", {})
 	i18n.call("set_lang", opt["lang"])

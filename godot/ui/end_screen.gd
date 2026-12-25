@@ -208,7 +208,7 @@ func _offer_endless(why: String) -> void:
 	p.set("horizontal_alignment", HORIZONTAL_ALIGNMENT_CENTER)
 	_box.add_child(p)
 	_box.add_child(Style.gap(4))
-	var b := CUI.btn(I18n.t("🧱 STAY — ENDLESS MODE"), Color("#2c2612"), Color("#c8a040"), 12, 18, 6, true, Color.WHITE)
+	var b := CUI.btn(I18n.t("🧱 STAY — ENDLESS MODE"), Color("#2c2612"), Color("#c8a040"), 12, 10, 6, true, Color.WHITE)
 	b.name = "Endless"
 	b.set_meta("snd", "confirm")
 	b.pressed.connect(func() -> void: endless_requested.emit())

@@ -236,17 +236,24 @@ func _actions() -> Control:
 		note.name = "DifficultyNote"
 		note.custom_minimum_size = Vector2(minf(300.0, size.x - 48.0), 0)
 		_center_in(box, note)
-		_bonus_picker(box)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	if mode != "daily":
+		row.add_child(_bonus_button())
 	var help := Button.new()
 	help.name = "Manual"
-	help.text = I18n.t("▴ HIDE FIELD MANUAL") if show_help else I18n.t("▾ FIELD MANUAL (controls)")
+	help.text = I18n.t("▴ HIDE FIELD MANUAL") if show_help else I18n.t("▾ FIELD MANUAL")
 	Style.mbtn(help)
 	help.custom_minimum_size = Vector2(0, CUI.touch_h())
 	help.pressed.connect(func() -> void:
 		show_help = not show_help
 		build())
-	box.add_child(Style.gap(4))
-	_center_in(box, help)
+	row.add_child(help)
+	box.add_child(row)
+	if show_bonus and mode != "daily":
+		_bonus_list(box)
 	return box
 
 
@@ -271,12 +278,15 @@ func _manual() -> Control:
 	m.add_child(Style.gap(10))
 	var sections := [
 		["SIEGE", [["Click lane", "move squad / selected soldier"], ["1 – 9", "select a soldier"],
-			["← → / A D", "pan camera (or click the radar)"], ["G", "smoke: hides the squad from gunmen"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
+			["← → / A D", "pan camera (or click the radar)"], ["H / T / B", "hold · focus fire · to the wall"], ["E", "a soldier's ability"], ["G", "smoke: hides the squad from gunmen"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
 		["SORTIE", [["A D / ← →", "move"], ["Space / hold mouse", "fire — hold while backing off to strafe"],
 			["W S / ↑ ↓", "move in depth (toward the buildings / the kerb)"], ["C", "jump (costs stamina)"],
 			["E", "climb stairs or a ladder · enter / leave a room"], ["Shift", "dodge roll — brief invulnerability, costs stamina"],
 			["G", "throw a grenade (loud: draws the dead)"], ["F", "melee attack"], ["R", "reload"],
-			["Q", "swap gun / melee weapon"], ["Y / N", "accept / refuse a trade"], ["Esc", "pause"]]],
+			["Q", "swap gun / melee weapon"], ["X", "sneak past the sleeping dead"], ["V", "ability of the one leading"], ["Y / N", "accept / refuse a trade"], ["Esc", "pause"]]],
+		["GAMEPAD", [["LS / A", "siege and menus: cursor and click"], ["D-pad", "menus: from button to button"], ["LB / RB", "siege: soldier before, after"], ["B / Y / LT", "siege: hold · focus fire · to the wall"],
+			["X / RT", "siege: ability · smoke"], ["LS / RT", "sortie: move · fire"], ["A / B / X / Y", "sortie: jump · roll · melee · doors and stairs"], ["LB / RB / LT", "sortie: grenade · reload · ability"],
+			["D-pad ↑ ↓", "sortie: swap weapon · sneak"], ["START", "pause"]]],
 		["CINEMATICS", [["Space / Esc / click", "skip"]]],
 	]
 	var first := true
@@ -403,20 +413,23 @@ func _today() -> Control:
 	return v
 
 
-## The bonus the next run starts with; the closed ones say what opens them.
-func _bonus_picker(box: Container) -> void:
+## The bonus the next run starts with.
+func _bonus_button() -> Button:
 	var now := Profile.bonus()
 	var b := Button.new()
 	b.name = "Bonus"
-	_set_icon_text(b, "🎖 %s: %s %s" % [I18n.t("STARTING BONUS"), I18n.t(DModes.BONUSES[now]["name"]) if now != "" else I18n.t("none"), "▴" if show_bonus else "▾"], Vector2i(13, 13))
+	_set_icon_text(b, "🎖 %s %s" % [I18n.t(DModes.BONUSES[now]["name"]) if now != "" else I18n.t("STARTING BONUS"), "▴" if show_bonus else "▾"], Vector2i(13, 13))
 	Style.mbtn(b)
 	b.custom_minimum_size = Vector2(0, CUI.touch_h())
 	b.pressed.connect(func() -> void:
 		show_bonus = not show_bonus
 		build())
-	_center_in(box, b)
-	if not show_bonus:
-		return
+	return b
+
+
+## All of them; the closed ones say what opens them.
+func _bonus_list(box: Container) -> void:
+	var now := Profile.bonus()
 	var list := CUI.vbox(3)
 	list.custom_minimum_size = Vector2(minf(340.0, size.x - 48.0), 0)
 	for id: String in DModes.BONUSES:
