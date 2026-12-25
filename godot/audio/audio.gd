@@ -264,15 +264,14 @@ func play(e: Dictionary) -> void:
 		"reload":
 			_reload(str(e.get("w", "rifle")), float(e.get("dur", 1600.0)))
 		"hit":
-			if _throttle("hit", 0.085):
-				_play("hit", p)
+			_hit(e, p)
 		"zdie":
 			_zombie_die(str(e.get("zt", "walker")), p)
 		"groan":
 			_groan(str(e.get("zt", "walker")), p)
 		"zatk":
 			if _throttle("zatk", 0.14):
-				_play("zatk", p)
+				_play("zatk." + _zed(str(e.get("zt", ""))), p)
 		"hdie":
 			_human_die(p, float(e.get("deep", _rng.randf())))
 		"hshout":
@@ -282,13 +281,13 @@ func play(e: Dictionary) -> void:
 			if _throttle("hhurt", 0.22):
 				_play("hhurt", p)
 		"melee", "slash":
-			_melee(str(e.get("m", "knife")), p, false)
+			_melee(str(e.get("m", "knife")), p, false, str(e.get("zt", "")), bool(e.get("kill", false)))
 		"swish":
 			_melee(str(e.get("m", "knife")), p, true)
 		"mbreak":
 			var m := str(e.get("m", "knife"))
 			_play("mbreak.%s" % (m if m == "bat" or m == "axe" else "knife"), p)
-		"explosion", "grenade", "pin", "roll", "swap", "spit", "bite", "door", "fall", "ricochet", "stone":
+		"explosion", "grenade", "pin", "roll", "swap", "spit", "bite", "door", "fall", "ricochet", "stone", "acid":
 			_play(t, p, float(e.get("level", 1.0)))
 		"step":
 			_play("step.%s" % str(e.get("floor", "street")), p, float(e.get("level", 1.0)))
@@ -296,14 +295,16 @@ func play(e: Dictionary) -> void:
 			_play("ui.%s" % str(e.get("n", "click")))
 		"clink":
 			if _throttle("clink", 0.06):
-				_play("clink", p)
+				_play("clink." + ("wood" if str(e.get("m", "metal")) == "wood" else "metal"), p)
 		"roar":
 			if _throttle("roar", 0.6):
-				_play("roar", p)
+				_play("roar.boss" if e.get("boss", false) else "roar.brute", p)
 		"pickup", "wclr", "squelch", "siren", "scream", "crackle", "titleSting":
 			_play(t, p, float(e.get("level", 1.0)))
-		"thud", "bhit":
+		"thud":
 			_play(t, p)
+		"bhit":
+			_play("bhit.wood" if str(e.get("m", "")) == "wood" else "bhit", p)
 		"loopStart":
 			_loop_start(str(e.get("n", "")), float(e.get("level", 1.0)), float(e.get("tc", 0.6)))
 		"loopStop":
@@ -455,7 +456,7 @@ func _zombie_die(zt: String, pan: float) -> void:
 	if not _window("zdie", 0.09, 2):
 		_play("zdie.thud", pan)
 		return
-	_play("zdie.%s" % (zt if zt in ["runner", "brute", "tank"] else "walker"), pan)
+	_play("zdie." + _zed(zt), pan)
 
 
 func _human_die(pan: float, deep: float) -> void:
@@ -470,20 +471,43 @@ func _groan(zt: String, pan: float) -> void:
 		return
 	_last["groan"] = _clock
 	_groan_gap = 0.65 + _rng.randf() * 0.5
-	var k := "walker"
-	if zt == "runner" or zt == "spitter":
-		k = zt
-	elif zt == "tank" or zt == "brute":
-		k = "brute"
-	_play("groan." + k, pan)
+	_play("groan." + _zed(zt), pan)
 
+
+# Each kind of zombie has its own throat.
+func _zed(zt: String) -> String:
+	return zt if zt in ["runner", "spitter", "tank", "brute"] else "walker"
+
+
+const FLESH := {runner = "light", spitter = "wet", tank = "heavy", brute = "heavy"}
+
+# A bullet into a body: what it is made of, and how hard the round hits.
+# One that is still standing sometimes cries out.
+func _hit(e: Dictionary, pan: float) -> void:
+	var zt := str(e.get("zt", ""))
+	if _throttle("hit", 0.085):
+		_play("hit." + str(FLESH.get(zt, "flesh")), pan, clampf(0.75 + float(e.get("dmg", 20.0)) / 80.0, 0.75, 1.4))
+	if e.get("live", false) and _rng.randf() < 0.3 and _throttle("zhurt", 0.45):
+		_play("zhurt." + _zed(zt), pan)
+
+
+# Second at which each weapon lands (LANDS in tools/audio/synth/recorded.py).
+const MELEE_AT := {knife = 0.05, machete = 0.08, bat = 0.1, axe = 0.13}
 
 # Melee: a pile-up of blows in one instant plays three at most.
-func _melee(m: String, pan: float, miss: bool) -> void:
+func _melee(m: String, pan: float, miss: bool, zt: String = "", kill: bool = false) -> void:
 	if not _window("melee", 0.07, 3):
 		return
 	var k := m if m in ["bat", "machete", "axe"] else "knife"
 	_play(("swish." if miss else "melee.") + k, pan)
+	if miss:
+		return
+	# The body behind the blow, and the end of it.
+	var at: float = MELEE_AT[k]
+	if zt in ["tank", "brute", "spitter"]:
+		_later(at, "hit." + str(FLESH[zt]), _pick("hit." + str(FLESH[zt])), pan)
+	if kill:
+		_later(at + 0.02, "gore", _pick("gore"), pan)
 
 
 ## Plays a random variation of `ev` (a sounds.json event).

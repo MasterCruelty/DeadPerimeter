@@ -13,14 +13,15 @@ const EVENTS: Array[Dictionary] = [
 	{t = "reload", w = "pistol", dur = 300.0}, {t = "reload", w = "revolver", dur = 1700.0}, {t = "reload", w = "smg", dur = 1500.0},
 	{t = "reload", w = "rifle", dur = 1900.0}, {t = "reload", w = "ak", dur = 2100.0}, {t = "reload", w = "shotgun", dur = 2200.0},
 	{t = "reload", w = "dbarrel", dur = 1600.0}, {t = "reload", w = "hunting", dur = 2300.0}, {t = "reload", w = "sniper", dur = 2400.0},
-	{t = "hit", x = 500.0},
+	{t = "hit", x = 500.0}, {t = "hit", zt = "runner", dmg = 14.0, live = true}, {t = "hit", zt = "spitter", live = true}, {t = "hit", zt = "tank", dmg = 60.0, live = true}, {t = "hit", zt = "brute", live = true},
+	{t = "hit", zt = "walker", live = true}, {t = "hit", zt = "gunman", live = false}, {t = "acid"},
 	{t = "zdie", zt = "walker"}, {t = "zdie", zt = "runner"}, {t = "zdie", zt = "brute"}, {t = "zdie", zt = "tank"}, {t = "zdie", zt = "spitter"},
 	{t = "groan", zt = "walker"}, {t = "groan", zt = "runner"}, {t = "groan", zt = "brute"}, {t = "groan", zt = "tank"}, {t = "groan", zt = "spitter"},
-	{t = "zatk"}, {t = "hdie", deep = 0.0}, {t = "hdie", deep = 1.0}, {t = "hshout", deep = 0.5}, {t = "hhurt"},
-	{t = "melee", m = "knife"}, {t = "melee", m = "bat"}, {t = "melee", m = "machete"}, {t = "slash", m = "axe"},
+	{t = "zatk"}, {t = "zatk", zt = "runner"}, {t = "zatk", zt = "spitter"}, {t = "zatk", zt = "tank"}, {t = "zatk", zt = "brute"}, {t = "hdie", deep = 0.0}, {t = "hdie", deep = 1.0}, {t = "hshout", deep = 0.5}, {t = "hhurt"},
+	{t = "melee", m = "knife"}, {t = "melee", m = "bat"}, {t = "melee", m = "machete"}, {t = "slash", m = "axe"}, {t = "melee", m = "axe", zt = "tank", kill = true}, {t = "melee", m = "bat", zt = "walker", kill = true},
 	{t = "swish", m = "knife"}, {t = "swish", m = "bat"}, {t = "swish", m = "machete"}, {t = "swish", m = "axe"},
 	{t = "mbreak", m = "bat"}, {t = "mbreak", m = "axe"}, {t = "mbreak", m = "machete"}, {t = "mbreak", m = "knife"},
-	{t = "explosion"}, {t = "grenade"}, {t = "pin"}, {t = "clink"}, {t = "roll"}, {t = "swap"}, {t = "roar"}, {t = "spit"},
+	{t = "explosion"}, {t = "grenade"}, {t = "pin"}, {t = "clink"}, {t = "roll"}, {t = "swap"}, {t = "roar"}, {t = "roar", boss = true}, {t = "clink", m = "wood"}, {t = "bhit", m = "wood"}, {t = "spit"},
 	{t = "pickup"}, {t = "thud"}, {t = "bhit"}, {t = "wclr"}, {t = "squelch"},
 	{t = "staticStart", level = 0.8}, {t = "staticStop"},
 	{t = "heliStart", intensity = 0.7}, {t = "heliStop"}, {t = "windStart", intensity = 0.6}, {t = "windStop"},
@@ -74,13 +75,12 @@ func test_every_event_has_files() -> void:
 	for cls: String in _idx["reload"]:
 		for i in (_idx["reload"][cls]["at"] as Array).size():
 			check(events.has("reload.%s.%d" % [cls, i]), "reload %s %d" % [cls, i])
-	for n: String in ["shell", "hit", "zatk", "hhurt", "zdie.thud", "explosion", "grenade", "pin", "clink", "roll", "swap", "roar", "spit",
-			"pickup", "thud", "bhit", "wclr", "squelch", "siren", "scream", "crackle", "titleSting", "bedKick"]:
+	for n: String in ["shell", "hit.flesh", "hit.light", "hit.heavy", "hit.wet", "gore", "acid", "hhurt", "zdie.thud", "explosion", "grenade", "pin", "clink.metal", "clink.wood", "roll", "swap", "roar.brute", "roar.boss", "spit",
+			"pickup", "thud", "bhit", "bhit.wood", "stone", "wclr", "squelch", "siren", "scream", "crackle", "titleSting", "bedKick"]:
 		check(events.has(n), n)
-	for zt: String in ["walker", "runner", "brute", "tank"]:
-		check(events.has("zdie." + zt), "zdie " + zt)
-	for g: String in ["walker", "runner", "brute", "spitter"]:
-		check(events.has("groan." + g), "groan " + g)
+	for zt: String in ["walker", "runner", "spitter", "tank", "brute"]:
+		for what: String in ["groan", "zatk", "zhurt", "zdie"]:
+			check(events.has("%s.%s" % [what, zt]), "%s %s" % [what, zt])
 	for d in 4:
 		check(events.has("hdie.%d" % d) and events.has("hshout.%d" % d), "human voice %d" % d)
 	for m: String in ["knife", "bat", "machete", "axe"]:
@@ -289,3 +289,26 @@ func test_buses_come_from_the_layout() -> void:
 	eq(AudioServer.bus_count, 3)
 	eq(AudioServer.get_bus_effect_count(0), 1)
 	check(not FileAccess.get_file_as_string("res://audio/audio.gd").contains("AudioServer.add_bus()\n"), "no bus made in code")
+
+
+# Who is hit, by what and what they are changes what is heard.
+func test_sounds_follow_who_and_what() -> void:
+	var heard := func(e: Dictionary) -> Array:
+		Audio.tick(5.0)
+		Audio._last_pick.clear()
+		Audio.play(e)
+		Audio.tick(0.5)
+		return Audio._last_pick.keys()
+	for zt: String in ["walker", "runner", "spitter", "tank", "brute"]:
+		check(heard.call({t = "groan", zt = zt}).has("groan." + zt), "groan " + zt)
+		check(heard.call({t = "zatk", zt = zt}).has("zatk." + zt), "attack " + zt)
+		check(heard.call({t = "zdie", zt = zt}).has("zdie." + zt), "death " + zt)
+	check(heard.call({t = "hit", zt = "brute"}).has("hit.heavy"), "a bullet in a brute")
+	check(heard.call({t = "hit", zt = "spitter"}).has("hit.wet"), "a bullet in a spitter")
+	check(heard.call({t = "hit"}).has("hit.flesh"), "a bullet in a man")
+	var axe: Array = heard.call({t = "melee", m = "axe", zt = "tank", kill = true})
+	check(axe.has("melee.axe") and axe.has("hit.heavy") and axe.has("gore"), "an axe finishing a tank")
+	eq(heard.call({t = "melee", m = "knife", zt = "walker"}), ["melee.knife"], "a knife that does not kill")
+	check(heard.call({t = "clink", m = "wood"}).has("clink.wood"), "a bullet in wood")
+	check(heard.call({t = "bhit", m = "wood"}).has("bhit.wood"), "a blow on a barricade")
+	check(heard.call({t = "roar", boss = true}).has("roar.boss"), "a boss")

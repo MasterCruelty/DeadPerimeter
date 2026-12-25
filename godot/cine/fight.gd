@@ -81,7 +81,7 @@ func solve() -> CineFight:
 		if f["cut"] != INF:
 			var x := x_of(f, f["cut"])
 			f.merge({dead = f["cut"], side = -float(f["dir"]), way = 0, hits = [{t = f["cut"], off = Vector2(0, -46.0 * float(f["sc"])), side = -float(f["dir"]), kill = true}]}, true)
-			sounds.append([f["cut"], {t = "melee", m = "knife", x = x}])
+			sounds.append([f["cut"], {t = "melee", m = "knife", zt = f["type"], kill = true, x = x}])
 			sounds.append([float(f["cut"]) + 60.0, {t = "zdie", zt = f["type"], x = x}])
 			sounds.append([float(f["cut"]) + 420.0, {t = "fall", x = x, level = 0.5}])
 	var rounds: Array = []
@@ -107,7 +107,7 @@ func solve() -> CineFight:
 		_fire(guns[r[1]], r[0])
 	for f: Dictionary in foes:
 		if int(f["prey"]) >= 0:
-			sounds.append([f["reached"], {t = "zatk", x = f["stop"]}])
+			sounds.append([f["reached"], {t = "zatk", zt = f["type"], x = f["stop"]}])
 			sounds.append([float(f["reached"]) + float(f["lag"]) * 0.6, {t = "bite", x = f["stop"], level = 0.7}])
 	for g: Dictionary in guns:
 		if g["falls"] != INF:
@@ -159,7 +159,7 @@ func _fire(g: Dictionary, t: float) -> void:
 		sounds.append([due, {t = "zdie", zt = best["type"], x = x}])
 		sounds.append([due + 400.0, {t = "fall", x = x, level = 0.5}])
 	else:
-		sounds.append([due, {t = "hit", x = x}])
+		sounds.append([due, {t = "hit", zt = best["type"], x = x}])
 	(g["shots"] as Array).append({t = t, to = at, side = side})
 	if g["loud"]:
 		sounds.append([t, {t = "shot", w = g["w"], x = g["x"], level = level}])

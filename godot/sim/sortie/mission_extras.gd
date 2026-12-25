@@ -148,7 +148,7 @@ static func bullet_hits_side(m: Dictionary, b: Dictionary, now: float) -> bool:
 	for i in 4:
 		drops.append({x = 0.0, y = 0.0, vx = (Rng.rand() - 0.5) * 3, vy = -Rng.rand() * 2, r = 1.5 + Rng.rand() * 2})
 	m["effects"].append({type = "blood", x = b["x"], y = b["y"], drops = drops, at = now, dur = 500.0})
-	m["soundQ"].append({t = "hit", now = now, x = b["x"]})
+	m["soundQ"].append({t = "hit", now = now, zt = "spitter", dmg = b["dmg"], x = b["x"]})
 	if float(sd["hp"]) <= 0:
 		sd["state"] = "done"
 		sd["endedAt"] = now

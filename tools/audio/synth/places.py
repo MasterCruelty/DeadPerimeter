@@ -3,7 +3,8 @@ circle. LOOPS: name → (seconds, function(r, seconds), loudness)."""
 import numpy as np
 
 from .dsp import SR, balance, bp, colored, curve, exp_env, grains, hp, lp, metal, modal, n_of, pan, reverb, sat, saw, seamless, sine, svf, thump, tt, wander, white
-from .sfx import _pop, _snap, groan, scream
+from .recorded import groan
+from .sfx import _pop, _snap, scream
 
 XF = .8
 
@@ -81,7 +82,7 @@ def night(r, sec):
     T = sec + XF
     y = _wide(r, lambda r: svf(colored(r, T, 4), 260 + 200 * np.clip(1 + wander(r, T, .4, .6), .1, 2.5), .7))
     for _ in range(int(T * 1.1)):                           # moans from the blocks
-        g = groan(r, str(r.choice(['walker', 'walker', 'walker', 'brute'])))
+        g = groan(r, None, str(r.choice(['walker', 'walker', 'walker', 'brute'])))
         g = reverb(lp(g, 900), 'far', 1.0, .15, sec=2.0)
         g = g * np.array([[1 + (p := r.uniform(-.8, .8))], [1 - p]]) * r.uniform(.15, .5)
         i = n_of(r.uniform(0, max(.1, T - 1.5)))

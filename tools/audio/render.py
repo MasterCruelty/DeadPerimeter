@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesizes the game's sounds and music into godot/audio/.
+"""Renders the game's sounds and music into godot/audio/.
 
     pip install -r tools/audio/requirements.txt
     python3 tools/audio/render.py                    # everything, about a minute
@@ -7,7 +7,8 @@
     python3 tools/audio/render.py --check            # render again and compare with the committed files
 
 Writes sfx/*.ogg, music/*.ogg and the index sounds.json. Needs ffmpeg
-with libvorbis and Node (the Ogg headers are emptied by clean.mjs). Every
+with libvorbis and Node (the Ogg headers are emptied by clean.mjs); the
+first time it downloads the recordings (field.py, about 230 MB). Every
 sound is a function of its name: the same code gives the same files."""
 import json
 import os
@@ -21,7 +22,8 @@ import numpy as np
 from scipy.signal import resample
 
 sys.path.insert(0, str(Path(__file__).parent))
-from synth import places, score, sfx  # noqa: E402
+import field  # noqa: E402
+from synth import places, recorded, score, sfx  # noqa: E402
 from synth.dsp import SR, balance, db, loudness, n_of  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,18 +118,18 @@ def job(a):
             for sp, n in [('out', sfx.GUN_N[name])] + ([] if name == 'mg' else [('in', sfx.GUN_IN)]):
                 for k in range(n):
                     r = rng(f'shot.{name}.{sp}.{k}')
-                    parts.append((f'shot.{name}.{sp}', level(sfx.shot(r, name, sp == 'in'), sfx.SHOT_LOUD[name] + r.uniform(-.6, .6))))
+                    parts.append((f'shot.{name}.{sp}', level(recorded.shot(r, name, sp == 'in', k), sfx.SHOT_LOUD[name] + r.uniform(-.6, .6))))
             if name in ('pistol', 'smg', 'mg', 'shotgun', 'hunting', 'sniper'):
-                parts += [(f'shotx.{name}', level(sfx.shotx(rng(f'shotx.{name}.{k}'), name), sfx.SHOT_LOUD[name] - 14)) for k in range(sfx.GUN_N[name])]
+                parts += [(f'shotx.{name}', level(recorded.shotx(rng(f'shotx.{name}.{k}'), name), sfx.SHOT_LOUD[name] - 14)) for k in range(sfx.GUN_N[name])]
             name = 'shot.' + name
         elif kind == 'reload':
             name = 'reload.' + name
             for k in range(4):
-                parts += [(f'{name}.{i}', level(x, -33)) for i, x in enumerate(sfx.reload_layers(rng(f'{name}.{k}'), name[7:]))]
+                parts += [(f'{name}.{i}', level(x, -33)) for i, x in enumerate(recorded.reload_layers(rng(f'{name}.{k}'), name[7:]))]
         else:
             for ev in [e for e in sfx.SOUNDS if bank_of(e) == name]:
                 n, fn, lev = sfx.SOUNDS[ev]
-                parts += [(ev, level(fn(rng(f'{ev}.{k}')), lev)) for k in range(n)]
+                parts += [(ev, level(fn(rng(f'{ev}.{k}'), k), lev)) for k in range(n)]
         banks, refs = bank(out, name, [trim(x) for _, x in parts])
         events = {}
         for (ev, _), ref in zip(parts, refs):
@@ -158,7 +160,7 @@ def bank_of(ev):
 
 
 def jobs(only):
-    J = [('gun', g) for g in sfx.GUN] + [('reload', c) for c in sfx.RELOADS] + [('bank', b) for b in dict.fromkeys(map(bank_of, sfx.SOUNDS))]
+    J = [('gun', g) for g in recorded.GUN] + [('reload', c) for c in sfx.RELOADS] + [('bank', b) for b in dict.fromkeys(map(bank_of, sfx.SOUNDS))]
     J += [('loop', n) for n in places.LOOPS] + [('music', n) for n in score.MUSIC] + [('sting', n) for n in score.STINGS] + [('cue', n) for n in score.CUES]
     pre = {'gun': 'shot.', 'reload': 'reload.', 'loop': 'loop.', 'cue': 'cue.'}
     if only:
@@ -178,6 +180,7 @@ RELOAD_AT = {
 
 
 def render(out, only=None):
+    field.ready()
     idx = dict(banks={}, events={}, shot={g: {'gate': v} for g, v in GATE.items()}, reload={c: {'at': a} for c, a in RELOAD_AT.items()}, loop={}, music={}, sting={}, cue={})
     if only and (GAME / 'sounds.json').exists():
         old = json.loads((GAME / 'sounds.json').read_text())

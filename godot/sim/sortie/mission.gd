@@ -558,7 +558,7 @@ static func melee_hit(m: Dictionary, who: Dictionary, tgt: Dictionary, now: floa
 	var dmg := float(ms["dmg"])
 	tgt["hp"] = float(tgt["hp"]) - dmg
 	tgt["hurtTimer"] = 220.0
-	_sound(m, {t = "melee", m = ms["type"], x = who["x"]})
+	_sound(m, {t = "melee", m = ms["type"], zt = tgt.get("type", ""), kill = float(tgt["hp"]) <= 0, x = who["x"]})
 	_fx(m, {type = "slash", x = float(tgt["x"]) + float(who["facing"]) * 10, y = MGY - 28 + Depth.dep(tgt) + Depth.sy(tgt), at = now, dur = 230.0})
 	_txt(m, tgt["x"], MGY - 58 + Depth.dep(tgt) + Depth.sy(tgt), "-%d" % int(dmg), "#ffcc44", now, 600)
 	var broke := Ent.wear_melee(who)
@@ -1227,7 +1227,7 @@ static func _zombies_ai(m: Dictionary, s: Dictionary, now: float, dt: float) -> 
 					continue
 				tgt["hp"] = float(tgt["hp"]) - float(meta["dmg"])
 				tgt["hurtTimer"] = 320.0
-				_sound(m, {t = "zatk", x = z["x"]})
+				_sound(m, {t = "zatk", zt = z["type"], x = z["x"]})
 				if float(tgt["hp"]) <= 0:
 					tgt["hp"] = 0.0
 					tgt["state"] = "dead"
@@ -1484,19 +1484,23 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 	if float(b["life"]) <= 0 or bx < 0 or bx > W or bd < -6 or bd > band + 6:
 		return false
 	if CityMission.barricade_stops(m, b):
+		if now - _f(m, "_ricAt", -1e9) > 90:
+			m["_ricAt"] = now
+			_sound(m, {t = "clink", m = "wood", x = bx})
 		_fx(m, {type = "hit", x = bx, y = b["y"], at = now, dur = 160.0})
 		return false
 	if Depth.cover_stops(m, b) != null:
 		_fx(m, {type = "hit", x = bx, y = b["y"], at = now, dur = 160.0})
 		if now - _f(m, "_ricAt", -1e9) > 90:
 			m["_ricAt"] = now
-			_sound(m, {t = "clink", x = bx})
+			_sound(m, {t = "clink", m = "metal", x = bx})
 		return false
 	if b.get("spit", false):
 		for p: Dictionary in alive_targets(m):
 			if not Moves.dodging(p) and absf(float(p["x"]) - bx) < 18 and absf(Depth.dep(p) - bd) < Depth.HIT_TOL and float(b["y"]) > MGY + bd - 38 + Depth.sy(p):
 				_txt(m, p["x"], MGY - 60 + Depth.dep(p), "-%d" % int(b["dmg"]), "#88cc44", now, 700)
 				_fx(m, {type = "hit", x = bx, y = b["y"], at = now, dur = 220.0})
+				_sound(m, {t = "acid", x = bx})
 				_hurt_party(m, p, float(b["dmg"]), 240, now)
 				return false
 		if float(b["y"]) >= MGY + bd - 2:
@@ -1508,6 +1512,7 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 			if not Moves.dodging(p) and absf(float(p["x"]) - bx) < 18 and absf(Depth.dep(p) - bd) < Depth.HOSTILE_TOL and absf(Depth.sy(p)) < 22:
 				_txt(m, p["x"], MGY - 60 + Depth.dep(p), "-%d" % int(Js.rnd(float(b["dmg"]))), "#ff6644", now, 700)
 				_fx(m, {type = "hit", x = bx, y = b["y"], at = now, dur = 200.0})
+				_sound(m, {t = "hit", now = now, dmg = b["dmg"], x = bx})
 				_hurt_party(m, p, float(b["dmg"]), 220, now)
 				return false
 		return true
@@ -1525,7 +1530,7 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 			SortieReport.track_hit(m, b)
 			alert_humans(m, hh)
 			hh["_hitAt"] = now
-			_sound(m, {t = "hit", now = now, x = bx})
+			_sound(m, {t = "hit", now = now, dmg = b["dmg"], x = bx})
 			_sound(m, {t = "hhurt", x = bx} if float(hh["hp"]) > 0 else {t = "hdie", deep = Sortie.voice_of(hh), x = hh["x"]})
 			_fx(m, {type = "blood", x = bx, y = b["y"], drops = _drops(5, 3, 2, 0.5, 1.4, 2.4), at = now, dur = 580.0})
 			_fx(m, {type = "hit", x = bx, y = b["y"], at = now, dur = 200.0})
@@ -1567,7 +1572,7 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 				m["activatedCount"] = int(m["activatedCount"]) + 1
 	hit["hp"] = float(hit["hp"]) - dmg
 	hit["hurtTimer"] = 210.0
-	_sound(m, {t = "hit", now = now, x = bx})
+	_sound(m, {t = "hit", now = now, zt = hit["type"], dmg = dmg, live = float(hit["hp"]) > 0, x = bx})
 	SortieReport.track_hit(m, b)
 	_fx(m, {type = "blood", x = bx, y = b["y"], drops = _drops(6, 3.5, 2.5, 0.5, 1.5, 3), at = now, dur = 600.0})
 	_fx(m, {type = "hit", x = bx, y = b["y"], at = now, dur = 200.0})

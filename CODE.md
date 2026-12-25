@@ -585,16 +585,18 @@ plays a cinematic on load and publishes `window.dpCine`
 
 ## 11. Audio
 
-Every sound and track is synthesized by our own code in
-`tools/audio/synth/` (Python, NumPy): no recordings, no samples, no sound
-banks. Too heavy to run live, so it **renders the files once** and the
-game plays them.
+Guns, impacts, melee, zombies and the shouts of the wounded are cut and
+layered from free recordings (all CC0); kit, steps, places, menus and the
+music are synthesized. Both live in `tools/audio/synth/` (Python, NumPy),
+which **renders the files once** for the game to play.
 
 | file | what |
 | --- | --- |
 | `dsp.py` | noise, oscillators, filters, struck metal and wood, spaces (street, room, hall), mastering |
-| `voice.py` | a throat: vocal folds, breath, moving formants. Zombies, soldiers, screams, wordless radio chatter |
-| `sfx.py` | every effect, one function each, and the table `SOUNDS`: variations and loudness |
+| `../field.py` | the recordings: `PACKS` (pack, author, checksums). Downloads them to `tools/audio/.field/` (not in git, about 230 MB) |
+| `recorded.py` | what is made from them. `GUN`: the takes of each gun, close and from further off. `VOICE`: a throat per zombie kind. Impacts, blades, explosions |
+| `voice.py` | a synthesized throat: screams, wordless radio chatter |
+| `sfx.py` | the synthesized effects, one function each, and the table `SOUNDS`: variations and loudness, recorded ones included |
 | `places.py` | ambient loops: `LOOPS` |
 | `score.py` | instruments and music: `MUSIC`, `STINGS`, `CUES` |
 
@@ -602,7 +604,7 @@ game plays them.
 minute on four cores):
 
     pip install -r tools/audio/requirements.txt
-    python3 tools/audio/render.py                     # everything
+    python3 tools/audio/render.py                     # everything; downloads the recordings the first time
     python3 tools/audio/render.py --only groan,siege  # by name
     python3 tools/audio/render.py --check             # compare with the committed files (>= 25 dB)
 
@@ -633,6 +635,13 @@ A new sound: write its function, add its row, render with `--only`, run
 `godot --import`, add the event to `play()` and to `tests/test_audio.gd`.
 `tools/audio/ogg.test.mjs` (CI) checks that every file is indexed, valid
 and free of tags. Rendering is not in CI; the files are committed.
+
+Who and what is in the event decides the sound: `zt` (zombie kind) picks
+the throat of `groan`, `zatk`, `zhurt` and `zdie` and what a bullet goes
+into (`hit.flesh`, `light`, `heavy`, `wet`; `dmg` how hard, `live`: it may
+cry out); `m` is the weapon of `melee` (with `zt`, and `kill` for the blow
+that ends it) or the material of `clink` and `bhit`; `boss` its roar.
+`MELEE_AT` (player) and `LANDS` (`recorded.py`) must agree.
 
 **Player** (`audio/audio.gd`, autoload `Audio`):
 

@@ -32,3 +32,6 @@ __pycache__/
 
 # Voice models and takes (tools/audio/voices.py)
 tools/audio/.voices/
+
+# Recordings behind the sound effects (tools/audio/field.py)
+tools/audio/.field/
