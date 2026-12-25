@@ -65,6 +65,8 @@ static func _build_act(campaign: Dictionary, gs: Dictionary, idx: int, carrier_o
 	var survivors: Array = (campaign["party"] as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead")
 	var research: Array = gs["research"].get("completed", []) if gs.get("research") is Dictionary else []
 	var m: Dictionary = Mission.mk_mission(survivors, scenarios()[idx], int(gs.get("wave", 1)), int(campaign["mags"]), research)
+	Bonds.arm(gs, m)
+	m["weather"] = Weather.of_day(gs, int(gs.get("wave", 1)))
 	Mission.toughen(m, DDifficulty.level_mul(gs, "foeHp"))
 	m["_vaccineCampaign"] = true
 	m["_vaccineIndex"] = idx

@@ -51,6 +51,8 @@ static func mk_soldier(name: String, weapon: String, dest_x: float, hp: Variant 
 		s["lookId"] = opts["lookId"]
 	if opts.get("role", "") != "":
 		s["role"] = opts["role"]
+	if opts.get("morale") != null:
+		s["morale"] = float(opts["morale"])
 	return s
 
 
@@ -62,11 +64,13 @@ static func bench_entry(s: Dictionary) -> Dictionary:
 		e["volunteer"] = true
 	if s.has("role"):
 		e["role"] = s["role"]
+	if s.has("morale"):
+		e["morale"] = s["morale"]
 	return e
 
 
 static func reserve_opts(r: Dictionary) -> Dictionary:
-	return {veteran = bool(r.get("veteran", false)), volunteer = bool(r.get("volunteer", false)), lookId = r.get("lookId", 0) if r.get("lookId") != null else 0, role = r.get("role", "")}
+	return {veteran = bool(r.get("veteran", false)), volunteer = bool(r.get("volunteer", false)), lookId = r.get("lookId", 0) if r.get("lookId") != null else 0, role = r.get("role", ""), morale = r.get("morale")}
 
 
 # ── Hostiles ───────────────────────────────────────────────────────
@@ -284,6 +288,7 @@ static func record_death(gs: Dictionary, victim: Dictionary) -> void:
 		gs["civiliansLost"] = int(gs.get("civiliansLost", 0)) + 1
 	else:
 		gs["soldiersLost"] = int(gs.get("soldiersLost", 0)) + 1
+	Bonds.on_death(gs, victim)
 
 
 ## A new run (mkGS): the durable fields and the siege's transient ones.
@@ -312,6 +317,7 @@ static func mk_gs() -> Dictionary:
 		research = {activeId = null, progress = 0, completed = []},
 		fort = {}, difficulty = "normal",
 		dayEvent = null, eventLater = [], eventsPast = [], dayNews = [], run = null,
+		traps = [], bonds = {}, bondNews = [], tally = {},
 		city = DCity.mk_city(), armory = mk_armory(), compact = DFaction.mk_compact(),
 		quests = DQuests.mk_quests(),
 		startedAt = int(Time.get_unix_time_from_system() * 1000.0), playMs = 0,

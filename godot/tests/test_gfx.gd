@@ -315,7 +315,7 @@ func test_corpses_differ() -> void:
 		for id in 90:
 			if str(Zombies.zombie_look("runner", {id = id})["key"]).get_slice("|", 1) == str(v):
 				seen[Zombies.way_of({id = id})] = true
-		eq(seen.size(), 3, "runner %d" % v)
+		eq(seen.size(), Zombies.FALLS.size(), "runner %d" % v)
 
 
 ## Raiders spawned in a row do not wear the same clothes.

@@ -125,6 +125,9 @@ func _fortify(gs: Dictionary) -> void:
 	while (gs["barricades"] as Array).size() < 2 and int(r["materials"]) >= 30:
 		r["materials"] = int(r["materials"]) - 15
 		gs["barricades"].append(Ent.mk_barricade(480.0 + 40.0 * (gs["barricades"] as Array).size()))
+	for k: String in ["wire", "mine", "spikes", "mine"]:
+		if int(r["materials"]) >= 45 and int(r["ammo"]) >= 200:
+			Traps.lay(gs, k, {wire = 540.0, mine = 610.0, spikes = 575.0}[k] + 24.0 * Traps.count(gs, k))
 	while SiegeScreen.can_build(gs, "turret") and int(r["materials"]) >= 60:
 		r["materials"] = int(r["materials"]) - DQuests.turret_materials(gs)
 		r["turretAmmo"] = int(r["turretAmmo"]) - int(DDifficulty.BALANCE["turretCostAmmo"])

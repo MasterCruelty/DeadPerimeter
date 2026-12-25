@@ -308,6 +308,7 @@ static func _ground(p: Scenery.Pen) -> void:
 		elif d["type"] == "blood":
 			StreetArt.blood(p, dx, ly + 6, 26, int(dx))
 	Base.apron(p)
+	Weather.ground(p, weather, W, top, CH, 99)
 	StreetArt.blood(p, 700, 372, 30, 3)
 	StreetArt.blood(p, 1010, 350, 22, 4)
 	# The names of the lanes, stencilled on the road.
@@ -435,10 +436,17 @@ static func layer(id: String, mod: Variant = null) -> Texture2D:
 			return Scenery.bake(key + id, _box(id), minf(q, 1.5), _mid)
 		"near":
 			return Scenery.bake(key + id, _box(id), q, _near)
-	return Scenery.bake(key + "ground" + Settings.lang, _box("ground"), q, _ground)
+	var gid := key + "ground" + Settings.lang + weather
+	if not Scenery.has(gid):
+		Scenery.release(key + "ground")   # yesterday's weather
+	return Scenery.bake(gid, _box("ground"), q, _ground)
 
 
 static var _key: String = ""
+## Rain or snow on the ground ("" for neither), and how far the sun is
+## up (0..1): set by who draws, before d_bg.
+static var weather: String = ""
+static var dawn: float = 0.0
 
 
 static func _box(id: String) -> Rect2:
@@ -499,10 +507,16 @@ static func _cloud_step() -> float:
 	return 100.0 if Gfx.level == Gfx.HIGH else 1500.0 if Gfx.level == Gfx.MEDIUM else 1e9
 
 
-static func _draw_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mod: Variant) -> void:
+static func _draw_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mod: Variant, up: float) -> void:
 	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(cam_x, 0)))
 	_blit(ci, "sky", 0, mod)
+	if up > 0.0:
+		# The morning's sky over the night's.
+		var b := _box("sky")
+		ci.draw_texture_rect(layer("sky", "dawn"), b, false, Color(up, up, up, up))
 	var tint := Color(0.42, 0.48, 0.64, 0.85)
+	if weather != "":
+		tint = Color(0.30, 0.35, 0.46, 1.0) if weather == "rain" else Color(0.50, 0.56, 0.68, 1.0)
 	match mod:
 		"night":
 			tint = Color(0.09, 0.10, 0.15, 0.7)
@@ -512,6 +526,9 @@ static func _draw_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: 
 			tint = Color(0.32, 0.42, 0.26, 0.7)
 		"dawn":
 			tint = Color(0.86, 0.52, 0.46, 0.45)
+	tint = tint.lerp(Color(0.86, 0.52, 0.46, 0.45), up)
+	if weather != "":
+		_clouds(ci, now if Gfx.level > Gfx.LOW else 0.0, 0, 190, 760, 0.0040, tint, 0.9 * (1.0 - up * 0.6))
 	if Gfx.level > Gfx.LOW:
 		_clouds(ci, now, 18, 122, 620, 0.0052, tint, 0.85)
 		_clouds(ci, now, 120, 150, 900, 0.0030, tint * Color(0.9, 0.7, 0.66), 0.62)
@@ -531,6 +548,20 @@ static func _clouds(ci: CanvasItem, now: float, y: float, h: float, w: float, sp
 	var u := fposmod(now * speed / w, 1.0)
 	var k := col.a * a
 	ci.draw_texture_rect_region(Scenery.live_tex(Scenery.CLOUDS), Rect2(-10, y, World.CW + 20, h), Rect2(u * 512, 0, (World.CW + 20) / w * 512, 128), Color(col.r * k, col.g * k, col.b * k, k))
+
+
+## The fires and lamps of the street in the wet road.
+static func d_wet(ci: CanvasItem, now: float, cam_x: float) -> void:
+	var out := []
+	for i in STREET_FIRES.size():
+		var f: Dictionary = STREET_FIRES[i]
+		if absf(float(f["x"]) - cam_x - World.CW * 0.5) < World.CW * 0.8:
+			var big: bool = f["wreck"]
+			out.append([f["x"], 330.0, 30.0 if big else 13.0, 96.0 if big else 64.0, Color(1.0, 0.44, 0.14, (0.42 if big else 0.3) * Lighting.flick(now, i + 3))])
+	out.append([754.0, 330.0, 15.0, 110.0, Color(1.0, 0.72, 0.40, 0.34 * lamp_level(now))])
+	for q: Array in [[210.0, 0.24], [262.0, 0.2]]:
+		out.append([q[0], 356.0, 20.0, 80.0, Color(1.0, 0.92, 0.74, q[1])])
+	Weather.reflections(ci, out, now)
 
 
 ## Lamps that fail in the mid city.
@@ -564,7 +595,7 @@ static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: flo
 		_sky_vp.add_child(_sky_item)
 		WorldView.early().add_child(_sky_vp)
 		_sky_key = ""
-	var key := "%.2f|%.3f|%.2f|%s|%d" % [cam_x, z, k, _variant(mod), Gfx.level]
+	var key := "%.2f|%.3f|%.2f|%s|%d|%s|%.3f" % [cam_x, z, k, _variant(mod), Gfx.level, weather, dawn]
 	var tick := int(now / _cloud_step())
 	var drawn := Engine.get_frames_drawn()
 	# For the clouds alone it waits a few frames, however slow they are.
@@ -582,10 +613,11 @@ static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: flo
 		_sky_vp.size = Vector2i((size * k).ceil())
 		_sky_item.scale = Vector2(k, k)
 		var pad := Transform2D(0.0, Vector2(SKY_PAD, SKY_PAD)) * still
+		var up := dawn   # drawn later, when it may have moved on
 		_sky_draw = func() -> void:
 			# The page colour behind the pads and the zoomed-out edges.
 			_sky_item.draw_rect(Rect2(Vector2.ZERO, size), Color("#02040a"))
-			_draw_skyline(_sky_item, pad, cam_x, now, mod)
+			_draw_skyline(_sky_item, pad, cam_x, now, mod, up)
 		_sky_item.queue_redraw()
 		_sky_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	ci.draw_set_transform_matrix(Transform2D(0.0, shake - Vector2(SKY_PAD, SKY_PAD)))
@@ -606,13 +638,15 @@ static func d_bg(ci: CanvasItem, view: Transform2D, cam_x: float, now: float, mo
 	if cached:
 		_d_skyline(ci, view, cam_x, now, mod)
 	else:
-		_draw_skyline(ci, view, cam_x, now, mod)
+		_draw_skyline(ci, view, cam_x, now, mod, dawn)
 	ci.draw_set_transform_matrix(view * Transform2D(0.0, Vector2(cam_x * (1 - CITY_FIRE_PARALLAX), 0)))
 	d_plumes(ci, now, cam_x * CITY_FIRE_PARALLAX)
 	ci.draw_set_transform_matrix(view)
 	if Gfx.level == Gfx.HIGH:
 		d_mist(ci, now, cam_x, HORIZON - 34.0, 46.0, Color(0.42, 0.40, 0.46, 0.42))
 	_d_ground(ci, cam_x, view)
+	if weather == "rain":
+		d_wet(ci, now, cam_x)
 	d_street_fires(ci, now, cam_x)
 	d_lamps(ci, now, cam_x)
 	if Gfx.level == Gfx.HIGH or mod == "fog":

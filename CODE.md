@@ -293,6 +293,12 @@ Judging the painting: `godot/tools/actor_sheet.gd` (large sheets drawn by
 the live calls; `heads`, `portraits`, `life`, `effects` for the new parts), `siege_shot.gd --fight 200 --quality high`,
 `tools/web-smoke.mjs --perf 20 --only perf --quality medium --port 8791`.
 
+**Kit** (`Humanoid._role_kit`). `People._extra_of` passes a soldier's role
+and tier (`People.gear_tier`: level 1, 3, 5) to `human_look`: arm band and
+pack, then headgear, then pads and vest. The look's key carries them, so
+the same soldier is the same at the wall, on a sortie, in a cinematic and
+in a portrait. `tools/actor_sheet.gd --sheet roles` shows all twelve.
+
 ### 4.2 Scenery
 
 **Baking.** `Scenery.bake(key, rect, k, painter, clear)` runs a painter
@@ -325,7 +331,19 @@ burns: buildings, wrecks and barrels are painted under them, and
 `Lighting.siege_lights` lights them. Wave conditions choose the sky
 (`VARIANTS`); on the moonless night there is no moon and the floodlights
 are off (`Base.d_base(..., lamps)`). `Base.beam_angle` moves the beams and
-their light together. The fort has three textures by HP.
+their light together. The fort has a texture for each stage of damage
+(`Base.stage_of`, four; the last with breaches) and each kit:
+`FortKit.fit_of(gs, snow)` packs what was bought and built into one
+number, `FortKit` paints it on the roof, the foot and the wall.
+
+**Weather** (`render/weather.gd`). `Weather.of_day(gs, wave)` is "",
+"rain" or "snow", from a hash of the run's `run.sky` and the day, never
+from `Rng`; a sortie carries it as `m.weather`. `ground` is baked with the
+road (wet sheen, puddles, snow), `reflections` draws the lights in the
+wet asphalt, `fall` the drops or flakes in one batch, `light` tunes the
+scene. `Weather.dawn(gs, now)` runs 0 → 1 while the wave-cleared band is
+up: `Background.dawn` blends the morning sky in, `sunrise` turns the
+light. `gs.weather` forces one (`--weather` in the shot tools).
 
 **Sorties.** `Places.THEMES` gives each location its sign, materials,
 street and interiors, `Places.INTERIORS` the wall, floor, furniture and
@@ -343,6 +361,13 @@ kept until the party leaves; going into a room keeps the street.
 `Props` paints what the player uses or takes cover behind, as lit frames.
 `MissionFront` adds shaded near things at parallax 1.28 under the street's
 front edge (not on low).
+
+**Districts** (`render/district_art.gd`). `LOOKS` gives each of the five
+its shop names, what stands on the pavement (`stand`), what hangs over it
+(`over`), a tint and a landmark for the skyline. `plan_dress` adds them to
+the street's plan (`dress`, `over`, `beacons`) in the gaps between the
+buildings, clear of the van and of fires; `beacons` are the live lamps,
+read by the painter, the lights and the reflections.
 
 A new place: a row in `THEMES`; a new interior: a row in `INTERIORS`.
 Look at it with `tools/sortie_shot.gd --dest <id>`;
@@ -830,6 +855,35 @@ on the soldier, `markUntil` / `slowUntil` on an enemy, on the clock of the
 place. `SquadOrders` (`sim/orders.gd`): `hold` on the soldier, `gs.focusId`
 for the squad's target, `to_wall`. Neither draws from `Rng`.
 
+**Boss moves** (`data/d_bosses.gd`, `sim/bosses.gd`). A boss has
+`z.trick` {state, t}: wait, wind (the warning), go, stun. `Bosses.tick`
+runs before the ordinary step of a zombie and takes its place while it is
+true; `on_hit` changes what a round does. `render/boss_fx.gd` draws the
+warning. A new boss: a row in `DBosses.TRICKS` and its case in `_wind`
+and `_go`.
+
+**Traps** (`data/d_traps.gd`, `sim/traps.gd`, `render/traps_art.gd`).
+`gs.traps` = [{id, kind, x, hp}]. Laid in placement mode, several in a
+row; they reach across the lanes. The floodlight cancels the range
+penalty of fog and night on its stretch.
+
+**Wounds** (`sim/wounds.gd`): `z.crawl`, `z.tripAt`, and how it dies,
+`z.way` (`Zombies.FALLS`) and `z.fling`, from the weapon and the side the
+hit came from. Chances hash the zombie's id, no `Rng`.
+
+**Bonds and morale** (`sim/bonds.gd`): `gs.bonds` {"a|b": n} by look id,
+`s.morale` 0..100. They multiply damage and reload in the siege; a sortie
+gets them once, at the start (`Bonds.arm`).
+
+**Medals** (`data/d_medals.gd`, `sim/medals.gd`) read `gs.tally` when a
+wave or a sortie ends and are kept in `Profile`; `DModes.BONUSES` can ask
+for a number of them.
+
+**Training** (`data/d_drill.gd`, `ui/drill.gd`): steps with a text, a
+limit in time and what counts as done (`Drill.passed`). While
+`gs.drillHold` is set the wave's clock stands still. Parts done are in the
+profile.
+
 **Modes** (`sim/run_modes.gd`, `data/d_modes.gd`). `gs.run` = {mode, date,
 twists, bonus, counted, quiet, news}. The last wave is
 `RunModes.last_wave(gs)`, never `BALANCE.maxWaves`, which is the campaign's.
@@ -1174,7 +1228,10 @@ Where the rules differ from version 1 on purpose:
 - roles, orders, decisions, sneaking, night departures, endless mode and
   the daily challenge are new. A sortie that uses none of them draws the
   same numbers as before; whole runs differ, because soldiers have a role
-  from the first day and the bot answers the decisions.
+  from the first day and the bot answers the decisions;
+- boss moves, traps, wounds, bonds and morale are new too, and draw
+  nothing from the run's stream except the dead a boss calls. The first
+  sorties of `campaign_ref.json` count them.
 
 The runner awaits tests that need frames, and fails a test that leaves a
 script or engine error behind (`expected_errors` lists wanted ones).

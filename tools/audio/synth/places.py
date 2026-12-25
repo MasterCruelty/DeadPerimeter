@@ -47,6 +47,19 @@ def wind(r, sec):
     return _circle(_wide(r, side), sec)
 
 
+def rain(r, sec):
+    """Steady rain on asphalt and sheet metal: a soft bed, drops near by."""
+    T = sec + XF
+    swell = np.clip(1 + wander(r, T, .3, .18), .6, 1.5)
+
+    def side(r):
+        y = bp(white(r, T), 900, 7500) * .30 + bp(colored(r, T, 3), 250, 1400) * .55
+        y += grains(r, T, int(T * 90), lambda u: bp(_snap(r), 1200, 6500) * r.uniform(.05, .45))
+        y += grains(r, T, int(T * 7), lambda u: bp(_snap(r), 500, 2600) * r.uniform(.2, .7))
+        return y * swell
+    return _circle(_wide(r, side), sec)
+
+
 def static(r, sec):
     """An empty channel: hiss, hum, a whistle drifting past, sparks."""
     T = sec + XF
@@ -174,5 +187,5 @@ def bed(r, sec):
 
 LOOPS = {
     'heli': (8 / 17.0 * 12, heli, -26), 'wind': (13.0, wind, -36), 'static': (7.0, static, -39), 'cityHum': (12.0, city, -36), 'night': (17.0, night, -38),
-    'fire': (9.0, fire, -38), 'room': (9.0, room, -40), 'crowd': (9.0, crowd, -31), 'engine': (6.0, engine, -32), 'bed': (12.0, bed, -29),
+    'fire': (9.0, fire, -38), 'rain': (11.0, rain, -39), 'room': (9.0, room, -40), 'crowd': (9.0, crowd, -31), 'engine': (6.0, engine, -32), 'bed': (12.0, bed, -29),
 }

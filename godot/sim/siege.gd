@@ -42,7 +42,7 @@ static func research_mul(gs: Dictionary, key: String) -> float:
 
 
 static func eff_rl(gs: Dictionary, sol: Dictionary, w: Dictionary) -> float:
-	return float(w["rl"]) * research_mul(gs, "reloadMul") * DDifficulty.get_soldier_perk_effect(sol, "reloadMul", 1.0) * Roles.reload_mul(sol)
+	return float(w["rl"]) * research_mul(gs, "reloadMul") * DDifficulty.get_soldier_perk_effect(sol, "reloadMul", 1.0) * Roles.reload_mul(sol) * Bonds.reload_mul(sol)
 
 
 static func eff_range(gs: Dictionary, sol: Dictionary, weapon_key: String, w: Dictionary) -> float:
@@ -86,6 +86,21 @@ static func _barricade(gs: Dictionary, id: Variant) -> Dictionary:
 		if b["id"] == id:
 			return b
 	return {}
+
+
+static func hurt_barricade(gs: Dictionary, b: Dictionary, dmg: float) -> void:
+	b["hp"] = float(b["hp"]) - dmg
+	_sound(gs, {t = "bhit", m = "wood", x = b["x"]})
+	_txt(gs, float(b["x"]), World.lane_y(0) - 50.0, "-%d" % roundi(dmg), "#c8a020", gs["simNow"], 700.0)
+	if float(b["hp"]) <= 0:
+		_remove_barricade(gs, b["id"])
+
+
+## What the wave's medals count (data/d_medals.gd).
+static func tally(gs: Dictionary, k: String, n: int = 1) -> void:
+	if not (gs.get("tally") is Dictionary):
+		gs["tally"] = {}
+	gs["tally"][k] = int(gs["tally"].get(k, 0)) + n
 
 
 static func _remove_barricade(gs: Dictionary, id: Variant) -> void:
@@ -156,7 +171,8 @@ static func update(gs: Dictionary, now: float, dt: float) -> void:
 		return
 	if not gs.get("waveTime") or not (gs.get("waveStats") is Dictionary):
 		gs["waveStats"] = Report.start_wave_stats(gs)
-	gs["waveTime"] = float(gs["waveTime"]) + dt
+	if not gs.get("drillHold", false):
+		gs["waveTime"] = float(gs["waveTime"]) + dt
 	gs["shakeTimer"] = maxf(0.0, float(gs["shakeTimer"]) - dt)
 	fort_radio(gs)
 	_spawn(gs, now)
@@ -167,6 +183,7 @@ static func update(gs: Dictionary, now: float, dt: float) -> void:
 	if living.size() > 0 and Rng.rand() < 0.004:
 		var rz: Dictionary = living[Rng.pick(living.size())]
 		_sound(gs, {t = "groan", now = now, zt = rz["type"], x = rz["x"]})
+	Traps.tick(gs, now, dt)
 	for z: Dictionary in gs["zombies"]:
 		_zombie(gs, z, now, dt)
 	for h: Dictionary in gs["humans"]:
@@ -211,6 +228,7 @@ static func _spawn(gs: Dictionary, now: float) -> void:
 			gs["zombies"].append(z)
 			if z.get("boss", false):
 				gs["boss"] = z
+				Bosses.setup(gs, z)
 				gs["shakeTimer"] = 500.0
 				_sound(gs, {t = "roar", boss = true, x = z["x"]})
 				Radio.push_radio(gs, "baseHit", {line = "{boss} incoming, middle lane! Focus fire!", params = {boss = I18n.t(z["bossName"])}, urgent = true, cooldown = 0.0, from = "hale"})
@@ -270,15 +288,18 @@ static func _zombie(gs: Dictionary, z: Dictionary, now: float, dt: float) -> voi
 	if z["state"] == "dead":
 		return
 	z["hurtTimer"] = maxf(0.0, float(z["hurtTimer"]) - dt)
+	if Bosses.tick(gs, z, now, dt):
+		return
 	if Roles.slowed(z, now):
 		dt *= DRoles.SLOW
+	var step := dt * Traps.slow(z) * Wounds.pace(z, now)
 	var zt := Ent.zt(z)
 	if zt.get("ranged", false):
 		_spitter(gs, z, now, dt)
 		return
 	var dmg := float(zt["dmg"])
 	if z["state"] == "walk":
-		z["x"] = float(z["x"]) + float(z["spd"]) * float(z["facing"]) * (dt / 16.0)
+		z["x"] = float(z["x"]) + float(z["spd"]) * float(z["facing"]) * (step / 16.0)
 		var ns := {}
 		for s: Dictionary in gs["soldiers"]:
 			if _alive(s) and s["lane"] == z["lane"] and absf(float(s["x"]) - float(z["x"])) < 42:
@@ -385,7 +406,7 @@ static func _spitter(gs: Dictionary, z: Dictionary, now: float, dt: float) -> vo
 	if sol.is_empty() and not at_wall:
 		z["state"] = "walk"
 		z["facing"] = -1
-		z["x"] = float(z["x"]) + float(z["spd"]) * -1.0 * (dt / 16.0)
+		z["x"] = float(z["x"]) + float(z["spd"]) * -1.0 * (dt * Traps.slow(z) / 16.0)
 		return
 	z["state"] = "attack"
 	z["facing"] = -1
@@ -443,7 +464,7 @@ static func _human(gs: Dictionary, h: Dictionary, now: float, dt: float) -> void
 			h["targetSolId"] = null
 			h["targetBarId"] = null
 		else:
-			h["x"] = float(h["x"]) + float(h["spd"]) * float(h["facing"]) * (dt / 16.0)
+			h["x"] = float(h["x"]) + float(h["spd"]) * float(h["facing"]) * (dt * Traps.slow(h) / 16.0)
 			var ns := {}
 			for s: Dictionary in gs["soldiers"]:
 				if _alive(s) and s["lane"] == h["lane"] and absf(float(s["x"]) - float(h["x"])) < 42:
@@ -533,7 +554,7 @@ static func _turret(gs: Dictionary, t: Dictionary, now: float) -> void:
 	for e: Dictionary in pool:
 		if e["state"] != "dead" and float(e["x"]) > World.WX:
 			var d := absf(float(e["x"]) - float(t["x"]))
-			if d <= t_range and d < best:
+			if d <= Traps.reach(gs, t_range, float(e["x"])) and d < best:
 				best = d
 				tgt = e
 	if tgt.is_empty():
@@ -566,6 +587,8 @@ static func _soldier_tick(gs: Dictionary, s: Dictionary, now: float, dt: float) 
 		return
 	if s.get("run", false) and s["state"] != "reload":
 		s["state"] = "walk"
+	if s.get("hooked", false):
+		return
 	if s["state"] == "walk":
 		_walk(gs, s, dt)
 		return
@@ -579,7 +602,7 @@ static func _soldier_tick(gs: Dictionary, s: Dictionary, now: float, dt: float) 
 		if z["state"] == "dead" or float(z["x"]) <= World.WX:
 			continue
 		var d := absf(float(z["x"]) - float(s["x"]))
-		if d > w_range * (DRoles.MARK_RANGE if Roles.marked(z, now) else 1.0):
+		if d > Traps.reach(gs, w_range, float(z["x"])) * (DRoles.MARK_RANGE if Roles.marked(z, now) else 1.0):
 			continue
 		if z["id"] == gs.get("focusId"):
 			tgt = z
@@ -611,6 +634,7 @@ static func _soldier_tick(gs: Dictionary, s: Dictionary, now: float, dt: float) 
 		s["lastShot"] = now
 		s["shootAt"] = now
 		s["ammo"] = int(s["ammo"]) - 1
+		tally(gs, "rounds")
 		_sound(gs, {t = "shot", w = s["weapon"], x = s["x"]})
 		_sound(gs, {t = "shell"})
 		var sc := World.lane_sc(s["lane"])
@@ -711,7 +735,8 @@ static func _knife(gs: Dictionary, s: Dictionary, now: float, dt: float, pool: A
 			_sound(gs, {t = "mbreak", m = broke, x = s["x"]})
 			_txt(gs, float(s["x"]), World.lane_y(s["lane"]) - 84.0, I18n.t("{w} BROKE", {w = I18n.t(DWeapons.MELEE[broke]["name"]).to_upper()}), "#cc3333", now, 1200.0)
 		if float(mt["hp"]) <= 0:
-			kill_target(gs, mt, now, s)
+			tally(gs, "blade")
+			kill_target(gs, mt, now, s, "knife", int(s["facing"]))
 
 
 ## Who is worth a sniper round: bosses, then the big ones and whoever
@@ -764,7 +789,7 @@ static func _roof(gs: Dictionary, s: Dictionary, now: float, dt: float) -> void:
 	var tgt := {}
 	var least := 2 if int(s["ammo"]) + int(r.get("sniperAmmo", 0)) <= int(DDifficulty.BALANCE["sniperHoldAt"]) and not ground_soldiers(gs).is_empty() else 1
 	for z: Dictionary in pool:
-		if z["state"] != "dead" and float(z["x"]) > World.WX and absf(float(z["x"]) - float(s["x"])) <= w_range:
+		if z["state"] != "dead" and float(z["x"]) > World.WX and absf(float(z["x"]) - float(s["x"])) <= Traps.reach(gs, w_range, float(z["x"])):
 			if z["id"] == gs.get("focusId"):
 				tgt = z
 				break
@@ -785,7 +810,7 @@ static func _roof(gs: Dictionary, s: Dictionary, now: float, dt: float) -> void:
 		var sy := float(World.GY - 184)
 		var by1 := World.lane_y(tgt["lane"]) - roundf(24 * World.lane_sc(tgt["lane"]))
 		var dist := maxf(40.0, absf(float(tgt["x"]) - sx))
-		var travel := minf(dist, w_range)
+		var travel := dist
 		var spd := float(w["spd"])
 		gs["bullets"].append({
 			id = Rng.uid(), x = sx + 24, y = sy - 2, dx = spd, dy = (by1 - (sy - 2)) / (dist / spd),
@@ -844,11 +869,16 @@ static func _bullet_hits(gs: Dictionary, b: Dictionary, now: float) -> bool:
 		if z["state"] != "dead" and absf(float(z["x"]) - float(b["x"])) < 20 and z["lane"] == b["targetLane"] and (aim == null or aim == z["id"]):
 			var shooter := _soldier(gs, b.get("shooterId"))
 			dmg *= research_mul(gs, "soldierDamageMul") * DDifficulty.get_soldier_perk_effect(shooter, "damageMul", 1.0)
+			if Traps.lit(gs, float(z["x"])):
+				dmg *= float(DTraps.TRAPS["light"]["dmgMul"])
+			var gun := DWeapons.wbase(shooter["weapon"]) if not shooter.is_empty() else "mg"
 			if not shooter.is_empty():
+				dmg *= Bonds.dmg_mul(gs, shooter, gs["soldiers"])
 				dmg *= (1.0 + DDifficulty.fort_bonus(gs, "guns", "gunDmgMul")) * SquadOrders.dmg_mul(shooter)
 			dmg *= Roles.on_hit(shooter, z, now)
 			if not shooter.is_empty() and DWeapons.wbase(shooter["weapon"]) == "rifle" and not gs.get("isHumanWave", false) and z["type"] == "tank":
 				dmg *= research_mul(gs, "rifleVsTankMul")
+			dmg = Bosses.on_hit(gs, z, dmg, gun == "sniper", aim != null)
 			z["hp"] = float(z["hp"]) - dmg
 			z["hurtTimer"] = 210.0
 			_sound(gs, {t = "hit", now = now, zt = z["type"], dmg = dmg, live = float(z["hp"]) > 0, x = b["x"]})
@@ -861,7 +891,9 @@ static func _bullet_hits(gs: Dictionary, b: Dictionary, now: float) -> bool:
 			_fx(gs, {type = "hit", x = b["x"], y = b["y"], at = now, dur = 200.0})
 			_txt(gs, float(z["x"]), World.lane_y(z["lane"]) - 60.0, "-%d" % roundi(dmg), "#bc1010", now, 720.0)
 			if float(z["hp"]) <= 0:
-				kill_target(gs, z, now, shooter)
+				kill_target(gs, z, now, shooter, gun, 1 if float(b["dx"]) > 0.0 else -1)
+			elif not gs.get("isHumanWave", false):
+				Wounds.on_hit(z, dmg, now)
 			return true
 	return false
 
@@ -889,10 +921,13 @@ static func _cap_bodies(gs: Dictionary) -> void:
 
 
 ## Target died: credit the shooter, score, boss bounty, ammo drop.
-static func kill_target(gs: Dictionary, target: Dictionary, now: float, shooter: Dictionary) -> void:
+static func kill_target(gs: Dictionary, target: Dictionary, now: float, shooter: Dictionary, by: String = "", push: int = 0) -> void:
 	target["hp"] = 0.0
 	target["state"] = "dead"
 	target["deadAt"] = now
+	Wounds.fell(target, by, push)
+	if target.get("trick") is Dictionary:
+		Bosses._drop(gs, target)
 	if not shooter.is_empty():
 		var xp: float = DProgression.BOSS_XP if target.get("boss", false) else float(DProgression.KILL_XP.get(target["type"], 4))
 		var ups := DProgression.add_xp(shooter, xp)
@@ -945,6 +980,8 @@ static func _wave_clear(gs: Dictionary, now: float) -> void:
 			gs["waveClearAt"] = now
 			_sound(gs, {t = "wclr"})
 			gs["lastWaveReport"] = Report.wave_report(gs)
+			Bonds.wave_over(gs)
+			Medals.wave(gs)
 	if gs.get("waveComplete", false) and now - float(gs["waveClearAt"]) > 3000:
 		end_of_day(gs)
 
@@ -1008,6 +1045,7 @@ static func next_day(gs: Dictionary) -> void:
 		if float(b["hp"]) > 0:
 			b["hp"] = b["maxHp"]
 	_rations(gs)
+	Bonds.night(gs)
 	_night_care(gs)
 	if Roles.has(gs, "medic"):
 		for s: Dictionary in gs["soldiers"]:
@@ -1157,6 +1195,9 @@ static func start_wave(gs: Dictionary) -> void:
 	gs["soundQ"] = []
 	gs["zombiesSpawned"] = 0
 	gs["smoke"] = null
+	gs["tally"] = {}
+	RunModes.of(gs).erase("medalNews")
+	gs["drillHold"] = false
 	gs["_wallWarned"] = false
 	gs["_deadSeen"] = null
 	if not gs.has("simNow"):
@@ -1175,6 +1216,7 @@ static func start_wave(gs: Dictionary) -> void:
 		if not _alive(s):
 			continue
 		s["reloadTriggered"] = false
+		s.erase("hooked")
 		s["facing"] = 1
 		if s.get("onRoof", false):
 			s["x"] = float(World.WX - 40)
@@ -1188,7 +1230,7 @@ static func start_wave(gs: Dictionary) -> void:
 
 ## Soldiers that can be moved (ground, alive, not reloading).
 static func _movable(s: Dictionary) -> bool:
-	return _alive(s) and not s.get("onRoof", false) and s["state"] != "reload"
+	return not s.get("hooked", false) and _alive(s) and not s.get("onRoof", false) and s["state"] != "reload"
 
 
 ## ◀ RETREAT / ADVANCE ▶ (moveSquad).

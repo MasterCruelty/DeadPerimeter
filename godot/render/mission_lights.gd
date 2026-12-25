@@ -44,6 +44,10 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 			_cone(cones, lx - cam, float(l["y"]), PI / 2, 0.66, drop * 2.0, 0.60 * on, col)
 	for f: Dictionary in plan["fires"]:
 		push.call(float(f["x"]), MGY - 28, 170, 0.85 * Lighting.flick(now, float(f["x"])), Lighting.FIRE)
+	for b: Dictionary in plan.get("beacons", []):
+		if float(b["r"]) > 25.0:
+			var bc: Color = b["col"]
+			push.call(float(b["x"]), float(b["y"]), float(b["r"]) * 4.4, 0.62 * bc.a * DistrictArt.glow_now(b, now), Vector3(bc.r, bc.g, bc.b))
 	for p: Dictionary in m.get("props", []):
 		var x := float(p["x"])
 		match p["type"]:
@@ -125,10 +129,14 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 	# Each kind of street has its own night: warm and dirty downtown, cold
 	# and clean on the medical side, sodium yellow around the yards.
 	var tint: Vector3 = {town = Vector3(0.86, 0.82, 1.0), medical = Vector3(0.74, 0.92, 1.0), yard = Vector3(0.95, 0.94, 0.82), highway = Vector3(0.90, 0.80, 1.0), rooftop = Vector3(0.74, 0.84, 1.08)}[plan["street"]]
+	if plan.get("district", "") != "":
+		tint *= DistrictArt.LOOKS[plan["district"]]["tint"] as Vector3
 	if m.get("dark", false) and not fully_indoor:
 		base.merge({ambient = 0.56, tint = tint * Vector3(0.82, 0.88, 1.05), bloom = 0.66, threshold = 0.58, scatter = 0.32, vignette = 0.48, grain = 0.035, sat = 1.0})
 	elif fully_indoor:
 		base.merge({ambient = 0.66, tint = Vector3(0.90, 0.90, 0.98), bloom = 0.6, threshold = 0.6, scatter = 0.30, vignette = 0.40, grain = 0.03, sat = 1.16})
 	else:
 		base.merge({ambient = 0.68, tint = tint, bloom = 0.64, threshold = 0.6, scatter = 0.28, vignette = 0.36, grain = 0.03, sat = 1.16})
+	if not fully_indoor:
+		Weather.light(base, Weather.of_mission(m))
 	return base

@@ -10,8 +10,13 @@ class_name SiegeView
 static func draw_back(ci: CanvasItem, gs: Dictionary, now: float, view: Transform2D, mode: String, place: Dictionary) -> void:
 	var cam := float(gs.get("cameraX", 0.0)) if mode == "siege" else float(place.get("cameraX", 0.0))
 	var mod: Variant = gs.get("waveMod") if mode == "siege" else null
+	Background.weather = Weather.of_siege(gs, mode)
+	var up := Weather.dawn(gs, now) if mode == "siege" else 0.0
+	Background.dawn = snappedf(up, 0.125)
 	Background.d_bg(ci, view, cam, now, mod)
-	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now, 0.0 if mod == "night" else 1.0, true, DDifficulty.fort_level(gs, "wall"))
+	Background.dawn = 0.0
+	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now, 0.0 if mod == "night" else 1.0 - up, true, FortKit.fit_of(gs, Background.weather == "snow"))
+	TrapsArt.d_beams(ci, view, gs, now, 1.0 - up)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -23,12 +28,19 @@ static func draw_world(ci: CanvasItem, gs: Dictionary, now: float, view: Transfo
 	for e: Dictionary in gs["effects"]:
 		SiegeFx.leave_mark(e, now, ground_under(float(e["y"])))
 	Decals.draw(ci, view)
+	var boss: Variant = gs.get("boss")
+	if boss is Dictionary:
+		BossFx.d_ground(ci, view, boss, now)
 	var sel: Variant = gs.get("selectedSoldierId")
 	for lane: int in [2, 1, 0]:
+		for t: Dictionary in Traps.list(gs):
+			TrapsArt.d_trap(ci, view, t, lane, now)
 		for pass_dead: bool in [true, false]:
 			for z: Dictionary in gs["zombies"]:
 				if int(z["lane"]) == lane and (z["state"] == "dead") == pass_dead:
 					d_zombie(ci, view, z, now)
+					if z.get("boss", false):
+						BossFx.d_over(ci, view, gs, z, now)
 					d_tags(ci, view, z, now, World.lane_y(lane), World.lane_sc(lane), z["id"] == gs.get("focusId"))
 		for pass_dead: bool in [true, false]:
 			for h: Dictionary in gs["humans"]:
@@ -42,7 +54,7 @@ static func draw_world(ci: CanvasItem, gs: Dictionary, now: float, view: Transfo
 			for b: Dictionary in gs["barricades"]:
 				SiegeFx.d_barricade(ci, view, b)
 	for t: Dictionary in gs["turrets"]:
-		SiegeFx.d_turret(ci, view, t, now)
+		SiegeFx.d_turret(ci, view, t, now, 1.0, DDifficulty.fort_level(gs, "turret"))
 	for e: Dictionary in gs["effects"]:
 		SiegeFx.d_fx(ci, view, e, now, ground_under(float(e["y"])))
 	for b: Dictionary in gs["bullets"]:
@@ -51,6 +63,8 @@ static func draw_world(ci: CanvasItem, gs: Dictionary, now: float, view: Transfo
 	SiegeFx.d_siege_event(ci, view, gs, now)
 	SiegeFx.d_air(ci, view, cam, now)
 	SiegeFx.d_wave_condition(ci, view, gs, now)
+	ci.draw_set_transform_matrix(view)
+	Weather.fall(ci, Weather.of_siege(gs), now, cam, cam + World.CW / view.x.x, Background.HORIZON + 14.0, World.CH - 30.0)
 	SiegeFx.d_squad_marker(ci, view, gs.get("squadTarget"), gs.get("squadLane"), now)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -280,6 +294,8 @@ static func _d_rooftop(ci: CanvasItem, view: Transform2D, s: Dictionary, now: fl
 
 static func _draw_placement(ci: CanvasItem, gs: Dictionary, now: float, view: Transform2D, pl: Dictionary) -> void:
 	for lane: int in [2, 1, 0]:
+		for t: Dictionary in Traps.list(gs):
+			TrapsArt.d_trap(ci, view, t, lane, now)
 		for s: Dictionary in gs["soldiers"]:
 			if int(s.get("lane", 0)) == lane and not s.get("onExpedition", false) and s["state"] != "dead":
 				d_soldier(ci, view, s, now, false)
@@ -287,7 +303,7 @@ static func _draw_placement(ci: CanvasItem, gs: Dictionary, now: float, view: Tr
 			for b: Dictionary in gs["barricades"]:
 				SiegeFx.d_barricade(ci, view, b)
 	for t: Dictionary in gs["turrets"]:
-		SiegeFx.d_turret(ci, view, t, now)
+		SiegeFx.d_turret(ci, view, t, now, 1.0, DDifficulty.fort_level(gs, "turret"))
 	var vr: Vector2 = pl["validRange"]
 	var GY := float(World.GY)
 	ci.draw_set_transform_matrix(view)
@@ -297,6 +313,10 @@ static func _draw_placement(ci: CanvasItem, gs: Dictionary, now: float, view: Tr
 	var gx := clampf(mx, vr.x, vr.y)
 	if pl["kind"] == "barricade":
 		SiegeFx.d_barricade(ci, view, {x = gx, hp = 140, maxHp = 140}, 0.7)
+	elif DTraps.TRAPS.has(pl["kind"]):
+		TrapsArt.d_reach(ci, pl["kind"], gx)
+		for lane: int in [2, 1, 0]:
+			TrapsArt.d_trap(ci, view, {kind = pl["kind"], x = gx, hp = DTraps.of(pl["kind"])["hp"]}, lane, now, 0.8)
 	else:
 		SiegeFx.d_turret(ci, view, {x = gx, y = GY - 50, lane = 0, lastShot = 0.0}, now, 0.7)
 	if mx < vr.x or mx > vr.y:

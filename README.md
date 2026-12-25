@@ -44,11 +44,19 @@ command center shows when the next sortie window opens.
 - **Daily challenge**: ten waves with three rules set by the date, two
   against you and one in your favour, the same for everybody. It keeps
   the best score of the day.
-- **Starting bonuses**: seven, one per run, opened by what you have done
-  over all your runs (waves cleared, kills, silent kills, a finished
+- **Starting bonuses**: one per run, opened by what you have done over
+  all your runs (waves cleared, kills, silent kills, medals, a finished
   campaign or challenge).
 
 Each mode has its own save.
+
+The first run opens with a **training**: the orders of the first wave one
+at a time, then the command center and the first sortie. Every step can
+be skipped, and the manual starts it again.
+
+**Medals**: twelve challenges, such as a wave without damage to the wall
+or a sortie without a shot. The first time you get one it is kept over all
+your runs, and some starting bonuses open with a number of them.
 
 ### The siege
 - Hold the wall across **three depth lanes** with up to 6 soldiers, a
@@ -56,7 +64,15 @@ Each mode has its own save.
   fight with the mouse wheel.
 - Waves come in surges with short lulls. **Wave conditions** change the
   night: fog, moonless night, runner stampede, heavy assault, spitter
-  pack. A named **mini-boss** shows up every 5th wave.
+  pack.
+- A named **boss** shows up every 5th wave, each with a move of its own
+  and a way to beat it: the Butcher throws a hook down his lane, Goliath
+  charges through barricades, the Warden hides behind a shield, Mother
+  calls the dead until she is hit in the belly, the Ox runs at the wall
+  and a barricade brings him down. Get it right and the boss is stunned.
+  The command center tells you how the day before.
+- **Traps** to lay before the wave: barbed wire, spike pits, mines and
+  floodlights that cancel fog and night on their stretch of road.
 - **Orders** to the selected soldier or to everybody: hold (they stay
   put and fire only at close range, for 30% more damage), focus fire on
   one enemy, fall back to the wall.
@@ -143,10 +159,14 @@ Each mode has its own save.
 - **Found guns** (AK-47, MP5, .357 Revolver, Hunting Rifle, Double
   Barrel) and **melee weapons** that wear out (bat, machete, fire axe).
   Spares go to the **armory**.
+- Soldiers who fight side by side become **mates**, then brothers in arms,
+  and hit harder when close to each other. **Morale** moves aim and reload
+  a little: a death weighs on everybody, most of all on the mates.
 - Every soldier has a **role** with an ability to use in sieges and on
   sorties: the **medic** heals who is close by, the **engineer** mends the
   wall and opens barricades, the **gunner** suppresses, the **scout** marks
-  the worst enemies.
+  the worst enemies. Arm band and pack show the role; its helmet or hat
+  comes at level 3 and the full kit at level 5, at the fort and on sorties.
 - Soldiers earn **XP and levels** (up to 10) and spend skill points on
   Marksman, Fast Hands, Toughness, Brawler and Endurance.
 - A **workbench** (per-soldier perks, crafting) and a **research lab**
@@ -198,6 +218,16 @@ accept the outcome. Retries count against the finale's grade.
 - **Night lighting**: muzzle flashes, flashlights, fires, searchlights and
   the moon light figures and scenery. Four graphics settings (auto, high,
   medium, low) on the title screen and in the command center.
+- **Weather**: clear, rain with the fires mirrored in the wet road, or
+  snow, at the fort and in the city on the same day. Each cleared wave
+  ends at dawn.
+- The **fort changes**: cracks and then breaches as the wall gives way,
+  and what you bought or built stands on it (plating, guns, ward,
+  workbench, lab).
+- The **five districts** each have their own lights, shop signs, street
+  furniture and landmark on the skyline.
+- The dead fall according to what hit them and from where. A leg wound
+  makes them stumble, or crawl from then on.
 - Everything is drawn by the game's own code: no image files. Dozens of
   outfits for civilians, soldiers and the dead, and every named boss has
   its own look. Each soldier keeps the same face at the wall, on sorties,
@@ -287,7 +317,7 @@ The first build downloads Godot and its export templates (about 1.3 GB).
 | Smoke canister | `G` or the smoke button |
 | Zoom | Mouse wheel, `+` / `−` or the 🔍 buttons |
 | Pause | `Esc` |
-| Place a barricade or turret | Build button, then click a valid spot |
+| Place a barricade, turret or trap | Build button, then click a valid spot |
 | Skip a cinematic | `Space`, `Esc` or `SKIP →` |
 
 **Sorties**

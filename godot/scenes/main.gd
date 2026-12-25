@@ -196,6 +196,8 @@ func show_command() -> void:
 	c.deploy_requested.connect(start_wave)
 	c.build_requested.connect(show_placement)
 	c.title_requested.connect(show_title)
+	if _teaches("command") and int(gs["wave"]) >= 2:
+		c.lesson = 0
 	c.expedition_requested.connect(show_expedition)
 	_swap(c)
 
@@ -207,7 +209,10 @@ func show_expedition(result: Dictionary = {}) -> void:
 	e.back_requested.connect(show_command)
 	e.deploy_requested.connect(start_wave)
 	e.launch_requested.connect(func(idxs: Array, dest: Dictionary, mags: int) -> void:
-		SortieBridge.start(Game.state, idxs, dest, mags, _swap, func(res: Variant) -> void:
+		SortieBridge.start(Game.state, idxs, dest, mags, func(n: Control) -> void:
+			if n is SortieScreen and _teaches("sortie"):
+				(n as SortieScreen).drill = Drill.over_sortie((n as SortieScreen).m)
+			_swap(n), func(res: Variant) -> void:
 			show_expedition(res if res is Dictionary else {})))
 	_swap(e)
 
@@ -251,6 +256,11 @@ func show_end(kind: String, finale: Variant = null) -> void:
 	_swap(e)
 
 
+## Does this run still give the lessons of `part`?
+func _teaches(part: String) -> bool:
+	return RunModes.mode(Game.state) == "campaign" and Drill.wanted(part)
+
+
 ## DEPLOY: the wave starts on the current run.
 func start_wave() -> void:
 	var test_wave: Variant = WebHooks.test_option("wave")
@@ -264,6 +274,8 @@ func start_wave() -> void:
 		Prewarm.queue_siege(Game.state)
 	var s := SiegeScreen.new(Game.state)
 	s.ended.connect(_on_siege_ended)
+	if int(Game.state["wave"]) == 1 and _teaches("siege"):
+		s.drill = Drill.over_siege(Game.state)
 	_swap(s)
 
 

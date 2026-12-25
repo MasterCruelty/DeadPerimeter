@@ -59,6 +59,9 @@ func bad(what: String) -> void:
 func begin(t: SceneTree, style: String) -> void:
 	tree = t
 	bot = Bot.new(style)
+	# No lessons: the runner does not answer them.
+	for part: String in ["siege", "command", "sortie"]:
+		Profile.data()["drill"][part] = true
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	tree.root.add_child(main)
 	await tree.process_frame
@@ -504,6 +507,7 @@ func one_sortie(style: String, sd: int, wave: int = 2) -> Array:
 	var party: Array = player.pick_party(gs)
 	var dest: Dictionary = player.pick_dest(gs, party.size())
 	var m := Mission.mk_mission(Command.launch_sortie(gs, party, dest, 3), dest, wave, 3, [])
+	Bonds.arm(gs, m)
 	Rng.seed_mulberry(sd)
 	play(m, gs, player)
 	var col: Dictionary = m["collected"]

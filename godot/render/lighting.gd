@@ -51,6 +51,11 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 	for i in Background.STREET_FIRES.size():
 		var sf: Dictionary = Background.STREET_FIRES[i]
 		_push(lights, sf["x"], float(sf["y"]) - 8, 190.0 if sf["wreck"] else 130.0, (0.85 if sf["wreck"] else 0.6) * flick(now, i + 3), FIRE, cam)
+	for t: Dictionary in gs.get("traps", []) if gs.get("traps") is Array else []:
+		if t["kind"] == "light":
+			var tx := float(t["x"]) + 8.0 - cam
+			if tx > -460 and tx < World.CW + 60:
+				cones.append([tx, World.lane_y(2) - 62.0, 0.24, 0.3, 430.0, 0.8, FLOOD])
 	var wp := float(gs["baseHp"]) / maxf(1.0, float(gs["baseMaxHp"]))
 	if wp < 0.25 and float(gs["baseHp"]) > 0:
 		_push(lights, World.WX - 30, World.GY - 165, 150, 0.9 * flick(now, 1), FIRE, cam)
@@ -80,6 +85,8 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 		var spit: bool = b.get("spit", false)
 		_push(lights, float(b["x"]), float(b["y"]), 40.0 if spit else 46.0, 0.5 if spit else 0.45, ACID if spit else TRACER, cam)
 	for e: Dictionary in gs["effects"]:
+		if e["type"] == "blast" and now - float(e["at"]) < 420.0:
+			_push(lights, float(e["x"]), float(e["y"]) - 20.0, 340.0, 1.5 * (1.0 - (now - float(e["at"])) / 420.0), FIRE, cam)
 		if e["type"] != "hit":
 			continue
 		var life := 1.0 - (now - float(e["at"])) / float(e["dur"])
@@ -93,6 +100,8 @@ static func siege_lights(gs: Dictionary, now: float) -> Dictionary:
 		"fog": scene.merge({moon = 0.4, ambient = 0.8, scatter = 0.5, sat = 0.72, tint = Vector3(0.86, 0.88, 0.92)}, true)
 		"dawn": scene.merge({moon = 0.0, ambient = 0.94, tint = Vector3(1.0, 0.86, 0.80), scatter = 0.12, bloom = 0.5, vignette = 0.26, sat = 1.0}, true)
 		"acid": scene.merge({tint = Vector3(0.78, 0.92, 0.72)}, true)
+	Weather.light(scene, Weather.of_siege(gs))
+	Weather.sunrise(scene, Weather.dawn(gs, now))
 	return scene
 
 

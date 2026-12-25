@@ -73,6 +73,9 @@ static func d_hud(ci: CanvasItem, gs: Dictionary, now: float, muted: bool, band:
 		HudKit.icon(ci, "skull", bx - 2, 75, 14)
 		HudKit.icon(ci, "skull", bx + bw - 12, 75, 14)
 		_t(ci, CW / 2, 86, I18n.t(boss["bossName"]), 12, Color("#ff8a70"), true, 0)
+		if float(boss.get("shield", 0.0)) > 0.0:
+			HudKit.bar(ci, Rect2(bx, 101, bw, 4), float(boss["shield"]) / float(boss["shieldMax"]), Color("#9ac4dc"), 5)
+		d_boss_hint(ci, boss, now, float(gs.get("bossHintAt", -1e9)))
 		HudKit.bar(ci, Rect2(bx, 91, bw, 8), float(boss["hp"]) / float(boss["maxHp"]), Color("#ffc08a") if float(boss["hurtTimer"]) > 0 else Color("#e8482e"), 10)
 	d_event_banner(ci, gs, now, not band)
 	if wp <= 0.3 and float(gs["baseHp"]) > 0:
@@ -310,7 +313,7 @@ static func d_event_banner(ci: CanvasItem, gs: Dictionary, now: float, big: bool
 	var w := _w(text, fs, true) + 28
 	var x := (World.CW - w) / 2.0
 	var boss: Variant = gs.get("boss")
-	var y := 110.0 if boss is Dictionary and boss["state"] != "dead" else 72.0
+	var y := 134.0 if boss is Dictionary and boss["state"] != "dead" else 72.0
 	var a := 1.0 if ev["state"] == "active" else maxf(0.0, 1.0 - age / 3500.0)
 	var h := 38.0 if big else 22.0
 	HudKit.plate(ci, Rect2(x, y, w, h), Color(col, 0.75), a, col)
@@ -458,6 +461,21 @@ static func d_pause(ci: CanvasItem) -> void:
 	d_radio_log(ci, World.CW / 2.0 - 260, World.CH - 186, 520, 6)
 
 
+## How a boss is answered: for ten seconds as it comes, then at each of
+## its moves.
+static func d_boss_hint(ci: CanvasItem, boss: Dictionary, now: float, since: float) -> void:
+	var d := DBosses.of(boss)
+	var st := Bosses.state(boss)
+	if d.is_empty() or (now - since > 10000.0 and not st in ["wind", "stun"]):
+		return
+	var text := I18n.t("STUNNED: fire everything!") if st == "stun" else I18n.t(d["hint"])
+	var col := Color("#ffe27a") if st == "stun" else Color("#ffd0b0")
+	var fs := HudKit.fit(text, 11, World.CW - 60.0, true)
+	var w := _w(text, fs, true) + 24
+	HudKit.plate(ci, Rect2((World.CW - w) / 2.0, 110, w, 19), Color(col, 0.5), 1.0, Color.TRANSPARENT, Color(0.1, 0.05, 0.03, 0.88))
+	_t(ci, World.CW / 2.0, 123, text, fs, col, true, 0)
+
+
 ## Placing a barricade or a turret: what, how, and the way back to the
 ## fort when the camera has left it.
 static func d_placement(ci: CanvasItem, pl: Dictionary) -> void:
@@ -474,7 +492,7 @@ static func d_placement(ci: CanvasItem, pl: Dictionary) -> void:
 		_t(ci, CW - 14, CH / 2 - 7, I18n.t("PERIMETER ▶"), 11, Color("#b4ec80"), true, 1)
 		_t(ci, CW - 14, CH / 2 + 7, "%dpx" % roundi(World.WORLD_W - CW - cam), 9, HudKit.TXT, false, 1)
 	HudKit.band(ci, 38)
-	var what := I18n.t("🪵 BARRICADE") if pl["kind"] == "barricade" else I18n.t("🛠 MG TURRET")
+	var what := I18n.t("🪵 BARRICADE") if pl["kind"] == "barricade" else I18n.t("🛠 MG TURRET") if pl["kind"] == "turret" else "%s %s" % [DTraps.of(pl["kind"])["icon"], I18n.t(DTraps.of(pl["kind"])["name"])]
 	_t(ci, CW / 2, 17, I18n.t("PLACE {what} — click in green zone", {what = what}), 13, Color("#b4ec80"), true, 0)
 	var how := I18n.t("move cursor freely · [ESC] or right-click to cancel") + " · " + I18n.t("← → move · Enter builds")
 	_t(ci, CW / 2, 31, how, HudKit.fit(how, 10, CW - 40), HudKit.TXT, false, 0)

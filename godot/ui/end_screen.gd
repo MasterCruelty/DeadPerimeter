@@ -228,6 +228,8 @@ func _records() -> void:
 		var l := CUI.para(line, 11, CUI.GOLD)
 		l.set("horizontal_alignment", HORIZONTAL_ALIGNMENT_CENTER)
 		_box.add_child(CUI.pad(l, 0, 10, 0, 0))
+	for id: String in Medals.news(gs):
+		_box.add_child(CUI.pad(CUI.note(CUI.GOLD, CommandScreen.medal_line(id), Color(0.09, 0.075, 0.03, 0.96)), 0, 8, 0, 0))
 	for id: String in run["news"]:
 		_box.add_child(CUI.pad(CUI.note(Color("#88ee99"), CommandScreen.unlocked_line(id), Color(0.03, 0.07, 0.03, 0.96)), 0, 8, 0, 0))
 

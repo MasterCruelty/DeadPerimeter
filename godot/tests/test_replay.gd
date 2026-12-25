@@ -57,15 +57,17 @@ func test_bonuses_open_and_work() -> void:
 	eq(Profile.bonus(), "", "still closed")
 	for k: String in Profile.COUNTS:
 		Profile.add(k, 1000)
+	for id: String in DMedals.MEDALS:
+		Profile.medals()[id] = 1
 	eq(Profile.unlocked().size(), DModes.BONUSES.size())
 	eq(Profile.bonus(), "wall")
 	for id: String in DModes.BONUSES:
 		var g := _game()
 		var gs: Dictionary = g.state
 		var men: int = (gs["soldiers"] as Array).size() + (gs["reserve"] as Array).size()
-		var before := JSON.stringify([gs["resources"], gs["soldiers"], gs["reserve"], gs["turrets"], gs["baseMaxHp"], gs["workbench"]])
+		var before := JSON.stringify([gs["resources"], gs["soldiers"], gs["reserve"], gs["turrets"], gs["baseMaxHp"], gs["workbench"], gs.get("traps"), gs.get("fort")])
 		RunModes.setup(gs, "campaign", id)
-		check(JSON.stringify([gs["resources"], gs["soldiers"], gs["reserve"], gs["turrets"], gs["baseMaxHp"], gs["workbench"]]) != before, id)
+		check(JSON.stringify([gs["resources"], gs["soldiers"], gs["reserve"], gs["turrets"], gs["baseMaxHp"], gs["workbench"], gs.get("traps"), gs.get("fort")]) != before, id)
 		if id == "recruit":
 			eq((gs["soldiers"] as Array).size() + (gs["reserve"] as Array).size(), men + 1)
 		g.free()

@@ -24,7 +24,7 @@ extends SceneTree
 ##   {"cond": "strike", "left": 0}              bombs in that many ms
 ##   {"side": "nest"}                           a side objective by the lead
 
-var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0", quality = "high", touch = "0"}
+var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0", quality = "high", touch = "0", weather = ""}
 var _f := 0
 var _t0 := 0
 var _scr: Control
@@ -58,6 +58,7 @@ func _process(_d: float) -> bool:
 		var gs: Dictionary = game.get("state")
 		gs["wave"] = int(_o["wave"])
 		gs["day"] = int(_o["wave"])
+		gs["weather"] = _o["weather"]
 		_cls("Rng").call("seed_mulberry", int(_o["seed"]))
 		var S := _cls("SortieScreen")
 		if _o["case"] != "":

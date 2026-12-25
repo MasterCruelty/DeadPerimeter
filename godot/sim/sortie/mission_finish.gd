@@ -42,6 +42,8 @@ static func finish_mission(m: Dictionary, gs: Dictionary) -> Variant:
 				res[key] = mini(99 if key == "sniperAmmo" else 999, int(res.get(key, 0)) + spare)
 				returned += spare
 		orig["onExpedition"] = false
+	Bonds.after_sortie(gs, party, m["state"] == "won")
+	Medals.sortie(m, gs, party)
 
 	if _soldier(gs, m["origSoldier"]["id"]) == null:
 		return null

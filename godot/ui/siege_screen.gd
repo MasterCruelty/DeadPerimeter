@@ -17,6 +17,9 @@ extends Control
 signal ended(phase: String)
 signal placement_done(built: bool)
 
+## The lessons of a first run (main.gd).
+var drill: Drill
+
 const BAR_H := 30.0
 
 var gs: Dictionary
@@ -84,6 +87,8 @@ func _ready() -> void:
 	add_child(_hud)
 	if mode == "siege":
 		_build_bar()
+		if drill != null:
+			add_child(drill)
 	grab_focus()
 
 
@@ -231,7 +236,7 @@ func touch_buttons() -> Array:
 		return [{id = "PanLeft", text = "←", hold = func(d: bool) -> void: _hold["left"] = d},
 			{id = "PanRight", text = "→", hold = func(d: bool) -> void: _hold["right"] = d},
 			{id = "Build", side = 1, text = I18n.t("BUILD HERE"), on = true, press = _confirm_placement},
-			{id = "Cancel", side = 1, text = I18n.t("CANCEL"), press = _cancel_placement}]
+			{id = "Cancel", side = 1, text = I18n.t("DONE") if _place.get("laid", false) else I18n.t("CANCEL"), press = _cancel_placement}]
 	var fast := int(gs.get("speed", 1)) > 1
 	var out := [
 		{id = "Retreat", text = "◀", sub = I18n.t("◀ RETREAT").trim_prefix("◀ "), press = Siege.move_squad.bind(gs, "retreat")},
@@ -344,7 +349,10 @@ func _adapt(dt_ms: float) -> void:
 ## The music this screen asks for (main.gd feeds Audio 4 times a
 ## second): siegeHeat of music.js, or the command theme while placing.
 func ambience() -> Dictionary:
-	return {night = 1.0, fire = 0.5} if mode == "siege" else {night = 0.8}
+	var out := {night = 1.0, fire = 0.5} if mode == "siege" else {night = 0.8}
+	if Weather.of_siege(gs, mode) == "rain":
+		out["rain"] = 0.9
+	return out
 
 
 func music() -> Array:
@@ -382,6 +390,8 @@ func view_now() -> float:
 
 func _tick(delta: float) -> void:
 	var dt := minf(delta * 1000.0, 50.0)
+	if drill != null and is_instance_valid(drill) and not paused and not frozen:
+		drill.tick(dt)
 	if not paused and not frozen:
 		_acc += dt * float(gs.get("speed", 1))
 		while _acc >= Siege.STEP and _steps < 8:
@@ -543,6 +553,8 @@ func _notification(what: int) -> void:
 
 ## Whether the stash and the caps allow building `kind` now.
 static func can_build(state: Dictionary, kind: String) -> bool:
+	if DTraps.TRAPS.has(kind):
+		return Traps.can_lay(state, kind)
 	var r: Dictionary = state["resources"]
 	if kind == "barricade":
 		return int(r["materials"]) >= 15 and (state["barricades"] as Array).size() < int(DDifficulty.BALANCE["maxBarricades"])
@@ -551,6 +563,10 @@ static func can_build(state: Dictionary, kind: String) -> bool:
 
 
 func _start_placement(kind: String) -> void:
+	if DTraps.TRAPS.has(kind):
+		var tx := float(World.WX + 300)
+		_place = {kind = kind, mouseWorldX = tx, validRange = Vector2(World.WX + 90, World.WORLD_W - 700), cost = DTraps.of(kind)["cost"], cameraX = clampf(tx - World.CW / 2.0, 0.0, World.WORLD_W - World.CW)}
+		return
 	var mx := float(World.WX + (240 if kind == "barricade" else 60))
 	_place = {
 		kind = kind, mouseWorldX = mx,
@@ -580,6 +596,14 @@ func _confirm_placement() -> void:
 	if mx < vr.x or mx > vr.y:
 		return
 	var x := clampf(mx, vr.x, vr.y)
+	if DTraps.TRAPS.has(_place["kind"]):
+		# Several in a row: Esc or the button when done.
+		if Traps.lay(gs, _place["kind"], x):
+			_place["laid"] = true
+			Audio.play({t = "thud"})
+		if not Traps.can_lay(gs, _place["kind"]):
+			placement_done.emit(true)
+		return
 	var r: Dictionary = gs["resources"]
 	var cost: Dictionary = _place["cost"]
 	r["materials"] = int(r["materials"]) - int(cost["materials"])
@@ -592,7 +616,7 @@ func _confirm_placement() -> void:
 
 
 func _cancel_placement() -> void:
-	placement_done.emit(false)
+	placement_done.emit(bool(_place.get("laid", false)))
 
 
 ## The backdrop and the fort.

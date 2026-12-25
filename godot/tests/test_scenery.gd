@@ -167,7 +167,7 @@ func test_roof_flames_are_uneven_with_soft_feet() -> void:
 func test_scenery_budgets() -> void:
 	for id: String in Background.LAYERS:
 		Background.layer(id)
-	for st in 3:
+	for st in 4:
 		Base.texture(st)
 	check(Scenery.memory() < 32 << 20, "siege layers: %.1f MB" % (Scenery.memory() / 1048576.0))
 	Scenery.release("")

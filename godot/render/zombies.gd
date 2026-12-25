@@ -353,8 +353,10 @@ const BOX_DEAD_F := Rect2(-42, -58, 146, 80)
 const BOX_FALL_F := Rect2(-60, -84, 164, 106)
 ## idle: standing, head half up, up, half down, lolling, a twitch
 ## (idle_frame picks them). fall_b ends otherwise, fall_f goes on its face.
-const FR := {walk = 16, attack = 9, idle = 6, feed = 6, fall = 6, fall_b = 6, fall_f = 6}
-const FALLS := ["fall", "fall_b", "fall_f"]
+const FR := {walk = 16, attack = 9, idle = 6, feed = 6, fall = 6, fall_b = 6, fall_f = 6, fall_k = 6, crawl = 8}
+## fall_k goes down on its knees first, then on its face: it ends as fall_f.
+const FALLS := ["fall", "fall_b", "fall_f", "fall_k"]
+const FACE_DOWN := ["fall_f", "fall_k", "crawl"]
 ## fall_b is the plain fall up to this frame.
 const FALL_SPLIT := 3
 const FALL_MS := 480.0
@@ -739,6 +741,8 @@ static func pose_for(type: String, look: Dictionary, anim: String, f: int) -> Di
 	var gait: String = P.get("gait", "shuffle")
 	if anim in FALLS:
 		return _fall(look, (f + 0.5) / n, FALLS.find(anim))
+	if anim == "crawl":
+		return _crawl(look, w)
 	var pose: Dictionary
 	var open := 0.35
 	var af := Vector2(0.45 + sin(w) * 0.06, 0.15)   # shoulder, elbow of the near arm
@@ -854,8 +858,37 @@ static func _lie(look: Dictionary, way: int) -> Dictionary:
 	return People.lie_pose(Humanoid.hash_of("lie" + str(look["key"])) + way)
 
 
+## Legs gone: flat on the ground, one arm after the other reaches ahead
+## and hauls the rest along.
+static func _crawl(look: Dictionary, w: float) -> Dictionary:
+	var a := sin(w)
+	var reach := func(s: float) -> Vector2: return Vector2(2.35 + 0.5 * s, 0.75 - 0.65 * s)
+	var pose := {lean = -0.16 + 0.05 * absf(cos(w)), head = -0.62 + 0.1 * sin(w * 2.0), legF = Vector2(0.06 + 0.05 * a, 0.12 + 0.1 * a), legB = Vector2(-0.12 - 0.04 * a, 0.05), drop = 0.0}
+	var G0 := Humanoid.rig(pose, _dims(look))
+	var dy := -(5.5 + float(look.get("bulk", 0.0)) * 0.3 + float(look.get("belly", 0.0)) * 0.8)
+	var af: Vector2 = reach.call(a)
+	var ab: Vector2 = reach.call(-a)
+	var th := PI / 2.0 - 0.05
+	return {G = People.rotate_geom(G0, th, 0.0, dy), armF = People._rot_arm(Humanoid.fk_arm(G0, af.x, af.y), th, 0.0, dy), armB = People._rot_arm(Humanoid.fk_arm(G0, ab.x, ab.y), th, 0.0, dy), open = 0.7 + 0.2 * a, w = w}
+
+
+## Shot where it stood: the knees fold, it kneels a moment, then drops on
+## its face.
+static func _fall_knees(look: Dictionary, t: float) -> Dictionary:
+	var P: Dictionary = look["pose"]
+	if t >= 0.6:
+		return _fall(look, lerpf(0.62, 1.0, (t - 0.6) / 0.4), 2)
+	var k := smoothstep(0.0, 0.42, t)
+	var to := Humanoid.kneel_pose()
+	var pose := Humanoid.stand_pose(0.0, {lean = lerpf(float(P["lean"]) + 0.05, 0.62, k), head = lerpf(float(P["head"]) + 0.15, 0.7, k), legF = Vector2(0.12, 0.15).lerp(to["legF"], k), legB = Vector2(-0.1, 0.1).lerp(to["legB"], k)})
+	var G := Humanoid.rig(pose, _dims(look))
+	return {G = G, armF = Humanoid.fk_arm(G, lerpf(0.9, 0.1, k), 0.2), armB = Humanoid.fk_arm(G, lerpf(0.6, -0.05, k), 0.25), open = 0.6, w = t * 3.0, dead = t > 0.4}
+
+
 ## The fall, t = 0..1: see People.fall_rig.
 static func _fall(look: Dictionary, t: float, way: int = 0) -> Dictionary:
+	if way == 3:
+		return _fall_knees(look, t)
 	var P: Dictionary = look["pose"]
 	var from := Humanoid.stand_pose(0.0, {lean = float(P["lean"]) + 0.05, head = float(P["head"]) + 0.15, legF = Vector2(0.12, 0.15), legB = Vector2(-0.1, 0.1)})
 	var thick := maxf(0.0, float(look.get("bulk", 0.0))) + float(look.get("hunch", 0.0)) * 0.8
@@ -1262,13 +1295,15 @@ static func frame_sprite(type: String, look: Dictionary, anim: String, f: int) -
 	var known := SpriteCache.painted(key)
 	if known != null:
 		return known
-	var box := BOX_FALL_F if anim == "fall_f" else BOX_FALL if anim in FALLS else BOX
+	var box := BOX_FALL_F if anim in FACE_DOWN else BOX_FALL if anim in FALLS else BOX
 	return SpriteCache.frame(key, box, func(T: VecCanvas) -> void:
 		paint_zombie(T, look, pose_for(type, look, anim, f)), _res(type), true)
 
 
 ## A body on the ground; `way` = the fall that brought it there.
 static func corpse(type: String, look: Dictionary, way: int = 0) -> SpriteCache.Frame:
+	if way == 3:
+		way = 2
 	var key := "zd|%s|%d" % [look["key"], way]
 	var known := SpriteCache.painted(key)
 	if known != null:
@@ -1298,13 +1333,25 @@ static func _lying_xf(z: Dictionary) -> Transform2D:
 	return Transform2D(0.02 * ((h >> 3) % 5 - 2), Vector2(k, 0.94 + 0.04 * ((h >> 6) % 4)), 0.0, Vector2(((h >> 8) % 9 - 4) * 1.5, ((h >> 12) % 3) * 0.8))
 
 
+## A body thrown by what killed it (Wounds.fell): along, up, and over.
+static func flung(z: Dictionary, t: float, xf: Transform2D) -> Transform2D:
+	var fl: Variant = z.get("fling")
+	if not (fl is Dictionary):
+		return xf
+	var f := signf(xf.x.x)
+	var out := 1.0 - (1.0 - t) * (1.0 - t)
+	var up := -float(fl["h"]) * 4.0 * t * (1.0 - t)
+	return xf * Transform2D(-float(fl["spin"]) * 0.5 * sin(t * PI), Vector2(f * float(fl["dx"]) * out, up))
+
+
 ## Every frame of dying a look may need, as jobs.
 static func death_jobs(type: String, look: Dictionary) -> Array[Callable]:
 	var jobs: Array[Callable] = []
 	for w in FALLS.size():
 		for f in range(FALL_SPLIT if w == 1 else 0, int(FR["fall"])):
 			jobs.append(frame_sprite.bind(type, look, FALLS[w], f))
-		jobs.append(corpse.bind(type, look, w))
+		if w < 3:
+			jobs.append(corpse.bind(type, look, w))
 	return jobs
 
 
@@ -1329,6 +1376,16 @@ static func idle_frame(id: int, now: float) -> int:
 ## Animation and frame of a zombie at `now`.
 static func anim_frame(z: Dictionary, now: float) -> Dictionary:
 	var type: String = z.get("type", "walker")
+	if z.get("trick") is Dictionary and z["trick"]["state"] != "wait":
+		# A boss at its move: claws up for the warning, running, on its knees.
+		var st: String = z["trick"]["state"]
+		if st == "stun":
+			return {anim = "feed", frame = int(now / 260.0) % 2}
+		if st == "wind":
+			return {anim = "attack", frame = 1 + int(now / 220.0) % 2}
+		return {anim = "walk", frame = int(fposmod(now / 640.0, 1.0) * int(FR["walk"]))} if z["trick"].has("to") else {anim = "attack", frame = 4}
+	if z.get("crawl", false):
+		return {anim = "crawl", frame = int(fposmod(now / (420.0 if z["state"] == "attack" else 760.0) + float(z.get("walkPhase", 0.0)), 1.0) * int(FR["crawl"]))}
 	var anim: String = z["state"] if str(z["state"]) in ["attack", "walk", "feed"] else "idle"
 	if anim == "idle":
 		return {anim = anim, frame = idle_frame(int(z.get("id", 0)), now)}
@@ -1350,9 +1407,13 @@ static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Tran
 		var dp := minf(1.0, (now - float(z.get("deadAt", 0.0))) / FALL_MS)
 		var way := way_of(z)
 		if dp < 1.0:
-			LivePaint.blit(ci, frame_sprite(type, look, FALLS[way], int(dp * int(FR["fall"]))), xf * Transform2D.IDENTITY.interpolate_with(_lying_xf(z), dp), hurt)
+			LivePaint.blit(ci, frame_sprite(type, look, FALLS[way], int(dp * int(FR["fall"])) if not z.get("crawl", false) else int(FR["fall"]) - 1), flung(z, dp, xf) * Transform2D.IDENTITY.interpolate_with(_lying_xf(z), dp), hurt)
 		else:
-			LivePaint.blit(ci, corpse(type, look, way), xf * _lying_xf(z))
+			LivePaint.blit(ci, corpse(type, look, way), flung(z, 1.0, xf) * _lying_xf(z))
+		return
+	if z.get("crawl", false) and now - float(z.get("crawlAt", 0.0)) < FALL_MS:
+		# Down it goes, and from there on its belly.
+		LivePaint.blit(ci, frame_sprite(type, look, "fall_f", int((now - float(z["crawlAt"])) / FALL_MS * int(FR["fall"]))), xf, hurt)
 		return
 	var af := anim_frame(z, now)
 	af["frame"] = SpriteCache.ready_frame("z|%s|%s|" % [look["key"], af["anim"]], af["frame"], FR[af["anim"]])
@@ -1363,6 +1424,10 @@ static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Tran
 		xf = xf * Transform2D(Vector2(1.0, 0.0), Vector2(-sway, 1.0 - absf(sway) * 0.25), Vector2.ZERO)
 	if shadow:
 		Fx.cast_shadow(ci, frame_sprite(type, look, af["anim"], af["frame"]), xf)
+	if Wounds.tripping(z, now):
+		# A foot gives: down over it, and up again.
+		var k := sin((now - float(z["tripAt"])) / Wounds.TRIP_MS * PI)
+		xf = xf * Transform2D(0.5 * k, Vector2(1.0, 1.0 - 0.1 * k), 0.0, Vector2(7.0 * k, 0.0))
 	# A hit throws the body back for a moment; the heavier, the less.
 	if hurt > 0.0:
 		xf = xf * Transform2D(-hurt * hurt * float(FLINCH.get(type, 0.16)), Vector2.ZERO)

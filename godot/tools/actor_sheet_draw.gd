@@ -53,6 +53,12 @@ func _build() -> void:
 		"squad":
 			for i in 16:
 				_human(_sol(i, {weapon = guns[i % guns.size()]}), now)
+		"roles":
+			_cols = 6
+			for r: String in DRoles.ROLES:
+				for lv: int in [1, 3, 5]:
+					for i in 2:
+						_human(_sol(3 + i * 4 + lv, {weapon = ["rifle", "shotgun"][i], role = r, level = lv, name = ["Alpha", "Iris"][i], shootAt = now - 500.0}), now)
 		"states":
 			for w: String in ["rifle", "pistol", "shotgun", "sniper"]:
 				for st: Dictionary in [{state = "idle"}, {state = "idle", shootAt = now - 400.0}, {state = "shoot", shootAt = now - 30.0}, {state = "shoot", shootAt = now - 110.0},
@@ -138,6 +144,19 @@ func _build() -> void:
 			for t: String in ["walker", "runner", "tank"]:
 				for f in 8:
 					_zombie({id = 5, type = t, state = "dead", walkPhase = 0.0, deadAt = now - 70.0 * (f + 0.5)}, now)
+		"down":
+			# On its knees and then its face, thrown by a blast, crawling, stumbling.
+			_cw = 100.0
+			_ox = 50.0
+			for t: String in ["walker", "runner"]:
+				for f in 8:
+					_zombie({id = 5, type = t, state = "dead", way = 3, walkPhase = 0.0, deadAt = now - 70.0 * (f + 0.5)}, now)
+				for f in 8:
+					_zombie({id = 6, type = t, state = "dead", way = 0, fling = {dx = 40.0, h = 45.0, spin = 1.0}, walkPhase = 0.0, deadAt = now - 70.0 * (f + 0.5)}, now)
+				for f in 8:
+					_zombie({id = 8, type = t, state = "walk", crawl = true, crawlAt = 0.0, walkPhase = f / 8.0}, now)
+				for f in 8:
+					_zombie({id = 7, type = t, state = "walk", tripAt = now - 75.0 * (f + 0.5), walkPhase = 0.0}, now)
 		"heads":
 			# Every mood of eight soldiers, then of the other kinds.
 			_cw = 32.0
