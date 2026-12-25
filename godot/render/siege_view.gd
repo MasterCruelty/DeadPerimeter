@@ -11,7 +11,7 @@ static func draw_back(ci: CanvasItem, gs: Dictionary, now: float, view: Transfor
 	var cam := float(gs.get("cameraX", 0.0)) if mode == "siege" else float(place.get("cameraX", 0.0))
 	var mod: Variant = gs.get("waveMod") if mode == "siege" else null
 	Background.d_bg(ci, view, cam, now, mod)
-	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now, 0.0 if mod == "night" else 1.0)
+	Base.d_base(ci, view, float(gs["baseHp"]), float(gs["baseMaxHp"]), now, 0.0 if mod == "night" else 1.0, true, DDifficulty.fort_level(gs, "wall"))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -45,6 +45,7 @@ static func draw_world(ci: CanvasItem, gs: Dictionary, now: float, view: Transfo
 		SiegeFx.d_fx(ci, view, e, now, ground_under(float(e["y"])))
 	for b: Dictionary in gs["bullets"]:
 		SiegeFx.d_blt(ci, view, b)
+	SiegeFx.d_smoke_screen(ci, view, gs.get("smoke"), now)
 	SiegeFx.d_siege_event(ci, view, gs, now)
 	SiegeFx.d_air(ci, view, cam, now)
 	SiegeFx.d_wave_condition(ci, view, gs, now)

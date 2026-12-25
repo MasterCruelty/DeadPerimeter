@@ -160,6 +160,15 @@ static func _mk_z(type: String, x: float, extra: Dictionary = {}, d: Variant = n
 
 # ── mkMission ──────────────────────────────────────────────────────
 
+## The run's difficulty on the health of whoever is out there.
+static func toughen(m: Dictionary, k: float) -> void:
+	if k == 1.0:
+		return
+	for z: Dictionary in (m["zombies"] as Array) + (m.get("humans", []) as Array):
+		z["hp"] = float(roundi(float(z["hp"]) * k))
+		z["maxHp"] = z["hp"]
+
+
 ## mkMission(party, dest, wave, magsPerSoldier, researchCompleted).
 ## magsPerSoldier: how many magazines each party member carries (1 =
 ## only the loaded one); playMission's loadout sets orig._sortieMags.
@@ -1670,13 +1679,25 @@ static func _pickups(m: Dictionary, now: float) -> void:
 				_txt(m, px, MGY - 70 + Depth.dep(p), I18n.t("+{n} {res}", {n = p["value"], res = I18n.t(p["type"])}), "#72bc40", now, 900)
 
 
+## How many of the woken must fall before the exit opens: a share of them,
+## never more than were killed or can still be. Traders who leave after a
+## deal, and enemies felled by others, were counted when they woke up.
+static func goal_need(m: Dictionary) -> int:
+	var need := ceili(float(m.get("activatedCount", 0)) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
+	var can := int(m.get("killedCount", 0))
+	for e: Dictionary in (m["zombies"] as Array) + (m.get("humans", []) as Array):
+		if e["state"] != "dead" and e.get("activated", false) and (e.has("type") or e.get("hostile", false)):
+			can += 1
+	return mini(need, can)
+
+
 ## Reach missions: the exit opens once enough of the woken dead are down
 ## (and the Brute, on HIGH).
 static func _goal(m: Dictionary, s: Dictionary, now: float) -> void:
 	var W := SortieWorld.W
 	if m["objective"] != "reach" or float(s["x"]) < W - 50:
 		return
-	var need := ceili(float(m["activatedCount"]) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
+	var need := goal_need(m)
 	var boss_alive := false
 	for z: Dictionary in m["zombies"]:
 		if z["type"] == "brute" and z["state"] != "dead":

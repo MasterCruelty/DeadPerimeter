@@ -50,6 +50,9 @@ func siege(gs: Dictionary) -> void:
 	for z: Dictionary in foes:
 		if not lanes.has(int(z["lane"])):
 			lanes.append(int(z["lane"]))
+	# Smoke once a few gunmen have the range.
+	if foes.filter(func(z: Dictionary) -> bool: return z["type"] in ["gunman", "spitter"] and z["state"] == "attack").size() >= 3:
+		Siege.throw_smoke(gs)
 	var i := 0
 	for s: Dictionary in gs["soldiers"]:
 		if s["state"] == "dead" or s["onRoof"] or s["onExpedition"] or s["state"] == "reload":
@@ -86,6 +89,7 @@ func manage(gs: Dictionary) -> void:
 	for id: String in ["improvedMags", "fieldMedicine", "reinforcedWalls", "apRounds", "combatDrills", "reloadDrills"]:
 		if Command.start_research(gs, id):
 			break
+	_fortify(gs)
 	while int(r["ammo"]) < 220 and int(r["materials"]) >= 12 and Command.craft(gs, "rifleMag"):
 		pass
 	if Command.alive_count(gs) < 7:
@@ -104,6 +108,35 @@ func manage(gs: Dictionary) -> void:
 				Quests.deliver_job(gs, j["id"])
 	if style["trade"] and DCity.ensure_city(gs)["locs"]["compound"]["discovered"] and Faction.ensure_compact(gs)["status"] == "neutral" and int(r["food"]) > 90:
 		Faction.buy(gs, "ammo")
+
+
+## Two barricades ahead of the line, then guns on the wall, fed from the
+## bench: what the FORT panel offers, with some materials kept aside.
+func _fortify(gs: Dictionary) -> void:
+	var r: Dictionary = gs["resources"]
+	while (gs["barricades"] as Array).size() < 2 and int(r["materials"]) >= 30:
+		r["materials"] = int(r["materials"]) - 15
+		gs["barricades"].append(Ent.mk_barricade(480.0 + 40.0 * (gs["barricades"] as Array).size()))
+	while SiegeScreen.can_build(gs, "turret") and int(r["materials"]) >= 60:
+		r["materials"] = int(r["materials"]) - DQuests.turret_materials(gs)
+		r["turretAmmo"] = int(r["turretAmmo"]) - int(DDifficulty.BALANCE["turretCostAmmo"])
+		gs["turrets"].append(Ent.mk_turret((gs["turrets"] as Array).size(), World.WX + 60.0 + 30.0 * (gs["turrets"] as Array).size()))
+	while (gs["turrets"] as Array).size() > 0 and int(r["turretAmmo"]) < 150 and int(r["materials"]) >= 40 and Command.craft(gs, "turretBelt"):
+		pass
+	while (gs["turrets"] as Array).size() > 0 and int(r["turretAmmo"]) < 300 and int(r["ammo"]) >= 700 and Command.craft(gs, "relink"):
+		pass
+	while int(r.get("smoke", 0)) < 2 and int(r["materials"]) >= 40 and Command.craft(gs, "smokeCan"):
+		pass
+	while int(r["sniperAmmo"]) < 20 and int(r["materials"]) >= 50 and Command.craft(gs, "sniperBox"):
+		pass
+	# Upgrades with what is left over a working reserve.
+	for id: String in ["guns", "infirmary", "turret", "wall"]:
+		var n := Command.next_fort_upgrade(gs, id)
+		if n.is_empty():
+			continue
+		var keep := {materials = 40, ammo = 200, food = 80, medicine = 20, turretAmmo = 40}
+		if (n["cost"] as Dictionary).keys().all(func(k: String) -> bool: return int(r[k]) >= int(n["cost"][k]) + int(keep[k])):
+			Command.upgrade_fort(gs, id)
 
 
 ## Party (soldier indices) for the next sortie, [] to stay home.

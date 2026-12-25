@@ -91,7 +91,7 @@ static func mission_objectives(m: Dictionary, now: float) -> Array:
 	else:
 		if int(m.get("_vaccineIndex", -1)) == 1:
 			vial.call()
-		var need := ceili(float(m.get("activatedCount", 0)) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
+		var need := Mission.goal_need(m)
 		prim.call("main", I18n.t("Break through to the end of Highway 17") if int(m.get("_vaccineIndex", -1)) == 0 else I18n.t("Reach the exit"), won,
 			"%d/%d" % [mini(int(m["killedCount"]), need), need] if need > 0 else null)
 

@@ -141,7 +141,7 @@ static func route_at(ci: CanvasItem, m: Dictionary, now: float, R: Rect2, k: flo
 			ci.draw_primitive(PackedVector2Array([Vector2(x - 4 * e, PY - 6 * e), Vector2(x + 4 * e, PY - 6 * e), Vector2(x, PY - 1)]), PackedColorArray([Color.WHITE]), PackedVector2Array())
 	ci.draw_rect(Rect2(PX - 0.5, PY - 0.5, PW + 1, PH + 1), Color("#4c7038"), false, 1.0)
 
-	var need := ceili(float(m["activatedCount"]) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
+	var need := Mission.goal_need(m)
 	if m.get("compactAssault", false):
 		var gr := Objectives.garrison_of(m)
 		HudKit.text(ci, PX, ty, I18n.t("🏴 GARRISON {a}/{b}", {a = gr["down"], b = gr["total"]}) + (I18n.t(" · VOSS DOWN") if gr["voss"] else ""), fs, HudKit.OK if gr["done"] else Color("#e8c478"), true)

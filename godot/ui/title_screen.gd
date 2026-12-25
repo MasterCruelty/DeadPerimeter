@@ -25,6 +25,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_page = ScenePage.new()
 	add_child(_page)
+	_page.scene.fired.connect(_on_fired)
 	_center = _page.center
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: build())
@@ -40,6 +41,14 @@ func ambience() -> Dictionary:
 	return {night = 1.0, wind = 0.5, fire = 0.35}
 
 
+## The men behind the menu are heard, under the music and the texts.
+const FIRE_LEVEL := 0.35
+
+func _on_fired(weapon: String, x: float) -> void:
+	if not Cine.is_playing():
+		Audio.play({t = "shot", w = weapon, x = Audio.listener_x + (x - World.CW / 2.0) / Audio.listener_zoom, level = FIRE_LEVEL})
+
+
 func settled() -> bool:
 	return _page.scene.settled()
 
@@ -53,6 +62,8 @@ func _on_resize() -> void:
 func _on_setting(key: String) -> void:
 	if key == "music" and _music != null:
 		_style_music()
+	if key == "difficulty":
+		build()
 	if key == "graphics" and _graphics != null:
 		_set_icon_text(_graphics, graphics_label(), Vector2i(13, 13))
 
@@ -180,6 +191,8 @@ func _actions() -> Control:
 		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), Balance.MAX_WAVES), max = Balance.MAX_WAVES}), 15, Color.WHITE, true, 0.03))
 		inner.add_child(Style.label(I18n.t("day {day} · {alive} soldiers · {kills} kills · saved {ago}",
 			{day = sv["day"], alive = sv["alive"], kills = sv["kills"], ago = fmt_ago(sv["savedAt"])}), 10, Color("#e4f4d4")))
+		if sv["difficulty"] != "normal" and DDifficulty.LEVELS.has(sv["difficulty"]):
+			inner.add_child(Style.label(I18n.t("level|" + str(DDifficulty.LEVELS[sv["difficulty"]]["name"])), 10, Color("#ffe08a"), true, 0.06))
 		b.add_child(inner)
 		# The two lines size the button once their fonts are known.
 		var fit := func() -> void:
@@ -204,6 +217,11 @@ func _actions() -> Control:
 		else:
 			_ask_new_game())
 	_center_in(box, begin)
+	_center_in(box, difficulty_select())
+	var note := Style.label(I18n.t(DDifficulty.LEVELS[Settings.difficulty]["desc"]), 10, Color(C.txt, 0.85))
+	note.name = "DifficultyNote"
+	note.custom_minimum_size = Vector2(minf(300.0, size.x - 48.0), 0)
+	_center_in(box, note)
 	var help := Button.new()
 	help.name = "Manual"
 	help.text = I18n.t("▴ HIDE FIELD MANUAL") if show_help else I18n.t("▾ FIELD MANUAL (controls)")
@@ -238,7 +256,7 @@ func _manual() -> Control:
 	m.add_child(Style.gap(10))
 	var sections := [
 		["SIEGE", [["Click lane", "move squad / selected soldier"], ["1 – 9", "select a soldier"],
-			["← → / A D", "pan camera (or click the radar)"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
+			["← → / A D", "pan camera (or click the radar)"], ["G", "smoke: hides the squad from gunmen"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
 		["SORTIE", [["A D / ← →", "move"], ["Space / hold mouse", "fire — hold while backing off to strafe"],
 			["W S / ↑ ↓", "move in depth (toward the buildings / the kerb)"], ["C", "jump (costs stamina)"],
 			["E", "climb stairs or a ladder · enter / leave a room"], ["Shift", "dodge roll — brief invulnerability, costs stamina"],
@@ -313,6 +331,28 @@ static func graphics_label() -> String:
 func _style_music() -> void:
 	_set_icon_text(_music, I18n.t("🎵 MUSIC") if Settings.music else I18n.t("🎵 MUSIC OFF"), Vector2i(13, 13))
 	_music.modulate.a = 1.0 if Settings.music else 0.6
+
+
+## Difficulty of the next new run: a pill per level, the chosen one lit.
+func difficulty_select() -> Control:
+	var frame := PanelContainer.new()
+	var fs := Style.box(Color.TRANSPARENT, Color("#3a4a30"), 1, 0, 0, 3)
+	fs.draw_center = false
+	frame.add_theme_stylebox_override("panel", fs)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 1)
+	frame.add_child(h)
+	for id: String in DDifficulty.LEVELS:
+		var on := id == Settings.difficulty
+		var b := Button.new()
+		b.name = "Level_" + id
+		b.text = I18n.t("level|" + str(DDifficulty.LEVELS[id]["name"]))
+		b.tooltip_text = I18n.t(DDifficulty.LEVELS[id]["desc"])
+		b.custom_minimum_size = Vector2(0, CUI.touch_h())
+		Style.style_button(b, Color("#2e4a1e") if on else Color("#11180c"), Color.TRANSPARENT, Color("#d8f0c0") if on else Color("#a8b89c"), 11, on, 12, 5, 0.04)
+		b.pressed.connect(func() -> void: Settings.set_difficulty(id))
+		h.add_child(b)
+	return frame
 
 
 ## Language selector: a pill per language, the current one lit.

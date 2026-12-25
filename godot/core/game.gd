@@ -37,6 +37,7 @@ func _ready() -> void:
 func new_game() -> void:
 	state = Ent.mk_gs()
 	state["phase"] = "management"
+	state["difficulty"] = Settings.difficulty
 	for s: Dictionary in state["soldiers"]:
 		var w: Dictionary = DWeapons.WPN[s["weapon"]]
 		s["ammo"] = int(w["ammo"])
@@ -96,7 +97,7 @@ func peek_save() -> Dictionary:
 	for s: Variant in d.get("soldiers", []):
 		if s is Dictionary and s.get("state") != "dead":
 			alive += 1
-	return {wave = int(d.get("wave", 1)), day = int(d.get("day", 1)), savedAt = int(d.get("savedAt", 0)), alive = alive, kills = int(d.get("kills", 0))}
+	return {difficulty = d.get("difficulty", "normal"), wave = int(d.get("wave", 1)), day = int(d.get("day", 1)), savedAt = int(d.get("savedAt", 0)), alive = alive, kills = int(d.get("kills", 0))}
 
 
 func clear_save() -> void:
@@ -176,6 +177,8 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 	data["usedNames"] = (gs.get("usedNames", []) as Array).duplicate()
 	data["workbench"] = {built = bool((gs.get("workbench", {}) as Dictionary).get("built", false))}
 	data["researchLab"] = {built = bool((gs.get("researchLab", {}) as Dictionary).get("built", false))}
+	data["fort"] = (gs["fort"] as Dictionary).duplicate() if gs.get("fort") is Dictionary else {}
+	data["difficulty"] = gs.get("difficulty", "normal")
 	data["research"] = {
 		activeId = res.get("activeId"), progress = res.get("progress", 0) if res.get("progress") != null else 0,
 		completed = (res["completed"] as Array).duplicate() if res.get("completed") is Array else [],
@@ -271,6 +274,8 @@ static func restore(data: Dictionary) -> Dictionary:
 	gs["usedNames"] = (data.get("usedNames", []) as Array).duplicate()
 	gs["workbench"] = {built = bool((data.get("workbench", {}) as Dictionary).get("built", false)) if data.get("workbench") is Dictionary else false}
 	gs["researchLab"] = {built = bool((data.get("researchLab", {}) as Dictionary).get("built", false)) if data.get("researchLab") is Dictionary else false}
+	gs["fort"] = (data["fort"] as Dictionary).duplicate() if data.get("fort") is Dictionary else {}
+	gs["difficulty"] = data["difficulty"] if DDifficulty.LEVELS.has(data.get("difficulty")) else "normal"
 	var res: Dictionary = data["research"] if data.get("research") is Dictionary else {}
 	gs["research"] = {
 		activeId = res.get("activeId"), progress = res.get("progress", 0) if res.get("progress") != null else 0,

@@ -38,6 +38,7 @@ var _bar: HBoxContainer
 var _chips: HBoxContainer
 var _pause_btn: Button
 var _speed_btn: Button
+var _smoke_btn: Button
 var _place: Dictionary = {}
 var _shake: Vector2 = Vector2.ZERO
 var _hold := {left = false, right = false}
@@ -96,6 +97,10 @@ func _build_bar() -> void:
 	_chips.add_theme_constant_override("separation", 3)
 	_bar.add_child(_chips)
 	_bar.add_child(_btn("Advance", I18n.t("ADVANCE ▶"), func() -> void: Siege.move_squad(gs, "advance")))
+	_smoke_btn = _btn("Smoke", "", func() -> void: Siege.throw_smoke(gs))
+	_smoke_btn.icon = Icons.texture("smoke", Vector2i(12, 12))
+	_smoke_btn.tooltip_text = I18n.t("Smoke: gunmen and spitters lose sight of the squad")
+	_bar.add_child(_smoke_btn)
 	_pause_btn = _btn("Pause", I18n.t("⏸ PAUSE"), toggle_pause)
 	_bar.add_child(_pause_btn)
 	_speed_btn = _btn("Speed", "▶ 1×", func() -> void: Siege.toggle_speed(gs))
@@ -164,6 +169,7 @@ func touch_buttons() -> Array:
 		{id = "Advance", text = I18n.t("ADVANCE ▶"), press = Siege.move_squad.bind(gs, "advance")},
 		{id = "PanLeft", text = "←", hold = func(d: bool) -> void: _hold["left"] = d},
 		{id = "PanRight", text = "→", hold = func(d: bool) -> void: _hold["right"] = d},
+		{id = "Smoke", text = "💨 %d" % int(gs["resources"].get("smoke", 0)), on = Siege.smoke_left(gs) > 0.0, press = func() -> void: Siege.throw_smoke(gs)},
 		{id = "ZoomOut", text = "🔍−", press = func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) / 1.25)},
 		{id = "ZoomIn", text = "🔍+", press = func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)},
 		{id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), on = paused, press = toggle_pause},
@@ -219,6 +225,13 @@ func _process(delta: float) -> void:
 		var scene := Lighting.siege_lights(_light_state(), now)
 		Lighting.apply(_view.material_on(), Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
 	var fast := int(gs.get("speed", 1)) > 1
+	if _smoke_btn != null:
+		var left := Siege.smoke_left(gs)
+		var cans := int(gs["resources"].get("smoke", 0))
+		var label := "%d" % cans if left <= 0.0 else "%d · %ds" % [cans, ceili(left / 1000.0)]
+		if _smoke_btn.text != label:
+			_smoke_btn.text = label
+			_smoke_btn.disabled = cans <= 0 or left > 0.0
 	if _speed_btn != null and fast != _speed_fast:
 		_speed_fast = fast
 		_speed_btn.text = "▶▶ 2×" if fast else "▶ 1×"
@@ -409,6 +422,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif code == KEY_F:
 		if not k.echo:
 			Siege.toggle_speed(gs)
+	elif code == KEY_G:
+		if not k.echo:
+			Siege.throw_smoke(gs)
 	elif code == KEY_PLUS or code == KEY_EQUAL or code == KEY_KP_ADD:
 		Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)
 	elif code == KEY_MINUS or code == KEY_UNDERSCORE or code == KEY_KP_SUBTRACT:

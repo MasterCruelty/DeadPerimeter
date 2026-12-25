@@ -135,6 +135,141 @@ func test_human_wave_and_raid() -> void:
 	eq(int(g2["compact"]["nextRaidDay"]), 6)
 
 
+## One gunman at `x` in lane 0 against one rifleman at 230.
+func _duel(x: float, mod: Variant = null) -> Dictionary:
+	Rng.seed(9)
+	var gs := Ent.mk_gs()
+	gs["wave"] = 4
+	Siege.start_wave(gs)
+	gs["waveMod"] = mod
+	gs["waveEvent"] = null
+	gs["spawnQueue"] = []
+	gs["soldiers"] = [gs["soldiers"][0]]
+	var s: Dictionary = gs["soldiers"][0]
+	s.merge({x = 230.0, destX = 230.0, lane = 0, state = "idle", ammo = 0}, true)
+	gs["resources"]["ammo"] = 0
+	var h := Ent.mk_human("gunman")
+	h.merge({x = x, lane = 0, spd = 0.0}, true)
+	gs["humans"] = [h]
+	gs["zombiesSpawned"] = 1
+	return gs
+
+
+func _steps(gs: Dictionary, n: int) -> void:
+	for i in n:
+		Siege.step(gs)
+		gs["soundQ"].clear()
+
+
+func test_gunmen_cover_fog_and_smoke() -> void:
+	var gs := _duel(530.0)
+	_steps(gs, 400)
+	var open := 100.0 - float(gs["soldiers"][0]["hp"])
+	check(open >= 30.0, "in the open a gunman hits (%d)" % int(open))
+	gs = _duel(530.0)
+	gs["barricades"] = [Ent.mk_barricade(300.0)]
+	_steps(gs, 400)
+	var covered := 100.0 - float(gs["soldiers"][0]["hp"])
+	check(covered > 0.0 and covered < open * 0.5, "a barricade takes most of it (%d of %d)" % [int(covered), int(open)])
+	check(float(gs["barricades"][0]["hp"]) < 140.0, "and wears")
+	gs = _duel(530.0, "fog")
+	_steps(gs, 400)
+	eq(float(gs["soldiers"][0]["hp"]), 100.0, "fog blinds the gunmen too")
+	gs = _duel(530.0)
+	eq(int(gs["resources"]["smoke"]), 1, "a canister to start with")
+	check(Siege.throw_smoke(gs), "smoke out")
+	check(not Siege.throw_smoke(gs), "one at a time")
+	_steps(gs, 400)
+	eq(float(gs["soldiers"][0]["hp"]), 100.0, "nobody is hit in the smoke")
+	_steps(gs, 500)
+	check(float(gs["soldiers"][0]["hp"]) < 100.0, "until it clears")
+
+
+func test_gunmen_and_the_wall() -> void:
+	var gs := _duel(260.0)
+	gs["soldiers"][0]["lane"] = 2
+	gs["humans"][0]["x"] = 340.0
+	var delta := Ent.mk_soldier("Delta", "sniper", 0, 100, 0, false, true)
+	delta.merge({x = float(World.WX - 40), state = "idle", ammo = 0}, true)
+	gs["resources"]["sniperAmmo"] = 0
+	delta["state"] = "reload"
+	delta["reloadStart"] = 1e12
+	gs["soldiers"].append(delta)
+	_steps(gs, 600)
+	eq(float(delta["hp"]), 100.0, "the roof is out of their line")
+	check(float(gs["baseHp"]) < 300.0, "an empty lane: they fire at the wall")
+	check(float(gs["humans"][0]["x"]) > World.WX, "and do not walk through it")
+
+
+func test_sniper_picks_and_saves() -> void:
+	var gs := _duel(600.0)
+	var delta := Ent.mk_soldier("Delta", "sniper", 0, 100, 0, false, true)
+	delta.merge({x = float(World.WX - 40), state = "idle", ammo = 5}, true)
+	gs["soldiers"].append(delta)
+	gs["resources"]["sniperAmmo"] = 50
+	var k := Ent.mk_human("knifeman")
+	k.merge({x = 700.0, lane = 1, spd = 0.0}, true)
+	gs["humans"].append(k)
+	_steps(gs, 2)
+	eq(int(gs["bullets"][0]["targetLane"]), 0, "the gunman first, though nearer")
+	gs["bullets"] = []
+	gs["humans"] = [k]
+	gs["resources"]["sniperAmmo"] = 0
+	delta["ammo"] = 4
+	_steps(gs, 200)
+	eq(int(delta["ammo"]), 4, "the last rounds are not for knifemen")
+
+
+func test_fort_upgrades() -> void:
+	var gs := Ent.mk_gs()
+	gs["phase"] = "management"
+	check(not Command.upgrade_fort(gs, "wall"), "not without materials")
+	gs["resources"].merge({materials = 999, ammo = 999, medicine = 999, food = 999, turretAmmo = 999}, true)
+	for i in 3:
+		check(Command.upgrade_fort(gs, "wall"), "wall level %d" % (i + 1))
+	check(not Command.upgrade_fort(gs, "wall"), "three levels")
+	eq(float(gs["baseMaxHp"]), 600.0)
+	eq(int(gs["resources"]["materials"]), 999 - 80 - 160 - 280)
+	gs["resources"]["materials"] = 999
+	for id: String in ["turret", "guns", "infirmary"]:
+		check(Command.upgrade_fort(gs, id), id)
+	gs["soldiers"][0]["hp"] = 50.0
+	Siege._night_care(gs)
+	eq(float(gs["soldiers"][0]["hp"]), 58.0, "a night in the ward")
+	gs["reserve"] = [{name = "R", weapon = "pistol", civilian = true, hp = 66.0}]
+	Siege._night_care(gs)
+	eq(float(gs["reserve"][0]["hp"]), float(DExpeditions.KIND_HP["civilian"]), "no more than full health")
+	var back: Dictionary = GameScript.restore(GameScript.snapshot(gs))
+	eq(DDifficulty.fort_level(back, "wall"), 3, "saved")
+	eq(float(back["baseMaxHp"]), 600.0)
+
+
+func test_difficulty_levels() -> void:
+	var was := Settings.difficulty
+	var hp := {}
+	var conv := {}
+	var foes := {}
+	for id: String in ["easy", "normal", "hard"]:
+		Rng.seed(4)
+		var gs := Ent.mk_gs()
+		gs["difficulty"] = id
+		gs["wave"] = 2
+		Siege.start_wave(gs)
+		foes[id] = int(gs["waveTotal"])
+		_steps(gs, 60)
+		hp[id] = float(gs["zombies"][0]["maxHp"])
+		Siege.end_of_day(gs)
+		conv[id] = int(gs["lastConvoy"]["breakdown"]["food"])
+		eq(GameScript.restore(GameScript.snapshot(gs))["difficulty"], id, "a run keeps its level")
+	check(hp["easy"] < hp["normal"] and hp["normal"] < hp["hard"], "enemy health %s" % [hp])
+	check(foes["easy"] < foes["normal"] and foes["normal"] < foes["hard"], "how many %s" % [foes])
+	check(conv["easy"] > conv["normal"] and conv["normal"] > conv["hard"], "convoys %s" % [conv])
+	var old := GameScript.snapshot(Ent.mk_gs())
+	old.erase("difficulty")
+	eq(GameScript.restore(old)["difficulty"], "normal", "older saves")
+	Settings.difficulty = was
+
+
 func test_boss_wave_spawns_named_brute() -> void:
 	Rng.seed(11)
 	var gs := Ent.mk_gs()
@@ -186,8 +321,9 @@ func test_save_round_trip_react_shape() -> void:
 		if k != "nextWaveMod":
 			check(raw.has(k), "save has " + k)
 	for k: String in raw:
-		# Extra here: a transmission not yet seen survives a reload.
-		if k != "pendingTransmission":
+		# Extra here: a transmission not yet seen survives a reload, and the
+		# fort upgrades and the difficulty are not of the React game.
+		if not k in ["pendingTransmission", "fort", "difficulty"]:
 			check(keys.has(k), "React save knows " + k)
 	var sk: Array = (ref["reactSave"]["soldiers"][0] as Dictionary).keys()
 	for k: String in (raw["soldiers"][0] as Dictionary):

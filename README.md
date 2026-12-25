@@ -46,12 +46,20 @@ command center shows when the next sortie window opens.
 - **Radio events** mid-wave: cover a survivor running for the gate, or
   send someone out for a parachuted supply crate.
 - From wave 4, every 5 waves, **armed survivor gangs** attack instead of
-  the dead.
+  the dead. The command center warns two days ahead. A barricade stops
+  most of a bullet, and a **smoke canister** hides the squad from gunmen
+  and spitters for a few seconds.
+- The rooftop sniper goes for bosses, brutes, tanks, spitters and gunmen
+  first, and keeps the last rounds for them.
+- **Fort upgrades**, three levels each: wall plating, turret mounts,
+  gunsmith and a ward where the wounded recover overnight.
+- Three **difficulty levels**, chosen on the title screen: Recruit,
+  Soldier, Veteran.
 - Ammo, food and wall HP carry over: the run is an economy as much as a
   shooter. Holding the wall burns more ammo than Command sends after
   each wave, so the stash only grows if you go out and get it. On days
   without sorties a **Command convoy** adds half the wave's ammo again,
-  15 food and 10 materials — still short of what a wave burns.
+  25 food and 10 materials — still short of what a wave burns.
 
 ### Sorties into the city
 - A **city map** of 17 places in five districts. Each keeps its
@@ -164,6 +172,8 @@ accept the outcome. Retries count against the finale's grade.
   on the radio and in the squad and reserve lists. Every place in the city
   has its own front, rooms and furniture, laid out differently each day.
   Raiders and Compact troopers have human voices, not the zombies'.
+- The guns of the title screen's fight are heard under its music, after
+  the first click (browsers start audio only then).
 - Opening, transmission, evacuation and game-over **cinematics**.
 - **Sounds from real recordings**: each gun has its own report and echo,
   in the street and indoors, and a reload that follows the real steps
@@ -240,6 +250,7 @@ The first build downloads Godot and its export templates (about 1.3 GB).
 | Move the soldier / the whole squad | Click a spot in a lane |
 | Pan the camera | `←` `→` / `A` `D`, or click the radar |
 | 2× speed | `F` |
+| Smoke canister | `G` or the smoke button |
 | Zoom | Mouse wheel, `+` / `−` or the 🔍 buttons |
 | Pause | `Esc` |
 | Place a barricade or turret | Build button, then click a valid spot |

@@ -1108,7 +1108,20 @@ Where the rules differ from version 1 on purpose:
   on a coin toss;
 - a transmission not yet seen and the briefing after wave 30 survive
   closing the page (React lost the supply drop, and the wave);
-- the radio picks its lines with a generator of its own.
+- the radio picks its lines with a generator of its own;
+- fog and night shorten the gunmen's range as they do ours (they used to
+  outrange a squad that could not see them), gunmen aim at the nearest
+  man in their lane and never at the roof, and an empty lane has them
+  fire at the wall instead of walking past it;
+- barricades take part of a bullet, gangs come in groups
+  (`humanGroup`, `humanLull`), the sniper picks his targets (`_worth`);
+- the exit of a sortie never asks for more kills than there are enemies
+  (`Mission.goal_need`; traders who left used to lock it);
+- smoke, fort upgrades (`FORT_UPGRADES`, `gs.fort`) and difficulty
+  (`LEVELS`, `gs.difficulty`) are new. Difficulty scales how many
+  enemies a wave has, their health
+  (sieges and the enemies a sortie starts with), the damage taken in a
+  siege and what Command sends; a save without it is on "normal".
 
 The runner awaits tests that need frames, and fails a test that leaves a
 script or engine error behind (`expected_errors` lists wanted ones).

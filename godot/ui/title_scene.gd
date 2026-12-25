@@ -29,6 +29,9 @@ const DEAD := [["walker", 352.0, 0], ["walker", 392.0, 1], ["runner", 470.0, 0],
 const SPEED := {walker = 14.0, runner = 26.0, tank = 7.0}
 const BULLET := 0.95   # px per ms
 
+## A man fires: his weapon and where he stands in the picture.
+signal fired(weapon: String, x: float)
+
 var mode: String = "hold"
 var gs: Dictionary
 var now: float = 100000.0
@@ -284,6 +287,8 @@ func _soldier(s: Dictionary) -> void:
 		from = Vector2(float(s["x"]) + 50.0, World.GY - 186.0)
 	var to := Vector2(float(z["x"]) - 4.0, World.lane_y(z["lane"]) - 44.0 * World.lane_sc(z["lane"]))
 	gs["bullets"].append({x = from.x, y = from.y, dx = 9.0, dy = (to.y - from.y) / maxf(40.0, to.x - from.x), to = to.x, at_z = z, hit = 2 if not auto else 1})
+	if not _still:   # a held picture is run ahead in one go, unheard
+		fired.emit(w, float(s["x"]) - float(gs["cameraX"]))
 	gs["effects"].append({type = "shell", x = float(s["x"]) + 10.0, y = from.y, vx = -1.8, at = now, dur = 780.0})
 
 

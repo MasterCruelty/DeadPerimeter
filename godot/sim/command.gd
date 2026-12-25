@@ -7,8 +7,8 @@ class_name Command
 ## playMission). Each returns whether it changed anything; the screen
 ## saves and redraws after a change, as the React handlers did.
 
-const CAPS := {food = 999, ammo = 999, medicine = 999, materials = 999, sniperAmmo = 99, turretAmmo = 999}
-const RES_ICON := {food = "🥫", ammo = "🔫", sniperAmmo = "🎯", turretAmmo = "🟠", medicine = "💊", materials = "🔧"}
+const CAPS := {food = 999, ammo = 999, medicine = 999, materials = 999, sniperAmmo = 99, turretAmmo = 999, smoke = 5}
+const RES_ICON := {food = "🥫", ammo = "🔫", sniperAmmo = "🎯", turretAmmo = "🟠", medicine = "💊", materials = "🔧", smoke = "💨"}
 
 
 static func B() -> Dictionary:
@@ -112,6 +112,33 @@ static func build_workbench(gs: Dictionary) -> bool:
 	return true
 
 
+## The next level of a fort upgrade: {cost, level} or {} at the top.
+static func next_fort_upgrade(gs: Dictionary, id: String) -> Dictionary:
+	var u := DDifficulty.fort_upgrade(id)
+	var l := DDifficulty.fort_level(gs, id)
+	return {level = l + 1, cost = u["costs"][l]} if l < (u["costs"] as Array).size() else {}
+
+
+static func can_upgrade_fort(gs: Dictionary, id: String) -> bool:
+	var n := next_fort_upgrade(gs, id)
+	return not n.is_empty() and can_pay(gs, n["cost"])
+
+
+static func upgrade_fort(gs: Dictionary, id: String) -> bool:
+	if gs.get("phase") != "management" or not can_upgrade_fort(gs, id):
+		return false
+	var n := next_fort_upgrade(gs, id)
+	_pay(gs, n["cost"])
+	if not (gs.get("fort") is Dictionary):
+		gs["fort"] = {}
+	gs["fort"][id] = n["level"]
+	if id == "wall":
+		var hp := float(DDifficulty.fort_upgrade(id)["wallHp"])
+		gs["baseMaxHp"] = float(gs["baseMaxHp"]) + hp
+		gs["baseHp"] = float(gs["baseHp"]) + hp
+	return true
+
+
 static func recipe(id: String) -> Dictionary:
 	for r: Dictionary in DDifficulty.CRAFT_RECIPES:
 		if r["id"] == id:
@@ -129,11 +156,18 @@ static func craft_output(gs: Dictionary, r: Dictionary) -> Dictionary:
 	return out
 
 
+## Payable, and not a canister more than the squad can carry.
+static func can_craft(gs: Dictionary, r: Dictionary) -> bool:
+	if r["id"] == "smokeCan" and int(_r(gs).get("smoke", 0)) >= int(CAPS["smoke"]):
+		return false
+	return can_pay(gs, r["cost"])
+
+
 static func craft(gs: Dictionary, recipe_id: String) -> bool:
 	if not (gs.get("workbench", {}) as Dictionary).get("built", false):
 		return false
 	var r := recipe(recipe_id)
-	if r.is_empty() or not can_pay(gs, r["cost"]):
+	if r.is_empty() or not can_craft(gs, r):
 		return false
 	_pay(gs, r["cost"])
 	if r.get("melee"):

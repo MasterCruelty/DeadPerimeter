@@ -196,6 +196,34 @@ static func d_turret(ci: CanvasItem, view: Transform2D, t: Dictionary, now: floa
 	_text_c(ci, Vector2(x, y + 17), "MG", 7, C.acc * a)
 
 
+## The smoke screen: canisters at the feet of the squad, billows rolling
+## out over the three lanes, thinning at the end. In front of the men but
+## thin enough to follow them.
+static func d_smoke_screen(ci: CanvasItem, view: Transform2D, sm: Variant, now: float) -> void:
+	if not (sm is Dictionary) or now >= float(sm["until"]) or now < float(sm["at"]):
+		return
+	var age := (now - float(sm["at"])) / 1000.0
+	var fade := minf(1.0, (float(sm["until"]) - now) / 1500.0)
+	var grow := 1.0 - exp(-age * 1.3)
+	var R := float(DDifficulty.BALANCE["smokeRadius"])
+	var n := ceili(40 * lerpf(0.6, 1.0, Gfx.particles()))
+	for i in n:
+		var u := fposmod(i * 0.618034, 1.0)
+		var v := fposmod(i * 0.754877, 1.0)
+		var life := fposmod(age / (3.4 + 1.6 * v) + u, 1.0)
+		var born := minf(1.0, age * 2.2 - u * 0.8)
+		if born <= 0.0:
+			continue
+		var lane := i % 3
+		var x := float(sm["x"]) + (u * 2.0 - 1.0) * R * grow + 16.0 * sin(age * 0.5 + i)
+		var y := World.lane_y(lane) - 6.0 - (4.0 + 56.0 * v) * grow - 26.0 * life
+		var r := (30.0 + 34.0 * life + 14.0 * v) * lerpf(0.5, 1.0, grow)
+		var a := fade * born * minf(1.0, life * 5.0) * (1.0 - life)
+		var g := 0.74 + 0.18 * v
+		Fx.stamp(ci, Fx.smoke_frame(i % 3), view, Vector2(x, y), r, u * TAU + age * (0.12 if i % 2 else -0.12), Color(g, g * 1.01, g * 0.98, minf(a, 0.62)))
+	ci.draw_set_transform_matrix(view)
+
+
 # ── Bullets and effects (dBlt, dFx) ────────────────────────────────
 
 const TRACER := [[0.0, Color(1, 200 / 255.0, 0, 0)], [1.0, Color("#ffee44")]]

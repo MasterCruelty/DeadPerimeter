@@ -21,9 +21,10 @@ static func stage_of(pct: float) -> int:
 	return 2 if pct < 0.45 else 1 if pct < 0.7 else 0
 
 
-static func texture(stage: int) -> Texture2D:
+## `plates`: levels of the wall plating bought (0-3).
+static func texture(stage: int, plates: int = 0) -> Texture2D:
 	var sc := SpriteCache.screen_scale()
-	return Scenery.bake("fort|%.2f|%d" % [sc, stage], BOX, minf(sc, Scenery.max_k()), func(p: Scenery.Pen) -> void: paint(p, stage))
+	return Scenery.bake("fort|%.2f|%d|%d" % [sc, stage, plates], BOX, minf(sc, Scenery.max_k()), func(p: Scenery.Pen) -> void: paint(p, stage, plates))
 
 
 static func _c(r: float, g: float, b: float, a: float = 1.0) -> Color:
@@ -40,7 +41,7 @@ static func beam_angle(i: int, now: float) -> float:
 const INK := Color(0.030, 0.030, 0.038)
 
 
-static func paint(p: Scenery.Pen, stage: int) -> void:
+static func paint(p: Scenery.Pen, stage: int, plates: int = 0) -> void:
 	var GY := float(World.GY)
 	var WX := float(World.WX)
 	var top := GY - 160.0
@@ -71,6 +72,7 @@ static func paint(p: Scenery.Pen, stage: int) -> void:
 	_buttress(p, -6, top, GY)
 	_cladding(p, top, stage)
 	_slits(p, GY)
+	_plating(p, GY, top, stage, plates)
 	_gate(p, WX / 2 + 30, GY)
 	_emblem(p, GY)
 	_name_board(p, GY)
@@ -115,6 +117,36 @@ static func _cladding(p: Scenery.Pen, top: float, stage: int) -> void:
 				p.circ(bx, by, 1.0, _c(20, 20, 22))
 				p.circ(bx - 0.3, by - 0.3, 0.5, _c(150, 150, 150))
 		p.restore()
+
+
+## The plating bought at the command center: a band of thick plates under
+## the slits, one between slits and cladding, then girders over both.
+static func _plating(p: Scenery.Pen, GY: float, top: float, stage: int, plates: int) -> void:
+	var rows := [[GY - 58.0, 38.0], [top + 52.0, 28.0]]
+	for r in mini(plates, 2):
+		var y: float = rows[r][0]
+		var h: float = rows[r][1]
+		for i in 3:
+			var x := 8.0 + i * 31.5
+			if stage >= 2 and i == 1 + r:
+				continue
+			p.save()
+			p.at(x, y, 1, 1, 0.03 if stage >= 1 and i == 2 - r else 0.0)
+			p.rect(-1, -1, 32, h + 2, INK)
+			p.surf(Scenery.STEEL, 0, 0, 30, h, Color("#6a7076") if i % 2 else Color("#5f666e"), Vector2(i * 91 + r * 40, 60))
+			p.rect(0, 0, 30, 1.2, Color(0.80, 0.88, 1.0, 0.42))
+			p.rect(0, h - 1.4, 30, 1.4, Color(0, 0, 0, 0.45))
+			for bx: float in [3.0, 27.0]:
+				for by: float in [3.6, h * 0.5, h - 3.6]:
+					p.circ(bx, by, 1.5, _c(16, 16, 18))
+					p.circ(bx - 0.4, by - 0.4, 0.8, _c(175, 178, 182))
+			p.restore()
+	if plates >= 3:
+		for x: float in [36.0, 68.0, 99.0]:
+			p.rect(x - 3.2, top + 49, 8.4, 112, INK)
+			p.surf(Scenery.STEEL, x - 2.4, top + 50, 6.8, 110, Color("#7a4a36"), Vector2(x * 7, 200))
+			p.rect(x - 2.4, top + 50, 1.0, 110, Color(1.0, 0.85, 0.7, 0.35))
+			p.rect(x + 2.8, top + 50, 1.6, 110, Color(0, 0, 0, 0.4))
 
 
 static func _slits(p: Scenery.Pen, GY: float) -> void:
@@ -374,10 +406,10 @@ static func _tower(p: Scenery.Pen, top: float) -> void:
 ## dBase: the wall in world space (view = world -> canvas item), on the
 ## backdrop's item (premultiplied colours). `lamps`: how bright the
 ## floodlights are.
-static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now: float, lamps: float = 1.0, bar: bool = true) -> void:
+static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now: float, lamps: float = 1.0, bar: bool = true, plates: int = 0) -> void:
 	var pct := clampf(hp / maxf(1.0, mhp), 0.0, 1.0)
 	ci.draw_set_transform_matrix(view)
-	ci.draw_texture_rect(texture(stage_of(pct)), BOX, false)
+	ci.draw_texture_rect(texture(stage_of(pct), plates), BOX, false)
 	if lamps > 0.0:
 		var pts := PackedVector2Array()
 		var cols := PackedColorArray()

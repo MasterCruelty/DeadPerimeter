@@ -2,6 +2,12 @@ const BALANCE = {
 	"maxBarricades": 6,
 	"barricadeReflectDmg": 6,
 	"behindBarricadeDmgMul": 0.2,
+	"barricadeCoverMul": 0.35,
+	"barricadeCoverWear": 0.5,
+	"smokeMs": 9000,
+	"smokeRadius": 170,
+	"smokeSight": 120,
+	"sniperHoldAt": 10,
 	"missionActivationRange": 700,
 	"missionGoalKillRatio": 0.45,
 	"maxActiveSoldiers": 10,
@@ -34,10 +40,10 @@ const BALANCE = {
 	"waveClearAmmo": 15,
 	"waveClearAmmoPerWave": 2,
 	"waveClearAmmoMax": 60,
-	"waveClearSniperAmmo": 2,
+	"waveClearSniperAmmo": 5,
 	"waveClearFood": 0,
 	"quietDayAmmoMul": 0.5,
-	"quietDayFood": 15,
+	"quietDayFood": 25,
 	"quietDayMaterials": 10,
 	"sortieFoodCostPerSoldier": 3,
 	"workbenchCost": {"materials": 30},
@@ -63,7 +69,7 @@ const CRAFT_RECIPES = [
 		"icon": "🎯",
 		"name": "Sniper rounds",
 		"cost": {"materials": 8},
-		"output": {"sniperAmmo": 5},
+		"output": {"sniperAmmo": 8},
 	},
 	{
 		"id": "turretBelt",
@@ -73,11 +79,25 @@ const CRAFT_RECIPES = [
 		"output": {"turretAmmo": 15},
 	},
 	{
+		"id": "relink",
+		"icon": "🟠",
+		"name": "Relinked rounds",
+		"cost": {"ammo": 60},
+		"output": {"turretAmmo": 20},
+	},
+	{
 		"id": "firstAid",
 		"icon": "💊",
 		"name": "First aid",
 		"cost": {"materials": 6},
 		"output": {"medicine": 3},
+	},
+	{
+		"id": "smokeCan",
+		"icon": "💨",
+		"name": "Smoke canister",
+		"cost": {"materials": 8},
+		"output": {"smoke": 1},
 	},
 	{"id": "bat", "icon": "🏏", "name": "Nail bat", "cost": {"materials": 6}, "melee": "bat"},
 	{"id": "machete", "icon": "🗡", "name": "Machete", "cost": {"materials": 10}, "melee": "machete"},
@@ -96,8 +116,53 @@ const DIFFICULTY = {
 	"humanBase": 6,
 	"humanPerHumanWave": 3,
 	"humanCadence": 1500,
+	"humanGroup": 7,
+	"humanLull": 6000,
 	"humanGunmanRatio": 0.4,
 }
+## Chosen at the start of a run: what the enemy takes and deals, and what
+## Command sends.
+const LEVELS = {
+	"easy": {"name": "RECRUIT", "desc": "Fewer and weaker enemies, richer supplies.", "foes": 0.85, "foeHp": 0.85, "foeDmg": 0.75, "supply": 1.3},
+	"normal": {"name": "SOLDIER", "desc": "The siege as it was meant.", "foes": 1.0, "foeHp": 1.0, "foeDmg": 1.0, "supply": 1.0},
+	"hard": {"name": "VETERAN", "desc": "More and tougher enemies, thin supplies.", "foes": 1.4, "foeHp": 1.3, "foeDmg": 1.5, "supply": 0.6},
+}
+## Fort upgrades bought at the command center, one level at a time.
+const FORT_UPGRADES = [
+	{
+		"id": "wall",
+		"icon": "🧱",
+		"name": "Wall plating",
+		"desc": "+100 wall HP per level.",
+		"costs": [{"materials": 80}, {"materials": 160}, {"materials": 280}],
+		"wallHp": 100,
+	},
+	{
+		"id": "turret",
+		"icon": "🟠",
+		"name": "Turret mounts",
+		"desc": "Turrets: +20% damage and +50 range per level.",
+		"costs": [{"materials": 60, "turretAmmo": 30}, {"materials": 130, "turretAmmo": 60}, {"materials": 230, "turretAmmo": 120}],
+		"turretDmgMul": 0.2,
+		"turretRange": 50,
+	},
+	{
+		"id": "guns",
+		"icon": "🔫",
+		"name": "Gunsmith",
+		"desc": "+8% damage to every soldier's gun per level.",
+		"costs": [{"materials": 80, "ammo": 200}, {"materials": 160, "ammo": 400}, {"materials": 260, "ammo": 600}],
+		"gunDmgMul": 0.08,
+	},
+	{
+		"id": "infirmary",
+		"icon": "💊",
+		"name": "Recovery ward",
+		"desc": "The wounded recover 8 HP per level every night.",
+		"costs": [{"medicine": 30, "food": 40}, {"medicine": 100, "food": 100}, {"medicine": 220, "food": 200}],
+		"nightHeal": 8,
+	},
+]
 const PERKS = [
 	{
 		"id": "vest",

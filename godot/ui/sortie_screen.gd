@@ -114,6 +114,7 @@ static func start(state: Dictionary, party_ids: Array, dest_id: Variant, mags_pe
 		return null
 	var research: Array = state["research"].get("completed", []) if state.get("research") is Dictionary else []
 	var mission := Mission.mk_mission(party, dest, int(state.get("wave", 1)), mags, research)
+	Mission.toughen(mission, DDifficulty.level_mul(state, "foeHp"))
 	if dest.get("faction", false):
 		Radio.push_radio(mission, "deploy", {line = "This is Colonel Voss. Turn back, Omega, or be buried with the dead.", from = "voss", cooldown = 0.0})
 	else:

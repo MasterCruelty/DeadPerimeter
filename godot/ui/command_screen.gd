@@ -145,7 +145,7 @@ func _build() -> void:
 	var turrets: Array = gs.get("turrets", [])
 	_slot("situation", [day, gs.get("nextWaveMod"), gs.get("lastSupplyDrop"), gs.get("lastConvoy"), gs.get("lastFoodReport"), gs.get("lastWaveReport"), compact["status"], Settings.sound, Settings.music, Settings.graphics], _situation)
 	_slot("squad", [gs["soldiers"], (gs.get("reserve", []) as Array).size(), wb, upg_open_id, skill_open_id, DQuests.heal_cost(gs), Command.alive_count(gs)], _squad)
-	_slot("fort", [gs["baseHp"], gs["baseMaxHp"], gs.get("barricades"), turrets.size(), wb, lab, DQuests.turret_materials(gs)], _fort)
+	_slot("fort", [gs["baseHp"], gs["baseMaxHp"], gs.get("barricades"), turrets.size(), wb, lab, DQuests.turret_materials(gs), gs.get("fort"), int(gs["resources"].get("smoke", 0))], _fort)
 	_slot("survivors", [int(gs["wave"]) >= 2, q, job_note], _survivors)
 	_slot("compact", [compact, city["locs"]["compound"]["discovered"], day, res], _compact)
 	_slot("radio", [Radio.radio_log().size(), Radio.radio_log().slice(0, 1), radio_open], func() -> void:
@@ -153,7 +153,7 @@ func _build() -> void:
 			radio_open = not radio_open
 			rebuild())))
 	_slot("armory", [arm, arm_pick, (gs["soldiers"] as Array).map(func(s: Dictionary) -> Array: return [s["name"], s["state"], s["weapon"], s.get("onRoof", false)])], _armory)
-	_slot("workshop", [wb, lab, gs.get("research"), day], func() -> void:
+	_slot("workshop", [wb, lab, gs.get("research"), day, int(gs["resources"].get("smoke", 0))], func() -> void:
 		if _built("workbench") or _built("researchLab"):
 			_workshop())
 	_slot("reserve", [gs.get("reserve"), Command.alive_count(gs), Command.evac_cooldown_left(gs)], _reserve)
@@ -492,7 +492,7 @@ func _situation() -> void:
 
 	var human := DHumans.is_human_wave_number(wave)
 	var mod: Variant = gs.get("nextWaveMod")
-	var intel := Siege.wave_intel(wave, mod)
+	var intel := Siege.wave_intel(wave, mod, DDifficulty.level_mul(gs, "foes"))
 	var two := size.x >= 740
 	var rep: Variant = gs.get("lastWaveReport")
 	var reported := rep is Dictionary and int(rep["wave"]) == wave - 1
@@ -516,7 +516,13 @@ func _situation() -> void:
 		body.add_child(CUI.pad(CUI.txt(I18n.t("· mega-wave ×{n}", {n = B["megaWaveMultiplier"]}), 11, C.dng, true), 0, 6, 0, 0))
 	if human:
 		body.add_child(_banner(CUI.BAD, I18n.t("⚠ HOSTILE HUMANS APPROACHING — WAVE {n}", {n = wave}), C.dng,
-			I18n.t("Survivor gangs spotted in the perimeter. Knifemen rush the wall; gunmen open fire from a distance. They drop ammo when killed.")))
+			I18n.t("Survivor gangs spotted in the perimeter. Knifemen rush the wall; gunmen open fire from a distance. They drop ammo when killed.") + " " + I18n.t("Barricades stop most of a bullet; smoke hides the squad from gunmen.")))
+	else:
+		var gang := DHumans.next_human_wave(wave)
+		if gang - wave <= 2 and gang < int(B["maxWaves"]):
+			var gr := Rich.make(10, C.txt).add("⚠ " + I18n.t("GANG SIGHTED"), Color("#ffb070"), true)
+			gr.add("  " + (I18n.t("They reach the wall tomorrow.") if gang - wave == 1 else I18n.t("They reach the wall in {n} days.", {n = gang - wave})) + " " + I18n.t("Barricades stop most of a bullet; smoke hides the squad from gunmen."), null, null, 0, false, 0.9)
+			body.add_child(_strip(Color("#c07040"), gr))
 	if DFaction.raid_due(gs):
 		body.add_child(_strip(Color("#d8b060"), Rich.make(10, Color("#ffcc88")).add("🏴 ").add(I18n.t("NORTHGATE COMPACT RAID"), null, true).add(" " + I18n.t("— their soldiers attack the wall instead of the dead this wave. Assault their compound to end it."))))
 	if mod is String and DWaveMods.WAVE_MODS.has(mod):
@@ -666,6 +672,11 @@ func _fort() -> void:
 		g.add_child(_order("ResearchLab", UiArt.icon("flask", 28), CUI.bare(I18n.t("🧪 RESEARCH LAB")), "🔧%d 💊%d" % [lc["materials"], lc["medicine"]], Color("#241830"), Color("#8a5ac0"),
 			func() -> void: changed(Command.build_research_lab(gs)), func() -> bool: return Command.can_pay(gs, lc), I18n.t("Unlocks the research tree (permanent base-wide upgrades).")))
 	body.add_child(CUI.pad(g, 0, 8, 0, 0))
+	body.add_child(CUI.pad(CUI.txt(I18n.t("FORT UPGRADES"), 10, C.acc, true), 0, 9, 0, 4))
+	var ups := CUI.grid(_cols(4, 2), 6)
+	for u: Dictionary in DDifficulty.FORT_UPGRADES:
+		ups.add_child(_fort_upgrade(u))
+	body.add_child(ups)
 	var bars: Array = gs.get("barricades", [])
 	if bars.size() > 0:
 		body.add_child(CUI.pad(CUI.txt(I18n.t("🪵 BARRICADES ({n}/{max})", {n = bars.size(), max = B["maxBarricades"]}), 10, C.acc, true), 0, 9, 0, 4))
@@ -685,6 +696,34 @@ func _fort() -> void:
 	if turrets.size() > 0:
 		body.add_child(CUI.pad(CUI.txt(I18n.t("🛠 MG TURRETS ({n}/{max})", {n = turrets.size(), max = B["maxTurrets"]}), 10, C.acc, true), 0, 9, 0, 2))
 		body.add_child(CUI.para(I18n.t("Auto-fire at the closest hostile in range ({n} px). 1 round / shot from the dedicated 🟠 MG pool.", {n = B["turretRange"]}) + " " + I18n.t("Earns +5 🟠 every wave you survive with a turret on the wall."), 9, Color(C.txt, 0.75)))
+
+
+## A fort upgrade: the levels as lamps, what the next one costs.
+func _fort_upgrade(u: Dictionary) -> Control:
+	var id: String = u["id"]
+	var n := Command.next_fort_upgrade(gs, id)
+	var l := DDifficulty.fort_level(gs, id)
+	var cost := I18n.t("MAX") if n.is_empty() else Command.cost_label(n["cost"])
+	var h := CUI.hbox(8)
+	var pic := UiArt.icon({wall = "wall", turret = "belt", guns = "gear", infirmary = "medic"}[id], 28)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pic)
+	var v := CUI.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(CUI.txt(I18n.t(u["name"]).to_upper(), 10, CUI.WHITE_TXT, true))
+	v.add_child(CUI.bar(l / float((u["costs"] as Array).size()), C.acc, 6))
+	(v.get_child(1) as CUI.Bar).ticks = (u["costs"] as Array).size()
+	v.add_child(CUI.txt(cost, 10, C.acc if n.is_empty() else Color("#d8c89a")))
+	v.add_child(CUI.para(I18n.t(u["desc"]), 9, Color(C.txt, 0.8), 90))
+	h.add_child(v)
+	var b := RichButton.new(h, HORIZONTAL_ALIGNMENT_LEFT)
+	CUI.style_button(b, Color("#1c2616"), Color("#5a7a44"), CUI.WHITE_TXT, 10, true, 8, 5)
+	b.name = "Fort_" + id
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.set_meta("snd", "build")
+	_gate(b, func() -> bool: return Command.can_upgrade_fort(gs, id), I18n.t(u["desc"]))
+	b.pressed.connect(func() -> void: changed(Command.upgrade_fort(gs, id)))
+	return b
 
 
 ## The wall as a course of concrete blocks: the standing ones lit, the
@@ -1258,7 +1297,7 @@ func _recipe(r: Dictionary) -> Control:
 		for k: String in o:
 			parts.append("+%d%s" % [int(o[k]), Command.res_icon(k)])
 		out = " ".join(parts)
-		var ic: String = {rifleMag = "mags", pistolMag = "pistol", firstAid = "medic", turretBelt = "belt", sniperBox = "scope"}.get(r["id"], Icons.id_of(r["icon"]))
+		var ic: String = {rifleMag = "mags", pistolMag = "pistol", firstAid = "medic", turretBelt = "belt", sniperBox = "scope", smokeCan = "smoke", relink = "belt"}.get(r["id"], Icons.id_of(r["icon"]))
 		pic = UiArt.icon(ic, 28)
 	var h := CUI.hbox(8)
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1266,13 +1305,14 @@ func _recipe(r: Dictionary) -> Control:
 	var v := CUI.vbox(1)
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	v.add_child(CUI.txt(out, 11, CUI.WHITE_TXT, true))
-	v.add_child(CUI.txt(I18n.t("cost {cost}", {cost = cost}), 9, Color("#d8c89a")))
+	var held := " · %d/%d" % [int(gs["resources"].get("smoke", 0)), int(Command.CAPS["smoke"])] if r["id"] == "smokeCan" else ""
+	v.add_child(CUI.txt(I18n.t("cost {cost}", {cost = cost}) + held, 9, Color("#d8c89a")))
 	h.add_child(v)
 	var b := RichButton.new(h, HORIZONTAL_ALIGNMENT_LEFT)
 	CUI.style_button(b, Color("#2a2410"), Color("#8a7028"), CUI.WHITE_TXT, 10, true, 8, 5)
 	b.name = "Craft_" + str(r["id"])
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_gate(b, func() -> bool: return Command.can_pay(gs, r["cost"]), I18n.t("{name}: pay {cost}, get {out}", {name = I18n.t(r["name"]), cost = cost, out = out}))
+	_gate(b, func() -> bool: return Command.can_craft(gs, r), I18n.t("{name}: pay {cost}, get {out}", {name = I18n.t(r["name"]), cost = cost, out = out}))
 	var id: String = r["id"]
 	b.set_meta("snd", "build")
 	b.pressed.connect(func() -> void: changed(Command.craft(gs, id)))
