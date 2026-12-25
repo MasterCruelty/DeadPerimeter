@@ -281,7 +281,7 @@ func test_boss_wave_spawns_named_brute() -> void:
 		if gs.get("boss") is Dictionary:
 			boss = true
 			eq(gs["boss"]["bossName"], "THE BUTCHER")
-			eq(float(gs["boss"]["maxHp"]), 550.0)
+			eq(float(gs["boss"]["maxHp"]), roundf(550.0 * DThreats.hp(5)))
 			eq(int(gs["boss"]["lane"]), 1)
 			break
 	check(boss, "the mini-boss walks in")

@@ -41,14 +41,20 @@ static func hold(gs: Dictionary) -> void:
 static func release(s: Dictionary) -> void:
 	s.erase("hold")
 	s.erase("run")
+	s.erase("patch")
 
 
+## With a hole nobody is at, one man goes to it and the rest stay.
 static func to_wall(gs: Dictionary) -> void:
+	if gs.get("phase") == "siege" and Threats.send_all(gs):
+		return
 	var men := _men(gs)
 	if gs.get("phase") != "siege" or men.is_empty():
 		return
 	for i in men.size():
 		var s: Dictionary = men[i]
+		if s.has("patch"):
+			continue
 		release(s)
 		s["run"] = true
 		s["destX"] = World.WX + 38.0 + i * 16.0

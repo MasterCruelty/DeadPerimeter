@@ -88,7 +88,7 @@ func test_handlers_match_react() -> void:
 	run.call("meleeOn", func() -> void: Command.equip_melee(gs, 0, 0))
 	run.call("meleeOff", func() -> void: Command.equip_melee(gs, 0, -1))
 	run.call("skill", func() -> void: Command.learn_skill(gs, 0, "aim"))
-	run.call("research", func() -> void: Command.start_research(gs, "apRounds"))
+	run.call("research", func() -> void: Command.start_research(gs, "masons"))
 	run.call("researchTwice", func() -> void: check(not Command.start_research(gs, "reloadDrills"), "one research at a time"))
 	var plan := Command.evac_plan(gs)
 	var ev: Dictionary = ref["evac"]

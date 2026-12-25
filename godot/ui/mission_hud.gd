@@ -41,6 +41,9 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true, b
 	_boss(ci, m)
 	if m["objective"] == "defend":
 		_defend(ci, m, now)
+	if band and Heat.on(m) and m["state"] == "active":
+		var up := (m.get("followers", []) as Array).filter(func(f: Dictionary) -> bool: return float(f["hp"]) > 0 and f["state"] != "dead").size()
+		d_heat(ci, Rect2(8, 51 + 24 * up, 118, 18), m, now)
 	if keys and m["state"] == "active":
 		var s: Dictionary = m["soldier"]
 		var fork: Variant = m.get("fork")
@@ -51,6 +54,27 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true, b
 		_end_overlay(ci, m, now)
 	if m.get("dialog") is Dictionary and m["dialog"]["type"] == "trade":
 		_trade(ci, m)
+
+
+## How awake the street is: four lamps, and what it does to the loot.
+static func d_heat(ci: CanvasItem, r: Rect2, m: Dictionary, now: float) -> void:
+	var h := float(m.get("heat", 0.0))
+	var s := Heat.stage(m)
+	var col := HudKit.TXT if s == 0 else Color("#ffd54a").lerp(HudKit.BAD, (s - 1) / 3.0)
+	var k := r.size.y / 18.0
+	HudKit.plate(ci, r, Color(col, 0.6 if s < 3 else 0.6 + 0.35 * sin(now / 160.0)))
+	var fs := roundi(9 * k)
+	var lab := I18n.t("HEAT")
+	HudKit.text(ci, r.position.x + 6 * k, r.position.y + 12.5 * k, lab, fs, col, true)
+	var pay := "+%d%%" % roundi(DHeat.LOOT * s * 100.0)
+	HudKit.text(ci, r.end.x - 6 * k, r.position.y + 12.5 * k, pay, fs, Color("#a6e070") if s > 0 else HudKit.DIM, true, 1)
+	var x0 := r.position.x + 12 * k + HudKit.width(lab, fs, true)
+	var x1 := r.end.x - 12 * k - HudKit.width("+80%", fs, true)
+	var w := (x1 - x0) / DHeat.TOP
+	for i in DHeat.TOP:
+		var q := Rect2(x0 + i * w, r.position.y + 6 * k, w - 2 * k, 6 * k)
+		ci.draw_rect(q, Color(1, 1, 1, 0.13))
+		ci.draw_rect(Rect2(q.position, Vector2(q.size.x * clampf(h - i, 0.0, 1.0), q.size.y)), col if i < s else Color(col, 0.7))
 
 
 ## What to do in this place.

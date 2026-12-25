@@ -42,6 +42,7 @@ static func loud(m: Dictionary, now: float) -> void:
 		var s: Dictionary = m["soldier"]
 		m["effects"].append({type = "txt", x = s["x"], y = Depth.MGY - 96 + Depth.dep(s) + Depth.sy(s), v = I18n.t("THEY HEARD US"), col = "#ff9944", at = now, dur = 1300.0})
 	m["_loudUntil"] = now + LOUD_MS
+	Heat.shot(m)
 
 
 ## Where a sleeper looks: it turns round every few seconds.

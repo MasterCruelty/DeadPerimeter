@@ -17,6 +17,9 @@ var bot: RefCounted
 var problems: PackedStringArray = PackedStringArray()
 var seen: Dictionary = {}
 var days: Array = []
+## Per siege: wave, seconds, breaches, dead who got in, wall % and squad HP %
+## at the end, men left on the ground.
+var fights: Array = []
 var screens_checked := 0
 ## Seconds without a real frame inside the simulation loops.
 var draw: bool = true
@@ -39,6 +42,8 @@ var replay: bool = false
 ## The replay's line per day, printed unless quiet.
 var rows: Array = []
 var quiet: bool = false
+## Prints every siege as it ends.
+var live: bool = false
 ## Prints every step of this wave (campaign-ref.mjs --siege N).
 var trace_siege: int = 0
 
@@ -296,6 +301,12 @@ func siege(sc: SiegeScreen) -> void:
 		if steps > 60 * 60 * max_minutes * 2:
 			bad("wave %d does not end: %d zombies alive" % [int(gs["wave"]), (gs["zombies"] as Array).filter(func(z: Dictionary) -> bool: return z["state"] != "dead").size()])
 			gs["phase"] = "gameover"
+	var t: Dictionary = gs["tally"]
+	var men := Siege.ground_soldiers(gs)
+	fights.append([int(gs["wave"]), roundi(steps / 60.0), int(t.get("breaches", 0)), int(t.get("inside", 0)), roundi(100.0 * float(gs["baseHp"]) / float(gs["baseMaxHp"])),
+		roundi(100.0 * men.reduce(func(a: float, s: Dictionary) -> float: return a + float(s["hp"]) / float(s["maxHp"]), 0.0) / maxi(1, men.size())), men.size()])
+	if live:
+		printerr("%s %s | %d/%d/%d/%d" % [gs["phase"], "/".join((fights[-1] as Array).map(func(v: int) -> String: return str(v))), gs["resources"]["ammo"], gs["resources"]["food"], gs["resources"]["medicine"], gs["resources"]["materials"]])
 	note("wave cleared" if gs["phase"] != "gameover" else "wave lost")
 	await frames(2)
 
@@ -409,9 +420,6 @@ func finale() -> void:
 
 # ── Checks ─────────────────────────────────────────────────────────
 
-const CAPS := {ammo = 999, food = 999, medicine = 999, materials = 999, sniperAmmo = 99, turretAmmo = 999}
-
-
 func check_state(where: String) -> void:
 	var gs := Game.state
 	var r: Dictionary = gs["resources"]
@@ -419,7 +427,7 @@ func check_state(where: String) -> void:
 		var v: Variant = r[k]
 		if not (v is int or v is float) or not is_finite(float(v)) or float(v) < 0 or float(v) != floorf(float(v)):
 			bad("%s: resource %s = %s" % [where, k, v])
-		elif CAPS.has(k) and float(v) > float(CAPS[k]) + 60:
+		elif float(v) > maxf(DStores.at(3, k), DStores.cap(gs, k)) + 60:
 			bad("%s: %s over its cap (%s)" % [where, k, v])
 	var ids := {}
 	var alive := 0

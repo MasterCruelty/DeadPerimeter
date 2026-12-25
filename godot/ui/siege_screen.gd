@@ -124,7 +124,7 @@ func _build_bar() -> void:
 	_orders.add_theme_constant_override("separation", 3)
 	add_child(_orders)
 	for o: Array in [["Hold", "🛡 H", I18n.t("Hold: stay put, fire only at close range, +30% damage")], ["Focus", "🎯 T", I18n.t("Focus fire: everybody shoots the same enemy (or click on it)")],
-			["Wall", "🏰 B", I18n.t("To the wall: run back under it")], ["Ability", "⭐ E", I18n.t("Ability of the selected soldier, or of whoever can use one now")]]:
+			["Wall", "🏰 B", I18n.t("To the wall: with a breach open one man goes to close it, otherwise the squad runs back under it")], ["Ability", "⭐ E", I18n.t("Ability of the selected soldier, or of whoever can use one now")]]:
 		var b := _btn(o[0], o[1], _order.bind(o[0]))
 		b.tooltip_text = o[2]
 		b.custom_minimum_size = Vector2(36, 23)
@@ -166,7 +166,7 @@ func _ability_state() -> Array:
 
 func _show_orders() -> void:
 	var ab := _ability_state()
-	var now := [SquadOrders.holding(gs), gs.get("focusId") != null, ab, Pad.active]
+	var now := [SquadOrders.holding(gs), gs.get("focusId") != null, ab, Pad.active, not Threats.list(gs).is_empty()]
 	if now == _orders_shown:
 		return
 	_orders_shown = now
@@ -175,6 +175,7 @@ func _show_orders() -> void:
 		(_order_btns[id] as Button).self_modulate = Color(1.5, 1.7, 1.3) if on else Color.WHITE
 	lit.call("Hold", now[0])
 	lit.call("Focus", now[1])
+	lit.call("Wall", now[4])
 	for q: Array in [["Hold", "H"], ["Focus", "T"], ["Wall", "B"]]:
 		(_order_btns[q[0]] as Button).text = Pad.label(q[1])
 	var b: Button = _order_btns["Ability"]
@@ -253,7 +254,7 @@ func touch_buttons() -> Array:
 	out.append_array([
 		{id = "Hold", text = "🛡", sub = I18n.t("HOLD"), on = SquadOrders.holding(gs), press = _order.bind("Hold")},
 		{id = "Focus", text = "🎯", sub = I18n.t("FOCUS"), on = gs.get("focusId") != null, press = _order.bind("Focus")},
-		{id = "Wall", text = "🏰", sub = I18n.t("TO THE WALL"), press = _order.bind("Wall")},
+		{id = "Wall", text = "🏰", sub = I18n.t("TO THE WALL"), on = not Threats.list(gs).is_empty(), press = _order.bind("Wall")},
 		{id = "Ability", text = ab[0], sub = ab[2] if ab[2] != "" else I18n.t("ABILITY"), on = ab[1], press = _order.bind("Ability")},
 	])
 	if hud_out:

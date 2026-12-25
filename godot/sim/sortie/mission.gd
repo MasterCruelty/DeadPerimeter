@@ -1694,8 +1694,9 @@ static func _pickups(m: Dictionary, now: float) -> void:
 				m["_vaccineDropped"] = false
 				_txt(m, px, MGY - 70 + Depth.dep(p), I18n.t("💉 VACCINE SECURED"), "#88ff88", now, 1800)
 			_:
-				c[p["type"]] = int(c.get(p["type"], 0)) + int(p["value"])
-				_txt(m, px, MGY - 70 + Depth.dep(p), I18n.t("+{n} {res}", {n = p["value"], res = I18n.t(p["type"])}), "#72bc40", now, 900)
+				var worth := roundi(int(p["value"]) * Heat.mul(m))
+				c[p["type"]] = int(c.get(p["type"], 0)) + worth
+				_txt(m, px, MGY - 70 + Depth.dep(p), I18n.t("+{n} {res}", {n = worth, res = I18n.t(p["type"])}), "#72bc40", now, 900)
 
 
 ## How many of the woken must fall before the exit opens: a share of them,

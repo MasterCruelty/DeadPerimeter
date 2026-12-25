@@ -65,6 +65,17 @@ your runs, and some starting bonuses open with a number of them.
 - Waves come in surges with short lulls. **Wave conditions** change the
   night: fog, moonless night, runner stampede, heavy assault, spitter
   pack.
+- The waves come in fives: a quiet one, three that grow, then the peak
+  with the boss.
+- Three of the dead do not just walk up to the wall. The **climber**
+  (from wave 4) goes over barricades and up the wall, where only men
+  close to it can shoot him down. The **bomber** (from wave 6) blows up
+  whatever is around it, the other dead included. The **digger** (from
+  wave 8) passes under the barricades and comes up at the wall; mines
+  and spike pits find it below.
+- A wall that wears down, a bomber or a digger leave a **breach**: the
+  wall loses HP as long as it is open and what gets in eats supplies.
+  `B`, or a click on it, sends a man to close it with 4 materials.
 - A named **boss** shows up every 5th wave, each with a move of its own
   and a way to beat it: the Butcher throws a hook down his lane, Goliath
   charges through barricades, the Warden hides behind a shield, Mother
@@ -85,12 +96,13 @@ your runs, and some starting bonuses open with a number of them.
 - The rooftop sniper goes for bosses, brutes, tanks, spitters and gunmen
   first, and keeps the last rounds for them.
 - **Fort upgrades**, three levels each: wall plating, turret mounts,
-  gunsmith and a ward where the wounded recover overnight.
+  gunsmith, a ward where the wounded recover overnight and the **store
+  room**. The store has a limit for everything: what does not fit is lost.
 - Three **difficulty levels**, chosen on the title screen: Recruit,
   Soldier, Veteran.
 - Ammo, food and wall HP carry over: the run is an economy as much as a
   shooter. Holding the wall burns more ammo than Command sends after
-  each wave, so the stash only grows if you go out and get it. On days
+  most waves, so the stash only grows if you go out and get it. On days
   without sorties a **Command convoy** adds half the wave's ammo again,
   25 food and 10 materials — still short of what a wave burns.
 
@@ -115,6 +127,9 @@ your runs, and some starting bonuses open with a number of them.
   or tear it down (loud — it draws a pack). There's no finish line:
   **walk back to the van** when you've had enough. Deeper means richer
   loot — and a longer way home.
+- The longer you stay, the more the street **wakes up**, and shots make
+  it faster. There are four stages: at each one what you pick up is worth
+  20% more, and larger groups keep coming.
 - Civilians don't go on sorties. When fewer than two soldiers are fit
   to go, **ask for volunteers**: each civilian in the squad says yes or
   no (same answer all day, a new chance the next). Volunteers keep
@@ -170,7 +185,9 @@ your runs, and some starting bonuses open with a number of them.
 - Soldiers earn **XP and levels** (up to 10) and spend skill points on
   Marksman, Fast Hands, Toughness, Brawler and Endurance.
 - A **workbench** (per-soldier perks, crafting) and a **research lab**
-  (fort-wide upgrades) are built with materials.
+  (fort-wide upgrades) are built with materials. Past the common research
+  the lab takes one of two ways, **firepower** or **fortification**: the
+  first project started closes the other for the rest of the run.
 
 ### Survivors and story
 Three survivors at the fort — **Dr. Elena Reyes**, **Sgt. Marcus Hale**
@@ -209,6 +226,10 @@ who drops the case on death and four endings depending on what (and
 who) makes it out. Each act starts with a **checkpoint**: if the squad
 is wiped or the vial is lost, retry the act from where it began or
 accept the outcome. Retries count against the finale's grade.
+
+From wave 21 the command center can get the run ready, at a high price in
+supplies: plates for everybody, care between two legs, more ammunition and
+a scouted route.
 
 ### Presentation
 - **English and Italian**: pick the language on the title screen or in
@@ -313,6 +334,7 @@ The first build downloads Godot and its export templates (about 1.3 GB).
 | Pan the camera | `←` `→` / `A` `D`, or click the radar |
 | 2× speed | `F` |
 | Hold / focus fire / to the wall | `H` / `T` or click an enemy / `B` |
+| Close a breach | `B` or click it |
 | Ability of a soldier | `E` |
 | Smoke canister | `G` or the smoke button |
 | Zoom | Mouse wheel, `+` / `−` or the 🔍 buttons |

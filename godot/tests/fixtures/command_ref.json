@@ -1818,7 +1818,7 @@
      "food": 120,
      "ammo": 210,
      "medicine": 27,
-     "materials": 62,
+     "materials": 47,
      "sniperAmmo": 20,
      "turretAmmo": 40
     },
@@ -1913,7 +1913,7 @@
      ]
     },
     "research": {
-     "activeId": "apRounds",
+     "activeId": "masons",
      "progress": 0,
      "completed": [
       "improvedMags",
@@ -1950,7 +1950,7 @@
      "food": 120,
      "ammo": 210,
      "medicine": 27,
-     "materials": 62,
+     "materials": 47,
      "sniperAmmo": 20,
      "turretAmmo": 40
     },
@@ -2045,7 +2045,7 @@
      ]
     },
     "research": {
-     "activeId": "apRounds",
+     "activeId": "masons",
      "progress": 0,
      "completed": [
       "improvedMags",
@@ -2082,7 +2082,7 @@
      "food": 120,
      "ammo": 210,
      "medicine": 27,
-     "materials": 62,
+     "materials": 47,
      "sniperAmmo": 20,
      "turretAmmo": 40
     },
@@ -2177,7 +2177,7 @@
      ]
     },
     "research": {
-     "activeId": "apRounds",
+     "activeId": "masons",
      "progress": 0,
      "completed": [
       "improvedMags",
@@ -2214,7 +2214,7 @@
      "food": 120,
      "ammo": 210,
      "medicine": 27,
-     "materials": 62,
+     "materials": 47,
      "sniperAmmo": 20,
      "turretAmmo": 40
     },
@@ -2296,7 +2296,7 @@
      ]
     },
     "research": {
-     "activeId": "apRounds",
+     "activeId": "masons",
      "progress": 0,
      "completed": [
       "improvedMags",
@@ -2341,7 +2341,7 @@
      "food": 70,
      "ammo": 330,
      "medicine": 27,
-     "materials": 46,
+     "materials": 31,
      "sniperAmmo": 20,
      "turretAmmo": 40
     },
@@ -2424,7 +2424,7 @@
      ]
     },
     "research": {
-     "activeId": "apRounds",
+     "activeId": "masons",
      "progress": 0,
      "completed": [
       "improvedMags",
@@ -2469,7 +2469,7 @@
      "food": 70,
      "ammo": 330,
      "medicine": 41,
-     "materials": 21,
+     "materials": 6,
      "sniperAmmo": 20,
      "turretAmmo": 110
     },
@@ -2552,7 +2552,7 @@
      ]
     },
     "research": {
-     "activeId": "apRounds",
+     "activeId": "masons",
      "progress": 0,
      "completed": [
       "improvedMags",

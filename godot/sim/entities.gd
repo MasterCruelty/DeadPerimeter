@@ -8,7 +8,7 @@ class_name Ent
 const SWING_COST := 12.0
 const JUMP_COST := 18.0
 ## Spawn gaps per type in a surge (entities/wave.js GAP).
-const GAP := {walker = 620.0, runner = 360.0, tank = 1400.0, brute = 1900.0, spitter = 760.0}
+const GAP := {walker = 620.0, runner = 360.0, tank = 1400.0, brute = 1900.0, spitter = 760.0, climber = 520.0, digger = 760.0, bomber = 900.0}
 
 
 # ── Soldiers ───────────────────────────────────────────────────────
@@ -34,6 +34,9 @@ static func mk_soldier(name: String, weapon: String, dest_x: float, hp: Variant 
 	var veteran: bool = opts.get("veteran", false)
 	var kind := "civilian" if civilian else "veteran" if veteran else "recruit"
 	var max_hp: int = DExpeditions.KIND_HP[kind]
+	# A vest left with the stores does not follow whoever comes off the bench.
+	if hp != null:
+		hp = minf(float(hp), max_hp)
 	var s := {
 		id = Rng.uid(), name = name, weapon = weapon, destX = dest_x, lane = lane, x = float(World.WX + 20),
 		hp = float(hp) if hp != null else float(max_hp), maxHp = float(max_hp),
@@ -129,7 +132,7 @@ static func mk_turret(idx: int = 0, x: Variant = null) -> Dictionary:
 static func mk_wave(n: int, mod: Variant = null, foes: float = 1.0) -> Array:
 	var D := DDifficulty.DIFFICULTY
 	var B := DDifficulty.BALANCE
-	var mul: float = (B["megaWaveMultiplier"] if n == int(B["maxWaves"]) else 1.0) * foes
+	var mul: float = (B["megaWaveMultiplier"] if n == int(B["maxWaves"]) else DThreats.pace(n)) * foes
 	var nw := int(floor((float(D["walkerBase"]) + n * float(D["walkerPerWave"])) * mul))
 	var nr := int(floor(maxi(0, n - (int(D["runnerFromWave"]) - 1)) * float(D["runnerPerWave"]) * mul))
 	var nt := int(floor(maxi(0, n - (int(D["tankFromWave"]) - 1)) * float(D["tankPerWave"]) * mul))
@@ -145,7 +148,14 @@ static func mk_wave(n: int, mod: Variant = null, foes: float = 1.0) -> Array:
 		nb += 1
 	if mod == "acid":
 		ns += 3 + int(floor(n / 6.0))
+	# The ones with a trick of their own come in place of walkers.
+	var tricks := []
+	for k: String in DThreats.KINDS:
+		for i in mini(roundi(DThreats.count(k, n) * minf(1.5, mul)), maxi(0, nw - 2)):
+			tricks.append(k)
+			nw -= 1
 	var light := []
+	light.append_array(tricks)
 	for i in nw: light.append("walker")
 	for i in nr: light.append("runner")
 	for i in ns: light.append("spitter")
@@ -157,8 +167,10 @@ static func mk_wave(n: int, mod: Variant = null, foes: float = 1.0) -> Array:
 	for i in heavy.size():
 		var pos := int(floor(units.size() * (0.3 + 0.7 * (i + 0.5) / heavy.size())))
 		units.insert(pos, heavy[i])
-	var surge := mini(14, 5 + int(floor(n / 3.0))) * (1.4 if mod == "rush" else 1.0)
+	var surge := mini(20, 6 + int(floor(n / 2.0))) * (1.4 if mod == "rush" else 1.0)
 	var lull := maxf(3000.0, 5500.0 - n * 80.0)
+	var haste := lerpf(DThreats.HASTE[0], DThreats.HASTE[1], minf(1.0, float(n) / DThreats.HASTE[2]))
+	var lanes := _push(n)
 	var boss_at := int(floor(units.size() * 0.55)) if DWaveMods.is_boss_wave(n, int(B["maxWaves"])) else -1
 	var q := []
 	var t := 0.0
@@ -173,13 +185,22 @@ static func mk_wave(n: int, mod: Variant = null, foes: float = 1.0) -> Array:
 		if in_surge >= surge:
 			t += lull
 			in_surge = 0
-		q.append({type = type, at = t})
-		t += float(GAP[type]) * (0.7 + Rng.rand() * 0.6) * (0.7 if mod == "rush" and type == "runner" else 1.0)
+			lanes = _push(n)
+		q.append({type = type, at = t, lane = lanes[Rng.pick(lanes.size())]})
+		t += float(GAP[type]) * haste * (0.7 + Rng.rand() * 0.6) * (0.7 if mod == "rush" and type == "runner" else 1.0)
 		in_surge += 1
 	if boss_at >= units.size():
 		q.append({type = "brute", boss = true, at = t + lull})
 	q.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at"]) < float(b["at"]))
 	return q
+
+
+## The lanes of one push: all of them, one, or the two at the sides.
+static func _push(n: int) -> Array:
+	var r := Rng.rand()
+	if n < 4 or r < 0.34:
+		return [0, 1, 2]
+	return [0, 2] if r < 0.68 else [Rng.pick(3)]
 
 
 ## Hostile survivor wave: groups of knifemen with their gunmen behind

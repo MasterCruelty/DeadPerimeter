@@ -7,7 +7,6 @@ class_name Command
 ## playMission). Each returns whether it changed anything; the screen
 ## saves and redraws after a change, as the React handlers did.
 
-const CAPS := {food = 999, ammo = 999, medicine = 999, materials = 999, sniperAmmo = 99, turretAmmo = 999, smoke = 5}
 const RES_ICON := {food = "🥫", ammo = "🔫", sniperAmmo = "🎯", turretAmmo = "🟠", medicine = "💊", materials = "🔧", smoke = "💨"}
 
 
@@ -173,7 +172,7 @@ static func craft_output(gs: Dictionary, r: Dictionary) -> Dictionary:
 
 ## Payable, and not a canister more than the squad can carry.
 static func can_craft(gs: Dictionary, r: Dictionary) -> bool:
-	if r["id"] == "smokeCan" and int(_r(gs).get("smoke", 0)) >= int(CAPS["smoke"]):
+	if r["id"] == "smokeCan" and int(_r(gs).get("smoke", 0)) >= DStores.cap(gs, "smoke"):
 		return false
 	return can_pay(gs, r["cost"])
 
@@ -189,7 +188,7 @@ static func craft(gs: Dictionary, recipe_id: String) -> bool:
 		Ent.stash_gear(gs, {kind = "melee", type = r["melee"]})
 	var out := craft_output(gs, r)
 	for k: String in out:
-		_r(gs)[k] = mini(int(CAPS.get(k, 999)), int(_r(gs).get(k, 0)) + int(out[k]))
+		DStores.add(gs, k, int(out[k]))
 	return true
 
 
@@ -210,6 +209,20 @@ static func _research(gs: Dictionary) -> Dictionary:
 	return gs["research"]
 
 
+## Nodes of `branch` finished or under way.
+static func in_branch(gs: Dictionary, branch: String) -> int:
+	var res := _research(gs)
+	var ids: Array = (res.get("completed", []) as Array) + ([res["activeId"]] if res.get("activeId") != null else [])
+	return ids.filter(func(id: String) -> bool: return DDifficulty.research(id).get("branch", "") == branch).size()
+
+
+## The lab goes one way: the first node of a branch closes the other.
+static func branch_closed(gs: Dictionary, r: Dictionary) -> bool:
+	if not r.has("branch") or in_branch(gs, r["branch"]) > 0:
+		return false
+	return in_branch(gs, "fort" if r["branch"] == "fire" else "fire") > 0
+
+
 static func start_research(gs: Dictionary, id: String) -> bool:
 	if not (gs.get("researchLab", {}) as Dictionary).get("built", false):
 		return false
@@ -219,7 +232,7 @@ static func start_research(gs: Dictionary, id: String) -> bool:
 	if (res.get("completed", []) as Array).has(id):
 		return false
 	var r := DDifficulty.research(id)
-	if r.is_empty() or not can_pay(gs, r["cost"]):
+	if r.is_empty() or not can_pay(gs, r["cost"]) or branch_closed(gs, r):
 		return false
 	_pay(gs, r["cost"])
 	var n := res.duplicate(true)
@@ -290,7 +303,7 @@ static func apply_evac(gs: Dictionary, evac: Dictionary) -> void:
 	gs["reserve"] = (gs.get("reserve", []) as Array).filter(func(r: Dictionary) -> bool: return not r.get("civilian", false))
 	var rw: Dictionary = evac["reward"]
 	for k: String in ["food", "medicine", "sniperAmmo", "materials"]:
-		_r(gs)[k] = mini(int(CAPS[k]), int(_r(gs).get(k, 0)) + int(rw.get(k, 0)))
+		DStores.add(gs, k, int(rw.get(k, 0)))
 	gs["lastEvacWave"] = gs["wave"]
 
 

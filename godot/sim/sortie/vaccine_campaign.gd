@@ -33,6 +33,7 @@ static func mk_vaccine_campaign(gs: Dictionary, mags: int = 3) -> Variant:
 	var party := _gather_party(gs)
 	if party.is_empty():
 		return null
+	Prep.depart(gs, party)
 	# A generous loadout: there's no resupply between acts.
 	var res: Dictionary = gs["resources"]
 	for s: Dictionary in party:
@@ -44,7 +45,7 @@ static func mk_vaccine_campaign(gs: Dictionary, mags: int = 3) -> Variant:
 		var want_spare := (mags - 1) * int(s["maxAmmo"])
 		var give_spare := mini(want_spare, int(res.get(key, 0)))
 		res[key] = int(res.get(key, 0)) - give_spare
-		s["_sortieMags"] = 1 + int(floor(float(give_spare) / int(s["maxAmmo"])))
+		s["_sortieMags"] = 1 + int(floor(float(give_spare) / int(s["maxAmmo"]))) + (DPrep.CRATE_MAGS if Prep.has(gs, "crates") else 0)
 		s["onExpedition"] = true
 	var retries_by_act: Array = []
 	for i in scenarios().size():
@@ -73,6 +74,10 @@ static func _build_act(campaign: Dictionary, gs: Dictionary, idx: int, carrier_o
 	m["_vaccineScenarioName"] = scenarios()[idx]["name"]
 	if campaign.get("grenades") != null:
 		m["grenades"] = campaign["grenades"]
+	elif Prep.has(gs, "crates"):
+		m["grenades"] = int(m.get("grenades", 0)) + DPrep.CRATE_NADES
+	if Prep.has(gs, "scouts") and idx < scenarios().size() - 1:
+		Prep.thin(m)
 	if not (carrier_orig_id is String and carrier_orig_id == "none"):
 		var carrier: Dictionary = m["soldier"]
 		for p: Variant in [m["soldier"]] + (m.get("followers", []) as Array):
@@ -192,6 +197,7 @@ static func advance(campaign: Dictionary, gs: Dictionary) -> Variant:
 	campaign["vaccinePickedUp"] = campaign["vaccinePickedUp"] or bool(m.get("_vaccineCollected", false))
 	if m.get("grenades") != null:
 		campaign["grenades"] = m["grenades"]
+	Prep.between_legs(gs, campaign["party"])
 	var nxt := _build_act(campaign, gs, next_idx, carry)
 	save_checkpoint(campaign)
 	return nxt

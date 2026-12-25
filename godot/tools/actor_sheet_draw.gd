@@ -129,6 +129,21 @@ func _build() -> void:
 				for f in 10:
 					var sp := 230.0 if t == "runner" else 420.0
 					_zombie({id = 5, type = t, state = "walk", walkPhase = 0.0}, (f + 0.5) / 10.0 * TAU * sp)
+		"threats":
+			# Climber, digger and bomber: every anim they have.
+			_cw = 100.0
+			_ox = 50.0
+			_cols = 9
+			for t: String in DThreats.KINDS:
+				var sp := 230.0 if t == "climber" else 420.0
+				for f in 9:
+					_zombie({id = 5, type = t, state = "walk", walkPhase = 0.0}, (f + 0.5) / 9.0 * TAU * sp)
+				for f in 4:
+					_zombie({id = 5, type = t, state = "attack", walkPhase = 0.0}, (f + 0.5) / 4.0 * TAU * 260.0)
+				for f in 5:
+					_zombie({id = 5, type = t, state = "dead", walkPhase = 0.0, deadAt = now - 100.0 * (f + 0.5)}, now)
+			for f in 8:
+				_zombie({id = 5, type = "climber", state = "attack", walkPhase = 0.0, climb = {k = f / 56.0, t = 0.0}}, now)
 		"bosses":
 			_cols = 5
 			_cw = 96.0

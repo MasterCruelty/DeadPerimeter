@@ -476,10 +476,10 @@ func _groan(zt: String, pan: float) -> void:
 
 # Each kind of zombie has its own throat.
 func _zed(zt: String) -> String:
-	return zt if zt in ["runner", "spitter", "tank", "brute"] else "walker"
+	return zt if zt in ["runner", "spitter", "tank", "brute"] else str({climber = "runner", digger = "tank", bomber = "spitter"}.get(zt, "walker"))
 
 
-const FLESH := {runner = "light", spitter = "wet", tank = "heavy", brute = "heavy"}
+const FLESH := {runner = "light", spitter = "wet", tank = "heavy", brute = "heavy", climber = "light", digger = "heavy", bomber = "wet"}
 
 # A bullet into a body: what it is made of, and how hard the round hits.
 # One that is still standing sometimes cries out.
@@ -504,7 +504,7 @@ func _melee(m: String, pan: float, miss: bool, zt: String = "", kill: bool = fal
 		return
 	# The body behind the blow, and the end of it.
 	var at: float = MELEE_AT[k]
-	if zt in ["tank", "brute", "spitter"]:
+	if zt in ["tank", "brute", "spitter", "digger", "bomber"]:
 		_later(at, "hit." + str(FLESH[zt]), _pick("hit." + str(FLESH[zt])), pan)
 	if kill:
 		_later(at + 0.02, "gore", _pick("gore"), pan)

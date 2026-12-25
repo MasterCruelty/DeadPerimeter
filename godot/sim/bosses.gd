@@ -209,6 +209,8 @@ static func _run(gs: Dictionary, z: Dictionary, d: Dictionary, t: Dictionary, no
 		gs["shakeTimer"] = 500.0
 		Siege._sound(gs, {t = "bhit"})
 		Siege._txt(gs, World.WX / 2.0, World.GY - 120.0, "-%d" % int(dmg), "#cc3333", now, 900.0)
+		if d["id"] == "ram":
+			Threats.open_breach(gs, int(z["lane"]), now)
 		_rest(z, d)
 	elif x <= float(t["to"]):
 		if t.get("men", false):

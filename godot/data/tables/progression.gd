@@ -1,5 +1,5 @@
 const BOSS_XP = 80
-const KILL_XP = {"walker": 4, "runner": 5, "spitter": 7, "tank": 14, "brute": 30, "knifeman": 8, "gunman": 10}
+const KILL_XP = {"walker": 4, "runner": 5, "spitter": 7, "climber": 7, "digger": 9, "bomber": 7, "tank": 14, "brute": 30, "knifeman": 8, "gunman": 10}
 const MAX_LEVEL = 10
 const SKILLS = [
 	{"id": "aim", "icon": "🎯", "name": "Marksman", "desc": "+6% damage per rank"},

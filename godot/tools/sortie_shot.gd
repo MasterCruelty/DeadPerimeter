@@ -5,6 +5,7 @@ extends SceneTree
 ##     --dest pharm --seed 11 --out /tmp/s.png [--steps '[...]'] [--fps 240] [--nofx 1] [--lang it]
 ##
 ## --dest: a city location id, "compound" (the Compact assault) or
+## --party 5: how many go out.
 ## "finale" (the vaccine acts; --act 0..2). --seed seeds the replay
 ## generator (Rng.seed_mulberry).
 ## --steps: a JSON list run before the shot, each one of
@@ -12,6 +13,7 @@ extends SceneTree
 ##   {"tp": 900, "d": 20}                       put the lead there
 ##   {"press": "inputGrenade"}                  a one-shot input
 ##   {"wake": 1}                                wake every zombie
+##   {"heat": 2.5}                              how awake the street is
 ##   {"room": 0}                                into the street's door n
 ##   {"top": 1}                                 the lead on the first floor
 ##   {"state": "won"}                           end the sortie
@@ -90,7 +92,11 @@ func _process(_d: float) -> bool:
 			_cls("DCity").call("ensure_city", gs)
 			if gs["city"]["locs"].has(_o["dest"]):
 				gs["city"]["locs"][_o["dest"]]["discovered"] = true
-			var ids: Array = (gs["soldiers"] as Array).slice(0, 3).map(func(x: Dictionary) -> Variant: return x["id"])
+			if _o.has("party"):
+				_cls("Rng").call("bump_uid", 1000)
+				for i in int(_o["party"]) - (gs["soldiers"] as Array).size():
+					(gs["soldiers"] as Array).append((load("res://sim/entities.gd") as GDScript).call("mk_soldier", ["Echo", "Foxtrot"][i], "rifle", 200.0, 100, 1))
+			var ids: Array = (gs["soldiers"] as Array).slice(0, int(_o.get("party", 3))).map(func(x: Dictionary) -> Variant: return x["id"])
 			_scr = S.call("start", gs, ids, _o["dest"], 3, {free = true})
 		var m: Dictionary = _scr.get("m")
 		_run_steps(m, gs, JSON.parse_string(_o["steps"]))
@@ -139,6 +145,8 @@ func _run_steps(m: Dictionary, gs: Dictionary, steps: Variant) -> void:
 				z["activated"] = false
 		if st.has("side"):
 			m["side"] = {type = st["side"], x = float(m["soldier"]["x"]) + 130.0, depth = 26.0, hp = 60.0, maxHp = 100.0, nextSpawn = 1e12, spawned = 0, progress = 0.0, state = "active", timeLimit = 60000.0}
+		if st.has("heat"):
+			m["heat"] = float(st["heat"])
 		if st.has("wake"):
 			for z: Dictionary in m["zombies"]:
 				z["activated"] = true

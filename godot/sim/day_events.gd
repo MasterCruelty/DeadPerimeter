@@ -113,7 +113,7 @@ static func _happen(gs: Dictionary, outs: Array, who: String, g: Rng.Mulberry) -
 	var r: Dictionary = gs["resources"]
 	for k: String in o.get("res", {}):
 		var was := int(r.get(k, 0))
-		r[k] = clampi(was + int(o["res"][k]), 0, 99 if k == "sniperAmmo" else 999)
+		DStores.add(gs, k, int(o["res"][k]))
 		if int(r[k]) != was:
 			out["gain"][k] = int(r[k]) - was
 	for d: Array in o.get("do", []):

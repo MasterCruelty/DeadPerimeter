@@ -126,3 +126,15 @@ static func blit(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, hurt: fl
 		var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 		var uvs := PackedVector2Array([Vector2(0, 4), Vector2(1, 4), Vector2(1, 5), Vector2(0, 5)])
 		ci.draw_polygon(pts, PackedColorArray([Color(1, 1, 1, minf(1.0, hurt) * 0.32 * modulate.a)]), uvs, f.tex)
+
+
+## A body sunk into the ground by `sunk` (0..1): lowered, and cut off at
+## its feet line.
+static func blit_above(ci: CanvasItem, f: SpriteCache.Frame, xf: Transform2D, sunk: float) -> void:
+	var s := clampf(sunk, 0.0, 1.0) * 66.0
+	var h := f.oy - s
+	if h <= 1.0:
+		return
+	ci.draw_set_transform_matrix(xf)
+	var ts := f.tex.get_size()
+	ci.draw_texture_rect_region(f.tex, Rect2(-f.ox, -h, f.w, h), Rect2(ts.x * 2.0 if f.lit else 0.0, 0.0, ts.x, ts.y * h / f.h), Color.WHITE, false, false)

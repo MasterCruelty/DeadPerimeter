@@ -184,6 +184,7 @@ static func update(gs: Dictionary, now: float, dt: float) -> void:
 		var rz: Dictionary = living[Rng.pick(living.size())]
 		_sound(gs, {t = "groan", now = now, zt = rz["type"], x = rz["x"]})
 	Traps.tick(gs, now, dt)
+	Threats.wall(gs, now, dt)
 	for z: Dictionary in gs["zombies"]:
 		_zombie(gs, z, now, dt)
 	for h: Dictionary in gs["humans"]:
@@ -208,7 +209,11 @@ static func update(gs: Dictionary, now: float, dt: float) -> void:
 
 static func _spawn(gs: Dictionary, now: float) -> void:
 	var q: Array = gs["spawnQueue"]
-	while q.size() and float(q[0]["at"]) <= float(gs["waveTime"]):
+	if q.is_empty() or float(q[0]["at"]) > float(gs["waveTime"]):
+		return
+	var room := DThreats.MOST - (gs["zombies"] as Array).filter(func(z: Dictionary) -> bool: return z["state"] != "dead").size()
+	while q.size() and float(q[0]["at"]) <= float(gs["waveTime"]) and room > 0:
+		room -= 1
 		var spawn: Dictionary = q.pop_front()
 		if gs.get("isHumanWave", false):
 			var h := Ent.mk_human(spawn["type"])
@@ -224,6 +229,8 @@ static func _spawn(gs: Dictionary, now: float) -> void:
 				var above := maxi(0, int(gs["wave"]) - 5)
 				z["_spitDmg"] = maxi(3, roundi(float(DZombies.ZTP["spitter"]["dmg"]) * (0.7 + above * 0.10)))
 				z["_spitRate"] = maxf(1500.0, 2800.0 - above * 130.0)
+			if spawn.has("lane") and not z.get("boss", false):
+				z["lane"] = int(spawn["lane"])
 			_toughen(gs, z)
 			gs["zombies"].append(z)
 			if z.get("boss", false):
@@ -240,7 +247,7 @@ static func _spawn(gs: Dictionary, now: float) -> void:
 
 ## The run's difficulty on an enemy's health.
 static func _toughen(gs: Dictionary, e: Dictionary) -> void:
-	var k := DDifficulty.level_mul(gs, "foeHp")
+	var k := DDifficulty.level_mul(gs, "foeHp") * DThreats.hp(int(gs["wave"]))
 	if k != 1.0:
 		e["hp"] = float(roundi(float(e["hp"]) * k))
 		e["maxHp"] = e["hp"]
@@ -292,6 +299,8 @@ static func _zombie(gs: Dictionary, z: Dictionary, now: float, dt: float) -> voi
 		return
 	if Roles.slowed(z, now):
 		dt *= DRoles.SLOW
+	if Threats.tick(gs, z, now, dt) or Threats.walk_in(gs, z, now):
+		return
 	var step := dt * Traps.slow(z) * Wounds.pace(z, now)
 	var zt := Ent.zt(z)
 	if zt.get("ranged", false):
@@ -545,14 +554,14 @@ static func _turret(gs: Dictionary, t: Dictionary, now: float) -> void:
 	var r := _res(gs)
 	if int(r.get("turretAmmo", 0)) <= 0:
 		return
-	if now - float(t.get("lastShot", 0.0)) < float(DDifficulty.BALANCE["turretRate"]):
+	if now - float(t.get("lastShot", 0.0)) < float(DDifficulty.BALANCE["turretRate"]) * DDifficulty.get_research_effect(gs, "turretRateMul", 1.0):
 		return
 	var pool: Array = gs["humans"] if gs.get("isHumanWave", false) else gs["zombies"]
 	var t_range := (float(DDifficulty.BALANCE["turretRange"]) + DDifficulty.fort_bonus(gs, "turret", "turretRange")) * mod_range(gs)
 	var tgt := {}
 	var best := INF
 	for e: Dictionary in pool:
-		if e["state"] != "dead" and float(e["x"]) > World.WX:
+		if e["state"] != "dead" and Threats.in_sight(e, INF):
 			var d := absf(float(e["x"]) - float(t["x"]))
 			if d <= Traps.reach(gs, t_range, float(e["x"])) and d < best:
 				best = d
@@ -568,7 +577,7 @@ static func _turret(gs: Dictionary, t: Dictionary, now: float) -> void:
 	var range := maxf(40.0, absf(float(tgt["x"]) - float(t["x"])))
 	gs["bullets"].append({
 		id = Rng.uid(), x = float(t["x"]) + 36, y = by0, dx = 16.0,
-		dy = (by1 - by0) / maxf(1.0, range / 16.0), dmg = float(DDifficulty.BALANCE["turretDmg"]) * (1.0 + DDifficulty.fort_bonus(gs, "turret", "turretDmgMul")),
+		dy = (by1 - by0) / maxf(1.0, range / 16.0), dmg = float(DDifficulty.BALANCE["turretDmg"]) * (1.0 + DDifficulty.fort_bonus(gs, "turret", "turretDmgMul")) * DDifficulty.get_research_effect(gs, "turretDmgMul", 1.0),
 		life = ceili(range / 16.0 * 1.2), targetLane = tgt["lane"],
 	})
 	_fx(gs, {type = "shell", x = float(t["x"]) - 6, y = by0, vx = -1.4, at = now, dur = 720.0})
@@ -592,26 +601,36 @@ static func _soldier_tick(gs: Dictionary, s: Dictionary, now: float, dt: float) 
 	if s["state"] == "walk":
 		_walk(gs, s, dt)
 		return
+	if Threats.working(gs, s):
+		s["state"] = "idle"
+		s["facing"] = -1
+		return
 	var w: Dictionary = DWeapons.WPN[s["weapon"]]
 	var w_range := SquadOrders.reach(s, eff_range(gs, s, s["weapon"], w))
 	var pool: Array = gs["humans"] if gs.get("isHumanWave", false) else gs["zombies"]
 	var tgt := {}
 	var best_lane := 2
 	var best_d := INF
+	var sx := float(s["x"])
+	var lane := int(s["lane"])
+	var focus: Variant = gs.get("focusId")
 	for z: Dictionary in pool:
-		if z["state"] == "dead" or float(z["x"]) <= World.WX:
+		if z["state"] == "dead":
 			continue
-		var d := absf(float(z["x"]) - float(s["x"]))
-		if d > Traps.reach(gs, w_range, float(z["x"])) * (DRoles.MARK_RANGE if Roles.marked(z, now) else 1.0):
+		var d := absf(float(z["x"]) - sx)
+		# Whoever is on the wall comes before the rest of the road.
+		var off := -1 if z.has("climb") and Threats.climbing(z) else 0 if int(z["lane"]) == lane else 1
+		var chosen: bool = focus != null and z["id"] == focus
+		# The dear questions only for who would be the target.
+		if not chosen and (off > best_lane or (off == best_lane and d >= best_d)):
 			continue
-		if z["id"] == gs.get("focusId"):
-			tgt = z
+		if not Threats.in_sight(z, sx) or d > Traps.reach(gs, w_range, float(z["x"])) * (DRoles.MARK_RANGE if Roles.marked(z, now) else 1.0):
+			continue
+		tgt = z
+		if chosen:
 			break
-		var off := 0 if z["lane"] == s["lane"] else 1
-		if off < best_lane or (off == best_lane and d < best_d):
-			best_lane = off
-			best_d = d
-			tgt = z
+		best_lane = off
+		best_d = d
 	if tgt.is_empty():
 		if s["state"] == "shoot":
 			s["state"] = "idle"
@@ -639,15 +658,17 @@ static func _soldier_tick(gs: Dictionary, s: Dictionary, now: float, dt: float) 
 		_sound(gs, {t = "shell"})
 		var sc := World.lane_sc(s["lane"])
 		var by0 := World.lane_y(s["lane"]) - roundf(42 * sc)
-		var by1 := World.lane_y(tgt["lane"]) - roundf(24 * World.lane_sc(tgt["lane"]))
-		var bx := float(s["x"]) + float(s["facing"]) * 38 * sc
+		var by1 := World.lane_y(tgt["lane"]) - roundf(24 * World.lane_sc(tgt["lane"])) - Threats.lift(tgt)
+		# Point blank the muzzle is past the target: the round starts short.
+		var gap := absf(float(tgt["x"]) - float(s["x"]))
+		var bx := float(s["x"]) + float(s["facing"]) * minf(38 * sc, maxf(2.0, gap - 12.0))
 		var pel := int(w.get("pel", 1))
 		var spd := float(w["spd"])
 		for p in pel:
 			var sp2 := (Rng.rand() - 0.5) * float(w["sp"]) * 2
 			gs["bullets"].append({
 				id = Rng.uid(), x = bx, y = by0,
-				dy = (by1 - by0) / maxf(1.0, w_range / spd),
+				dy = (by1 - by0) / maxf(1.0, (gap if Threats.climbing(tgt) else w_range) / spd),
 				dx = float(s["facing"]) * spd * cos(sp2),
 				dmg = float(w["dmg"]) / pel if w.has("pel") else float(w["dmg"]),
 				life = ceili(w_range / spd * 1.15), targetLane = tgt["lane"], shooterId = s["id"], aim = SquadOrders.aim_of(gs, tgt),
@@ -712,7 +733,7 @@ static func _knife(gs: Dictionary, s: Dictionary, now: float, dt: float, pool: A
 		s["state"] = "idle"
 	var mt := {}
 	for z: Dictionary in pool:
-		if z["state"] != "dead" and z["lane"] == s["lane"] and absf(float(z["x"]) - float(s["x"])) < 52 and float(z["x"]) > World.WX:
+		if z["state"] != "dead" and z["lane"] == s["lane"] and absf(float(z["x"]) - float(s["x"])) < 52 and Threats.in_sight(z, float(s["x"])) and Threats.lift(z) < 40.0:
 			mt = z
 			break
 	if mt.is_empty():
@@ -742,7 +763,7 @@ static func _knife(gs: Dictionary, s: Dictionary, now: float, dt: float, pool: A
 ## Who is worth a sniper round: bosses, then the big ones and whoever
 ## hits from a distance, then the rest.
 static func _worth(z: Dictionary) -> int:
-	return 3 if z.get("boss", false) else 2 if z["type"] in ["brute", "tank", "spitter", "gunman"] else 1
+	return 3 if z.get("boss", false) else 2 if z["type"] in ["brute", "tank", "spitter", "gunman", "bomber"] else 1
 
 
 ## Rooftop sniper: the worthiest target within range, the furthest among
@@ -789,7 +810,7 @@ static func _roof(gs: Dictionary, s: Dictionary, now: float, dt: float) -> void:
 	var tgt := {}
 	var least := 2 if int(s["ammo"]) + int(r.get("sniperAmmo", 0)) <= int(DDifficulty.BALANCE["sniperHoldAt"]) and not ground_soldiers(gs).is_empty() else 1
 	for z: Dictionary in pool:
-		if z["state"] != "dead" and float(z["x"]) > World.WX and absf(float(z["x"]) - float(s["x"])) <= Traps.reach(gs, w_range, float(z["x"])):
+		if z["state"] != "dead" and float(z["x"]) > World.WX and not Threats.buried(z) and not Threats.climbing(z) and absf(float(z["x"]) - float(s["x"])) <= Traps.reach(gs, w_range, float(z["x"])):
 			if z["id"] == gs.get("focusId"):
 				tgt = z
 				break
@@ -866,7 +887,7 @@ static func _bullet_hits(gs: Dictionary, b: Dictionary, now: float) -> bool:
 	var pool: Array = gs["humans"] if gs.get("isHumanWave", false) else gs["zombies"]
 	var aim: Variant = SquadOrders.aimed(gs, b)
 	for z: Dictionary in pool:
-		if z["state"] != "dead" and absf(float(z["x"]) - float(b["x"])) < 20 and z["lane"] == b["targetLane"] and (aim == null or aim == z["id"]):
+		if z["state"] != "dead" and not Threats.buried(z) and absf(float(z["x"]) - float(b["x"])) < 20 and z["lane"] == b["targetLane"] and (aim == null or aim == z["id"]):
 			var shooter := _soldier(gs, b.get("shooterId"))
 			dmg *= research_mul(gs, "soldierDamageMul") * DDifficulty.get_soldier_perk_effect(shooter, "damageMul", 1.0)
 			if Traps.lit(gs, float(z["x"])):
@@ -878,6 +899,8 @@ static func _bullet_hits(gs: Dictionary, b: Dictionary, now: float) -> bool:
 			dmg *= Roles.on_hit(shooter, z, now)
 			if not shooter.is_empty() and DWeapons.wbase(shooter["weapon"]) == "rifle" and not gs.get("isHumanWave", false) and z["type"] == "tank":
 				dmg *= research_mul(gs, "rifleVsTankMul")
+			if z.get("dig") is Dictionary and z["dig"]["s"] in ["down", "up"]:
+				dmg *= DThreats.OPEN_MUL
 			dmg = Bosses.on_hit(gs, z, dmg, gun == "sniper", aim != null)
 			z["hp"] = float(z["hp"]) - dmg
 			z["hurtTimer"] = 210.0
@@ -928,6 +951,8 @@ static func kill_target(gs: Dictionary, target: Dictionary, now: float, shooter:
 	Wounds.fell(target, by, push)
 	if target.get("trick") is Dictionary:
 		Bosses._drop(gs, target)
+	if target["type"] == "bomber" and target.has("hp") and gs.has("simNow"):
+		Threats.burst(gs, target, now)
 	if not shooter.is_empty():
 		var xp: float = DProgression.BOSS_XP if target.get("boss", false) else float(DProgression.KILL_XP.get(target["type"], 4))
 		var ups := DProgression.add_xp(shooter, xp)
@@ -940,12 +965,12 @@ static func kill_target(gs: Dictionary, target: Dictionary, now: float, shooter:
 	if DZombies.ZTP.has(target["type"]):
 		_sound(gs, {t = "zdie", zt = target["type"], x = target["x"]})
 		gs["kills"] = int(gs["kills"]) + 1
-		gs["score"] = int(gs["score"]) + (400 if target.get("boss", false) else int({tank = 50, brute = 120, spitter = 30, runner = 20}.get(target["type"], 10)))
+		gs["score"] = int(gs["score"]) + (400 if target.get("boss", false) else int({tank = 50, brute = 120, spitter = 30, runner = 20, climber = 25, digger = 35, bomber = 30}.get(target["type"], 10)))
 		if target.get("boss", false):
 			gs["boss"] = null
 			gs["shakeTimer"] = 600.0
-			r["materials"] = mini(999, int(r.get("materials", 0)) + 15)
-			r["ammo"] = mini(999, int(r["ammo"]) + 30)
+			DStores.add(gs, "materials", 15)
+			DStores.add(gs, "ammo", 30)
 			_txt(gs, float(target["x"]), World.lane_y(target["lane"]) - 90.0, I18n.t("+15 🔧  +30 AMMO"), "#ffd54a", now, 1800.0)
 			var o := {line = "{boss} is down!", params = {boss = I18n.t(target["bossName"])}, cooldown = 0.0}
 			if not shooter.is_empty():
@@ -957,7 +982,7 @@ static func kill_target(gs: Dictionary, target: Dictionary, now: float, shooter:
 		gs["score"] = int(gs["score"]) + (25 if target["type"] == "gunman" else 15)
 		if target["type"] == "gunman":
 			var drop := Rng.rng(DHumans.HUMAN_AMMO_DROP[0], DHumans.HUMAN_AMMO_DROP[1])
-			r["ammo"] = mini(999, int(r["ammo"]) + drop)
+			DStores.add(gs, "ammo", drop)
 			_txt(gs, float(target["x"]), World.lane_y(target["lane"]) - 70.0, I18n.t("+{n} AMMO", {n = drop}), "#ffd54a", now, 1200.0)
 	if not shooter.is_empty():
 		shooter["kills"] = int(shooter.get("kills", 0)) + 1
@@ -994,6 +1019,7 @@ static func end_of_day(gs: Dictionary) -> void:
 	var r := _res(gs)
 	gs["waveComplete"] = false
 	gs["waveClearAt"] = null
+	gs["breaches"] = []
 	gs["wave"] = int(gs["wave"]) + 1
 	gs["day"] = int(gs["day"]) + 1
 	for s: Dictionary in gs["soldiers"]:
@@ -1033,13 +1059,13 @@ static func next_day(gs: Dictionary) -> void:
 		gs["pendingTransmission"] = gs["wave"]
 	var supply := DDifficulty.level_mul(gs, "supply")
 	var clear_ammo := roundi(DDifficulty.wave_clear_ammo_for(int(gs["wave"]) - 1) * supply)
-	r["ammo"] = mini(999, int(r["ammo"]) + clear_ammo)
-	r["sniperAmmo"] = mini(99, int(r.get("sniperAmmo", 0)) + int(B["waveClearSniperAmmo"]))
-	r["food"] = mini(999, int(r["food"]) + int(B["waveClearFood"]))
+	DStores.add(gs, "ammo", clear_ammo)
+	DStores.add(gs, "sniperAmmo", int(B["waveClearSniperAmmo"]))
+	DStores.add(gs, "food", int(B["waveClearFood"]))
 	if not DDifficulty.is_sortie_wave(gs["wave"]):
 		var conv := {ammo = roundi(clear_ammo * float(B["quietDayAmmoMul"])), food = roundi(float(B["quietDayFood"]) * supply), materials = roundi(float(B["quietDayMaterials"]) * supply)}
 		for k: String in conv:
-			r[k] = mini(999, int(r.get(k, 0)) + int(conv[k]))
+			conv[k] = DStores.add(gs, k, int(conv[k]))
 		gs["lastConvoy"] = {wave = gs["wave"], breakdown = conv}
 	for b: Dictionary in gs["barricades"]:
 		if float(b["hp"]) > 0:
@@ -1052,7 +1078,7 @@ static func next_day(gs: Dictionary) -> void:
 			if _alive(s):
 				s["hp"] = minf(float(s["maxHp"]), float(s["hp"]) + DRoles.NIGHT_HEAL)
 	if (gs["turrets"] as Array).size() > 0:
-		r["turretAmmo"] = mini(999, int(r.get("turretAmmo", 0)) + 5)
+		DStores.add(gs, "turretAmmo", 5)
 	gs["expeditionsToday"] = 0
 	# Delta climbs back to the roof if alive and there is sniper ammo.
 	for s: Dictionary in gs["soldiers"]:
@@ -1211,6 +1237,7 @@ static func start_wave(gs: Dictionary) -> void:
 	gs["selectedSoldierId"] = null
 	Roles.reset(gs)
 	SquadOrders.reset(gs)
+	Threats.reset(gs)
 	var i := 0
 	for s: Dictionary in gs["soldiers"]:
 		if not _alive(s):
@@ -1265,6 +1292,10 @@ static func click_world(gs: Dictionary, wx: float, wy: float) -> void:
 		if absf(float(s["x"]) - wx) < 22 and wy > sly - 58 and wy < sly + 10:
 			gs["selectedSoldierId"] = null if gs.get("selectedSoldierId") == s["id"] else s["id"]
 			return
+	# A hole in the wall: somebody goes and closes it.
+	if wx <= World.WX + 70 and not Threats.breach(gs, click_to_lane(wy)).is_empty():
+		Threats.send(gs, click_to_lane(wy))
+		return
 	if wx <= World.WX + 40:
 		return
 	var foe := SquadOrders.enemy_at(gs, wx, wy)
@@ -1369,4 +1400,4 @@ static func _wave_intel(n: int, mod: Variant, foes: float) -> Dictionary:
 	var q2 := Ent.mk_wave(n, mod, foes).filter(func(x: Dictionary) -> bool: return not x.get("boss", false))
 	var c := func(t: String) -> int: return q2.filter(func(x: Dictionary) -> bool: return x["type"] == t).size()
 	return {human = false, boss = DWaveMods.boss_name(n) if DWaveMods.is_boss_wave(n, int(DDifficulty.BALANCE["maxWaves"])) else "",
-		parts = [[c.call("walker"), "walkers"], [c.call("runner"), "runners"], [c.call("spitter"), "spitters"], [c.call("tank"), "tanks"], [c.call("brute"), "brutes"]]}
+		parts = [[c.call("walker"), "walkers"], [c.call("runner"), "runners"], [c.call("climber"), "climbers"], [c.call("digger"), "diggers"], [c.call("bomber"), "bombers"], [c.call("spitter"), "spitters"], [c.call("tank"), "tanks"], [c.call("brute"), "brutes"]]}

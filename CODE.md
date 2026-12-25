@@ -867,6 +867,18 @@ and `_go`.
 row; they reach across the lanes. The floodlight cancels the range
 penalty of fog and night on its stretch.
 
+**Threats** (`data/d_threats.gd`, `sim/threats.gd`,
+`render/threat_art.gd`): climbers, bombers, diggers (`z.climb`, `z.dig`,
+`z.fuse`), which take the place of walkers in `Ent.mk_wave`, and the
+breaches, `gs.breaches` = [{lane, …}], one per lane at most.
+`SquadOrders.to_wall` sends a man to one nobody is closing. A dead one
+that got in or blew up has `z.gone` and is not drawn. The same table has the pace of the waves (`PACE`, by the place in
+the five) and how much tougher the dead get (`hp`, `bite`).
+
+**Stores** (`data/d_stores.gd`): every gain goes through `DStores.add`,
+which stops at `DStores.cap` and returns what went in. A run saved with
+more keeps it.
+
 **Wounds** (`sim/wounds.gd`): `z.crawl`, `z.tripAt`, and how it dies,
 `z.way` (`Zombies.FALLS`) and `z.fling`, from the weapon and the side the
 hit came from. Chances hash the zombie's id, no `Rng`.
@@ -967,6 +979,14 @@ report (wave, sortie, campaign).
 `choose(gs, i)` pays and gives at once, what comes later waits in
 `gs.eventLater` and is told in `gs.dayNews`. `Game.EVENT_KEYS` lists what
 the save keeps of them.
+
+**Research.** An entry of `RESEARCH` with a `branch` (`fire` or `fort`)
+closes the other branch once started (`Command.in_branch`,
+`branch_closed`).
+
+**Preparations** (`data/d_prep.gd`, `sim/prep.gd`): from wave 21 on the
+command center sells four things for the vaccine run, kept in `gs.prep`
+and used by `VaccineCampaign`.
 
 **Pages.** `CUI.page(host, max_w)`: a scroll container, the column
 centred, `max_w` its width. Around it, strips that do not scroll. In the
@@ -1121,6 +1141,11 @@ the same shape. The expedition screen sets `dest.night` to leave after dark;
 `m.dark` is true for that and for a night raid. Against the clock: `strike`
 (`m.strike`, the bombs) and the side job `drop`.
 
+**Heat** (`data/d_heat.gd`, `sim/sortie/heat.gd`): how awake the street
+is, by time and shots (half while sneaking or in a room). A stage raises
+`Heat.mul`, which multiplies pickups, and sends groups. Only on ordinary
+city streets: not at the compound, nor in the finale.
+
 **Dev entry.** `?sortie=<location id>` in the web build's address (or
 `compound`, `finale`) starts a new run straight into it with the first
 three soldiers (`window.dpTest = {wake: true}` wakes every zombie;
@@ -1188,12 +1213,16 @@ the title and in the command center: auto, high, medium, low.
 ## 16. Whole runs
 
 `tests/bot.gd` is a scripted player (styles: careful, reckless,
-homebody, shepherd, escort, idle); `tests/campaign.gd` plays it on
+homebody, shepherd, escort, steady, handsoff, idle); `tests/campaign.gd` plays it on
 `main.tscn` from BEGIN to an end screen and checks every day: numbers in
 range, no broken text, the save loading back unchanged.
 `godot/tools/campaign.gd` runs many of them (styles, seeds, language,
 finale steered to a given ending, going on from a save) and reports what
-was seen, script errors, strings without Italian and memory.
+was seen, script errors, strings without Italian and memory. `--live 1`
+prints a line per siege as it ends (time, breaches, dead that got in,
+wall, squad, stores). For the balance: `idle` does nothing, `handsoff`
+runs the fort well and gives no orders in a siege, `steady` looks at the
+wall every four seconds.
 
 The simulation was checked against version 1 on the same random
 stream: whole runs agreed on every day in every number, random draws
@@ -1232,6 +1261,11 @@ Where the rules differ from version 1 on purpose:
 - boss moves, traps, wounds, bonds and morale are new too, and draw
   nothing from the run's stream except the dead a boss calls. The first
   sorties of `campaign_ref.json` count them.
+
+- threats, breaches, the pace in fives, stores with a limit, the two
+  branches of the lab, the heat of a street and the preparations for the
+  finale are new, and the waves are harder than those of version 1 from
+  the fourth on.
 
 The runner awaits tests that need frames, and fails a test that leaves a
 script or engine error behind (`expected_errors` lists wanted ones).

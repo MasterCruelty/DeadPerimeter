@@ -78,6 +78,7 @@ static func d_hud(ci: CanvasItem, gs: Dictionary, now: float, muted: bool, band:
 		d_boss_hint(ci, boss, now, float(gs.get("bossHintAt", -1e9)))
 		HudKit.bar(ci, Rect2(bx, 91, bw, 8), float(boss["hp"]) / float(boss["maxHp"]), Color("#ffc08a") if float(boss["hurtTimer"]) > 0 else Color("#e8482e"), 10)
 	d_event_banner(ci, gs, now, not band)
+	d_breach_hint(ci, gs, now, not band)
 	if wp <= 0.3 and float(gs["baseHp"]) > 0:
 		var a := 0.18 + 0.12 * (0.0 if Motion.reduced() else sin(now / 220.0))
 		var tex := Fx.radial([[0.0, Color(120 / 255.0, 0, 0, 0)], [0.317, Color(120 / 255.0, 0, 0, 0)], [1.0, Color(150 / 255.0, 0, 0, 1)]])
@@ -212,6 +213,9 @@ static func d_radar(ci: CanvasItem, gs: Dictionary, now: float) -> void:
 	var cw := (World.CW / Siege.zoom_of(gs) / W) * R.size.x
 	ci.draw_rect(Rect2(cx, R.position.y + 1, cw, R.size.y - 2), Color(0.86, 1.0, 0.75, 0.07))
 	ci.draw_rect(Rect2(cx + 0.5, R.position.y + 1.5, cw - 1, R.size.y - 3), Color(0.88, 0.96, 0.8, 0.7), false, 1.0)
+	for h: Dictionary in Threats.list(gs):
+		if int(now / 260.0) % 2 == 0:
+			ci.draw_rect(Rect2(wx - 4, float(row.call(h["lane"])) - 3, 6, 6), HudKit.BAD)
 	for b: Dictionary in gs["barricades"]:
 		ci.draw_rect(Rect2(float(sx.call(float(b["x"]))) - 1, R.position.y + 3, 2, R.size.y - 6), HudKit.WARN)
 	for t: Dictionary in gs["turrets"]:
@@ -230,7 +234,7 @@ static func d_radar(ci: CanvasItem, gs: Dictionary, now: float) -> void:
 		if e["state"] == "dead":
 			continue
 		# The heavy ones are diamonds, the others dots.
-		var big: bool = e["type"] == "tank" or e["type"] == "gunman" or e["type"] == "brute"
+		var big: bool = e["type"] == "tank" or e["type"] == "gunman" or e["type"] == "brute" or e["type"] == "bomber"
 		var c := Vector2(minf(R.end.x - 3, sx.call(float(e["x"]))), row.call(e["lane"]))
 		if big:
 			ci.draw_primitive(PackedVector2Array([c + Vector2(0, -3.4), c + Vector2(3.4, 0), c + Vector2(0, 3.4), c + Vector2(-3.4, 0)]), PackedColorArray([Color(1, 0.66, 0.2, blink)]), PackedVector2Array())
@@ -277,6 +281,23 @@ static func d_offscreen(ci: CanvasItem, gs: Dictionary, now: float) -> void:
 	_t(ci, CW - 40, y + 1, "%d ▶" % right, 12, Color("#ffd0c6"), true, 0)
 	if nearest < INF:
 		_t(ci, CW - 42, y + 12, "%dm" % roundi(nearest), 9, Color("#ffc4b8"), false, 0)
+
+
+## A hole nobody is at: which key sends a man.
+static func d_breach_hint(ci: CanvasItem, gs: Dictionary, now: float, big: bool = false) -> void:
+	var open := Threats.list(gs).filter(func(b: Dictionary) -> bool: return not (gs["soldiers"] as Array).any(func(s: Dictionary) -> bool: return s.get("patch") == b["lane"] and s["state"] != "dead"))
+	if open.is_empty() or gs.get("waveComplete", false):
+		return
+	var text := I18n.t("BREACH IN THE WALL · B OR A CLICK ON IT SENDS A MAN")
+	if big:
+		text = I18n.t("BREACH IN THE WALL · TAP IT TO SEND A MAN")
+	var col := Color("#ff9a7a")
+	var fs := HudKit.fit(text, 24 if big else 12, World.CW - 60.0, true)
+	var w := _w(text, fs, true) + 28
+	var h := fs + 12.0
+	var y := World.CH - 96.0 - (h if big else 0.0)
+	HudKit.plate(ci, Rect2((World.CW - w) / 2.0, y, w, h), Color(col, 0.55 + 0.4 * sin(now / 150.0)), 1.0, col, Color(0.14, 0.03, 0.02, 0.9))
+	_t(ci, World.CW / 2.0 + 1, y + h / 2.0 + fs * 0.36, text, fs, col, true, 0)
 
 
 ## Event banner under the HUD bar (dSiegeEventBanner).

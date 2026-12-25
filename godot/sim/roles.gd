@@ -107,7 +107,7 @@ static func useful(gs: Dictionary, s: Dictionary) -> bool:
 		"medic":
 			return int(r.get("medicine", 0)) >= 1 and _hurt(gs, s).any(func(o: Dictionary) -> bool: return float(o["hp"]) <= float(o["maxHp"]) - 8.0)
 		"engineer":
-			return int(r.get("materials", 0)) >= DRoles.FIX_COST and (_wall_near(gs, s) or not _broken(gs, s).is_empty())
+			return int(r.get("materials", 0)) >= DRoles.FIX_COST and (_holes_near(gs, s) or _wall_near(gs, s) or not _broken(gs, s).is_empty())
 		"gunner":
 			return int(s["ammo"]) > 0 and not _foes(gs).is_empty()
 		"scout":
@@ -117,6 +117,10 @@ static func useful(gs: Dictionary, s: Dictionary) -> bool:
 
 static func _wall_near(gs: Dictionary, s: Dictionary) -> bool:
 	return float(gs["baseHp"]) < float(gs["baseMaxHp"]) and absf(float(s["x"]) - World.WX) <= DRoles.FIX_REACH
+
+
+static func _holes_near(gs: Dictionary, s: Dictionary) -> bool:
+	return not Threats.list(gs).is_empty() and absf(float(s["x"]) - World.WX) <= DRoles.FIX_REACH
 
 
 static func _broken(gs: Dictionary, s: Dictionary) -> Array:
@@ -142,6 +146,9 @@ static func use(gs: Dictionary, s: Dictionary) -> bool:
 			Siege._sound(gs, {t = "pickup"})
 		"engineer":
 			r["materials"] = int(r["materials"]) - DRoles.FIX_COST
+			if _holes_near(gs, s):
+				for h: Dictionary in Threats.list(gs).duplicate():
+					Threats.close(gs, h, at)
 			if _wall_near(gs, s):
 				var w := minf(DRoles.FIX_WALL, float(gs["baseMaxHp"]) - float(gs["baseHp"]))
 				gs["baseHp"] = float(gs["baseHp"]) + w

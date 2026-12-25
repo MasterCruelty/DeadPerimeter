@@ -160,6 +160,9 @@ func _sortie(m: Dictionary, now: float, r: Rect2) -> void:
 	if tag != "":
 		HudKit.text(self, r.end.x, y + 26, tag, 26, Style.ink(Color(cd["color"])) if cd != null else HudKit.WARN, true, 1)
 	y += 36
+	if Heat.on(m) and y + 36 <= foot:
+		MissionHud.d_heat(self, Rect2(x, y, w, 36), m, now)
+		y += 44
 	for o: Dictionary in rows:
 		if y + 34 > foot:
 			break

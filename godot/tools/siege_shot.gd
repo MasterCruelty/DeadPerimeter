@@ -5,9 +5,9 @@ extends SceneTree
 ##     --wave 7 --ms 30000 --seed 3 --out /tmp/siege.png [--zoom 1.5] [--cam 300] [--mod fog] [--pause 1] [--place barricade]
 ##     [--smoke 2500]   (a canister that many ms old)  [--plates 0-3]   (levels of wall plating)
 ##     [--traps wire:420:100,mine:520:1]   (kind:x:hp)
-##     [--quality high|medium|low] [--fight 1] [--wall 0.4]   (a staged firefight: every gun firing, hits, blood, a blast)
+##     [--quality high|medium|low] [--breach 1:0.4]   (a hole in the wall: lane:work done, with --lineup)  [--fight 1] [--wall 0.4]   (a staged firefight: every gun firing, hits, blood, a blast)
 
-var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", touch = "0", fight = "0", clear = "0", wall = "1", smoke = "", plates = "0", traps = "", weather = "", kit = "0", drill = "-1"}
+var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", touch = "0", fight = "0", clear = "0", wall = "1", smoke = "", plates = "0", traps = "", weather = "", kit = "0", breach = "", drill = "-1"}
 var _t0 := 0
 var _f := 0
 
@@ -69,6 +69,9 @@ func _process(_d: float) -> bool:
 				for i in int(float(_o["smoke"]) / (1000.0 / 60.0)):
 					S.call("step", gs, 1000.0 / 60.0)
 			if _o["lineup"] != "":
+				if _o["breach"] != "":   # holes: lane:work done
+					for b: String in (_o["breach"] as String).split(","):
+						gs["breaches"].append({lane = int(b.get_slice(":", 0)), k = float(b.get_slice(":", 1)), at = 0.0})
 				_lineup(gs, JSON.parse_string(FileAccess.get_file_as_string(_o["lineup"])))
 			if _o["clear"] != "0":
 				# The wave-cleared band this many ms in.
@@ -76,7 +79,9 @@ func _process(_d: float) -> bool:
 				gs["waveClearAt"] = float(gs["simNow"]) - float(_o["clear"])
 				gs["lastWaveReport"] = {kind = "wave", wave = gs["wave"], won = true, pts = 82, grade = "A", score = 820, wallDmg = 64, lost = 0, kills = 41, time = 151000.0, par = 160000.0}
 			if _o["fight"] != "0":
+				var more: Array = gs["zombies"] if _o["lineup"] != "" else []
 				_fight(gs, float(gs["simNow"]))
+				gs["zombies"].append_array(more)   # --lineup too: they join in
 			gs["baseHp"] = float(gs["baseMaxHp"]) * float(_o["wall"])
 			if _o["traps"] != "":
 				var k := 0
@@ -173,7 +178,7 @@ func _lineup(gs: Dictionary, rows: Array) -> void:
 	gs["zombiesSpawned"] = 99
 	gs["barricades"] = [{id = 999, x = 330.0, hp = 90.0, maxHp = 140.0}]
 	gs["turrets"] = [{id = 1000, x = 180.0, y = 350.0, lane = 0, lastShot = 0.0}]
-	var hp := {walker = 60.0, runner = 35.0, tank = 150.0, brute = 600.0, spitter = 80.0}
+	var hp := {walker = 60.0, runner = 35.0, tank = 150.0, brute = 600.0, spitter = 80.0, climber = 48.0, digger = 120.0, bomber = 95.0}
 	var zs := []
 	for r: Array in rows:
 		var z := {id = int(r[1]), type = r[0], x = float(r[2]), lane = int(r[3]), hp = float(hp[r[0]]) * 0.6, maxHp = hp[r[0]], spd = 0.0,

@@ -56,10 +56,6 @@ const DATA := {
 	},
 }
 
-## Resource caps used when the drop lands (finishTransmission).
-const CAPS := {ammo = 999, food = 999, medicine = 999, materials = 999, sniperAmmo = 99, turretAmmo = 999}
-
-
 ## What finishTransmission does to the game state once the cinematic
 ## ends (played out or skipped): marks the wave done so it never
 ## replays, applies the drop once (capped), records gs.lastSupplyDrop for
@@ -79,9 +75,6 @@ static func apply_drop(gs: Dictionary, wave: int) -> void:
 				var inc: int = drop.get(k, 0)
 				if inc == 0:
 					continue
-				var before: int = int(res.get(k, 0))
-				var after: int = mini(int(CAPS[k]), before + inc)
-				res[k] = after
-				breakdown[k] = after - before
+				breakdown[k] = DStores.add(gs, k, inc)
 			gs["lastSupplyDrop"] = {wave = wave, breakdown = breakdown}
 	gs["pendingTransmission"] = null

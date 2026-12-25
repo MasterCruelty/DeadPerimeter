@@ -303,7 +303,7 @@ func _manual() -> Control:
 	m.add_child(Style.gap(10))
 	var sections := [
 		["SIEGE", [["Click lane", "move squad / selected soldier"], ["1 – 9", "select a soldier"],
-			["← → / A D", "pan camera (or click the radar)"], ["H / T / B", "hold · focus fire · to the wall"], ["E", "a soldier's ability"], ["G", "smoke: hides the squad from gunmen"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
+			["← → / A D", "pan camera (or click the radar)"], ["H / T / B", "hold · focus fire · to the wall"], ["B / click", "with a breach open: a man goes to close it"], ["E", "a soldier's ability"], ["G", "smoke: hides the squad from gunmen"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
 		["SORTIE", [["A D / ← →", "move"], ["Space / hold mouse", "fire — hold while backing off to strafe"],
 			["W S / ↑ ↓", "move in depth (toward the buildings / the kerb)"], ["C", "jump (costs stamina)"],
 			["E", "climb stairs or a ladder · enter / leave a room"], ["Shift", "dodge roll — brief invulnerability, costs stamina"],
