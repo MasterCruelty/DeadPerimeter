@@ -3,7 +3,7 @@ extends SceneTree
 ## (needs a display or xvfb-run):
 ##
 ##   xvfb-run -s "-screen 0 2000x1400x24" godot --path godot -s res://tools/actor_sheet.gd -- \
-##     --sheet squad|heads|portraits|life|states|walk|reload|people|zombies|gait|bosses|death|guns --out sheet.png [--zoom 5] [--now 0]
+##     --sheet squad|heads|portraits|women|life|states|walk|reload|people|zombies|gait|bosses|death|guns --out sheet.png [--zoom 5] [--now 0]
 ##
 ## Each cell is one actor drawn by the same calls as the siege view.
 

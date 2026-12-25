@@ -109,7 +109,7 @@ static func schedule_defender_voices(defeat: Dictionary, elapsed: float, now: fl
 		if elapsed < Js.g(d, "hurtAt"):
 			continue
 		Js.g(defeat, "_vfired")[k] = true
-		CineRadio.push_radio(defeat, "defeat", {line = Js.g(d, "line"), urgent = Js.truthy(Js.g(d, "urgent")), cooldown = 50.0}, now)
+		CineRadio.push_radio(defeat, "defeat", {line = Js.g(d, "line"), urgent = Js.truthy(Js.g(d, "urgent")), pitch = Ent.pick_voice_pitch(Js.g(d, "name"), "recruit"), cooldown = 50.0}, now)
 
 # ── The fight ──────────────────────────────────────────────────
 

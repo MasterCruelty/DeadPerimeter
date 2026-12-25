@@ -12,10 +12,10 @@ class_name Radio
 ## Named voices besides the squad (names and colours from the NPC and
 ## Compact tables, as in the React build).
 static var SPEAKERS: Dictionary = {
-	reyes = {name = DQuests.NPCS["reyes"]["name"], color = DQuests.NPCS["reyes"]["color"], pitch = "high", female = true},
+	reyes = {name = DQuests.NPCS["reyes"]["name"], color = DQuests.NPCS["reyes"]["color"], pitch = "high"},
 	hale = {name = DQuests.NPCS["hale"]["name"], color = DQuests.NPCS["hale"]["color"], pitch = "low"},
 	jun = {name = DQuests.NPCS["jun"]["name"], color = DQuests.NPCS["jun"]["color"], pitch = "mid"},
-	voss = {name = DFaction.COMPACT["leader"], color = DFaction.COMPACT["color"], pitch = "mid", female = true},
+	voss = {name = DFaction.COMPACT["leader"], color = DFaction.COMPACT["color"], pitch = "mid"},
 	command = {name = "Central Command", color = "#ff9a70", pitch = "low"},
 }
 
@@ -42,6 +42,7 @@ const PITCHES := ["low", "mid", "high"]
 const LOG_MAX := 40
 
 static var _log: Array = []
+static var _story: bool = false         # the last call was a named voice's
 static var _pick := RandomNumberGenerator.new()
 ## Tests pin the clock of the cooldowns and the panel here (ms).
 static var fixed_now: float = -1.0
@@ -95,6 +96,9 @@ static func push_radio(state: Dictionary, category: String, opts: Dictionary = {
 	var cd: float = opts.get("cooldown", 1300.0)
 	if state.get("_lastRadioAt") and t - float(state["_lastRadioAt"]) < cd:
 		return
+	# A routine call does not cut somebody with something to say.
+	if not opts.get("line") and _story and Audio.speech_left() > 0.0:
+		return
 	state["_lastRadioAt"] = t
 	var pool: Array = RADIO_LINES.get(category, [])
 	if pool.is_empty():
@@ -126,7 +130,10 @@ static func push_radio(state: Dictionary, category: String, opts: Dictionary = {
 	}
 	if not npc.is_empty() or opts.get("log", false):
 		log_radio({line = text, params = params, name = name, who = who, npc = not npc.is_empty(), category = category})
-	var voice := {pitch = pitch, urgent = bool(opts.get("urgent", false)), female = bool(npc.get("female", false)), name = name}
+	var voice := {pitch = pitch, urgent = bool(opts.get("urgent", false)), name = name}
 	if who is Dictionary:
 		voice.merge(who)
 	Audio.speak(text, params, voice)
+	_story = not npc.is_empty()
+	# The panel stays as long as the voice.
+	state["radioMsg"]["dur"] = maxf(state["radioMsg"]["dur"], Audio.speech_left() * 1000.0 + 300.0)

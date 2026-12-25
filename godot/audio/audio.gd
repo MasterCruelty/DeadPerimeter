@@ -83,14 +83,13 @@ var _voice_on: bool = false
 var _voice_at_t: float = 0.0
 var _pulse_until: float = 0.0
 
-# Radio voice (radioVoice.js).
-var _tts_ok: bool = false
-var _tts_fails: int = 0
-var _tts_broken: bool = false
-var _tts_line: Dictionary = {}         # {id, started, failed, chatter, at}
-var _tts_id: int = 0
+# Radio voice: one line at a time, on a player of its own.
+var _speech: AudioStreamPlayer
+var _speech_end: float = -1.0          # on _clock; < 0: nobody is speaking
+var _speech_beep: bool = false         # Central Command signs off with a tone
 var _hiss: Fader = null
-var _tts_beep: bool = false            # Central Command signs off with a tone
+## Lines nobody recorded, as "voice: text" (tests, debug).
+var unvoiced: Dictionary = {}
 
 var _sfx_bus: int = -1
 var _music_bus: int = -1
@@ -117,7 +116,12 @@ func _ready() -> void:
 	_rng.seed = Time.get_ticks_usec()
 	Settings.changed.connect(_on_setting)
 	_apply_settings()
-	_tts_init()
+	_speech = AudioStreamPlayer.new()
+	_speech.bus = "SFX"
+	# Mixed by the engine: as a web sample every file heard would stay
+	# decoded in memory.
+	_speech.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	add_child(_speech)
 	_web_test_hook()
 	get_tree().node_added.connect(_on_node_added)
 
@@ -143,6 +147,7 @@ func _web_test_hook() -> void:
 		st["unlocked"] = unlocked
 		st["live_shots"] = live_shots()
 		st["started"] = started
+		st["unvoiced"] = unvoiced.keys()
 		JavaScriptBridge.eval("window.dpAudioState = %s" % JSON.stringify(st)))
 	var quiet_cb := JavaScriptBridge.create_callback(func(_args: Array) -> void: _no_ambience = true)
 	_js_cbs = [play_cb, state_cb, quiet_cb]
@@ -155,6 +160,7 @@ func _web_test_hook() -> void:
 
 ## Stops every sound and the music at once.
 func stop_all() -> void:
+	stop_speech()
 	_pending.clear()
 	_loops.clear()
 	_music.clear()
@@ -171,7 +177,7 @@ func stop_all() -> void:
 		elif c is AudioStreamPlayer2D:
 			(c as AudioStreamPlayer2D).stop()
 	for c in get_children():
-		if c is AudioStreamPlayer:
+		if c is AudioStreamPlayer and c != _speech:
 			c.queue_free()
 
 
@@ -210,7 +216,7 @@ func _apply_settings() -> void:
 	# the radio voice; MUSIC off silences only the music.
 	AudioServer.set_bus_mute(0, not Settings.sound)
 	if not Settings.sound:
-		_stop_speech()
+		stop_speech()
 	if not Settings.music:
 		cue_stop()
 	if _music_state != "none":
@@ -228,7 +234,7 @@ func _input(event: InputEvent) -> void:
 
 
 ## Lets sound play (called on the first click or key; the browser only
-## starts audio after a user gesture). web/shell.html primes speech.
+## starts audio after a user gesture). 
 func unlock() -> void:
 	if unlocked:
 		return
@@ -837,7 +843,7 @@ func _process(delta: float) -> void:
 
 
 ## Advances the audio clock by `dt` seconds: delayed layers, faders,
-## ducking, the drum bed and the radio voice watchdog.
+## ducking, the drum bed and the end of a radio line.
 func tick(dt: float) -> void:
 	_clock += dt
 	if not _pending.is_empty():
@@ -883,7 +889,7 @@ func tick(dt: float) -> void:
 				f.p.queue_free()
 		_dying = alive
 	_bed_tick()
-	_tts_watch()
+	_speech_tick()
 
 
 static func _glide(g: float, target: float, tc: float, dt: float) -> float:
@@ -901,147 +907,61 @@ func _fade(f: Fader, dt: float) -> void:
 
 # ── Radio voice ────────────────────────────────────────────────────
 
-## `voice`: pitch and rate of the spoken voice.
-const SPEAKERS := {
-	reyes = {name = "Dr. Elena Reyes", pitch = "high", female = true, voice = [1.06, 1.02]},
-	hale = {name = "Sgt. Marcus Hale", pitch = "low", voice = [0.82, 0.96]},
-	jun = {name = "Jun Park", pitch = "mid", voice = [1.14, 1.12]},
-	voss = {name = "Col. Adaeze Voss", pitch = "mid", female = true, voice = [0.9, 0.95]},
-	command = {name = "Central Command", pitch = "low", voice = [0.86, 0.94]},
-}
-const NOVELTY := "albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|organ|trinoids|whisper|wobble|zarvox|jester|superstar|junior|ralph|kathy|fred|princess|grand(ma|pa)|rocko|eddy|flo\\b|reed|sandy|shelley|espeak"
-const MALE := "\\bmale\\b|maschile|luca|diego|giuseppe|cosimo|paolo|benigno|gianni|rinaldo|lorenzo|alessandro|giorgio|daniel|arthur|guy|ryan|christopher|eric|roger|steffan|thomas|aaron|oliver|george|david|mark|james|rishi|alex\\b|tom\\b|liam|brian|andrew|william|connor|mitchell|prabhat|davis|tony|jason"
-const FEMALE := "female|femminile|alice|elsa|isabella|federica|paola|carla|fiamma|giulia|palmira|pierina|samantha|victoria|karen|zira|susan|hazel|aria|jenny|moira|tessa|fiona|libby|sonia|serena|ava|allison|emma|michelle|natasha|clara|google us english"
-var _re_novelty: RegEx
-var _re_male: RegEx
-var _re_female: RegEx
-var _re_good: RegEx
-var _re_google: RegEx
-var _re_en: RegEx
-var _re_emoji: RegEx
-
-
-func _tts_init() -> void:
-	_re_novelty = RegEx.create_from_string("(?i)" + NOVELTY)
-	_re_male = RegEx.create_from_string("(?i)" + MALE)
-	_re_female = RegEx.create_from_string("(?i)" + FEMALE)
-	_re_good = RegEx.create_from_string("(?i)natural|neural|online|premium|enhanced")
-	_re_google = RegEx.create_from_string("(?i)google")
-	_re_en = RegEx.create_from_string("(?i)en[-_](us|gb|au|ie|ca)")
-	_re_emoji = RegEx.create_from_string("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}★☆◆■◇▲▼]")
-	_tts_ok = bool(ProjectSettings.get_setting("audio/general/text_to_speech", false)) \
-		and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH)
-	if _tts_ok:
-		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_STARTED, _tts_started)
-		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _tts_ended)
-		DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_CANCELED, _tts_canceled)
-
-
-func _score(v: Dictionary) -> int:
-	var n := str(v.get("name", ""))
-	var sc := 0
-	if _re_good.search(n):
-		sc += 6
-	if _re_google.search(n):
-		sc += 2
-	if _re_male.search(n):
-		sc += 3
-	if _re_female.search(n):
-		sc -= 2
-	if _re_en.search(str(v.get("language", ""))):
-		sc += 1
-	return sc
-
-
-## The device's voices for a language ("en", "it"), best first.
-func ranked_voices(lang: String) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if not _tts_ok:
-		return out
-	for v: Dictionary in DisplayServer.tts_get_voices():
-		if str(v.get("language", "")).to_lower().begins_with(lang) and _re_novelty.search(str(v.get("name", ""))) == null:
-			out.append(v)
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _score(a) > _score(b))
-	return out
-
-
-# One consistent voice per speaker among the best few; women on the net
-# get a female voice when the device has one.
-func _pick_voice(key: String, lang: String, female: bool) -> String:
-	var pool := ranked_voices(lang)
-	if pool.is_empty() and lang == "en" and _tts_ok:
-		for v: Dictionary in DisplayServer.tts_get_voices():
-			if _re_novelty.search(str(v.get("name", ""))) == null:
-				pool.append(v)
-	if female:
-		var fem: Array[Dictionary] = []
-		for v in pool:
-			var n := str(v.get("name", ""))
-			if _re_female.search(n) and not _re_male.search(n):
-				fem.append(v)
-		if not fem.is_empty():
-			pool = fem
-	if pool.is_empty():
-		return ""
-	var top := pool.slice(0, mini(4, pool.size()))
-	var h := 0
-	for c in key.to_utf8_buffer():
-		h = (h * 31 + c) & 0xFFFFFFFF
-		if h >= 0x80000000:
-			h -= 0x100000000
-	return str(top[absi(h) % top.size()].get("id", ""))
-
-
-## Pitch of the spoken voice for a preset or a soldier's voice (Hz,
-## 115-235): wide enough to tell the squad apart, short of the range
-## where device voices turn into cartoons.
-static func tts_pitch(pitch: Variant) -> float:
-	if pitch is float or pitch is int:
-		return clampf(0.84 + (float(pitch) - 115.0) / 120.0 * 0.32, 0.84, 1.16)
-	match str(pitch):
-		"low":
-			return 0.86
-		"high":
-			return 1.1
-	return 0.98
-
-
-## Speaking rate: everyone has their own, steady pace.
-static func tts_rate(key: String) -> float:
-	return 0.96 + float(absi(key.hash()) % 5) * 0.03
-
-
 ## A radio line spoken by a voice: `line` is the English key, `params`
 ## its placeholders, `who` the speaker ({npc = "hale"} or {soldier =
 ## {...}}). Optional in `who`: `pitch` (preset or the soldier's voice
-## Hz), `urgent`, `name`. Spoken by the device's text-to-speech in the
-## game language when it has a voice for it (else the English line),
-## with the radio click and hiss around it; the procedural radio chatter
-## plays instead when there is no voice or speech fails.
+## Hz), `urgent`, `name`. The recorded line in the game's language
+## (Speech), with the radio click and hiss around it; a line that was
+## never recorded is wordless radio chatter.
 func speak(line: String, params: Dictionary = {}, who: Dictionary = {}) -> void:
 	if not unlocked or not Settings.sound or line == "":
 		return
-	var npc: Dictionary = SPEAKERS.get(str(who.get("npc", "")), {})
 	var soldier: Dictionary = who.get("soldier", {}) if who.get("soldier") is Dictionary else {}
-	var pitch: Variant = who.get("pitch", soldier.get("voicePitch", npc.get("pitch", null)))
+	var pitch: Variant = who.get("pitch", soldier.get("voicePitch", null))
 	if pitch == null:
-		var h := 0
-		for c in line.to_utf8_buffer():
-			h = (h * 31 + c) & 0xFFFFFFFF
-			if h >= 0x80000000:
-				h -= 0x100000000
-		pitch = ["low", "mid", "high"][absi(h) % 3]
+		pitch = ["low", "mid", "high"][absi(line.hash()) % 3]
 	var urgent := bool(who.get("urgent", false))
-	var name := str(who.get("name", soldier.get("name", npc.get("name", ""))))
-	var sl := I18n.speech_lang()
-	var local := I18n.t_if_any(line, params) if sl != "en" and not ranked_voices(sl).is_empty() else ""
-	var say := local if local != "" else I18n.fill(line, params)
-	var lang := sl if local != "" else "en"
-	say = say.replace("\"", "")
-	var v: Array = npc.get("voice", [tts_pitch(pitch), tts_rate(name)])
-	_tts_beep = str(who.get("npc", "")) == "command"
-	if not _speak_tts(say, pitch, urgent, name, lang, bool(npc.get("female", false)), v):
+	var voice := Speech.voice_of(who, pitch)
+	var clip := Speech.find(voice, line, params)
+	var stream: AudioStream = load("res://audio/voices/" + str(clip[0])) as AudioStream if not clip.is_empty() else null
+	if stream == null:
+		unvoiced["%s: %s" % [voice, line]] = true
 		_chatter(pitch, clampi(roundi(line.length() / 5.0), 2, 6), urgent)
+		return
+	stop_speech()
+	_play("squelch", 0.0, 1.2 if urgent else 1.0)
+	_hiss_on(1.3 if urgent else 1.0)
+	_speech.stream = stream
+	_speech.volume_db = float(Speech.index()["db"][clip[0]])
+	_speech.play(float(clip[1]))
+	_speech_end = _clock + float(clip[2]) + 0.02
+	_speech_beep = voice == "command"
+	duck(true)
+
+
+## Seconds left of the line on the radio (0 = nobody is speaking).
+func speech_left() -> float:
+	return maxf(0.0, _speech_end - _clock)
+
+
+func _speech_tick() -> void:
+	if _speech_end < 0.0 or _clock < _speech_end:
+		return
+	var beep := _speech_beep
+	stop_speech()
+	_play("squelch", 0.0, 0.9)
+	if beep:
+		_later(0.09, "ui.beep", 0, 0.0)
+
+
+## Cuts the voice on the radio (a skipped cutscene, SOUND off).
+func stop_speech() -> void:
+	if _speech_end < 0.0:
+		return
+	_speech_end = -1.0
+	_speech.stop()
+	_hiss_off()
+	duck(false)
 
 
 func _chatter(pitch: Variant, syllables: int, urgent: bool) -> void:
@@ -1054,33 +974,6 @@ func _chatter(pitch: Variant, syllables: int, urgent: bool) -> void:
 	elif str(pitch) in ["low", "high"]:
 		p = str(pitch)
 	_play("chatter.%s.%d%s" % [p, clampi(syllables, 2, 6), "u" if urgent else ""])
-
-
-func _speak_tts(text: String, pitch: Variant, urgent: bool, key: String, lang: String, female: bool, tone: Array = [1.0, 1.0]) -> bool:
-	if not _tts_ok or _tts_broken:
-		return false
-	var c := _re_emoji.sub(text, "", true).strip_edges()
-	while c.find("  ") >= 0:
-		c = c.replace("  ", " ")
-	if c == "":
-		return false
-	var voice := _pick_voice(key if key != "" else str(pitch), lang, female)
-	if voice == "":
-		return false
-	_stop_speech()
-	_play("squelch", 0.0, 1.2 if urgent else 1.0)
-	_hiss_on(1.3 if urgent else 1.0)
-	_tts_id += 1
-	_tts_line = {id = _tts_id, started = false, failed = false, at = _clock, chatter = [pitch, clampi(roundi(text.length() / 5.0), 2, 6), urgent]}
-	DisplayServer.tts_speak(c, voice, 95, float(tone[0]) * (1.04 if urgent else 1.0), float(tone[1]) * (1.13 if urgent else 1.0), _tts_id, true)
-	return true
-
-
-func _stop_speech() -> void:
-	if _tts_ok and DisplayServer.tts_is_speaking():
-		DisplayServer.tts_stop()
-	_hiss_off()
-	_tts_line = {}
 
 
 # The hiss under live speech: the radio static bed.
@@ -1102,60 +995,3 @@ func _hiss_off() -> void:
 	_hiss.kill = true
 	_dying.append(_hiss)
 	_hiss = null
-
-
-func _tts_started(id: int) -> void:
-	if _tts_line.get("id", -1) != id:
-		return
-	if bool(_tts_line["failed"]):
-		DisplayServer.tts_stop()
-		return
-	_tts_line["started"] = true
-	_tts_fails = 0
-	duck(true)
-
-
-func _tts_ended(id: int) -> void:
-	if _tts_line.get("id", -1) != id:
-		return
-	_play("squelch", 0.0, 0.9)
-	if _tts_beep:
-		_later(0.09, "ui.beep", 0, 0.0)
-	_hiss_off()
-	duck(false)
-	_tts_line = {}
-
-
-# Our own cancels clear the line first: a cancel of the current line
-# before it started is the engine giving up on it (a failed line).
-func _tts_canceled(id: int) -> void:
-	if _tts_line.get("id", -1) != id:
-		return
-	if not bool(_tts_line["started"]):
-		_tts_fail()
-		return
-	_hiss_off()
-	duck(false)
-	_tts_line = {}
-
-
-# speak() can succeed and still say nothing: no start within 3 s hands
-# the line to the chatter; after two such lines speech is given up.
-func _tts_watch() -> void:
-	if _tts_line.is_empty() or bool(_tts_line["started"]) or bool(_tts_line["failed"]):
-		return
-	if _clock - float(_tts_line["at"]) > 3.0:
-		_tts_fail()
-
-
-func _tts_fail() -> void:
-	if _tts_line.is_empty() or bool(_tts_line["started"]) or bool(_tts_line["failed"]):
-		return
-	_tts_line["failed"] = true
-	_hiss_off()
-	duck(false)
-	_tts_fails += 1
-	if _tts_fails >= 2:
-		_tts_broken = true
-	var ch: Array = _tts_line["chatter"]
-	_chatter(ch[0], int(ch[1]), bool(ch[2]))

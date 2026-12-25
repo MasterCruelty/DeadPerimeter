@@ -44,12 +44,6 @@ static func goggles_up(T: VecCanvas, _G: Humanoid.Rig, hx: float, hy: float, R: 
 	Paint.line(T, [P.call(0.82, -1.02), P.call(0.8, -0.88)] as Array[Vector2], Paint.rgba(200, 255, 230, 0.8), 0.6)
 
 
-static func both(a: Callable, b: Callable) -> Callable:
-	return func(T: VecCanvas, G: Humanoid.Rig, hx: float, hy: float, R: float, ang: float) -> void:
-		a.call(T, G, hx, hy, R, ang)
-		b.call(T, G, hx, hy, R, ang)
-
-
 ## Reyes: white coat over scrubs, stethoscope, pens.
 static func _coat(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
 	Humanoid._fill(g, [P.call(1.6, 22.4), P.call(6.0, 21.0), P.call(8.4, 12.0), P.call(5.0, 12.6)], Color("#3c7c7e"))
@@ -132,18 +126,18 @@ static func npc_look(id: String) -> Dictionary:
 				torsoDetail = _coat, eyewear = "glasses", headgear = Humanoid.hair_cut(Color("#2a1a12"), "long"), browShade = false, soft = true, jaw = 0.86, nose = 0.78, age = 1, lip = Color("#9a4a42"), eyeCol = Color("#5a3a1c"), scarKind = 0, plaster = false, grime = 0, pack = null})
 		"hale":
 			return _over(Humanoid.human_look("veteran", 4), {skin = Color("#a8724f"), hair = Color("#6a665e"), beard = Color("#8f8b81"), beardStyle = 0, eyewear = null, age = 2, scarKind = 1, browK = 1.3, paint = "", plaster = false, grime = 0, eyeCol = Color("#4a6a7a"), nose = 1.15, pack = null,
-				headgear = both(Humanoid.cap(Color("#3c4430"), Color("#1e2218"), true), headset)})
+				headgear = Humanoid.both(Humanoid.cap(Color("#3c4430"), Color("#1e2218"), true), headset)})
 		"jun":
 			return _over(Humanoid.human_look("civilian", 2), {skin = Color("#e0b296"), hair = Color("#141414"), beard = null, stubble = false, shirt = Color("#5a6a7a"), sleeve = Color("#5a6a7a"), sleeves = "short", vest = null, placket = false,
-				torsoDetail = _overalls, eyewear = null, headgear = both(Humanoid.beanie(Color("#a04020")), goggles_up), nape = true, age = 0, scarKind = 0, plaster = true, grime = 1, jaw = 0.9, nose = 0.72, browK = 0.9, eyeCol = Color("#3a2412"), pack = null})
+				torsoDetail = _overalls, eyewear = null, headgear = Humanoid.both(Humanoid.beanie(Color("#a04020")), goggles_up), nape = true, age = 0, scarKind = 0, plaster = true, grime = 1, jaw = 0.9, nose = 0.72, browK = 0.9, eyeCol = Color("#3a2412"), pack = null})
 		"voss":
 			return _over(Humanoid.human_look("guard", 1, {officer = true}), {skin = Color("#6e4630"), hair = Color("#141010"), beard = null, stubble = false, mask = null, eyewear = null, vest = null, armband = Color("#8a2620"), pack = null,
 				shirt = Color("#5e5136"), sleeve = Color("#5e5136"), torsoDetail = _greatcoat, soft = true, age = 1, scarKind = 2, plaster = false, grime = 0, browK = 1.4, jaw = 0.95, nose = 0.95, lip = Color("#6a2620"), eyeCol = Color("#8a6a2a"),
-				headgear = both(Humanoid.hair_cut(Color("#141010"), "bun"), Humanoid.peaked(Color("#4a4430"), Color("#8a2620")))})
+				headgear = Humanoid.both(Humanoid.hair_cut(Color("#141010"), "bun"), Humanoid.peaked(Color("#4a4430"), Color("#8a2620")))})
 		"command":
 			return _over(Humanoid.human_look("police", 3), {skin = Color("#d6a283"), hair = Color("#9a968c"), beard = Color("#a09c92"), beardStyle = 2, stubble = false, shirt = Color("#24304a"), sleeve = Color("#24304a"), patch = Color("#8a6c2c"), placket = false, handset = false, age = 2, scarKind = 0, plaster = false, grime = 0, browK = 1.3, eyeCol = Color("#4a6a7a"), pack = null,
-				torsoDetail = _uniform, headgear = both(Humanoid.peaked(Color("#1e2840"), Color("#0e1424")), headset)})
-	return _over(Humanoid.human_look("recruit", 7), {mask = null, eyewear = null, headgear = both(Humanoid.helmet(Color("#3a4628")), headset)})
+				torsoDetail = _uniform, headgear = Humanoid.both(Humanoid.peaked(Color("#1e2840"), Color("#0e1424")), headset)})
+	return _over(Humanoid.human_look("recruit", 7), {mask = null, eyewear = null, headgear = Humanoid.both(Humanoid.helmet(Color("#3a4628")), headset)})
 
 
 ## Cache key + look painter for a radio "who" ({soldier} | {npc} | null).

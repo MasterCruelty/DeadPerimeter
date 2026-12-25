@@ -136,6 +136,11 @@ try {
     { t: 'ui', n: 'click' }, { t: 'ui', n: 'confirm' }, { t: 'ui', n: 'build' });
   for (const k of kinds) { await page.evaluate(j => window.dpAudio.play(j), JSON.stringify(k)); await sleep(60); }
   await sleep(1500);
+  // One line in every voice of the cast (measured below with the rest).
+  const said = [['Fort Omega, do you copy. Over.', { npc: 'command' }], ["The wall is coming apart! I can patch it after, just keep them off it!", { npc: 'jun' }],
+    ['Radio check. Get what you need and get back to the van.', { npc: 'hale' }], ['This is Colonel Voss. Turn back, Omega, or be buried with the dead.', { npc: 'voss' }],
+    ...[['Alpha', 115], ['Bravo', 160], ['Delta', 235], ['Iris', 115], ['Nova', 160]].map(([name, pitch]) => ['Reloading!', { soldier: { name, id: 1 }, pitch }])]
+    .map(([line, who]) => ({ t: 'say', line, who }));
 
   // Each effect alone, music off: started is not enough, it must reach
   // the speakers.
@@ -157,18 +162,20 @@ try {
   const floor = await peak(500);
   check(floor < 0.001, `silence with the music and the ambience off (peak ${floor.toFixed(5)})`);
   const heard = [], silent = [];
-  for (const k of [...['rifle', 'smg', 'mg', 'pistol', 'ak', 'shotgun', 'sniper', 'revolver', 'hunting', 'dbarrel'].map(w => ({ t: 'shot', w, x: 450 })), ...kinds.filter(k => !/Stop$/.test(k.t))]) {
+  for (const k of [...['rifle', 'smg', 'mg', 'pistol', 'ak', 'shotgun', 'sniper', 'revolver', 'hunting', 'dbarrel'].map(w => ({ t: 'shot', w, x: 450 })), ...kinds.filter(k => !/Stop$/.test(k.t)), ...said]) {
     // The one before has to be over, or its tail would hide a mute one.
     for (let i = 0; i < 25 && await peak(200) > 0.002; i++);
-    const v = await peak(/Start$/.test(k.t) ? 2000 : k.t === 'reload' ? 1100 : 420, k);
+    const v = await peak(/Start$/.test(k.t) ? 2000 : k.t === 'reload' ? 1100 : k.t === 'say' ? 900 : 420, k);
     if (/Start$/.test(k.t)) { await page.evaluate(j => window.dpAudio.play(j), JSON.stringify({ t: k.t.replace('Start', 'Stop') })); await sleep(2500); }
-    (v > 0.004 ? heard : silent).push(`${k.w || k.t} ${v.toFixed(3)}`);
+    (v > 0.004 ? heard : silent).push(`${k.w || (k.who ? k.who.npc || k.who.soldier.name : k.t)} ${v.toFixed(3)}`);
   }
   console.log(`     peaks: ${heard.join(', ')}`);
   check(silent.length === 0, `every effect is heard${silent.length ? ', silent: ' + silent.join(', ') : ` (${heard.length})`}`);
   let top = 0;
   for (let f = 0; f < 12; f++) top = Math.max(top, await peak(120, ['rifle', 'shotgun', 'mg', 'sniper'].map(w => ({ t: 'shot', w, x: 450 })).concat({ t: 'explosion' })));
   check(top > 0.1 && top <= 1.1, `shots and explosions together do not clip (peak ${top.toFixed(2)})`);
+  const mute = (await audio()).unvoiced;
+  check(mute.length === 0, `every line has its voice${mute.length ? ', not: ' + mute.join(', ') : ''}`);
   check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
 } catch (e) {
   console.log(`FAIL ${e.message}`);

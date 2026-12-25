@@ -1681,10 +1681,26 @@ static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dicti
 				pack = [null, "assault", "radio", "roll", null][(h2 >> 15) % 5], packCol = Paint.shade(shirt3, -0.22), holster = (h2 >> 18) % 3 == 0,
 				elbowPad = (h2 >> 20) % 3 == 0, handset = (h2 >> 22) % 3 == 0, scarf = Color(["#5a5a42", "#6a5a40"][(h2 >> 24) % 2]) if (h2 >> 25) % 5 == 0 else null,
 			}, true)
+	if extra.get("woman", false):
+		look.merge({beard = null, stubble = false, soft = true, jaw = 0.86, nose = 0.74, bulk = minf(0.0, look["bulk"]), limbK = 0.94}, true)
+		if kind == "civilian":
+			look.merge({headgear = hair_cut(hair, long_hair), browShade = false, nape = false}, true)
+		else:
+			# Tied up under the helmet or the hat.
+			var tied := hair_cut(hair, "bun" if h3 % 2 == 0 else "pony")
+			var hat: Callable = look["headgear"]
+			look["headgear"] = tied if kind == "recruit" and not look["browShade"] else both(tied, hat)
+			look["nape"] = false
 	return look
 
 
 const TEES := ["#8a8478", "#7a3428", "#3a5a5e", "#a08a4a", "#4a4a50"]
+
+
+static func both(a: Callable, b: Callable) -> Callable:
+	return func(T: VecCanvas, G: Rig, hx: float, hy: float, R: float, ang: float) -> void:
+		a.call(T, G, hx, hy, R, ang)
+		b.call(T, G, hx, hy, R, ang)
 
 
 ## A raider's outfit over the kind's own colours: street clothes, patched,
@@ -1702,7 +1718,7 @@ static func _raider(look: Dictionary, h3: int) -> void:
 		pack = ["bag", "assault", "bag", null][(h3 >> 22) % 4], packCol = Color(["#5a4a34", "#4a2e2a", "#3a4450"][(h3 >> 24) % 3]),
 		print = ["teeth", "", "stripe"][(h3 >> 12) % 3], paint = ["", "smear", ""][(h3 >> 18) % 3], scarf = Color(["#6a3a2a", "#4a4a3a"][(h3 >> 25) % 2]) if (h3 >> 20) % 3 == 0 else null}, true)
 	if (h3 >> 23) % 3 == 0:
-		look["headgear"] = Portrait.both(look["headgear"], Portrait.goggles_up)
+		look["headgear"] = both(look["headgear"], Portrait.goggles_up)
 
 
 ## Jacket worn open over a T-shirt: zip, torn pocket, a patch sewn on.
