@@ -153,9 +153,18 @@ head turns, the action cycles and the chest breathes without new frames.
 `People.armed_pose(s, now)` works out everything (pose, joints, where the
 gun is, what each hand holds) without drawing, and is what the tests check;
 `draw_soldier_body` draws it. Hands are painted in the space of what they
-hold (`Humanoid.paint_hand`: palm, wrap, fore, cup, fist, open), not at the
-end of the forearm. `Humanoid.Arm.root` is where an arm starts when that is
-not the rig's shoulder. `body_frame` is still the whole body in one frame
+hold (`Humanoid.paint_hand` lists the kinds), not at the end of the
+forearm. `Humanoid.Arm.root` is where an arm starts when that is
+not the rig's shoulder.
+
+Guns are held right-handed: facing right, the near arm is the right one, so
+the near hand has the grip (`grip`, `trigger`, or `wrist` on a straight
+stock) and works the bolt, the far hand lifts the fore-end and does the
+reload. The far hand is two pieces with the gun between them, `under` and
+`tips` (`palm` and `clasp` on a pistol). The body is bladed: `NEAR_SHOULDER`
+and `FAR_SHOULDER` are where the arms start, `POCKET` where the butt sits.
+A long gun hangs on the back (`_slung`) while a blade is in hand.
+`body_frame` is still the whole body in one frame
 (roll, fall).
 
 Poses: `idle` in one of four `STANCES` (look `stance`), with `idle_life`
@@ -173,7 +182,9 @@ person; at 32 px and below they crop closer (`Portrait.CROP_SMALL`).
 `paint_moving` that part, `paint_mag` the magazine; `action(w, since_shot)`
 is how far back it is, `BOLT` / `bolt_reach` send the hand to the bolt of
 the rifles worked by hand. `WPOINTS.fore` must stay within reach of a bent
-arm (`test_hands_stay_on_the_gun`).
+arm (`test_hands_stay_on_the_gun`). `_round` paints what is turned on a
+lathe (barrels, tubes, scopes), `_part` what is flat. The sheets `guns`,
+`hold` and `hands` of `tools/actor_sheet.gd` show them all.
 
 **The dead.** `Zombies.BODIES` gives eight builds (thin and tall, fat,
 hunchback, broken neck...) by variant number, so any day's pool of eight
@@ -547,6 +558,11 @@ gets to a man, `cut` the one a knife stops, `rise` time to get up first.
 muzzles, `CineFight.sound(state, key, plan, t)` queues the same shots,
 hits and falls. So: no shots or deaths in the `SOUNDS` tables that a plan
 already has. The aftermath of the defeat is the same plan, later.
+
+**Guns in a puppet's hands.** `gun = {w, tilt, butt}` in the options of
+`puppet` places the gun, both arms and both hands as the soldiers of the
+siege hold it; `gun_point` gives the muzzle or the scope's glass for smoke
+and glints, `near_to` the reach for a hand that must land on a prop.
 
 **Feet.** A figure that moves is given `dist`, the px it has covered, and
 takes its step from it (`WALK_STEP`, `RUN_STEP`, `dead_step`): change the

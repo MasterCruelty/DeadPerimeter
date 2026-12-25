@@ -160,6 +160,26 @@ const LEGS := {
 }
 
 
+static func _rig(o: Dictionary) -> Humanoid.Rig:
+	return Humanoid.rig({lean = float(o.get("lean", 0.05)), head = float(o.get("turn", 0.0)), legF = Vector2.ZERO, legB = Vector2.ZERO})
+
+
+static func _gun_at(G: Humanoid.Rig, gun: Dictionary) -> Transform2D:
+	return Transform2D(float(gun["tilt"]), G.shoulder + (gun.get("butt", People.POCKET) as Vector2)) * Transform2D(0.0, -Weapons.wpt(gun["w"], "butt"))
+
+
+## Where a point of the gun in a puppet's hands is; same xf and o.
+static func gun_point(xf: Transform2D, o: Dictionary, p: Vector2) -> Vector2:
+	var G := _rig(o)
+	return xf * (_gun_at(G, o["gun"]) * p - G.hip)
+
+
+## What `near` must be for the near hand to be at `p`.
+static func near_to(xf: Transform2D, o: Dictionary, p: Vector2) -> Vector2:
+	var G := _rig(o)
+	return xf.affine_inverse() * p + G.hip - G.shoulder - Vector2(1.6, 1.2)
+
+
 ## A person acting. `xf` places the hip. o:
 ##   lean, turn (of the head), mood, legs (name in LEGS, or ""),
 ##   near, far: Vector2 the hand reaches for, from the shoulder
@@ -167,10 +187,13 @@ const LEGS := {
 ##   bend (+1 elbow down, -1 up), far_bend
 ##   held: Callable(ci, Transform2D at the near hand), drawn under it
 ##   far_held: the same for the far hand
+##   gun: {w, tilt, butt: Vector2 of the stock's end from the shoulder,
+##     slide}: a gun in both hands as the soldiers hold it; the arms and
+##     hands follow it
 ##   breath: 0..1 (chest), head_k: size of the head (children)
 static func puppet(ci: CanvasItem, xf: Transform2D, look: Dictionary, o: Dictionary) -> void:
 	var lean: float = o.get("lean", 0.05)
-	var G := Humanoid.rig({lean = lean, head = float(o.get("turn", 0.0)), legF = Vector2.ZERO, legB = Vector2.ZERO})
+	var G := _rig(o)
 	xf = xf * Transform2D(0.0, -G.hip)
 	var D := Humanoid.BODY
 	var lg: String = o.get("legs", "")
@@ -178,6 +201,16 @@ static func puppet(ci: CanvasItem, xf: Transform2D, look: Dictionary, o: Diction
 	var sh_near := G.shoulder + Vector2(1.6, 1.2)
 	var far_a := Humanoid.ik(sh_far, sh_far + (o.get("far", Vector2(3, 18)) as Vector2), D["upper"], D["fore"], o.get("far_bend", 1.0))
 	var near_a := Humanoid.ik(sh_near, sh_near + (o.get("near", Vector2(4, 18)) as Vector2), D["upper"], D["fore"], o.get("bend", 1.0))
+	var gun: Dictionary = o.get("gun", {})
+	var w: String = gun.get("w", "")
+	var tilt: float = gun.get("tilt", 0.0)
+	var at_gun := Transform2D.IDENTITY
+	if w != "":
+		at_gun = _gun_at(G, gun)
+		var pistol := Weapons.base_of(w) == "pistol"
+		far_a = Humanoid.ik(G.shoulder + (People.FAR_SHOULDER_PISTOL if pistol else People.FAR_SHOULDER), at_gun * Weapons.wpt(w, "fore"), D["upper"], D["fore"], 1.0)
+		near_a = Humanoid.ik(G.shoulder + People.NEAR_SHOULDER, at_gun * Weapons.wpt(w, "grip"), D["upper"], D["fore"], 1.0)
+		o = o.merged({far_hand = "palm" if pistol else "under", far_ang = tilt, near_hand = "wrist" if w in Weapons.WRIST else "trigger", near_ang = tilt})
 	var far_ang: float = o.get("far_ang", (far_a.hand - far_a.elbow).angle())
 	var near_ang: float = o.get("near_ang", (near_a.hand - near_a.elbow).angle())
 	LivePaint.arm(ci, G, far_a, look, true, xf, "none")
@@ -194,6 +227,12 @@ static func puppet(ci: CanvasItem, xf: Transform2D, look: Dictionary, o: Diction
 	LivePaint.blit(ci, People.head_frame(look, o.get("mood", "calm")), xf * People.head_xf(G) * Transform2D(0.0, Vector2(hk, hk), 0.0, Vector2(0, -2.0 * (hk - 1.0))))
 	if o.has("over"):
 		(o["over"] as Callable).call(ci, xf, G)
+	if w != "":
+		LivePaint.blit(ci, People.gun_frame(w), xf * at_gun)
+		if Weapons.TRAVEL.has(w):
+			LivePaint.blit(ci, People.gun_part_frame(w), xf * at_gun * Transform2D(0.0, Vector2(-float(gun.get("slide", 0.0)), 0.0)))
+		if o["far_hand"] == "under":
+			LivePaint.blit(ci, People.hand_frame(look, "tips", true), xf * Transform2D(tilt, far_a.hand))
 	var hand := xf * Transform2D(near_ang, near_a.hand)
 	if o.has("held"):
 		(o["held"] as Callable).call(ci, hand)

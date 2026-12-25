@@ -50,10 +50,11 @@ func test_people_differ_in_build_and_kit() -> void:
 func test_weapon_points() -> void:
 	# Bullets, lights and flashes start here.
 	eq(Weapons.wpt("rifle", "muzzle"), Vector2(69, -7.5) * 0.42)
-	eq(Weapons.wpt("pistol", "grip"), Vector2(2.5, 9) * 0.34)
+	eq(Weapons.wpt("pistol", "grip"), Vector2(-1.4, 5.4) * 0.3)
 	var r := People.arms_rig("rifle", "aim", 0, 0.0, 0.0, 1.0, 200.0)
 	var G: Humanoid.Rig = r["G"]
-	check((r["anchor"] as Vector2).distance_to(G.shoulder + Vector2(1.5, -2.5) - Weapons.wpt("rifle", "butt")) < 0.01, "stock on the shoulder")
+	check((r["anchor"] as Vector2).distance_to(G.shoulder + People.POCKET - Weapons.wpt("rifle", "butt")) < 0.01, "stock on the shoulder")
+	check((r["near"] as Humanoid.Arm).hand.x < (r["far"] as Humanoid.Arm).hand.x, "the near hand has the trigger, the far one the fore-end")
 	for side: String in ["far", "near"]:
 		var a: Humanoid.Arm = r[side]
 		check(absf(a.elbow.distance_to(a.hand) - 10.0) < 0.02, "forearm keeps its length")

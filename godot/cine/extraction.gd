@@ -117,13 +117,9 @@ static func rooftop() -> CineFight:
 ## A soldier running with the rifle across the chest.
 static func _dash(ci: CanvasItem, v: Transform2D, who: Dictionary, x: float, y: float, sc: float, d: float, carries: bool, now: float) -> void:
 	var w: String = who.get("weapon", "rifle")
-	var at := Vector2(3.0, 11.0)
 	const TILT := 0.42
-	var gun := func(c: CanvasItem, xf: Transform2D, G: Humanoid.Rig) -> void:
-		var m := xf * Transform2D(TILT, G.shoulder + at) * Transform2D(0.0, -Weapons.wpt(w, "grip"))
-		LivePaint.blit(c, People.gun_frame(w), m)
-		LivePaint.blit(c, People.gun_part_frame(w), m)
-	var o := {turn = 0.30, far = at, far_hand = "palm", far_ang = TILT, near = at + (Weapons.wpt(w, "fore") - Weapons.wpt(w, "grip")).rotated(TILT), near_hand = "fore", near_ang = TILT, over = gun}
+	var butt := Vector2(3.0, 11.0) - (Weapons.wpt(w, "grip") - Weapons.wpt(w, "butt")).rotated(TILT)
+	var o := {turn = 0.30, gun = {w = w, tilt = TILT, butt = butt}}
 	if carries:
 		o = {turn = 0.24, near = Vector2(10.0, 14.0), near_hand = "fist"}
 	CineCast.runner(ci, v, People.soldier_look(who), x, y, sc, 1.0, d / (CineCast.RUN_STEP * sc), o)
