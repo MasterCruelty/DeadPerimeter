@@ -3,7 +3,7 @@ class_name DistrictArt
 ## stands on the pavement, what hangs over it, the landmark on the
 ## skyline and the colour of its lights. plan_dress() places things from
 ## the street's own seed; the painting is baked with the street, only
-## the lamps in plan["beacons"] are drawn live.
+## the lamps of plan["beacons"] that blink or turn are drawn live.
 
 const MGY := Depth.MGY
 const INK := Color(0.030, 0.030, 0.038)
@@ -97,7 +97,7 @@ static func glow_now(b: Dictionary, now: float) -> float:
 static func live(ci: Canvas2D, plan: Dictionary, now: float, cam: float) -> void:
 	for b: Dictionary in plan.get("beacons", []):
 		var x := float(b["x"])
-		if x < cam - 60 or x > cam + World.CW + 60:
+		if b["mode"] == "steady" or x < cam - 60 or x > cam + World.CW + 60:   # steady ones are baked
 			continue
 		var k := glow_now(b, now)
 		if k > 0.02:
@@ -118,6 +118,10 @@ static func paint(p: Scenery.Pen, plan: Dictionary) -> void:
 			p.at(x, MGY + 2)
 			_piece(p, d["t"], Skyline.rng(int(d["seed"])))
 			p.restore()
+	for b: Dictionary in plan.get("beacons", []):
+		var c: Color = b["col"]
+		if b["mode"] == "steady" and not p.out(Rect2(float(b["x"]) - 60, float(b["y"]) - 60, 120, 120)):
+			p.glow(b["x"], b["y"], b["r"], float(b["r"]) * 0.85, c)
 
 
 static func _box(p: Scenery.Pen, x: float, y: float, w: float, h: float, col: Color) -> void:

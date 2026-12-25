@@ -95,7 +95,7 @@ func _ready() -> void:
 ## A phone held upright shows the view small (the HUD stands outside it):
 ## the card fills its width and its words double.
 func fit() -> void:
-	var small: bool = get_parent() != null and bool(get_parent().get("hud_out"))
+	var small: bool = get_parent() != null and get_parent().get("hud_out") == true
 	if small == _small:
 		return
 	_small = small
