@@ -336,3 +336,81 @@ func test_blast_shapes() -> void:
 		check(float(m[0][2]) > float(m[1][2]) * 1.2, "one mass carries the fire")
 		seen[str(m)] = true
 	eq(seen.size(), 12)
+
+
+## Looks are remembered by zombie: never one kind for another, and a new
+## day's crowd is looked up again.
+func test_remembered_looks() -> void:
+	var was := Zombies.pool_offset
+	for day: int in [1, 4]:
+		Zombies.pool_offset = (day * 5) % Zombies.WALKER_VARIANTS
+		for id in range(1, 40):
+			for type: String in Zombies.KINDS:
+				var z := {id = id}
+				var first: String = Zombies.zombie_look(type, z)["key"]
+				eq(Zombies.zombie_look(type, z)["key"], first)
+				eq(Zombies._look_of(type, id, z)["key"], first, "%s %d, day %d" % [type, id, day])
+	for type: String in DZombies.ZTP:
+		check(Zombies.KINDS.has(type), "%s has its place among the kinds" % type)
+	var boss := Zombies.zombie_look("brute", {id = 7, bossName = "MOTHER"})
+	check(boss["key"] != Zombies.zombie_look("brute", {id = 7})["key"], "a boss is not the brute with its number")
+	Zombies.pool_offset = was
+
+
+func test_frames_leave_by_last_use() -> void:
+	var paint := func(_T: VecCanvas) -> void: pass
+	for i in SpriteCache.MAX_FRAMES:
+		SpriteCache.frame("t|%d" % i, Rect2(0, 0, 4, 4), paint, 1.0)
+	check(SpriteCache.painted("t|0") != null, "the first is still there, and just used")
+	SpriteCache.frame("t|more", Rect2(0, 0, 4, 4), paint, 1.0)
+	check(SpriteCache.count() <= SpriteCache.MAX_FRAMES, "%d kept" % SpriteCache.count())
+	check(SpriteCache.painted("t|0") != null, "what is in use stays")
+	check(SpriteCache.painted("t|1") == null, "the oldest went")
+	check(SpriteCache.painted("t|more") != null)
+
+
+func test_redraw_rules() -> void:
+	var r := Redraw.new()
+	check(r.due(true, true, [1], null, 0.016), "a step is drawn")
+	check(not r.due(false, true, [1], null, 0.004), "the same step is not drawn twice")
+	for i in Redraw.SETTLE:
+		check(r.due(false, false, [1], null, 0.016), "a pause settles")
+	check(not r.due(false, false, [1], null, 0.016), "then nothing")
+	check(r.due(false, false, [2], null, 0.016), "a change is shown")
+	for i in Redraw.SETTLE:
+		r.due(false, false, [2], null, 0.016)
+	check(not r.due(false, false, [2], null, 0.016))
+	r.nudge()
+	check(r.due(false, false, [2], null, 0.016), "so is an order")
+
+
+## On high the world has a viewport of its own; below, it draws straight
+## to the screen. The layers survive the changes.
+func test_world_view_levels() -> void:
+	var v := WorldView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(v)
+	var mark := Control.new()
+	v.layers.add_child(mark)
+	for level: int in [Gfx.HIGH, Gfx.MEDIUM, Gfx.HIGH, Gfx.LOW, Gfx.HIGH, Gfx.LOW]:
+		Gfx.level = level
+		v.post.visible = Gfx.screen_pass()
+		v.refresh()
+		eq(v.layers.get_parent() == v, level != Gfx.HIGH, "level %d" % level)
+		check(mark.is_inside_tree() and v.is_ancestor_of(mark), "the layers are in the tree")
+		if level == Gfx.HIGH:
+			var port := v.layers.get_parent() as SubViewport
+			check(port.size.x <= WorldView.SIZE.x * WorldView.MAX_K, "no denser than it shows")
+		else:
+			check(v.layers.get_index() < v.post.get_index(), "the light lies over the world")
+	v.free()
+	check(not is_instance_valid(mark))
+
+
+## A line's measure is remembered per font and size.
+func test_line_widths() -> void:
+	for text: String in ["12/30", "🔧 REPAIR", "FORT OMEGA"]:
+		for px: int in [7, 11]:
+			for f: Font in [Style.regular(), Style.bold()]:
+				var first := RichLine.width(f, text, px)
+				eq(RichLine.width(f, text, px), first)
+				eq(RichLine._measure(f, text, px), first, text)

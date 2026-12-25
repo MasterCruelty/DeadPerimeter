@@ -4,7 +4,26 @@ class_name RichLine
 ## Icons are 1.1 x the font size, on the text's baseline box.
 
 
+const KEEP := 1500
+## Lines read once: text -> its runs, and [font, size] -> text -> width.
+## The same lines are drawn every frame. Emptied when they pile up
+## (counters, scores).
+static var _read: Dictionary[String, Array] = {}
+static var _widths: Dictionary[int, Dictionary] = {}
+
+
 static func _runs(text: String) -> Array:
+	var known: Variant = _read.get(text)
+	if known != null:
+		return known
+	if _read.size() >= KEEP:
+		_read.clear()
+	var runs := _split(text)
+	_read[text] = runs
+	return runs
+
+
+static func _split(text: String) -> Array:
 	var runs := []
 	var cur := ""
 	var i := 0
@@ -30,6 +49,19 @@ static func _runs(text: String) -> Array:
 
 
 static func width(font: Font, text: String, size: int) -> float:
+	var id := font.get_instance_id() * 256 + size
+	var known: Dictionary = _widths.get_or_add(id, {})
+	var got: Variant = known.get(text)
+	if got != null:
+		return got
+	if known.size() >= KEEP:
+		known.clear()
+	var w := _measure(font, text, size)
+	known[text] = w
+	return w
+
+
+static func _measure(font: Font, text: String, size: int) -> float:
 	var w := 0.0
 	for r: Variant in _runs(text):
 		if r is String:
@@ -45,10 +77,12 @@ static func draw(ci: CanvasItem, font: Font, pos: Vector2, text: String, size: i
 	if align != -1:
 		var w := width(font, text, size)
 		x -= w / 2.0 if align == 0 else w
-	for r: Variant in _runs(text):
+	var runs := _runs(text)
+	for r: Variant in runs:
 		if r is String:
 			ci.draw_string(font, Vector2(x, pos.y), r, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-			x += font.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			if runs.size() > 1:
+				x += font.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		else:
 			var id: String = (r as Dictionary)["icon"]
 			if id == "":

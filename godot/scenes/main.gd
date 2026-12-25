@@ -16,6 +16,12 @@ func _ready() -> void:
 	# a phone is turned).
 	get_tree().root.size_changed.connect(_update_scale, CONNECT_DEFERRED)
 	_update_scale()
+	# Frames in which nothing changed are not drawn again: a still page
+	# costs nothing. The browser paces the frames itself; the wait between
+	# them would keep it busy.
+	OS.low_processor_usage_mode = true
+	if OS.has_feature("web"):
+		OS.low_processor_usage_mode_sleep_usec = 1
 	Cine.started.connect(_on_cine_started)
 	Gfx.choose(Settings.graphics)
 	Settings.changed.connect(func(key: String) -> void:

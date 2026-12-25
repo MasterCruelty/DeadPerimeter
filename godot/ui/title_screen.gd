@@ -57,10 +57,22 @@ func _on_setting(key: String) -> void:
 		_set_icon_text(_graphics, graphics_label(), Vector2i(13, 13))
 
 
+const GLOW_STEP := 0.05
+var _glow_at: int = -1
+var _glow_wait: float = 0.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if Motion.reduced():
 		return
+	# With the scene behind, not between its pictures: each change here
+	# draws the whole page again.
+	_glow_wait += delta
+	if _page.scene.drawn == _glow_at and _glow_wait < GLOW_STEP:
+		return
+	_glow_at = _page.scene.drawn
+	_glow_wait = 0.0
 	if _pulse != null:
 		_pulse.modulate.a = (0.6 + 0.4 * (0.5 - 0.5 * cos(TAU * _t / 2.4)))
 	if _title != null:

@@ -35,11 +35,14 @@ var paused: bool = false
 ## Stops the clock without the pause panel (screenshots, tests).
 var frozen: bool = false
 var _acc: float = 0.0
+var _steps: int = 0
+var _redraw := Redraw.new()
 var _done: bool = false
 var _hold := {left = false, right = false, up = false, down = false, shoot = false, mouse = false, tleft = false, tright = false, tshoot = false}
 var _back: Control
 var _actors: _Actors
 var _front: Control
+var _view: WorldView
 var _post: ColorRect
 var _radio: _Radio
 var _hud: Control
@@ -147,19 +150,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	focus_mode = FOCUS_ALL
+	_view = WorldView.new()
+	add_child(_view)
+	_post = _view.post
 	_back = _layer("Back")
 	_actors = _Actors.new()
 	_actors.screen = self
 	_actors.material = LivePaint.shader_material()
-	_add(_actors)
+	_add(_actors, _view.layers)
 	_front = _layer("Front")
-	_post = ColorRect.new()
-	_post.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_post.mouse_filter = MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://render/postfx.gdshader")
-	_post.material = mat
-	add_child(_post)
 	Gfx.settle()
 	Decals.reset()
 	_post.visible = Gfx.screen_pass() and not WebHooks.test_option("nofx")
@@ -202,14 +201,14 @@ func _ready() -> void:
 func _layer(id: String) -> Control:
 	var c := Control.new()
 	c.name = id
-	_add(c)
+	_add(c, _view.layers)
 	return c
 
 
-func _add(c: Control) -> void:
+func _add(c: Control, to: Control = self) -> void:
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	c.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(c)
+	to.add_child(c)
 
 
 func _exit_tree() -> void:
@@ -355,14 +354,24 @@ func _queue_prewarm() -> void:
 
 # ── Loop ───────────────────────────────────────────────────────────
 
+## A held picture still answers to orders.
+func _input(_event: InputEvent) -> void:
+	_redraw.nudge()
+
+
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	_steps = 0
 	var warming := Time.get_ticks_msec() < _warm_until and Prewarm.pending() > 0
 	if warming:
 		Prewarm.run(28)
 	elif not _done:
 		_tick(delta)
-	_draw_layers()
+	# Only the clock moves the picture: nothing to draw between its steps.
+	var still := paused or frozen or _done
+	if _redraw.due(_steps > 0 or warming, warming or not still, [size, SpriteCache.screen_scale(), Gfx.level, _post.visible, I18n.lang, m["state"], m.get("cameraX"), hud_out, _key(), key_hints()], m.get("radioMsg"), delta):
+		_draw_layers()
+	_adapt()
 	var ms := Time.get_ticks_msec()
 	if _last_frame_ms > 0:
 		frame_ms.append(ms - _last_frame_ms)
@@ -390,10 +399,9 @@ func _tick(delta: float) -> void:
 	if frozen:
 		return
 	_acc += minf(delta * 1000.0, 100.0)
-	var steps := 0
-	while _acc >= STEP and steps < 6:
+	while _acc >= STEP and _steps < 6:
 		_acc -= STEP
-		steps += 1
+		_steps += 1
 		m["inputUp"] = _hold["up"]
 		m["inputDown"] = _hold["down"]
 		m["inputLeft"] = _hold["left"] or _hold["tleft"]
@@ -406,7 +414,7 @@ func _tick(delta: float) -> void:
 			m["simNow"] = float(m["simNow"]) + sdt
 			Mission.update_mission(m, float(m["simNow"]), sdt)
 			Moves.juice_watch(m)
-	if steps == 6:
+	if _steps == 6:
 		_acc = 0.0
 	Audio.listener_x = float(m.get("cameraX", 0.0))
 	Audio.listener_zoom = 1.0
@@ -425,6 +433,7 @@ func _draw_layers() -> void:
 	SortieWorld.set_mission_width(m["W"])
 	var cam := float(m.get("cameraX", 0.0))
 	var key := _key()
+	_view.refresh()
 	_ctx_back.begin_frame()
 	_ctx_back.save()
 	_ctx_back.translate(-cam + _shake.x, _shake.y)
@@ -438,8 +447,7 @@ func _draw_layers() -> void:
 	MissionFront.draw(_ctx_front, m, now)
 	_ctx_front.restore()
 	_ctx_front.end_frame()
-	Lighting.apply(_post.material as ShaderMaterial if _post.visible else null, MissionLights.mission_lights(m, now), now)
-	_adapt()
+	Lighting.apply(_view.material_on(), MissionLights.mission_lights(m, now), now)
 	_radio.queue_redraw()
 	_hud.queue_redraw()
 	_log.visible = paused and m["state"] == "active"

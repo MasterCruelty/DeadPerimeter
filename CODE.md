@@ -30,14 +30,15 @@ godot/
 │                        live_paint.gd, decals.gd,
 │                        humanoid.gd, people.gd, weapons.gd, zombies.gd, portrait.gd,
 │                        background.gd, base.gd, siege_fx.gd, siege_view.gd, fx.gd,
-│                        lighting.gd, prewarm.gd, actor/postfx .gdshader,
+│                        lighting.gd, world_view.gd, prewarm.gd,
+│                        actor/postfx*/shrink .gdshader,
 │                        scenery.gd, skyline.gd, street_art.gd, places.gd,
 │                        building_art.gd, gap_art.gd, room_art.gd, furniture.gd,
 │                        props.gd, surface/scenery_tex/premult .gdshader (§4.2)
 ├── ui/                  style.gd, plate.gd, cmd_ui.gd, motion.gd, ui_art.gd,
 │                        icons*.gd, rich*.gd, hud.gd, hud_kit.gd, mission_hud.gd,
 │                        scene_page.gd, title_scene.gd, logo.gd, title_screen.gd,
-│                        siege_screen.gd, command_screen.gd, expedition_screen.gd,
+│                        siege_screen.gd, redraw.gd, command_screen.gd, expedition_screen.gd,
 │                        end_screen.gd, city_map.gd, touch_pad.gd, phone_hud.gd, … (§5, §12-15)
 ├── scenes/              main.tscn / main.gd (screen switcher, wave flow)
 ├── sim/                 siege.gd, siege_events.gd, entities.gd, radio.gd, report.gd,
@@ -115,8 +116,9 @@ frame in GDScript would be far too slow on the web. So:
   rasteriser (`Image.load_svg_from_string`, ThorVG) turns it into an
   anti-aliased image on the CPU.
 - **`SpriteCache`** — `frame(key, box, painter, res)` draws once,
-  keeps an `ImageTexture` (LRU, 1300 frames, cleared when the screen
-  scale changes) and `blit(ci, frame, xf)` draws it with any transform
+  keeps an `ImageTexture` (1300 frames, those unused the longest leave
+  first, cleared when the screen scale changes; `painted(key)` is the
+  quick way to a frame already there) and `blit(ci, frame, xf)` draws it with any transform
   (lane scale, facing flip). Works headless, so tests and tools can
   render without a GPU.
 - **`Paint`** (`paint.js`): `limb`, `blob`, `shape`, `detail`, `line`,
@@ -210,7 +212,7 @@ map from it, stored as a `CanvasTexture`. `Frame.rect()` is then the
 trimmed box, so always draw with it. Only items with the material of
 `LivePaint.shader_material()` light such frames.
 
-**Light.** `Lighting.apply(mat, scene, now)` every frame, with `mat =
+**Light.** `Lighting.apply(mat, scene, now)` whenever the world is drawn, with `mat =
 null` when the screen pass is off. The lights are drawn once into a
 226×133 light map (`lightmap.gdshader`); the screen pass multiplies the
 picture by it, and `actor.gdshader` multiplies bodies by the ratio
@@ -242,13 +244,30 @@ when a world view or a room starts).
 
 **Graphics levels** (`Gfx.level`): high, medium, low. `Settings.graphics`
 is "auto" (default: starts high, one level down per 1.5 s of frames over
-34 ms), or a fixed level through `Settings.set_graphics(id)`. High: bloom
-from the screen's mip levels, 8 lights per body, grain. Medium: a blended
+34 ms), or a fixed level through `Settings.set_graphics(id)`. High:
+bloom (below), 8 lights per body, grain. Medium: a blended
 light overlay without a copy of the screen, 4 lights. Low: no pass and no
 normal maps, painted shading and moon shadows. A world screen calls
 `Gfx.settle()` when it opens and `Gfx.adapt(frame_ms)` every frame, and
 shows its pass while `Gfx.screen_pass()`. New effects scale their count
 with `Gfx.particles()`.
+
+**World view** (`render/world_view.gd`). The siege and the sorties put
+their layers in a `WorldView`. On high it draws them into a viewport of
+its own (at most 3 pixels per unit) that `postfx_view.gdshader` reads,
+with two small copies (1/4 and 1/16, `shrink.gdshader`) for the bloom.
+Reading the screen instead costs a copy of every pixel and a chain of
+mips: the title and the cinematics, which draw at 30 fps or alone, still
+do it (`postfx.gdshader`). On medium and low the layers draw straight to
+the screen. Viewports whose picture the world shows (baked scenery, sky,
+light map) go under `WorldView.early()`, or they come a frame late.
+
+**When a frame is drawn.** `main.gd` turns on low processor mode: a
+frame in which no canvas item changed is not rendered, so a still page
+costs nothing. Do not call `queue_redraw()` from `_process` unless what
+is shown changed. The world screens ask `Redraw.due()`: once per
+simulation step while the clock runs, and when held only after an input
+or a change. `Engine.get_frames_drawn()` stands still meanwhile.
 
 Judging the painting: `godot/tools/actor_sheet.gd` (large sheets drawn by
 the live calls; `heads`, `portraits`, `life`, `effects` for the new parts), `siege_shot.gd --fight 200 --quality high`,
@@ -427,6 +446,9 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
   and a row in `README.md`.
 - No per-frame vector drawing: cache frames (`SpriteCache`), quantise
   what animates continuously, and say so in the module header.
+- What runs for every figure or line of text in every frame builds no
+  strings, arrays or lambdas it can keep (`RichLine`, `Fx.radial`,
+  `Zombies.zombie_look`).
 - Strip metadata from generated PNG / WAV / Ogg files before committing
   (`tools/audio/ogg.mjs` does it for the sound files).
 

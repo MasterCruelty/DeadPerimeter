@@ -562,7 +562,7 @@ static func _d_skyline(ci: CanvasItem, view: Transform2D, cam_x: float, now: flo
 			if _sky_draw.is_valid():
 				_sky_draw.call())
 		_sky_vp.add_child(_sky_item)
-		(Engine.get_main_loop() as SceneTree).root.add_child(_sky_vp)
+		WorldView.early().add_child(_sky_vp)
 		_sky_key = ""
 	var key := "%.2f|%.3f|%.2f|%s|%d" % [cam_x, z, k, _variant(mod), Gfx.level]
 	var tick := int(now / _cloud_step())

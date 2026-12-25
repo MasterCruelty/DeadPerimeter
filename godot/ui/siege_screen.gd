@@ -25,9 +25,13 @@ var paused: bool = false
 ## Stops the clock without the pause overlay (screenshots, tests).
 var frozen: bool = false
 var _acc: float = 0.0
+var _steps: int = 0
+var _redraw := Redraw.new()
+var _speed_fast: bool = false
 var _ended: bool = false
 var _back: SiegeBack
 var _world: SiegeWorld
+var _view: WorldView
 var _post: ColorRect
 var _hud: HudLayer
 var _bar: HBoxContainer
@@ -57,19 +61,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	focus_mode = FOCUS_ALL
+	_view = WorldView.new()
+	add_child(_view)
+	_post = _view.post
 	_back = SiegeBack.new()
 	_back.screen = self
-	add_child(_back)
+	_view.layers.add_child(_back)
 	_world = SiegeWorld.new()
 	_world.screen = self
-	add_child(_world)
-	_post = ColorRect.new()
-	_post.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_post.mouse_filter = MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://render/postfx.gdshader")
-	_post.material = mat
-	add_child(_post)
+	_view.layers.add_child(_world)
 	Gfx.settle()
 	Decals.reset()
 	_post.visible = Gfx.screen_pass() and not WebHooks.test_option("nofx")
@@ -195,22 +195,32 @@ func toggle_pause() -> void:
 
 # ── Loop ───────────────────────────────────────────────────────────
 
+## A held picture still answers to orders.
+func _input(_event: InputEvent) -> void:
+	_redraw.nudge()
+
+
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	_steps = 0
 	if mode == "siege" and not _ended:
 		_tick(delta)
 	elif mode == "placement":
 		_pan_placement(minf(delta * 1000.0, 50.0))
 		var target := clampf(float(_place["mouseWorldX"]) - World.CW / 2.0, 0.0, World.WORLD_W - World.CW)
 		_place["cameraX"] = float(_place.get("cameraX", target)) + (target - float(_place.get("cameraX", target))) * 0.18
-	_back.queue_redraw()
-	_world.queue_redraw()
-	_hud.queue_redraw()
-	var now := view_now()
-	var scene := Lighting.siege_lights(_light_state(), now)
-	Lighting.apply(_post.material as ShaderMaterial if _post.visible else null, Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
-	if _speed_btn != null:
-		var fast := int(gs.get("speed", 1)) > 1
+	if _redraw.due(_steps > 0 or mode == "placement", mode == "placement" or not (paused or frozen or _ended), [size, SpriteCache.screen_scale(), Gfx.level, _post.visible, Settings.sound, I18n.lang,
+			gs.get("cameraX"), Siege.zoom_of(gs), gs.get("selectedSoldierId"), gs.get("squadTarget"), gs.get("squadLane"), hud_out], gs.get("radioMsg"), delta):
+		_back.queue_redraw()
+		_world.queue_redraw()
+		_hud.queue_redraw()
+		_view.refresh()
+		var now := view_now()
+		var scene := Lighting.siege_lights(_light_state(), now)
+		Lighting.apply(_view.material_on(), Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
+	var fast := int(gs.get("speed", 1)) > 1
+	if _speed_btn != null and fast != _speed_fast:
+		_speed_fast = fast
 		_speed_btn.text = "▶▶ 2×" if fast else "▶ 1×"
 		_speed_btn.add_theme_color_override("font_color", C.wrn if fast else C.txt)
 	var ms := Time.get_ticks_msec()
@@ -283,13 +293,12 @@ func _tick(delta: float) -> void:
 	var dt := minf(delta * 1000.0, 50.0)
 	if not paused and not frozen:
 		_acc += dt * float(gs.get("speed", 1))
-		var steps := 0
-		while _acc >= Siege.STEP and steps < 8:
+		while _acc >= Siege.STEP and _steps < 8:
 			_acc -= Siege.STEP
-			steps += 1
+			_steps += 1
 			if not Siege.step(gs):
 				break
-		if steps == 8:
+		if _steps == 8:
 			_acc = 0.0
 		Audio.listener_x = float(gs.get("cameraX", 0.0))
 		Audio.listener_zoom = Siege.zoom_of(gs)
@@ -536,8 +545,16 @@ class SquadChip:
 	func _ready() -> void:
 		mouse_filter = MOUSE_FILTER_STOP
 
+	var _shown: Array = []
+
 	func _process(_d: float) -> void:
-		queue_redraw()
+		var s := _sol()
+		if s.is_empty():
+			return
+		var now := [screen.gs.get("selectedSoldierId") == sid, s["ammo"], s["maxAmmo"], s["hp"], s.get("maxHp"), s["lane"], s.get("onRoof"), s["state"], s["name"], size, I18n.lang, Siege.ground_soldiers(screen.gs).size()]
+		if now != _shown:
+			_shown = now
+			queue_redraw()
 
 	func _sol() -> Dictionary:
 		for s: Dictionary in screen.gs["soldiers"]:

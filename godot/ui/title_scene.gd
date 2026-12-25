@@ -45,7 +45,7 @@ var port: SubViewport
 var picture: CanvasItem
 var _period: float = 32.0
 var _slow: float = 0.0
-var _drawn: int = 0
+var drawn: int = 0
 var _still: bool = false
 var _wait_ms: float = 0.0
 var _wait_n: int = 0
@@ -179,10 +179,10 @@ func _process(delta: float) -> void:
 		step(minf(_held, 120.0))
 	_held = 0.0
 	redraw()
-	_drawn += 1
+	drawn += 1
 	# Held still: a few frames for the sky, the light map and the painted
 	# layers, which are pictures of their own, to come through.
-	if _still and _drawn > (12 if Motion.still else 6):
+	if _still and drawn > (12 if Motion.still else 6):
 		set_process(false)
 
 

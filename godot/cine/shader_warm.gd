@@ -4,7 +4,7 @@ class_name ShaderWarm
 ## sight, while a screen is idle: a cinematic then opens without the wait.
 
 const SHADERS := ["res://render/actor.gdshader", "res://render/lightmap.gdshader", "res://render/premult.gdshader",
-	"res://render/postfx.gdshader", "res://render/postfx_lite.gdshader", "res://cine/canvas2d.gdshader", ""]
+	"res://render/postfx.gdshader", "res://render/postfx_lite.gdshader", "res://render/postfx_view.gdshader", "res://cine/canvas2d.gdshader", ""]
 
 static var _next: int = 0
 static var _vp: SubViewport

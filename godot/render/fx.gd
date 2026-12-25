@@ -4,24 +4,24 @@ class_name Fx
 ## GradientTexture2D resources made once (keyed by their stops) and
 ## drawn stretched, so a glow or a muzzle flash costs one textured quad.
 
-static var _tex: Dictionary[String, Texture2D] = {}
+static var _radial: Dictionary[Array, Texture2D] = {}
+static var _linear: Dictionary[Array, Texture2D] = {}
 
 
 ## Radial gradient texture: stops = [[offset, Color], ...] from the
 ## centre (0) to the rim (1).
 static func radial(stops: Array) -> Texture2D:
-	return _make("r" + str(stops), stops, true)
+	var t: Texture2D = _radial.get(stops)
+	return t if t != null else _make(_radial, stops, true)
 
 
 ## Linear gradient texture, left (0) to right (1).
 static func linear(stops: Array) -> Texture2D:
-	return _make("l" + str(stops), stops, false)
+	var t: Texture2D = _linear.get(stops)
+	return t if t != null else _make(_linear, stops, false)
 
 
-static func _make(key: String, stops: Array, radial_fill: bool) -> Texture2D:
-	var t: Texture2D = _tex.get(key)
-	if t != null:
-		return t
+static func _make(kept: Dictionary[Array, Texture2D], stops: Array, radial_fill: bool) -> Texture2D:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array(stops.map(func(s: Array) -> float: return float(s[0])))
 	g.colors = PackedColorArray(stops.map(func(s: Array) -> Color: return s[1]))
@@ -33,7 +33,7 @@ static func _make(key: String, stops: Array, radial_fill: bool) -> Texture2D:
 		gt.fill = GradientTexture2D.FILL_RADIAL
 		gt.fill_from = Vector2(0.5, 0.5)
 		gt.fill_to = Vector2(1.0, 0.5)
-	_tex[key] = gt
+	kept[stops.duplicate(true)] = gt
 	return gt
 
 
@@ -234,11 +234,18 @@ const FLASH := [[0.0, Color(1, 230 / 255.0, 80 / 255.0, 1)], [0.4, Color(1, 100 
 const SHADOW := [[0.0, Color(0, 0, 0, 0.55)], [1.0, Color(0, 0, 0, 0)]]
 
 
+static var _contact: Texture2D
+
+
 ## Soft contact shadow under an actor's feet (dContactShadow).
 static func contact_shadow(ci: CanvasItem, x: float, y: float, sc: float = 1.0, w: float = 16.0) -> void:
-	glow_ellipse(ci, Vector2(x, y), w * sc, w * sc * 0.28, SHADOW)
+	if _contact == null:
+		_contact = radial(SHADOW)
+	var r := Vector2(w * sc, w * sc * 0.28)
+	ci.draw_texture_rect(_contact, Rect2(Vector2(x, y) - r, r * 2.0), false)
 	# Tight and dark where the feet touch.
-	glow_ellipse(ci, Vector2(x, y + 1.0 * sc), w * sc * 0.6, w * sc * 0.13, SHADOW)
+	r = Vector2(w * sc * 0.6, w * sc * 0.13)
+	ci.draw_texture_rect(_contact, Rect2(Vector2(x, y + 1.0 * sc) - r, r * 2.0), false)
 
 
 ## The shadow an actor's frame throws on the ground: towards the viewer

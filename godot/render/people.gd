@@ -370,7 +370,11 @@ static func _paint_fall(T: VecCanvas, look: Dictionary, t: float) -> void:
 
 
 static func corpse_frame(look: Dictionary) -> SpriteCache.Frame:
-	return SpriteCache.frame("hd|" + str(look["key"]), BOX_DEAD, func(T: VecCanvas) -> void:
+	var key := "hd|" + str(look["key"])
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_DEAD, func(T: VecCanvas) -> void:
 		paint_pool(T, Paint.rgba(84, 7, 7, 0.85))
 		_paint_fall(T, look, 1.0), 1.5, true)
 
@@ -389,14 +393,22 @@ static func body_frame(look: Dictionary, anim: String, frame: int) -> SpriteCach
 ## Legs, torso and neck of a pose. The head is a frame of its own, so a
 ## few faces serve every pose and the head can turn live.
 static func trunk_frame(look: Dictionary, anim: String, frame: int) -> SpriteCache.Frame:
-	return SpriteCache.frame("ht|%s|%s|%d" % [look["key"], anim, frame], BOX_STAND, func(T: VecCanvas) -> void:
+	var key := "ht|%s|%s|%d" % [look["key"], anim, frame]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_STAND, func(T: VecCanvas) -> void:
 		paint_trunk(T, Humanoid.rig(pose_of(anim, frame, look.get("stance", 0))), look), 1.6 if Gfx.level == Gfx.HIGH else 1.5, true)
 
 
 ## Head of a look with one of Humanoid.MOODS on its face, centred on the
 ## origin and upright.
 static func head_frame(look: Dictionary, mood: String) -> SpriteCache.Frame:
-	return SpriteCache.frame("hh|%s|%s" % [look["key"], mood], BOX_HEAD, func(T: VecCanvas) -> void:
+	var key := "hh|%s|%s" % [look["key"], mood]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_HEAD, func(T: VecCanvas) -> void:
 		Humanoid.paint_skull(T, head_rig(), look, {mood = mood}), 2.6 if Gfx.level == Gfx.HIGH else 2.0, true)
 
 
@@ -415,21 +427,37 @@ static func head_xf(G: Humanoid.Rig, turn: float = 0.0) -> Transform2D:
 
 
 static func hand_frame(look: Dictionary, kind: String, back: bool) -> SpriteCache.Frame:
-	return SpriteCache.frame("hn|%s|%s|%d" % [look["key"], kind, int(back)], Rect2(-5, -5, 11, 11), func(T: VecCanvas) -> void: Humanoid.paint_hand(T, look, kind, back), 2.4, true)
+	var key := "hn|%s|%s|%d" % [look["key"], kind, int(back)]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, Rect2(-5, -5, 11, 11), func(T: VecCanvas) -> void: Humanoid.paint_hand(T, look, kind, back), 2.4, true)
 
 
 ## The gun without its moving part (mag = false: open, being loaded), the
 ## moving part, and the magazine.
 static func gun_frame(w: String, mag: bool = true) -> SpriteCache.Frame:
-	return SpriteCache.frame("wb|%s|%d" % [w, int(mag)], BOX_WPN, func(T: VecCanvas) -> void: Weapons.paint(T, w, mag), 2.4, true)
+	var key := "wb|%s|%d" % [w, int(mag)]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_WPN, func(T: VecCanvas) -> void: Weapons.paint(T, w, mag), 2.4, true)
 
 
 static func gun_part_frame(w: String) -> SpriteCache.Frame:
-	return SpriteCache.frame("wp|" + w, BOX_WPN, func(T: VecCanvas) -> void: Weapons.paint_moving(T, w), 2.4, true)
+	var key := "wp|" + w
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_WPN, func(T: VecCanvas) -> void: Weapons.paint_moving(T, w), 2.4, true)
 
 
 static func mag_frame(w: String) -> SpriteCache.Frame:
-	return SpriteCache.frame("wm|" + w, Rect2(-8, -8, 16, 16), func(T: VecCanvas) -> void: Weapons.paint_mag(T, w), 2.4, true)
+	var key := "wm|" + w
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, Rect2(-8, -8, 16, 16), func(T: VecCanvas) -> void: Weapons.paint_mag(T, w), 2.4, true)
 
 
 ## Frames a soldier may need in the field, as jobs for Prewarm.
@@ -457,7 +485,11 @@ static func weapon_frame(w: String) -> SpriteCache.Frame:
 
 ## Melee weapon in hand space (pointing +x), cached.
 static func melee_frame(type: String) -> SpriteCache.Frame:
-	return SpriteCache.frame("m|" + type, BOX_MELEE, func(T: VecCanvas) -> void: paint_melee(T, type), 2.0, true)
+	var key := "m|" + type
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_MELEE, func(T: VecCanvas) -> void: paint_melee(T, type), 2.0, true)
 
 
 ## Melee weapons in hand space: the grip around the origin, the business
@@ -878,11 +910,19 @@ const BOX_BONE := Rect2(-7, -8, 25, 16)
 
 
 static func upper_frame(look: Dictionary, back: bool) -> SpriteCache.Frame:
-	return SpriteCache.frame("au|%s|%d" % [look["key"], int(back)], BOX_BONE, func(T: VecCanvas) -> void: Humanoid.paint_upper(T, look, back), 2.0, true)
+	var key := "au|%s|%d" % [look["key"], int(back)]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_BONE, func(T: VecCanvas) -> void: Humanoid.paint_upper(T, look, back), 2.0, true)
 
 
 static func fore_frame(look: Dictionary, back: bool, hand: String = "fist") -> SpriteCache.Frame:
-	return SpriteCache.frame("af|%s|%d|%s" % [look["key"], int(back), hand], BOX_BONE, func(T: VecCanvas) -> void: Humanoid.paint_fore(T, look, back, false, 10.0, hand), 2.0, true)
+	var key := "af|%s|%d|%s" % [look["key"], int(back), hand]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_BONE, func(T: VecCanvas) -> void: Humanoid.paint_fore(T, look, back, false, 10.0, hand), 2.0, true)
 
 
 ## Sandbags in front of the kneeling rooftop sniper (cached).
