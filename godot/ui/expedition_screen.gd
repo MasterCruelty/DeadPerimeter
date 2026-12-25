@@ -558,7 +558,7 @@ func _result() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var reward: Dictionary = res.get("reward", {}) if res.get("reward") is Dictionary else {}
-	var special := ["foodCost", "returnedAmmo", "lootLost", "gear", "levelUps"]
+	var special := ["foodCost", "returnedAmmo", "lootLost", "gear", "levelUps", "left"]
 	var gained := []
 	for k: String in reward:
 		if not special.has(k):
@@ -580,6 +580,9 @@ func _result() -> void:
 		for k: String in reward["lootLost"]:
 			parts.append("%s %s" % [I18n.t(k), Report.num(reward["lootLost"][k])])
 		got.add_child(_say("crate", Rich.make(11, C.dng, false, true).add(I18n.t("Nobody made it back — the loot is lost:") + " " + " · ".join(parts))))
+	if reward.get("left") is Dictionary:
+		var over := (reward["left"] as Dictionary).keys().map(func(k: String) -> String: return "%s %s" % [I18n.t(k), Report.num(reward["left"][k])])
+		got.add_child(_say("crate", Rich.make(10, C.wrn, false, true).add(I18n.t("No room for it in the store:") + " " + " · ".join(over))))
 	if int(reward.get("returnedAmmo", 0)) > 0:
 		got.add_child(_say("mags", Rich.make(10, C.txt, false, true).add(I18n.t("Unused magazines back in the stash: +{n} rounds", {n = reward["returnedAmmo"]}))))
 	if int(reward.get("foodCost", 0)) > 0:

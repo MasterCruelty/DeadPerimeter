@@ -1,262 +1,354 @@
 {
  "waves": {
-  "1|null": {
-   "walker": 6
+  "10|acid": {
+   "bomber": 3,
+   "boss": 1,
+   "climber": 5,
+   "digger": 2,
+   "runner": 18,
+   "spitter": 6,
+   "tank": 1,
+   "walker": 29
   },
-  "1|rush": {
-   "runner": 4,
+  "10|heavy": {
+   "bomber": 3,
+   "boss": 1,
+   "brute": 1,
+   "climber": 5,
+   "digger": 2,
+   "runner": 18,
+   "spitter": 2,
+   "tank": 3,
+   "walker": 10
+  },
+  "10|null": {
+   "bomber": 3,
+   "boss": 1,
+   "climber": 5,
+   "digger": 2,
+   "runner": 18,
+   "spitter": 2,
+   "tank": 1,
+   "walker": 29
+  },
+  "10|rush": {
+   "bomber": 3,
+   "boss": 1,
+   "climber": 5,
+   "digger": 2,
+   "runner": 45,
+   "spitter": 2,
+   "tank": 1,
    "walker": 2
   },
-  "1|heavy": {
-   "walker": 3,
-   "tank": 2,
-   "brute": 1
+  "15|acid": {
+   "bomber": 6,
+   "boss": 1,
+   "climber": 8,
+   "digger": 5,
+   "runner": 33,
+   "spitter": 10,
+   "tank": 7,
+   "walker": 35
+  },
+  "15|heavy": {
+   "bomber": 6,
+   "boss": 1,
+   "brute": 1,
+   "climber": 8,
+   "digger": 5,
+   "runner": 33,
+   "spitter": 5,
+   "tank": 10,
+   "walker": 8
+  },
+  "15|null": {
+   "bomber": 6,
+   "boss": 1,
+   "climber": 8,
+   "digger": 5,
+   "runner": 33,
+   "spitter": 5,
+   "tank": 7,
+   "walker": 35
+  },
+  "15|rush": {
+   "bomber": 6,
+   "boss": 1,
+   "climber": 8,
+   "runner": 71,
+   "spitter": 5,
+   "tank": 7,
+   "walker": 2
+  },
+  "16|acid": {
+   "bomber": 3,
+   "climber": 5,
+   "digger": 2,
+   "runner": 16,
+   "spitter": 7,
+   "tank": 3,
+   "walker": 15
+  },
+  "16|heavy": {
+   "bomber": 3,
+   "brute": 1,
+   "climber": 5,
+   "digger": 2,
+   "runner": 16,
+   "spitter": 2,
+   "tank": 6,
+   "walker": 3
+  },
+  "16|null": {
+   "bomber": 3,
+   "climber": 5,
+   "digger": 2,
+   "runner": 16,
+   "spitter": 2,
+   "tank": 3,
+   "walker": 15
+  },
+  "16|rush": {
+   "climber": 5,
+   "runner": 34,
+   "spitter": 2,
+   "tank": 3,
+   "walker": 2
   },
   "1|acid": {
    "spitter": 3,
-   "walker": 6
+   "walker": 5
   },
-  "5|null": {
-   "walker": 12,
-   "runner": 1,
-   "boss": 1
-  },
-  "5|rush": {
-   "runner": 9,
-   "walker": 4,
-   "boss": 1
-  },
-  "5|heavy": {
-   "walker": 6,
-   "tank": 2,
-   "boss": 1,
+  "1|heavy": {
    "brute": 1,
-   "runner": 1
-  },
-  "5|acid": {
-   "walker": 12,
-   "runner": 1,
-   "spitter": 3,
-   "boss": 1
-  },
-  "7|null": {
-   "walker": 15,
-   "runner": 4
-  },
-  "7|rush": {
-   "runner": 15,
-   "walker": 4
-  },
-  "7|heavy": {
-   "walker": 8,
-   "runner": 4,
    "tank": 2,
-   "brute": 1
+   "walker": 3
   },
-  "7|acid": {
-   "walker": 15,
+  "1|null": {
+   "walker": 5
+  },
+  "1|rush": {
    "runner": 4,
-   "spitter": 4
-  },
-  "10|null": {
-   "runner": 9,
-   "walker": 20,
-   "boss": 1,
-   "spitter": 1
-  },
-  "10|rush": {
-   "runner": 23,
-   "spitter": 1,
-   "walker": 6,
-   "boss": 1
-  },
-  "10|heavy": {
-   "walker": 10,
-   "runner": 9,
-   "spitter": 1,
-   "tank": 2,
-   "boss": 1,
-   "brute": 1
-  },
-  "10|acid": {
-   "runner": 9,
-   "spitter": 5,
-   "walker": 20,
-   "boss": 1
-  },
-  "15|null": {
-   "runner": 16,
-   "walker": 27,
-   "spitter": 3,
-   "tank": 3,
-   "boss": 1
-  },
-  "15|rush": {
-   "runner": 35,
-   "walker": 8,
-   "spitter": 3,
-   "tank": 3,
-   "boss": 1
-  },
-  "15|heavy": {
-   "walker": 14,
-   "runner": 16,
-   "tank": 6,
-   "boss": 1,
-   "spitter": 3,
-   "brute": 1
-  },
-  "15|acid": {
-   "runner": 16,
-   "spitter": 8,
-   "walker": 27,
-   "tank": 3,
-   "boss": 1
-  },
-  "16|null": {
-   "walker": 29,
-   "spitter": 3,
-   "runner": 18,
-   "tank": 3
-  },
-  "16|rush": {
-   "walker": 9,
-   "runner": 38,
-   "tank": 3,
-   "spitter": 3
-  },
-  "16|heavy": {
-   "runner": 18,
-   "spitter": 3,
-   "walker": 15,
-   "tank": 6,
-   "brute": 1
-  },
-  "16|acid": {
-   "walker": 29,
-   "runner": 18,
-   "spitter": 8,
-   "tank": 3
-  },
-  "20|null": {
-   "walker": 35,
-   "runner": 24,
-   "spitter": 4,
-   "tank": 5,
-   "boss": 1,
-   "brute": 1
-  },
-  "20|rush": {
-   "spitter": 4,
-   "runner": 49,
-   "walker": 10,
-   "tank": 5,
-   "boss": 1,
-   "brute": 1
-  },
-  "20|heavy": {
-   "walker": 18,
-   "runner": 24,
-   "spitter": 4,
-   "tank": 9,
-   "boss": 1,
-   "brute": 2
+   "walker": 1
   },
   "20|acid": {
-   "walker": 35,
-   "spitter": 10,
-   "runner": 24,
-   "tank": 5,
+   "bomber": 9,
    "boss": 1,
-   "brute": 1
-  },
-  "25|null": {
-   "runner": 31,
-   "walker": 42,
-   "tank": 8,
-   "spitter": 6,
-   "boss": 1,
-   "brute": 3
-  },
-  "25|rush": {
-   "runner": 60,
-   "walker": 13,
-   "spitter": 6,
-   "tank": 8,
-   "boss": 1,
-   "brute": 3
-  },
-  "25|heavy": {
-   "runner": 31,
-   "walker": 21,
-   "spitter": 6,
+   "brute": 2,
+   "climber": 12,
+   "digger": 6,
+   "runner": 48,
+   "spitter": 13,
    "tank": 13,
+   "walker": 42
+  },
+  "20|heavy": {
+   "bomber": 9,
    "boss": 1,
-   "brute": 4
+   "brute": 3,
+   "climber": 12,
+   "digger": 6,
+   "runner": 48,
+   "spitter": 7,
+   "tank": 17,
+   "walker": 8
+  },
+  "20|null": {
+   "bomber": 9,
+   "boss": 1,
+   "brute": 2,
+   "climber": 12,
+   "digger": 6,
+   "runner": 48,
+   "spitter": 7,
+   "tank": 13,
+   "walker": 42
+  },
+  "20|rush": {
+   "bomber": 7,
+   "boss": 1,
+   "brute": 2,
+   "climber": 12,
+   "runner": 96,
+   "spitter": 7,
+   "tank": 13,
+   "walker": 2
   },
   "25|acid": {
-   "runner": 31,
-   "walker": 42,
-   "spitter": 13,
-   "tank": 8,
+   "bomber": 11,
    "boss": 1,
-   "brute": 3
+   "brute": 5,
+   "climber": 15,
+   "digger": 9,
+   "runner": 64,
+   "spitter": 17,
+   "tank": 19,
+   "walker": 50
   },
-  "29|null": {
-   "walker": 48,
-   "runner": 37,
-   "spitter": 7,
-   "tank": 10,
-   "brute": 4
+  "25|heavy": {
+   "bomber": 11,
+   "boss": 1,
+   "brute": 6,
+   "climber": 15,
+   "digger": 9,
+   "runner": 64,
+   "spitter": 10,
+   "tank": 24,
+   "walker": 8
   },
-  "29|rush": {
-   "runner": 71,
-   "walker": 14,
-   "spitter": 7,
-   "tank": 10,
-   "brute": 4
+  "25|null": {
+   "bomber": 11,
+   "boss": 1,
+   "brute": 5,
+   "climber": 15,
+   "digger": 9,
+   "runner": 64,
+   "spitter": 10,
+   "tank": 19,
+   "walker": 50
   },
-  "29|heavy": {
-   "runner": 37,
-   "walker": 24,
-   "spitter": 7,
-   "tank": 15,
-   "brute": 5
+  "25|rush": {
+   "bomber": 9,
+   "boss": 1,
+   "brute": 5,
+   "climber": 15,
+   "runner": 123,
+   "spitter": 10,
+   "tank": 19,
+   "walker": 2
   },
   "29|acid": {
-   "walker": 48,
-   "runner": 37,
-   "spitter": 14,
-   "tank": 10,
-   "brute": 4
+   "bomber": 12,
+   "brute": 5,
+   "climber": 16,
+   "digger": 9,
+   "runner": 60,
+   "spitter": 16,
+   "tank": 18,
+   "walker": 40
   },
-  "30|null": {
-   "runner": 97,
-   "walker": 125,
-   "spitter": 18,
-   "tank": 26,
-   "brute": 10
+  "29|heavy": {
+   "bomber": 12,
+   "brute": 6,
+   "climber": 16,
+   "digger": 9,
+   "runner": 60,
+   "spitter": 9,
+   "tank": 23,
+   "walker": 2
   },
-  "30|rush": {
-   "walker": 37,
-   "runner": 185,
-   "spitter": 18,
-   "tank": 26,
-   "brute": 10
+  "29|null": {
+   "bomber": 12,
+   "brute": 5,
+   "climber": 16,
+   "digger": 9,
+   "runner": 60,
+   "spitter": 9,
+   "tank": 18,
+   "walker": 40
   },
-  "30|heavy": {
-   "runner": 97,
-   "walker": 63,
-   "spitter": 18,
-   "tank": 32,
-   "brute": 11
+  "29|rush": {
+   "bomber": 5,
+   "brute": 5,
+   "climber": 16,
+   "runner": 114,
+   "spitter": 9,
+   "tank": 18,
+   "walker": 2
   },
   "30|acid": {
-   "walker": 125,
-   "spitter": 26,
-   "runner": 97,
-   "tank": 26,
-   "brute": 10
+   "bomber": 14,
+   "brute": 6,
+   "climber": 18,
+   "digger": 12,
+   "runner": 70,
+   "spitter": 19,
+   "tank": 22,
+   "walker": 44
+  },
+  "30|heavy": {
+   "bomber": 14,
+   "brute": 7,
+   "climber": 18,
+   "digger": 10,
+   "runner": 70,
+   "spitter": 11,
+   "tank": 28,
+   "walker": 2
+  },
+  "30|null": {
+   "bomber": 14,
+   "brute": 6,
+   "climber": 18,
+   "digger": 12,
+   "runner": 70,
+   "spitter": 11,
+   "tank": 22,
+   "walker": 44
+  },
+  "30|rush": {
+   "bomber": 6,
+   "brute": 6,
+   "climber": 18,
+   "runner": 132,
+   "spitter": 11,
+   "tank": 22,
+   "walker": 2
+  },
+  "5|acid": {
+   "boss": 1,
+   "climber": 2,
+   "runner": 3,
+   "spitter": 3,
+   "walker": 21
+  },
+  "5|heavy": {
+   "boss": 1,
+   "brute": 1,
+   "climber": 2,
+   "runner": 3,
+   "tank": 2,
+   "walker": 10
+  },
+  "5|null": {
+   "boss": 1,
+   "climber": 2,
+   "runner": 3,
+   "walker": 21
+  },
+  "5|rush": {
+   "boss": 1,
+   "climber": 2,
+   "runner": 19,
+   "walker": 5
+  },
+  "7|acid": {
+   "bomber": 1,
+   "climber": 2,
+   "runner": 5,
+   "spitter": 4,
+   "walker": 14
+  },
+  "7|heavy": {
+   "bomber": 1,
+   "brute": 1,
+   "climber": 2,
+   "runner": 5,
+   "tank": 2,
+   "walker": 6
+  },
+  "7|null": {
+   "bomber": 1,
+   "climber": 2,
+   "runner": 5,
+   "walker": 14
+  },
+  "7|rush": {
+   "bomber": 1,
+   "climber": 2,
+   "runner": 17,
+   "walker": 2
   }
  },
  "human": {
@@ -288,23 +380,23 @@
  "ammo": [
   [
    1,
-   17
+   22
   ],
   [
    5,
-   25
+   50
   ],
   [
    10,
-   35
+   85
   ],
   [
    20,
-   55
+   155
   ],
   [
    30,
-   60
+   200
   ]
  ],
  "perk": [

@@ -281,7 +281,7 @@ func test_boss_wave_spawns_named_brute() -> void:
 		if gs.get("boss") is Dictionary:
 			boss = true
 			eq(gs["boss"]["bossName"], "THE BUTCHER")
-			eq(float(gs["boss"]["maxHp"]), 550.0)
+			eq(float(gs["boss"]["maxHp"]), roundf(550.0 * DThreats.hp(5)))
 			eq(int(gs["boss"]["lane"]), 1)
 			break
 	check(boss, "the mini-boss walks in")
@@ -323,11 +323,11 @@ func test_save_round_trip_react_shape() -> void:
 	for k: String in raw:
 		# Extra here: a transmission not yet seen survives a reload, and the
 		# fort upgrades and the difficulty are not of the React game.
-		if not k in ["pendingTransmission", "fort", "difficulty"] + Array(GameScript.EVENT_KEYS) + ["run"]:
+		if not k in ["pendingTransmission", "fort", "difficulty"] + Array(GameScript.EVENT_KEYS) + ["run", "traps", "bonds", "bondNews"]:
 			check(keys.has(k), "React save knows " + k)
 	var sk: Array = (ref["reactSave"]["soldiers"][0] as Dictionary).keys()
 	for k: String in (raw["soldiers"][0] as Dictionary):
-		if k != "role":
+		if not k in ["role", "morale"]:
 			check(sk.has(k), "soldier field " + k)
 	var other: Node = GameScript.new()
 	other.save_path = PATH

@@ -13,6 +13,7 @@ signal continue_requested
 ## Mode the title shows (DModes.MODES); BEGIN starts it.
 static var mode: String = "campaign"
 var show_bonus: bool = false
+var show_medals: bool = false
 var show_help: bool = false
 var _confirm: Control
 var _page: ScenePage
@@ -242,6 +243,16 @@ func _actions() -> Control:
 	row.add_theme_constant_override("v_separation", 6)
 	if mode != "daily":
 		row.add_child(_bonus_button())
+	var medals := Button.new()
+	medals.name = "Medals"
+	_set_icon_text(medals, "🏆 %d/%d %s" % [Profile.medals().size(), DMedals.MEDALS.size(), "▴" if show_medals else "▾"], Vector2i(13, 13))
+	medals.tooltip_text = I18n.t("Medals")
+	Style.mbtn(medals)
+	medals.custom_minimum_size = Vector2(0, CUI.touch_h())
+	medals.pressed.connect(func() -> void:
+		show_medals = not show_medals
+		build())
+	row.add_child(medals)
 	var help := Button.new()
 	help.name = "Manual"
 	help.text = I18n.t("▴ HIDE FIELD MANUAL") if show_help else I18n.t("▾ FIELD MANUAL")
@@ -254,6 +265,8 @@ func _actions() -> Control:
 	box.add_child(row)
 	if show_bonus and mode != "daily":
 		_bonus_list(box)
+	if show_medals:
+		_medal_list(box)
 	return box
 
 
@@ -276,9 +289,21 @@ func _manual() -> Control:
 	line.custom_minimum_size = Vector2(0, 1)
 	m.add_child(line)
 	m.add_child(Style.gap(10))
+	var again := Button.new()
+	again.name = "Training"
+	again.text = I18n.t("GIVE ME THE TRAINING AGAIN")
+	Style.mbtn(again)
+	again.custom_minimum_size = Vector2(0, CUI.touch_h())
+	again.tooltip_text = I18n.t("The next campaign starts with the lessons")
+	again.disabled = Drill.wanted("siege")
+	again.pressed.connect(func() -> void:
+		Drill.again()
+		build())
+	_center_in(m, again)
+	m.add_child(Style.gap(10))
 	var sections := [
 		["SIEGE", [["Click lane", "move squad / selected soldier"], ["1 – 9", "select a soldier"],
-			["← → / A D", "pan camera (or click the radar)"], ["H / T / B", "hold · focus fire · to the wall"], ["E", "a soldier's ability"], ["G", "smoke: hides the squad from gunmen"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
+			["← → / A D", "pan camera (or click the radar)"], ["H / T / B", "hold · focus fire · to the wall"], ["B / click", "with a breach open: a man goes to close it"], ["E", "a soldier's ability"], ["G", "smoke: hides the squad from gunmen"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
 		["SORTIE", [["A D / ← →", "move"], ["Space / hold mouse", "fire — hold while backing off to strafe"],
 			["W S / ↑ ↓", "move in depth (toward the buildings / the kerb)"], ["C", "jump (costs stamina)"],
 			["E", "climb stairs or a ladder · enter / leave a room"], ["Shift", "dodge roll — brief invulnerability, costs stamina"],
@@ -458,6 +483,28 @@ func _bonus_list(box: Container) -> void:
 			Profile.choose_bonus("" if on else id)
 			build())
 		list.add_child(rb)
+	_center_in(box, list)
+
+
+## The challenges, the ones done lit.
+func _medal_list(box: Container) -> void:
+	var w := minf(340.0, size.x - 48.0)
+	var list := CUI.vbox(3)
+	list.name = "MedalList"
+	list.custom_minimum_size = Vector2(w, 0)
+	for id: String in DMedals.MEDALS:
+		var d: Dictionary = DMedals.MEDALS[id]
+		var on := Medals.have(id)
+		var h := CUI.hbox(8)
+		h.add_child(UiArt.icon(Icons.id_of(d["icon"]), 18))
+		var t := CUI.vbox(0)
+		t.size_flags_horizontal = SIZE_EXPAND_FILL
+		t.add_child(CUI.txt(I18n.t(d["name"]), 10, CUI.GOLD if on else C.txt, true))
+		t.add_child(CUI.para(I18n.t(d["desc"]), 9, C.txt, roundi(w - 60.0)))
+		h.add_child(t)
+		var p := CUI.note(CUI.GOLD if on else Color("#3a4a30"), h, Color("#2a220a") if on else Color("#11180c"))
+		p.modulate.a = 1.0 if on else 0.72
+		list.add_child(p)
 	_center_in(box, list)
 
 

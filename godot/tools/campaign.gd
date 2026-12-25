@@ -14,6 +14,8 @@ extends SceneTree
 ## --save file goes on from a save (a React one too), --ending bronze |
 ## silver | failure steers the finale there.
 ## --level easy|normal|hard: the difficulty of the runs.
+## --live 1 prints a line per siege (wave, s, breaches, inside, wall %, squad
+## %, men | ammo, food, medicine, materials) as they end.
 ## --draw 0 skips the drawn frames; --verbose 1 prints every step.
 
 
@@ -67,6 +69,7 @@ func _run() -> void:
 			c.retries = int(opt["retries"])
 			c.reload_every = int(opt["reload"])
 			c.log_lines = opt["verbose"] == "1"
+			c.live = opt.has("live")
 			game.call("clear_save")
 			if opt.has("replay"):
 				c.replay = true
@@ -102,6 +105,8 @@ func _run() -> void:
 			failed += (c.problems as PackedStringArray).size()
 			print("%s #%s: %s at wave %s, %d kills, %d lost, story %d, %.0f s | nodes %d orphans %d objects %d res %d mem %d MB sprites %d" % [style, sd, res, line["wave"], line["kills"], line["lost"], line["story"], line["sec"], line["nodes"], line["orphans"], line["objects"], line["resources"], line["mem"], line["frames"]])
 			print("   seen ", JSON.stringify(c.seen))
+			print("   sieges [wave, s, breaches, inside, wall %, squad %, men] ", " ".join((c.fights as Array).map(func(f: Array) -> String: return "/".join(f.map(func(v: int) -> String: return str(v))))))
+			print("   stores [ammo, food, medicine, materials] ", " ".join((c.days as Array).map(func(d: Dictionary) -> String: return "%d/%d/%d/%d" % [d["ammo"], d["food"], d["medicine"], d["materials"]])))
 			for p: String in c.problems:
 				print("   PROBLEM ", p)
 	if Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) > 0:

@@ -144,8 +144,9 @@ static func npc_look(id: String) -> Dictionary:
 static func look_for(who: Variant) -> Array:
 	if who is Dictionary and (who as Dictionary).get("soldier") is Dictionary:
 		var s: Dictionary = who["soldier"]
-		return ["s|%s|%d|%s|%s" % [s.get("name", ""), People.look_id(s), People.actor_kind(s), str(s.get("jacket", ""))], func() -> Dictionary:
-			return Humanoid.human_look(People.actor_kind(s), People.look_seed(s), People._extra_of(s))]
+		var ex := People._extra_of(s)
+		return ["s|%s|%d|%s|%s|%s%d" % [s.get("name", ""), People.look_id(s), People.actor_kind(s), str(s.get("jacket", "")), ex.get("role", ""), ex.get("tier", 0)], func() -> Dictionary:
+			return Humanoid.human_look(People.actor_kind(s), People.look_seed(s), ex)]
 	var id: String = "unknown"
 	if who is Dictionary and ["reyes", "hale", "jun", "voss", "command"].has((who as Dictionary).get("npc", "")):
 		id = who["npc"]

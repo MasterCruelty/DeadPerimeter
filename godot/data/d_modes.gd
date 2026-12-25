@@ -41,10 +41,14 @@ const BONUSES := {
 	workshop = {name = "Field workshop", icon = "🛠", desc = "Workbench and laboratory ready, +15 materials.", need = {daily = 1}, res = {materials = 15}},
 	wall = {name = "Reinforced concrete", icon = "🧱", desc = "The wall has 70 more hit points.", need = {wins = 1}},
 	turret = {name = "Old emplacement", icon = "🟠", desc = "A turret on the wall with 60 rounds.", need = {endless = 35}, res = {turretAmmo = 60}},
+	traps = {name = "Prepared ground", icon = "💣", desc = "Two mines, a spike pit and barbed wire already laid.", need = {medals = 3}},
+	drilled = {name = "Drilled squad", icon = "⭐", desc = "The squad starts at level 2, in high spirits.", need = {medals = 6}},
+	gunsmith = {name = "Gunsmith", icon = "🛠", desc = "The first gunsmith upgrade is done.", need = {medals = 10}},
 }
 const NEEDS := {
 	best = "Clear wave {n}", kills = "{n} kills in all", quiet = "{n} silent kills in all", daily = "Finish a daily challenge",
 	wins = "Bring the campaign to its end", endless = "Clear wave {n} in endless mode",
+	medals = "{n} medals",
 }
 
 

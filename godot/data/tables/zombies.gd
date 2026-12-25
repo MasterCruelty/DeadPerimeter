@@ -14,4 +14,7 @@ const ZTP = {
 		"spitRate": 1500,
 		"spitSpd": 6,
 	},
+	"climber": {"hp": 75, "spd": 1.25, "dmg": 5, "sc": "#7d7a68", "cc": "#1e2226"},
+	"digger": {"hp": 120, "spd": 0.62, "dmg": 13, "sc": "#6e6250", "cc": "#2a2018"},
+	"bomber": {"hp": 95, "spd": 0.44, "dmg": 0, "sc": "#8a6a5c", "cc": "#2c1a18"},
 }

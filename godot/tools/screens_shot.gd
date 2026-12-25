@@ -107,12 +107,27 @@ func _open() -> void:
 		(load("res://ui/title_screen.gd") as GDScript).set("mode", _opts["mode"])
 		(load("res://sim/run_modes.gd") as GDScript).call("setup", gs, _opts["mode"])
 		gs["run"]["news"] = ["turret"]
+	if _opts.has("siege"):
+		# Traps, mates, medals and the lesson strip.
+		var T: GDScript = load("res://sim/traps.gd")
+		T.call("add", gs, "wire", 420.0)
+		T.call("add", gs, "mine", 520.0)
+		var B: GDScript = load("res://sim/bonds.gd")
+		var men: Array = gs["soldiers"]
+		gs["bonds"] = {}
+		gs["bonds"][B.call("key", men[0], men[1])] = 11
+		men[0]["morale"] = 88.0
+		men[1]["morale"] = 22.0
+		gs["bondNews"] = [[men[0]["name"], men[1]["name"], 2]]
+		(load("res://sim/run_modes.gd") as GDScript).call("of", gs)["medalNews"] = ["stone"]
 	if _opts["screen"] == "title":
 		if _opts["save"] != "0":
 			game.call("save_game")
 		_screen = (load("res://ui/title_screen.gd") as GDScript).new()
 	else:
 		_screen = F.call("screen", _opts["screen"], gs, _opts["open"])
+		if _opts.has("lesson"):
+			_screen.set("lesson", int(_opts["lesson"]))
 	var host := Control.new()
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(host)

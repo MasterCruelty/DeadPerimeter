@@ -3,6 +3,7 @@ class_name RunModes
 ##
 ##   gs.run  {mode, date, twists, bonus, counted, news}
 ##
+## `sky` picks the rain and snow of its days (render/weather.gd).
 ## `counted` are the kills already in the profile, `news` the bonuses
 ## earned since the last morning (ids, for the command center).
 
@@ -65,6 +66,7 @@ static func twists_of(date: String) -> Array:
 static func setup(gs: Dictionary, id: String, bonus: String = "", date: String = "") -> void:
 	var r := of(gs)
 	r["mode"] = id
+	r["sky"] = randi() % 100000
 	if id == "daily":
 		r["date"] = date if date != "" else today()
 		r["twists"] = twists_of(r["date"])
@@ -114,6 +116,15 @@ static func _bonus(gs: Dictionary, id: String) -> void:
 			_wall(gs, 70.0)
 		"turret":
 			_turret(gs, 0)
+		"traps":
+			for t: Array in [["wire", 430.0], ["mine", 520.0], ["spikes", 600.0], ["mine", 690.0]]:
+				Traps.add(gs, t[0], t[1])
+		"drilled":
+			for s: Dictionary in gs["soldiers"]:
+				DProgression.add_xp(s, DProgression.xp_for_level(2))
+				s["morale"] = 90.0
+		"gunsmith":
+			gs["fort"]["guns"] = 1
 
 
 static func _wall(gs: Dictionary, hp: float) -> void:
@@ -161,5 +172,6 @@ static func note(gs: Dictionary, won: bool = false) -> void:
 			Profile.top("endless", cleared)
 		elif won:
 			Profile.add("wins", 1)
+	r["news"] = (r.get("opened", []) as Array) + Profile.unlocked().filter(func(id: String) -> bool: return not before.has(id))
+	r.erase("opened")
 	Profile.save()
-	r["news"] = Profile.unlocked().filter(func(id: String) -> bool: return not before.has(id))

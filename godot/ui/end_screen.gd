@@ -186,7 +186,12 @@ func _briefing() -> void:
 		_box.add_child(CUI.pad(p, 0, 0, 0, 5))
 		n += 1
 	_box.add_child(Style.gap(3))
-	_box.add_child(_stats([["runner", "Going", squad + reserve], ["helmet", "Soldiers", squad], ["people", "Civilians", reserve], ["mags", "Mags / Soldier", 3]], 2 if size_small() else 4))
+	_box.add_child(_stats([["runner", "Going", squad + reserve], ["helmet", "Soldiers", squad], ["people", "Civilians", reserve], ["mags", "Mags / Soldier", 3 + (DPrep.CRATE_MAGS if Prep.has(gs, "crates") else 0)]], 2 if size_small() else 4))
+	var ready := DPrep.ITEMS.keys().filter(func(id: String) -> bool: return Prep.has(gs, id))
+	var with := I18n.t("Nothing was got ready for the road.")
+	if not ready.is_empty():
+		with = I18n.t("Ready:") + " " + " · ".join(ready.map(func(id: String) -> String: return I18n.t(DPrep.ITEMS[id]["name"])))
+	_box.add_child(CUI.pad(CUI.para(with, 10, Color("#a6e070") if ready.size() > 0 else C.wrn), 0, 7, 0, 0))
 	_box.add_child(Style.gap(9))
 	var go := CUI.btn(I18n.t("📡 DEPLOY — MOVE OUT"), Color("#1f4a78"), Color("#8ab8f0"), 14, 22, 8, true, Color.WHITE)
 	go.name = "MoveOut"
@@ -228,6 +233,8 @@ func _records() -> void:
 		var l := CUI.para(line, 11, CUI.GOLD)
 		l.set("horizontal_alignment", HORIZONTAL_ALIGNMENT_CENTER)
 		_box.add_child(CUI.pad(l, 0, 10, 0, 0))
+	for id: String in Medals.news(gs):
+		_box.add_child(CUI.pad(CUI.note(CUI.GOLD, CommandScreen.medal_line(id), Color(0.09, 0.075, 0.03, 0.96)), 0, 8, 0, 0))
 	for id: String in run["news"]:
 		_box.add_child(CUI.pad(CUI.note(Color("#88ee99"), CommandScreen.unlocked_line(id), Color(0.03, 0.07, 0.03, 0.96)), 0, 8, 0, 0))
 

@@ -147,6 +147,8 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 			o["lookId"] = s["lookId"]
 		if s.has("role"):
 			o["role"] = s["role"]
+		if s.has("morale"):
+			o["morale"] = s["morale"]
 		o["kind"] = s.get("kind")
 		o["onRoof"] = bool(s.get("onRoof", false))
 		o["upgrades"] = (s.get("upgrades", {}) as Dictionary).duplicate(true) if s.get("upgrades") is Dictionary else {}
@@ -165,6 +167,8 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 			e["lookId"] = r["lookId"]
 		if r.has("role"):
 			e["role"] = r["role"]
+		if r.has("morale"):
+			e["morale"] = r["morale"]
 		e["hp"] = r["hp"] if r.get("hp") != null else 100
 		reserve.append(e)
 	var res: Dictionary = gs.get("research", {}) if gs.get("research") is Dictionary else {}
@@ -204,6 +208,9 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 	for k: String in EVENT_KEYS:
 		data[k] = _dup(gs.get(k))
 	data["run"] = _dup(RunModes.of(gs))
+	data["traps"] = Traps.list(gs).map(func(t: Dictionary) -> Dictionary: return {id = t["id"], kind = t["kind"], x = t["x"], hp = t["hp"]})
+	data["bonds"] = _dup(Bonds.book(gs))
+	data["bondNews"] = _dup(gs.get("bondNews", []))
 	data["research"] = {
 		activeId = res.get("activeId"), progress = res.get("progress", 0) if res.get("progress") != null else 0,
 		completed = (res["completed"] as Array).duplicate() if res.get("completed") is Array else [],
@@ -251,6 +258,8 @@ static func restore(data: Dictionary) -> Dictionary:
 			o["lookId"] = s["lookId"]
 		if DRoles.ROLES.has(s.get("role", "")):
 			o["role"] = s["role"]
+		if s.get("morale") != null:
+			o["morale"] = float(s["morale"])
 		o.merge({
 			onRoof = bool(s.get("onRoof", false)),
 			lastShot = 0.0, reloadStart = 0.0, shootAt = 0.0, knifeTimer = 0.0, recoil = 0.0,
@@ -274,7 +283,10 @@ static func restore(data: Dictionary) -> Dictionary:
 		if not o.has("y"):
 			o["y"] = float(World.GY - 50)
 		return o)
-	for list: String in ["barricades", "turrets"]:
+	gs["traps"] = (data["traps"] as Array).filter(func(t: Dictionary) -> bool: return DTraps.TRAPS.has(t.get("kind"))).map(func(t: Dictionary) -> Dictionary: return t.duplicate()) if data.get("traps") is Array else []
+	gs["bonds"] = (data["bonds"] as Dictionary).duplicate() if data.get("bonds") is Dictionary else {}
+	gs["bondNews"] = (data["bondNews"] as Array).duplicate(true) if data.get("bondNews") is Array else []
+	for list: String in ["barricades", "turrets", "traps"]:
 		for e: Dictionary in gs[list]:
 			max_id = maxi(max_id, int(e.get("id", 0)))
 	Rng.bump_uid(max_id)

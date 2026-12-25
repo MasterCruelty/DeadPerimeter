@@ -168,7 +168,9 @@ static func _plan(m: Dictionary) -> Dictionary:
 		if float(s[0]) - from > 12:
 			_fill_gap(gaps, fires, r, from, float(s[0]), str(th["street"]))
 		from = maxf(from, float(s[1]))
-	return {kind = "street", W = W, theme = th, id = id, seed = seed, buildings = buildings, gaps = gaps, lamps = lamps, fires = fires, street = th["street"]}
+	var out := {kind = "street", W = W, theme = th, id = id, seed = seed, buildings = buildings, gaps = gaps, lamps = lamps, fires = fires, street = th["street"]}
+	DistrictArt.plan_dress(out, DistrictArt.of(m))
+	return out
 
 
 ## Pieces of a stretch of street: {t (kind), x, w, seed, h}.
@@ -247,3 +249,11 @@ static func lamp_now(l: Dictionary, now: float) -> float:
 		var s := sin(now / 310.0 + float(l["x"])) * sin(now / 83.0 + float(l["x"]) * 0.3)
 		return on * (0.18 if s > 0.45 else 0.86 + 0.14 * s)
 	return on
+
+
+## The stretches of the street under a roof: [[x0, x1], …].
+static func roofed(m: Dictionary) -> Array:
+	var plan := plan_of(m)
+	if not plan.has("roofed"):
+		plan["roofed"] = (plan["buildings"] as Array).map(func(b: Dictionary) -> Array: return [b["x0"], b["x1"]])
+	return plan["roofed"]

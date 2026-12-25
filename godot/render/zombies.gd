@@ -353,8 +353,10 @@ const BOX_DEAD_F := Rect2(-42, -58, 146, 80)
 const BOX_FALL_F := Rect2(-60, -84, 164, 106)
 ## idle: standing, head half up, up, half down, lolling, a twitch
 ## (idle_frame picks them). fall_b ends otherwise, fall_f goes on its face.
-const FR := {walk = 16, attack = 9, idle = 6, feed = 6, fall = 6, fall_b = 6, fall_f = 6}
-const FALLS := ["fall", "fall_b", "fall_f"]
+const FR := {walk = 16, attack = 9, idle = 6, feed = 6, fall = 6, fall_b = 6, fall_f = 6, fall_k = 6, crawl = 8, climb = 8}
+## fall_k goes down on its knees first, then on its face: it ends as fall_f.
+const FALLS := ["fall", "fall_b", "fall_f", "fall_k"]
+const FACE_DOWN := ["fall_f", "fall_k", "crawl"]
 ## fall_b is the plain fall up to this frame.
 const FALL_SPLIT := 3
 const FALL_MS := 480.0
@@ -591,7 +593,7 @@ static func zombie_look(type: String, z: Dictionary) -> Dictionary:
 	return look
 
 
-const KINDS := ["walker", "runner", "spitter", "tank", "brute"]
+const KINDS := ["walker", "runner", "spitter", "tank", "brute", "climber", "digger", "bomber"]
 static var _by_id: Dictionary[int, Dictionary] = {}
 static var _pool_of_ids: int = -1
 
@@ -664,6 +666,40 @@ static func _look_of(type: String, id: int, z: Dictionary) -> Dictionary:
 				torsoDetail = _acid_torso(skin3), headgear = hair_for(Color("#1a1a10"), "bald"), face = face(Color("#c8ff40"), {acid = true}), dead = true,
 				belt = null, collar = false, limbK = 0.78, bulk = -0.6, belly = 5.4, hunch = 5.4, neckK = 1.3, nose = 0.2, jawDrop = 0.4, wound = "none", rag = Color("#3a4a3a"), nail = Color("#5a7a20"), dims = {neck = 5.6, upper = 11.6, fore = 12.0},
 				sac = true, boils = true, pose = {lean = 0.56, head = -0.36, gait = "creep"}}
+		"climber":
+			# All sinew: arms like ropes, bone hooks for fingers, the back open.
+			var skc := Paint.mix(base, Color("#c8c0b0"), 0.18)
+			l = {skin = skc, shirt = Color("#23282c"), sleeves = "none", pants = Color("#2a2622"), shorts = true, boots = Color("#141210"), barefoot = true, ripPants = true,
+				torsoDetail = rags({skin = skc, tears = [[2, 13, 5, 6], [-5, 8, 3, 5]], ribs = true}), headgear = hair_for(Color("#121010"), "long"), face = face(Color("#ffe060"), {scream = true, skull = true}), dead = true,
+				belt = Color("#6a4a22"), collar = false, limbK = 0.8, bulk = -1.6, chestOut = 1.6, hunch = 4.6, neckK = 0.7, nose = 0.2, jawDrop = 0.3, skullShape = Vector2(5.7, 7.0),
+				dims = {upper = 14.6, fore = 15.8, neck = 4.2}, spine = true, wound = "none", rag = Color("#23282c"), nail = Color("#e4dcc0"), hooks = true, pose = {lean = 0.74, head = -0.5, gait = "run"}}
+		"digger":
+			# Buried once already: caked in earth, forearms like shovels.
+			var skd := Paint.mix(base, Color("#5a4630"), 0.3)
+			var dr := rags({skin = skd, tears = [[4, 10, 4, 5], [-5, 6, 3, 4]]})
+			l = {skin = skd, shirt = Color("#4a3a26"), sleeves = "short", pants = Color("#33291c"), boots = Color("#1c140c"), barefoot = true, ripPants = true, limbK = 1.16, armK = 1.42, bulk = 2.6, chestOut = 2.0,
+				torsoDetail = func(g: VecCanvas, P: Callable, G: Humanoid.Rig) -> void:
+					dr.call(g, P, G)
+					# Earth in clods, thicker below.
+					for i in 16:
+						var h := Humanoid.scatter(Humanoid.hash_of("mud%d" % i))
+						var c: Vector2 = P.call(-11.0 + h % 22, pow((h >> 6) % 100 / 100.0, 1.6) * 24.0)
+						g.fill_style = Paint.rgba(58 + (h >> 9) % 30, 40 + (h >> 9) % 20, 22, 0.8)
+						g.begin_path()
+						g.ellipse(c.x, c.y, 1.0 + (h >> 12) % 20 / 10.0, 0.8 + (h >> 15) % 12 / 10.0, h % 3, 0.0, TAU)
+						g.fill(),
+				headgear = _worn(Humanoid.helmet(Color("#8a6a2a"))), face = face(Color("#ffb040"), {bloat = true, tusk = true}), dead = true, belt = Color("#1a140c"), collar = false, hunch = 6.4, neckK = 1.6, nose = 0.3, jaw = 1.16, jawDrop = 0.12, browShade = true,
+				dims = {upper = 13.0, fore = 14.6}, wound = "none", rag = Color("#3e301e"), nail = Color("#c8b888"), hooks = true, shovels = true, pose = {lean = 0.6, head = -0.3, gait = "stomp"}}
+		"bomber":
+			# Gas under tight skin: a belly about to go, seams glowing.
+			var skb := Paint.mix(base, Color("#c07a68"), 0.35)
+			l = {skin = skb, shirt = skb, sleeves = "none", pants = Color("#3a2c2c"), boots = Color("#1a1414"), barefoot = true, ripPants = true, limbK = 0.96, bulk = 3.0, belly = 7.0, chestOut = 1.0,
+				torsoDetail = func(g: VecCanvas, P: Callable, _G: Humanoid.Rig) -> void:
+					for i in 5:
+						Humanoid._curve(g, P.call(-7.0 + i * 4.0, 1.0), P.call(-4.0 + i * 4.6, 9.0), P.call(-7.0 + i * 3.6, 19.0), Paint.rgba(90, 24, 40, 0.6), 0.7)
+					_stain(g, P.call(2.0, 20.0), 5.0, 0.6),
+				headgear = hair_for(Color("#2a1a10"), "short"), face = face(Color("#ffd040"), {bloat = true}), dead = true, belt = null, collar = false, hunch = 2.4, neckK = 1.5, nose = 0.3, jaw = 1.1, jawDrop = 0.16, browShade = false,
+				wound = "none", extra = "bomb", pose = {lean = -0.04, head = 0.1, gait = "waddle", arm = 0.9}}
 		"tank":
 			# Bomb suit: padded segments, a steel collar up to the teeth.
 			var skin4 := Paint.mix(base, Color("#5a6a4a"), 0.2)
@@ -739,7 +775,15 @@ static func pose_for(type: String, look: Dictionary, anim: String, f: int) -> Di
 	var gait: String = P.get("gait", "shuffle")
 	if anim in FALLS:
 		return _fall(look, (f + 0.5) / n, FALLS.find(anim))
+	if anim == "crawl":
+		return _crawl(look, w)
 	var pose: Dictionary
+	if anim == "climb":
+		# Belly to the wall: one arm reaches as the other pulls.
+		var pull := sin(w)
+		pose = Humanoid.stand_pose(0.0, {lean = 0.16 + 0.05 * sin(w * 2.0), head = -0.5 + 0.1 * pull, legF = Vector2(0.86 - 0.5 * pull, 1.5 - 0.5 * pull), legB = Vector2(0.5 + 0.5 * pull, 1.2 + 0.5 * pull)})
+		var R := Humanoid.rig(pose, _dims(look))
+		return {G = R, armF = Humanoid.fk_arm(R, 2.36 + 0.42 * pull, -0.5 - 0.35 * pull), armB = Humanoid.fk_arm(R, 2.36 - 0.42 * pull, -0.5 + 0.35 * pull), open = 0.7, w = w}
 	var open := 0.35
 	var af := Vector2(0.45 + sin(w) * 0.06, 0.15)   # shoulder, elbow of the near arm
 	var ab := Vector2(0.3, 0.25)
@@ -854,8 +898,37 @@ static func _lie(look: Dictionary, way: int) -> Dictionary:
 	return People.lie_pose(Humanoid.hash_of("lie" + str(look["key"])) + way)
 
 
+## Legs gone: flat on the ground, one arm after the other reaches ahead
+## and hauls the rest along.
+static func _crawl(look: Dictionary, w: float) -> Dictionary:
+	var a := sin(w)
+	var reach := func(s: float) -> Vector2: return Vector2(2.35 + 0.5 * s, 0.75 - 0.65 * s)
+	var pose := {lean = -0.16 + 0.05 * absf(cos(w)), head = -0.62 + 0.1 * sin(w * 2.0), legF = Vector2(0.06 + 0.05 * a, 0.12 + 0.1 * a), legB = Vector2(-0.12 - 0.04 * a, 0.05), drop = 0.0}
+	var G0 := Humanoid.rig(pose, _dims(look))
+	var dy := -(5.5 + float(look.get("bulk", 0.0)) * 0.3 + float(look.get("belly", 0.0)) * 0.8)
+	var af: Vector2 = reach.call(a)
+	var ab: Vector2 = reach.call(-a)
+	var th := PI / 2.0 - 0.05
+	return {G = People.rotate_geom(G0, th, 0.0, dy), armF = People._rot_arm(Humanoid.fk_arm(G0, af.x, af.y), th, 0.0, dy), armB = People._rot_arm(Humanoid.fk_arm(G0, ab.x, ab.y), th, 0.0, dy), open = 0.7 + 0.2 * a, w = w}
+
+
+## Shot where it stood: the knees fold, it kneels a moment, then drops on
+## its face.
+static func _fall_knees(look: Dictionary, t: float) -> Dictionary:
+	var P: Dictionary = look["pose"]
+	if t >= 0.6:
+		return _fall(look, lerpf(0.62, 1.0, (t - 0.6) / 0.4), 2)
+	var k := smoothstep(0.0, 0.42, t)
+	var to := Humanoid.kneel_pose()
+	var pose := Humanoid.stand_pose(0.0, {lean = lerpf(float(P["lean"]) + 0.05, 0.62, k), head = lerpf(float(P["head"]) + 0.15, 0.7, k), legF = Vector2(0.12, 0.15).lerp(to["legF"], k), legB = Vector2(-0.1, 0.1).lerp(to["legB"], k)})
+	var G := Humanoid.rig(pose, _dims(look))
+	return {G = G, armF = Humanoid.fk_arm(G, lerpf(0.9, 0.1, k), 0.2), armB = Humanoid.fk_arm(G, lerpf(0.6, -0.05, k), 0.25), open = 0.6, w = t * 3.0, dead = t > 0.4}
+
+
 ## The fall, t = 0..1: see People.fall_rig.
 static func _fall(look: Dictionary, t: float, way: int = 0) -> Dictionary:
+	if way == 3:
+		return _fall_knees(look, t)
 	var P: Dictionary = look["pose"]
 	var from := Humanoid.stand_pose(0.0, {lean = float(P["lean"]) + 0.05, head = float(P["head"]) + 0.15, legF = Vector2(0.12, 0.15), legB = Vector2(-0.1, 0.1)})
 	var thick := maxf(0.0, float(look.get("bulk", 0.0))) + float(look.get("hunch", 0.0)) * 0.8
@@ -920,6 +993,8 @@ static func paint_zombie(T: VecCanvas, look: Dictionary, P: Dictionary) -> void:
 			arm_look = look.merged({limbK = float(look["limbK"]) * float(look["armK"])}, true)
 		Humanoid.paint_arm(T, G, P["armF"], arm_look, false, true)
 		_extra_arm(T, G, P["armF"], look)
+		if look.get("hooks", false):
+			_hooks(T, P["armF"], look)
 		if look.get("prop") != null:
 			_prop(T, str(look["prop"]), P["armF"], w)
 	if look["shirt"] == skin:
@@ -1058,6 +1133,26 @@ static func _spine(T: VecCanvas, G: Humanoid.Rig, look: Dictionary) -> void:
 	T.z = 0.0
 
 
+## Finger bones grown into hooks; on a digger the whole hand is a spade.
+static func _hooks(T: VecCanvas, arm: Humanoid.Arm, look: Dictionary) -> void:
+	var u := (arm.hand - arm.elbow).normalized()
+	var v := Vector2(-u.y, u.x)
+	var c: Color = look["nail"]
+	T.z = 15.0
+	if look.get("shovels", false):
+		var h := arm.hand + u * 1.4
+		Paint.shape(T, [h - v * 3.4, Humanoid._q(h + u * 3.0 - v * 5.4, h + u * 8.6 - v * 3.0), h + u * 10.6, Humanoid._q(h + u * 9.0 + v * 4.0, h + u * 3.4 + v * 4.6), h + v * 3.4], Paint.mix(look["skin"], Color("#2a1c10"), 0.35))
+		for i in 4:
+			var o := h + u * (7.2 + (1.0 if i in [1, 2] else 0.0)) + v * (-3.0 + i * 2.1)
+			Paint.shape(T, [o - v * 0.9, o + u * 4.6 + v * 0.3, o + v * 0.9], c)
+	else:
+		for i in 3:
+			var o := arm.hand + u * 1.6 + v * (-1.6 + i * 1.6)
+			Paint.line(T, [o, o + u * 3.4 + v * 0.4, o + u * 5.0 - v * 1.5] as Array[Vector2], Paint.OUTLINE, 1.9)
+			Paint.line(T, [o, o + u * 3.4 + v * 0.4, o + u * 5.0 - v * 1.5] as Array[Vector2], c, 1.0)
+	T.z = 0.0
+
+
 ## Boils full of acid along the spitter's back.
 static func _boils(T: VecCanvas, G: Humanoid.Rig, w: float) -> void:
 	T.z = 3.0
@@ -1139,6 +1234,24 @@ static func _extra_body(T: VecCanvas, G: Humanoid.Rig, look: Dictionary, w: floa
 			T.z = 9.0
 			Paint.shape(T, [P.call(-10.4, 14.0), Humanoid._q(P.call(-12.6, 24.0), P.call(-3.0, 25.2)), Humanoid._q(P.call(0.6, 22.0), P.call(-1.0, 17.0)), Humanoid._q(P.call(-5.0, 18.4), P.call(-10.4, 14.0))], Color("#2c3444"))
 			Paint.line(T, [P.call(-9.8, 17.4), P.call(-6.0, 21.4), P.call(-1.4, 21.4)] as Array[Vector2], Paint.rgba(190, 205, 225, 0.35), 0.7)
+		"bomb":
+			# The gas shows through where the skin has thinned.
+			T.z = 8.0
+			var pot: Vector2 = P.call(7.6, 6.4)
+			var gut := 11.4 + 0.5 * sin(w * 2.0)
+			Paint.blob(T, pot.x, pot.y, gut, gut * 1.02, 0.1, look["skin"])
+			T.z = 9.0
+			for e: Array in [[8.4, 7.6, 5.6], [13.4, 12.6, 2.4], [1.0, 4.2, 2.8], [12.8, -0.4, 2.2], [-9.4, 14.0, 2.6]]:
+				var c: Vector2 = P.call(float(e[0]), float(e[1]))
+				var r := float(e[2]) * (1.0 + 0.09 * sin(w * 2.0 + float(e[1])))
+				if e[2] != 5.6:
+					Paint.blob(T, c.x, c.y, r, r * 0.92, 0.2, Color("#c4583a"))
+				Paint.detail(T, func(g: VecCanvas) -> void:
+					g.fill_style = g.radial_gradient(c.x, c.y, 0.0, c.x, c.y, r).add_stop(0.0, Paint.rgba(255, 236, 130, 0.95)).add_stop(0.45, Paint.rgba(255, 150, 50, 0.75)).add_stop(1.0, Paint.rgba(200, 50, 30, 0.0))
+					g.fill_rect(c.x - r, c.y - r, r * 2.0, r * 2.0))
+			Paint.detail(T, func(g: VecCanvas) -> void:
+				for i in 4:
+					Humanoid._curve(g, P.call(3.0 + i * 2.6, 1.8), P.call(7.0 + i * 2.4, 7.6), P.call(4.0 + i * 2.4, 14.0), Paint.rgba(110, 20, 20, 0.6), 0.6))
 		"womb":
 			# MOTHER's belly, alive: light and hands pushing from inside.
 			T.z = 9.0
@@ -1262,13 +1375,15 @@ static func frame_sprite(type: String, look: Dictionary, anim: String, f: int) -
 	var known := SpriteCache.painted(key)
 	if known != null:
 		return known
-	var box := BOX_FALL_F if anim == "fall_f" else BOX_FALL if anim in FALLS else BOX
+	var box := BOX_FALL_F if anim in FACE_DOWN else BOX_FALL if anim in FALLS else BOX
 	return SpriteCache.frame(key, box, func(T: VecCanvas) -> void:
 		paint_zombie(T, look, pose_for(type, look, anim, f)), _res(type), true)
 
 
 ## A body on the ground; `way` = the fall that brought it there.
 static func corpse(type: String, look: Dictionary, way: int = 0) -> SpriteCache.Frame:
+	if way == 3:
+		way = 2
 	var key := "zd|%s|%d" % [look["key"], way]
 	var known := SpriteCache.painted(key)
 	if known != null:
@@ -1298,13 +1413,25 @@ static func _lying_xf(z: Dictionary) -> Transform2D:
 	return Transform2D(0.02 * ((h >> 3) % 5 - 2), Vector2(k, 0.94 + 0.04 * ((h >> 6) % 4)), 0.0, Vector2(((h >> 8) % 9 - 4) * 1.5, ((h >> 12) % 3) * 0.8))
 
 
+## A body thrown by what killed it (Wounds.fell): along, up, and over.
+static func flung(z: Dictionary, t: float, xf: Transform2D) -> Transform2D:
+	var fl: Variant = z.get("fling")
+	if not (fl is Dictionary):
+		return xf
+	var f := signf(xf.x.x)
+	var out := 1.0 - (1.0 - t) * (1.0 - t)
+	var up := -float(fl["h"]) * 4.0 * t * (1.0 - t)
+	return xf * Transform2D(-float(fl["spin"]) * 0.5 * sin(t * PI), Vector2(f * float(fl["dx"]) * out, up))
+
+
 ## Every frame of dying a look may need, as jobs.
 static func death_jobs(type: String, look: Dictionary) -> Array[Callable]:
 	var jobs: Array[Callable] = []
 	for w in FALLS.size():
 		for f in range(FALL_SPLIT if w == 1 else 0, int(FR["fall"])):
 			jobs.append(frame_sprite.bind(type, look, FALLS[w], f))
-		jobs.append(corpse.bind(type, look, w))
+		if w < 3:
+			jobs.append(corpse.bind(type, look, w))
 	return jobs
 
 
@@ -1329,16 +1456,28 @@ static func idle_frame(id: int, now: float) -> int:
 ## Animation and frame of a zombie at `now`.
 static func anim_frame(z: Dictionary, now: float) -> Dictionary:
 	var type: String = z.get("type", "walker")
+	if z.get("trick") is Dictionary and z["trick"]["state"] != "wait":
+		# A boss at its move: claws up for the warning, running, on its knees.
+		var st: String = z["trick"]["state"]
+		if st == "stun":
+			return {anim = "feed", frame = int(now / 260.0) % 2}
+		if st == "wind":
+			return {anim = "attack", frame = 1 + int(now / 220.0) % 2}
+		return {anim = "walk", frame = int(fposmod(now / 640.0, 1.0) * int(FR["walk"]))} if z["trick"].has("to") else {anim = "attack", frame = 4}
+	if z.get("crawl", false):
+		return {anim = "crawl", frame = int(fposmod(now / (420.0 if z["state"] == "attack" else 760.0) + float(z.get("walkPhase", 0.0)), 1.0) * int(FR["crawl"]))}
+	if Threats.climbing(z) and float(z["climb"]["k"]) < 1.0:
+		return {anim = "climb", frame = int(fposmod(float(z["climb"]["k"]) * 7.0, 1.0) * int(FR["climb"]))}
 	var anim: String = z["state"] if str(z["state"]) in ["attack", "walk", "feed"] else "idle"
 	if anim == "idle":
 		return {anim = anim, frame = idle_frame(int(z.get("id", 0)), now)}
-	var speed := 260.0 if anim == "attack" else 170.0 if anim == "feed" else 230.0 if type == "runner" else 420.0 if anim == "walk" else 900.0
+	var speed := 260.0 if anim == "attack" else 170.0 if anim == "feed" else 230.0 if type in ["runner", "climber"] else 420.0 if anim == "walk" else 900.0
 	var p := fposmod((now / speed + float(z.get("walkPhase", 0.0))) / TAU, 1.0)
 	var n: int = FR[anim]
 	return {anim = anim, frame = int(p * n) % n}
 
 
-const FLINCH := {walker = 0.17, runner = 0.2, spitter = 0.15, tank = 0.06, brute = 0.035}
+const FLINCH := {walker = 0.17, runner = 0.2, spitter = 0.15, tank = 0.06, brute = 0.035, climber = 0.18, digger = 0.09, bomber = 0.08}
 
 
 ## drawZombieBody: in zombie-local space via xf.
@@ -1350,9 +1489,13 @@ static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Tran
 		var dp := minf(1.0, (now - float(z.get("deadAt", 0.0))) / FALL_MS)
 		var way := way_of(z)
 		if dp < 1.0:
-			LivePaint.blit(ci, frame_sprite(type, look, FALLS[way], int(dp * int(FR["fall"]))), xf * Transform2D.IDENTITY.interpolate_with(_lying_xf(z), dp), hurt)
+			LivePaint.blit(ci, frame_sprite(type, look, FALLS[way], int(dp * int(FR["fall"])) if not z.get("crawl", false) else int(FR["fall"]) - 1), flung(z, dp, xf) * Transform2D.IDENTITY.interpolate_with(_lying_xf(z), dp), hurt)
 		else:
-			LivePaint.blit(ci, corpse(type, look, way), xf * _lying_xf(z))
+			LivePaint.blit(ci, corpse(type, look, way), flung(z, 1.0, xf) * _lying_xf(z))
+		return
+	if z.get("crawl", false) and now - float(z.get("crawlAt", 0.0)) < FALL_MS:
+		# Down it goes, and from there on its belly.
+		LivePaint.blit(ci, frame_sprite(type, look, "fall_f", int((now - float(z["crawlAt"])) / FALL_MS * int(FR["fall"]))), xf, hurt)
 		return
 	var af := anim_frame(z, now)
 	af["frame"] = SpriteCache.ready_frame("z|%s|%s|" % [look["key"], af["anim"]], af["frame"], FR[af["anim"]])
@@ -1363,6 +1506,10 @@ static func draw_zombie_body(ci: CanvasItem, z: Dictionary, now: float, xf: Tran
 		xf = xf * Transform2D(Vector2(1.0, 0.0), Vector2(-sway, 1.0 - absf(sway) * 0.25), Vector2.ZERO)
 	if shadow:
 		Fx.cast_shadow(ci, frame_sprite(type, look, af["anim"], af["frame"]), xf)
+	if Wounds.tripping(z, now):
+		# A foot gives: down over it, and up again.
+		var k := sin((now - float(z["tripAt"])) / Wounds.TRIP_MS * PI)
+		xf = xf * Transform2D(0.5 * k, Vector2(1.0, 1.0 - 0.1 * k), 0.0, Vector2(7.0 * k, 0.0))
 	# A hit throws the body back for a moment; the heavier, the less.
 	if hurt > 0.0:
 		xf = xf * Transform2D(-hurt * hurt * float(FLINCH.get(type, 0.16)), Vector2.ZERO)
@@ -1387,13 +1534,14 @@ static func prewarm_jobs(day: int) -> Array[Callable]:
 		jobs.append(frame_sprite.bind("walker", look, "idle", 0))
 		jobs.append_array(death_jobs("walker", look))
 	# One of each runner (three looks), then the single looks.
-	for t: String in ["runner", "tank", "spitter", "brute"]:
+	var late := (DThreats.KINDS.keys() as Array).filter(func(k: String) -> bool: return DThreats.count(k, day) > 0)
+	for t: String in ["runner", "tank", "spitter", "brute"] + late:
 		for id in (12 if t == "runner" else 1):
 			var look2 := zombie_look(t, {id = id})
 			if seen.has(look2["key"]):
 				continue
 			seen[look2["key"]] = true
-			for anim: String in ["walk", "attack"]:
+			for anim: String in ["walk", "attack"] + (["climb"] if t == "climber" else []):
 				for f in int(FR[anim]):
 					jobs.append(frame_sprite.bind(t, look2, anim, f))
 			jobs.append_array(death_jobs(t, look2))

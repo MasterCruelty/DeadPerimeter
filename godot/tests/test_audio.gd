@@ -90,7 +90,7 @@ func test_every_event_has_files() -> void:
 	for p: String in ["low", "mid", "high"]:
 		for s in range(2, 7):
 			check(events.has("chatter.%s.%d" % [p, s]) and events.has("chatter.%s.%du" % [p, s]), "chatter %s %d" % [p, s])
-	for k: String in ["heli", "wind", "static", "cityHum", "bed", "night", "fire", "room", "crowd", "engine"]:
+	for k: String in ["heli", "wind", "static", "cityHum", "bed", "night", "fire", "room", "crowd", "engine", "rain"]:
 		check((_idx["loop"] as Dictionary).has(k), "loop " + k)
 	for k: String in ["title", "command", "siege.0", "siege.1", "siege.2", "siege.0b", "siege.1b", "siege.2b",
 			"sortie.0", "sortie.1", "sortie.2", "finale.0", "finale.1", "siege.low.0", "siege.low.1", "siege.low.2"]:
@@ -108,7 +108,7 @@ func test_size_budget() -> void:
 				bytes += FileAccess.get_file_as_bytes(dir + "/" + f).size()
 				files += 1
 	check(files > 30 and files < 400, "%d files" % files)
-	check(bytes < 12_000_000, "%d bytes" % bytes)
+	check(bytes < 12_200_000, "%d bytes" % bytes)
 
 
 # No tool or encoder tags in the files: the Vorbis comment header is

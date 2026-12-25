@@ -73,6 +73,7 @@ class BuildPic:
 		match kind:
 			"barricade": frames = [SiegeFx.barricade_frame(0)]
 			"crate": frames = [SiegeFx.crate_frame()]
+			"wire", "spikes", "mine", "light": frames = [TrapsArt.frame(kind, 0)]
 			_: frames = [SiegeFx.turret_frame(false), SiegeFx.turret_frame(true)]
 		var r := frames[0].rect()
 		for f in frames:

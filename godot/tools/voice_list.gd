@@ -8,10 +8,12 @@ const SQUAD := ["m1", "m2", "m3", "f1", "f2"]
 const SOLDIER := ["{boss} is down!", "Got the crate!", "I've got point!", "Dry! Knife out!", "The colonel is down! Their line is breaking!",
 	"Convoy rolling in!", "Mount up! Move move move!", "Wheels up! Going home!", "Big one is down!", "Got the {item}. Back to the van!",
 	"Bolt cutters. That chained barricade will not hold now.", "Barricaded. Tearing it down, cover me!", "Frag out!", "Nest is burning!",
-	"Car alarm! Here they come!", "Cracking the cache. Cover me!", "Got the survivor! Get them to the exit!", "SOS went quiet... we were too late."]
+	"Car alarm! Here they come!", "Cracking the cache. Cover me!", "Got the survivor! Get them to the exit!", "SOS went quiet... we were too late.",
+	"They heard us. More loot, more of them.", "The street is waking up. Grab what counts.", "They keep coming! Think about the van.", "The whole block is on us! Get out!"]
 const NPC := {
 	hale = ["{boss} incoming, middle lane! Focus fire!", "Survivor running for the gate, lane {lane}! Cover them!", "{name} is inside! Good work!", "Crate is lost. They overran it.",
-		"Thirty seconds to the bombs. Get to the van!", "Ten seconds. Run!"],
+		"Thirty seconds to the bombs. Get to the van!", "Ten seconds. Run!",
+		"Climbers on the wall! Somebody get under it!", "They are digging! Watch the ground at the wall!", "Breach in the wall! Send a man to close it!"],
 	reyes = ["{name} is down. I can't reach them out there.", "We lost {name}..."],
 	jun = ["The wall is coming apart! I can patch it after, just keep them off it!"],
 	voss = ["Omega, this is Colonel Voss. You had your chance. Northgate is at your wall.", "This is Colonel Voss. Turn back, Omega, or be buried with the dead."],
@@ -27,9 +29,10 @@ const MOOD := {
 	alarm = ["{boss} incoming, middle lane! Focus fire!", "Survivor running for the gate, lane {lane}! Cover them!",
 		"The wall is coming apart! I can patch it after, just keep them off it!", "Runners! A whole pack of them!", "Big ones incoming. Focus fire!",
 		"Spitters in the field! Watch the acid!", "Fog rolling in, can't see past the cars!", "Barricaded. Tearing it down, cover me!", "Cracking the cache. Cover me!",
-		"\"Hold the perimeter. Civilians evacuate west.\"", "Thirty seconds to the bombs. Get to the van!"],
+		"\"Hold the perimeter. Civilians evacuate west.\"", "Thirty seconds to the bombs. Get to the van!",
+		"Climbers on the wall! Somebody get under it!", "They are digging! Watch the ground at the wall!", "Breach in the wall! Send a man to close it!", "They keep coming! Think about the van."],
 	shout = ["Dry! Knife out!", "Frag out!", "Car alarm! Here they come!", "Mount up! Move move move!", "I've got point!", "Mag dry!", "They're everywhere!", "For Fort Omega!",
-		"Got the survivor! Get them to the exit!", "Ten seconds. Run!"],
+		"Got the survivor! Get them to the exit!", "Ten seconds. Run!", "The whole block is on us! Get out!"],
 	hurt = ["\"…command, this is 0451. We can't hold.\""],
 	grim = ["{name} is down. I can't reach them out there.", "We lost {name}...", "Crate is lost. They overran it.", "SOS went quiet... we were too late.",
 		"\"All we have left, this is it.\"", "This is all of us. The sample is intact.", "Negative. The sample is gone. Just get us out.",
@@ -38,7 +41,7 @@ const MOOD := {
 		"All callsigns be advised — Fort Omega has gone dark.", "God help them.", "Omega... this is Command.", "All other outposts have gone dark."],
 	glad = ["{name} is inside! Good work!", "{boss} is down!", "Big one is down!", "The colonel is down! Their line is breaking!", "Nest is burning!", "Got the crate!",
 		"Convoy rolling in!", "Wheels up! Going home!", "Sample secure. Everybody made it. Let's go home.", "Fort Omega, you did it. Broadcasting the formula on every channel."],
-	calm = ["Bolt cutters. That chained barricade will not hold now.", "Copy. Lifting off, hang on.", "Copy. Lifting.", "Lifting. Contacts on the roof, not our problem anymore."],
+	calm = ["They heard us. More loot, more of them.", "The street is waking up. Grab what counts.", "Bolt cutters. That chained barricade will not hold now.", "Copy. Lifting off, hang on.", "Copy. Lifting.", "Lifting. Contacts on the roof, not our problem anymore."],
 }
 
 

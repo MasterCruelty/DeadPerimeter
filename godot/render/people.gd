@@ -140,10 +140,7 @@ static func anim_of(a: Dictionary, now: float, moving: bool) -> Dictionary:
 ## Layers of an armed soldier at time `now` (ms), back to front, plus
 ## where the gun sits: {layers, anchor, tilt, rcl}.
 static func soldier_layers(s: Dictionary, now: float) -> Dictionary:
-	var extra := {}
-	if s.get("jacket") != null:
-		extra["jacket"] = s["jacket"]
-	var look := look_of(actor_kind(s), look_seed(s), extra)
+	var look := soldier_look(s)
 	var state: String = s.get("state", "idle")
 	var is_walk := state == "walk"
 	var is_shoot := state == "shoot"
@@ -282,7 +279,17 @@ static func _extra_of(s: Dictionary) -> Dictionary:
 		extra["jacket"] = s["jacket"]
 	if s.get("colonel", false):
 		extra["officer"] = true
+	if actor_kind(s) in ["recruit", "veteran"] and DRoles.ROLES.has(s.get("role", "")):
+		extra["role"] = s["role"]
+		extra["tier"] = gear_tier(s)
 	return extra
+
+
+## How far a soldier's kit has come: 0 the band and the bag of the role,
+## 1 (level 3) its headgear, 2 (level 5) the full kit.
+static func gear_tier(s: Dictionary) -> int:
+	var lv := DProgression.level_of(s)
+	return 2 if lv >= 5 else 1 if lv >= 3 else 0
 
 
 ## The look of a soldier-like actor (field, sortie, radio portrait).

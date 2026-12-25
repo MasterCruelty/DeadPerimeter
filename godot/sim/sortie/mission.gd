@@ -409,6 +409,7 @@ static func mk_mission(party_soldiers: Array, dest: Dictionary, wave: int = 1, m
 			s["lookId"] = orig["lookId"]
 		if orig.has("role"):
 			s["role"] = orig["role"]
+			s["level"] = DProgression.level_of(orig)   # what they wear goes by it
 		s.merge(mission_modifiers(orig, research_completed), true)
 		return s
 	var msol: Dictionary = build.call(lead, 0)
@@ -583,6 +584,7 @@ static func melee_hit(m: Dictionary, who: Dictionary, tgt: Dictionary, now: floa
 		tgt["hp"] = 0.0
 		tgt["state"] = "dead"
 		tgt["deadAt"] = now
+		Wounds.fell(tgt, "knife", int(who["facing"]))
 		m["killedCount"] = int(m["killedCount"]) + 1
 		who["_kills"] = int(who.get("_kills", 0)) + 1
 		if asleep:
@@ -1114,7 +1116,7 @@ static func _zombies_ai(m: Dictionary, s: Dictionary, now: float, dt: float) -> 
 		var dx := float(tgt["x"]) - zx
 		var meta: Dictionary = z["z"]
 		var tsy := Depth.sy(tgt)
-		var step := float(z["spd"]) * (dt / 16.0) * Roles.pace(z, now)
+		var step := float(z["spd"]) * (dt / 16.0) * Roles.pace(z, now) * (Wounds.pace(z, now) if m.get("legs", false) else 1.0)
 
 		# Vertical pursuit: walkers and runners climb.
 		if not meta.get("ranged", false) and z["type"] != "tank":
@@ -1600,10 +1602,13 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 	_fx(m, {type = "blood", x = bx, y = b["y"], drops = _drops(6, 3.5, 2.5, 0.5, 1.5, 3), at = now, dur = 600.0})
 	_fx(m, {type = "hit", x = bx, y = b["y"], at = now, dur = 200.0})
 	_txt(m, hit["x"], MGY - 60 + Depth.dep(hit) + Depth.sy(hit), "-%d" % int(Js.rnd(dmg)), "#bc1010", now, 680)
+	if float(hit["hp"]) > 0 and m.get("legs", false):
+		Wounds.on_hit(hit, dmg, now)
 	if float(hit["hp"]) <= 0:
 		hit["hp"] = 0.0
 		hit["state"] = "dead"
 		hit["deadAt"] = now
+		Wounds.fell(hit, DWeapons.wbase(b["src"]["weapon"]) if b.get("src") is Dictionary else "", 1 if float(b["dx"]) > 0.0 else -1)
 		if b.get("src") is Dictionary:
 			b["src"]["_kills"] = int(b["src"].get("_kills", 0)) + 1
 		_sound(m, {t = "zdie", zt = hit["type"], x = hit["x"]})
@@ -1689,8 +1694,9 @@ static func _pickups(m: Dictionary, now: float) -> void:
 				m["_vaccineDropped"] = false
 				_txt(m, px, MGY - 70 + Depth.dep(p), I18n.t("💉 VACCINE SECURED"), "#88ff88", now, 1800)
 			_:
-				c[p["type"]] = int(c.get(p["type"], 0)) + int(p["value"])
-				_txt(m, px, MGY - 70 + Depth.dep(p), I18n.t("+{n} {res}", {n = p["value"], res = I18n.t(p["type"])}), "#72bc40", now, 900)
+				var worth := roundi(int(p["value"]) * Heat.mul(m))
+				c[p["type"]] = int(c.get(p["type"], 0)) + worth
+				_txt(m, px, MGY - 70 + Depth.dep(p), I18n.t("+{n} {res}", {n = worth, res = I18n.t(p["type"])}), "#72bc40", now, 900)
 
 
 ## How many of the woken must fall before the exit opens: a share of them,

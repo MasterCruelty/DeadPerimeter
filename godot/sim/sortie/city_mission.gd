@@ -296,6 +296,7 @@ static func tick_city(m: Dictionary, now: float, dt: float, party: Array) -> voi
 		return
 	var lead: Dictionary = m["soldier"]
 	Rooms.tick_rooms(m, now, party)
+	Heat.tick(m, now, dt)
 	if m.get("room") != null:
 		return                       # inside a room: the street is frozen
 	if float(lead["x"]) > 520:

@@ -37,8 +37,12 @@ static func queue_siege(gs: Dictionary) -> void:
 	var mod: Variant = gs.get("waveMod") if gs.get("phase") == "siege" else gs.get("nextWaveMod")
 	for id: String in Background.LAYERS:
 		_jobs.append(Background.layer.bind(id, mod))
+	var sky := Weather.of_siege({waveMod = mod, wave = gs["wave"], run = RunModes.of(gs)})
+	Background.weather = sky
+	var fit := FortKit.fit_of(gs, sky == "snow")
+	for st in 4:
+		_jobs.append(Base.texture.bind(st, fit))
 	for st in 3:
-		_jobs.append(Base.texture.bind(st, DDifficulty.fort_level(gs, "wall")))
 		_jobs.append(SiegeFx.barricade_frame.bind(st))
 	for w: String in Weapons.WSCALE:
 		_jobs.append(People.weapon_frame.bind(w))
@@ -52,7 +56,7 @@ static func queue_siege(gs: Dictionary) -> void:
 	_jobs.append(SiegeFx.crate_frame)
 	_jobs.append(SiegeFx.chute_frame)
 	for gun: bool in [true, false]:
-		_jobs.append(SiegeFx.turret_frame.bind(gun))
+		_jobs.append(SiegeFx.turret_frame.bind(gun, DDifficulty.fort_level(gs, "turret")))
 	_jobs.append(Decals._texture)
 	for v in 4:
 		_jobs.append(Fx.puff_frame.bind(v))

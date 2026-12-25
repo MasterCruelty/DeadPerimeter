@@ -6,6 +6,8 @@ class_name Profile
 ##   best     highest campaign wave cleared (30 at most)
 ##   endless  highest wave cleared in endless mode
 ##   wins, kills, quiet (silent kills), daily (challenges finished)
+##   medals   {id: 1}, the challenges done (data/d_medals.gd)
+##   drill    {part: true}, the lessons already given (ui/drill.gd)
 ##   scores   {date: best score}, the last KEEP days
 ##   bonus    id of the bonus new runs start with, "" for none
 
@@ -26,7 +28,7 @@ static func data() -> Dictionary:
 static func load_from(p: String) -> void:
 	path = p
 	WebStore.restore(p)
-	_d = {scores = {}, bonus = ""}
+	_d = {scores = {}, bonus = "", medals = {}, drill = {}}
 	var cfg := ConfigFile.new()
 	var ok := cfg.load(p) == OK
 	for k: String in COUNTS:
@@ -34,6 +36,9 @@ static func load_from(p: String) -> void:
 	if ok:
 		var s: Variant = cfg.get_value("profile", "scores", {})
 		_d["scores"] = s if s is Dictionary else {}
+		for k: String in ["medals", "drill"]:
+			var v: Variant = cfg.get_value("profile", k, {})
+			_d[k] = v if v is Dictionary else {}
 		_d["bonus"] = str(cfg.get_value("profile", "bonus", ""))
 
 
@@ -45,7 +50,13 @@ static func save() -> void:
 		WebStore.keep(path)
 
 
+static func medals() -> Dictionary:
+	return data()["medals"]
+
+
 static func count(k: String) -> int:
+	if k == "medals":
+		return medals().size()
 	return int(data()[k])
 
 

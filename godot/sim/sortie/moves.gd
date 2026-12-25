@@ -310,6 +310,7 @@ static func blast(m: Dictionary, x: float, y: float, d: float, now: float, src: 
 			z["hp"] = 0.0
 			z["state"] = "dead"
 			z["deadAt"] = now
+			Wounds.fell(z, "blast", int(sgn))
 			credit.call()
 			m["soundQ"].append({t = "zdie", zt = z["type"], x = z["x"]})
 			if z["type"] == "brute":

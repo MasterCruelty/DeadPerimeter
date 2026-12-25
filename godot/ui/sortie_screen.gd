@@ -32,6 +32,8 @@ var m: Dictionary
 ## The finale campaign ({} for a city sortie).
 var campaign: Dictionary = {}
 var paused: bool = false
+## The lessons of a first sortie (main.gd).
+var drill: Drill
 ## Stops the clock without the pause panel (screenshots, tests).
 var frozen: bool = false
 var _acc: float = 0.0
@@ -114,6 +116,8 @@ static func start(state: Dictionary, party_ids: Array, dest_id: Variant, mags_pe
 		return null
 	var research: Array = state["research"].get("completed", []) if state.get("research") is Dictionary else []
 	var mission := Mission.mk_mission(party, dest, int(state.get("wave", 1)), mags, research)
+	Bonds.arm(state, mission)
+	mission["weather"] = Weather.of_day(state, int(state.get("wave", 1)))
 	Mission.toughen(mission, DDifficulty.level_mul(state, "foeHp"))
 	if dest.get("faction", false):
 		Radio.push_radio(mission, "deploy", {line = "This is Colonel Voss. Turn back, Omega, or be buried with the dead.", from = "voss", cooldown = 0.0})
@@ -197,6 +201,8 @@ func _ready() -> void:
 	_warm_until = Time.get_ticks_msec() + 1500.0
 	Audio.pause(false)
 	Audio.duck(false)
+	if drill != null:
+		add_child(drill)
 	grab_focus()
 
 
@@ -393,6 +399,10 @@ func _process(delta: float) -> void:
 
 
 func _tick(delta: float) -> void:
+	if drill != null and is_instance_valid(drill):
+		drill.visible = m["state"] == "active" and not paused
+		if drill.visible and not frozen:
+			drill.tick(minf(delta * 1000.0, 50.0))
 	_end.visible = m["state"] != "active"
 	_bar.visible = m["state"] == "active" and _bar_on
 	if campaign.size() > 0 and m["state"] == "won" and m.get("_caseLost") == null:
@@ -486,7 +496,10 @@ func _adapt() -> void:
 func ambience() -> Dictionary:
 	if m["state"] != "active":
 		return {}
-	return {room = 1.0} if Mission.indoor_at(m, float(m["soldier"]["x"])) else {wind = 0.6, night = 1.0}
+	var wet := str(m.get("weather", "")) == "rain"
+	if Mission.indoor_at(m, float(m["soldier"]["x"])):
+		return {room = 1.0, rain = 0.25} if wet else {room = 1.0}
+	return {rain = 1.0, night = 0.6} if wet else {wind = 0.6, night = 1.0}
 
 
 ## The lead soldier's steps, one every STRIDE of ground covered.
@@ -752,6 +765,12 @@ class _Actors:
 		MissionFront.draw_marks(self, screen.world_view(), m, screen.now_ms())
 		MissionActors.draw(self, m, screen.now_ms(), screen.world_view())
 		MissionFront.draw_shared(self, screen.world_view(), m, screen.now_ms())
+		var sky := Weather.of_mission(m)
+		if sky != "":
+			var cam := float(m.get("cameraX", 0.0))
+			draw_set_transform_matrix(screen.world_view())
+			Weather.fall(self, sky, screen.now_ms(), cam, cam + World.CW, MGY + 4.0, MGY + Depth.BAND, Places.roofed(m))
+			draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 class _Radio:

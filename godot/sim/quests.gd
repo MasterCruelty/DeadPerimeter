@@ -235,7 +235,7 @@ static func _grant(gs: Dictionary, job: Dictionary) -> Dictionary:
 		var v: Variant = r[k]
 		if k == "xp" or k == "gear" or not (v is int or v is float):
 			continue
-		res[k] = mini(99 if k == "sniperAmmo" else 999, int(res.get(k, 0)) + int(v))
+		DStores.add(gs, k, int(v))
 	var gun: Variant = null
 	if r.get("gear"):
 		gun = DWeapons.FOUND_GUNS[Rng.pick(DWeapons.FOUND_GUNS.size())]

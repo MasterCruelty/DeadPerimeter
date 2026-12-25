@@ -389,6 +389,28 @@ static func _paint_pack(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 				g.begin_path()
 				g.arc(a.x, a.y, 0.7, 0.0, TAU)
 				g.stroke())
+		"medkit":
+			Paint.shape(T, [P.call(-6.0, 5.0), P.call(-6.0, 19.0), _q(P.call(-9.0, 20.4), P.call(-12.4, 18.4)), P.call(-12.6, 5.4)], Color("#8a8468"))
+			Paint.line(T, [P.call(-6.4, 14.8), P.call(-12.4, 14.6)] as Array[Vector2], Paint.INNER, 0.7)
+			Paint.plate(T, [P.call(-7.0, 6.4), P.call(-7.0, 13.2), P.call(-12.0, 13.2), P.call(-12.0, 6.4)], Color("#d2cdbc"), 5.5, 0.5)
+			Paint.line(T, [P.call(-9.5, 7.6), P.call(-9.5, 12.0)] as Array[Vector2], Color("#b4281f"), 1.2)
+			Paint.line(T, [P.call(-7.8, 9.8), P.call(-11.2, 9.8)] as Array[Vector2], Color("#b4281f"), 1.2)
+		"tools":
+			# A shovel through the straps, a bag of tools under it.
+			Paint.line(T, [P.call(-9.6, 0.0), P.call(-10.6, 27.0)] as Array[Vector2], Paint.OUTLINE, 2.2)
+			Paint.line(T, [P.call(-9.6, 0.0), P.call(-10.6, 27.0)] as Array[Vector2], Color("#8a6a42"), 1.2)
+			Paint.plate(T, [P.call(-7.8, 25.0), P.call(-8.0, 31.0), _q(P.call(-10.6, 35.4), P.call(-13.4, 31.0)), P.call(-13.2, 25.0)], Color("#6e767a"), 6.0, 0.6)
+			Paint.shape(T, [P.call(-6.0, 4.6), P.call(-6.0, 17.0), P.call(-12.6, 16.6), P.call(-12.8, 5.0)], Color("#6a5434"))
+			for u: float in [8.4, 12.8]:
+				Paint.line(T, [P.call(-6.2, u), P.call(-12.6, u)] as Array[Vector2], Color("#231a10"), 1.1)
+			Paint.line(T, [P.call(-7.8, 16.4), P.call(-7.4, 21.0)] as Array[Vector2], Color("#b8bcbe"), 1.2)
+		"ammo":
+			# Belt box, the belt over its lip.
+			Paint.shape(T, [P.call(-6.0, 4.0), P.call(-6.0, 17.6), P.call(-13.2, 17.4), P.call(-13.4, 4.4)], Color("#4a5236"))
+			Paint.plate(T, [P.call(-5.6, 16.4), P.call(-5.6, 19.0), P.call(-13.6, 18.8), P.call(-13.6, 16.2)], Color("#3a4129"), 6.0, 0.5)
+			Paint.line(T, [P.call(-7.4, 11.0), P.call(-11.8, 11.0)] as Array[Vector2], Color("#d0b458", 0.9), 0.9)
+			for i in 5:
+				Paint.line(T, [P.call(-6.6 - i * 1.4, 18.6), P.call(-6.6 - i * 1.4, 21.4 - 0.3 * i)] as Array[Vector2], Color("#c89a44"), 0.9)
 		"bag":
 			Paint.shape(T, [P.call(-4.0, 2.0), P.call(-5.0, 8.5), P.call(-10.4, 8.0), _q(P.call(-12.0, 2.0), P.call(-9.0, -0.6)), P.call(-5.0, -0.4)], col)
 			Paint.line(T, [P.call(-5.2, 5.6), P.call(-10.8, 5.0)] as Array[Vector2], Paint.INNER, 0.6)
@@ -975,6 +997,8 @@ static func paint_upper(T: VecCanvas, look: Dictionary, back: bool, bone: float 
 	if look.get("armband") != null and kind != "none":
 		var band := Paint.shade(_c(look, "armband"), -0.2) if back else _c(look, "armband")
 		Paint.plate(T, [Vector2(bone * 0.3, -3.4 * k), Vector2(bone * 0.56, -3.2 * k), Vector2(bone * 0.56, 3.1 * k), Vector2(bone * 0.3, 3.3 * k)], band, 3.0)
+		if look.has("band") and not back:
+			_band_mark(T, str(look["band"]), Vector2(bone * 0.43, 0.0), k)
 	elif look.get("patch") != null and kind != "none" and not back:
 		_unit_patch(T, Vector2(2.6, -0.4), look["patch"], look.get("unit", 0))
 		var rank: int = look.get("rank", 0)
@@ -1345,6 +1369,16 @@ static func helmet(col: Color, nvg: bool = false, goggles: bool = false, mark: i
 					_seg(g, Vector2(-0.3, -1.16) * R, Vector2(0.24, -0.94) * R)
 					_seg(g, Vector2(-0.16, -1.2) * R, Vector2(0.3, -1.08) * R)
 					_curve(g, Vector2(-0.8, -0.8) * R, Vector2(-0.6, -0.66) * R, Vector2(-0.46, -0.86) * R, Paint.rgba(0, 0, 0, 0.6), R * 0.09)
+				5:
+					# White disc, red cross.
+					g.fill_style = Color("#d8d4c6")
+					g.begin_path()
+					g.arc(-R * 0.12, -R * 0.84, R * 0.4, 0.0, TAU)
+					g.fill()
+					g.stroke_style = Color("#b4281f")
+					g.line_width = R * 0.17
+					_seg(g, Vector2(-0.38, -0.84) * R, Vector2(0.14, -0.84) * R)
+					_seg(g, Vector2(-0.12, -1.1) * R, Vector2(-0.12, -0.58) * R)
 			g.restore())
 		if mark == 2:
 			for i in 5:
@@ -1722,6 +1756,8 @@ static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dicti
 				pack = [null, "assault", "radio", "roll", null][(h2 >> 15) % 5], packCol = Paint.shade(shirt3, -0.22), holster = (h2 >> 18) % 3 == 0,
 				elbowPad = (h2 >> 20) % 3 == 0, handset = (h2 >> 22) % 3 == 0, scarf = Color(["#5a5a42", "#6a5a40"][(h2 >> 24) % 2]) if (h2 >> 25) % 5 == 0 else null,
 			}, true)
+	if extra.has("role"):
+		_role_kit(look, str(extra["role"]), int(extra.get("tier", 0)))
 	if extra.get("woman", false):
 		look.merge({beard = null, stubble = false, soft = true, jaw = 0.86, nose = 0.74, bulk = minf(0.0, look["bulk"]), limbK = 0.94}, true)
 		if kind == "civilian":
@@ -1733,6 +1769,54 @@ static func human_look(kind: String, seed: int, extra: Dictionary = {}) -> Dicti
 			look["headgear"] = tied if kind == "recruit" and not look["browShade"] else both(tied, hat)
 			look["nape"] = false
 	return look
+
+
+## The colours of the four trades, on the arm and on the kit.
+const ROLE_BAND := {medic = "#d6d0c0", engineer = "#c88a2c", gunner = "#9a3c28", scout = "#4a7058"}
+
+
+## What a soldier's role and level put on them, over the person they are
+## (People.gear_tier): the band and the bag, then the headgear, then pads,
+## chevrons and what is worn on the chest.
+static func _role_kit(look: Dictionary, role: String, tier: int) -> void:
+	var cloth: Color = look["shirt"]
+	look.merge({armband = Color(ROLE_BAND[role]), band = role, pack = {medic = "medkit", engineer = "tools", gunner = "ammo", scout = "radio"}[role], packCol = Paint.shade(cloth, -0.22)}, true)
+	if tier >= 1:
+		var hat: Callable
+		match role:
+			"medic": hat = helmet(Color("#4a4e3a"), false, false, 5)
+			"engineer": hat = both(helmet(Color("#6a5a34"), false, true), _head_lamp)
+			"gunner": hat = helmet(Color("#33382a"), false, true, 3)
+			_: hat = both(boonie(Color("#4e5636")), _leaves)
+		look.merge({headgear = hat, browShade = true, rank = maxi(int(look.get("rank", 0)), tier), elbowPad = true}, true)
+	if tier >= 2:
+		look.merge({
+			shoulder = "plate" if role != "scout" else "shawl", kneePad = Color("#1e2218"), holster = true, gloves = Color("#262a20"), rank = 3,
+			kit = {medic = "medic", engineer = "shells", gunner = "shells", scout = "mags"}[role],
+			vest = Color({medic = "#565844", engineer = "#5e4e30", gunner = "#2a2e26", scout = "#46503a"}[role])}, true)
+		if role == "gunner":
+			look["gear"] = "belts"
+		elif role == "scout":
+			look["scarf"] = Color("#5a6440")
+
+
+## Lamp clipped to the front of a helmet.
+static func _head_lamp(T: VecCanvas, _G: Rig, hx: float, hy: float, R: float, a: float) -> void:
+	var L := _head_space(hx, hy, a)
+	var P := func(x: float, y: float) -> Vector2: return L.call(x * R, y * R)
+	Paint.plate(T, [P.call(0.98, -1.2), P.call(1.4, -1.1), P.call(1.36, -0.72), P.call(0.96, -0.78)], Color("#2a2c2e"), 9.0, 0.5)
+	Paint.line(T, [P.call(1.42, -1.04), P.call(1.38, -0.78)] as Array[Vector2], Color("#ffe6a4"), 1.3)
+
+
+## Twigs stuck in the band of a hat.
+static func _leaves(T: VecCanvas, _G: Rig, hx: float, hy: float, R: float, a: float) -> void:
+	var L := _head_space(hx, hy, a)
+	var P := func(x: float, y: float) -> Vector2: return L.call(x * R, y * R)
+	for i in 5:
+		var b: Vector2 = P.call(-0.86 + i * 0.36, -0.5 - i * 0.03)
+		var e: Vector2 = P.call(-1.24 + i * 0.44, -1.1 - 0.4 * ((i + 1) % 2))
+		var n := (e - b).orthogonal().normalized() * R * 0.18
+		Paint.plate(T, [b, _q(b.lerp(e, 0.5) + n, e), _q(b.lerp(e, 0.5) - n, b)], [Color("#4e6a2c"), Color("#7a7038"), Color("#3c5426")][i % 3], 7.5, 0.35)
 
 
 const TEES := ["#8a8478", "#7a3428", "#3a5a5e", "#a08a4a", "#4a4a50"]
@@ -1819,6 +1903,16 @@ static func _paint_gear(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 			Paint.line(T, [P.call(1.0, 11.4), P.call(8.2, 11.4)] as Array[Vector2], Color("#8a2a20"), 1.4)
 			Paint.plate(T, [P.call(-5.6, 18.4), P.call(-4.4, 22.4), P.call(1.4, 22.6), P.call(5.4, 18.4), P.call(3.0, 17.2), P.call(-3.0, 17.6)], pad, 8.0, 0.6)
 			Paint.detail(T, func(g: VecCanvas) -> void: _fill(g, [P.call(2.0, 9.0), _q(P.call(7.0, 10.0), P.call(8.0, 6.0)), _q(P.call(4.0, 5.0), P.call(2.0, 9.0))], Paint.rgba(50, 34, 18, 0.45)))
+		"belts":
+			# Two belts of rounds, crossed.
+			for s: float in [1.0, -1.0]:
+				var a: Vector2 = P.call(-4.6 * s + 1.4, 21.0)
+				var b: Vector2 = P.call(6.4 * s + 1.4, 5.0)
+				Paint.line(T, [a, b] as Array[Vector2], Color("#17160f"), 2.6)
+				var n := (b - a).orthogonal().normalized() * 1.0
+				for i in 11:
+					var q := a.lerp(b, (i + 0.5) / 11.0)
+					Paint.line(T, [q - n, q + n * 0.7] as Array[Vector2], Color("#c89a44"), 0.75)
 		"studs":
 			# Leather waistcoat, studs along the edges, a mark painted on it.
 			var hide := Color("#2e2018")
@@ -1851,10 +1945,47 @@ static func _paint_gear(T: VecCanvas, G: Rig, look: Dictionary) -> void:
 	T.z = 0.0
 
 
+## The sign of the trade on the arm band.
+static func _band_mark(T: VecCanvas, role: String, c: Vector2, k: float) -> void:
+	Paint.detail(T, func(g: VecCanvas) -> void:
+		match role:
+			"medic":
+				g.stroke_style = Color("#b02a22")
+				g.line_width = 0.95
+				_seg(g, c + Vector2(-1.1, 0) * k, c + Vector2(1.1, 0) * k)
+				_seg(g, c + Vector2(0, -1.5) * k, c + Vector2(0, 1.5) * k)
+			"engineer":
+				g.stroke_style = Color("#1c1810")
+				g.line_width = 0.7
+				for i in 3:
+					_seg(g, c + Vector2(-1.1, -2.6 + i * 2.0) * k, c + Vector2(1.1, -1.2 + i * 2.0) * k)
+			"gunner":
+				g.stroke_style = Color("#e0b050")
+				g.line_width = 0.8
+				for i in 2:
+					_seg(g, c + Vector2(-0.6 + i * 1.2, -1.7) * k, c + Vector2(-0.6 + i * 1.2, 1.7) * k)
+			"scout":
+				g.stroke_style = Color("#d8dcc0")
+				g.line_width = 0.6
+				g.begin_path()
+				g.arc(c.x, c.y, 1.15 * k, 0.0, TAU)
+				g.stroke()
+	)
+
+
 ## Shoulder guard of a raider, in the upper arm's space.
 static func _paint_shoulder(T: VecCanvas, kind: String, k: float) -> void:
 	T.z = 12.0
-	if kind == "tyre":
+	if kind == "plate":
+		# Soft armour over the shoulder.
+		Paint.plate(T, [Vector2(-3.6, -2.4) * k, _q(Vector2(-2.0, -4.9) * k, Vector2(2.6, -4.2) * k), Vector2(3.0, 0.6) * k, _q(Vector2(0.4, 3.0) * k, Vector2(-3.2, 2.2) * k)], Color("#3c4232"), 5.0, 0.7)
+		Paint.line(T, [Vector2(-2.6, -2.8) * k, Vector2(2.0, -3.1) * k] as Array[Vector2], Color("#7a8268", 0.7), 0.5)
+	elif kind == "shawl":
+		# Strips of net and burlap.
+		for i in 5:
+			var x := (-3.4 + i * 1.5) * k
+			Paint.plate(T, [Vector2(x, -4.2 * k), Vector2(x + 2.0 * k, -4.3 * k), Vector2(x + 1.6 * k, (1.6 + i % 2) * k), Vector2(x + 0.5 * k, (0.8 + i % 3) * k)], [Color("#4e5a30"), Color("#6a6440"), Color("#3a4426")][i % 3], 4.0 + i * 0.3, 0.4)
+	elif kind == "tyre":
 		Paint.shape(T, [Vector2(-3.4, -2.6) * k, _q(Vector2(-1.6, -5.2) * k, Vector2(3.6, -4.3) * k), _q(Vector2(5.6, -0.6) * k, Vector2(4.0, 3.2) * k), _q(Vector2(-0.6, 4.4) * k, Vector2(-3.4, 2.6) * k), _q(Vector2(-4.8, 0.0) * k, Vector2(-3.4, -2.6) * k)], Color("#26272a"))
 		Paint.detail(T, func(g: VecCanvas) -> void:
 			for i in 4:

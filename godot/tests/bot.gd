@@ -14,15 +14,21 @@ extends RefCounted
 
 const STYLES := {
 	careful = {party = 4, sorties = 9, deep = 0.75, bail = 0.45, rooms = true, trade = true, assault = 0, jobs = true, keep_civs = true, lanes = true, repair = 1.0},
-	reckless = {party = 3, sorties = 9, deep = 1.0, bail = 0.0, rooms = true, trade = false, assault = 8, jobs = true, keep_civs = false, lanes = true, repair = 0.6},
-	homebody = {party = 0, sorties = 0, deep = 0.0, bail = 1.0, rooms = false, trade = true, assault = 0, jobs = true, keep_civs = false, lanes = true, repair = 1.0},
+	reckless = {party = 3, sorties = 9, deep = 1.0, bail = 0.0, rooms = true, trade = false, assault = 8, jobs = true, keep_civs = false, lanes = true, repair = 0.6, heat = 5},
+	homebody = {party = 0, sorties = 0, deep = 0.0, bail = 1.0, rooms = false, trade = true, assault = 0, jobs = true, keep_civs = false, lanes = true, repair = 1.0, fort = true},
 	shepherd = {party = 5, sorties = 9, deep = 0.9, bail = 0.5, rooms = false, trade = false, assault = 20, jobs = true, keep_civs = true, lanes = true, repair = 1.0},
 	escort = {party = 5, sorties = 9, deep = 0.9, bail = 0.3, rooms = false, trade = false, assault = 26, jobs = true, keep_civs = true, lanes = true, repair = 1.0, wait = true},
+	# Runs the days well, but at the wall it only watches.
+	handsoff = {party = 4, sorties = 9, deep = 0.75, bail = 0.45, rooms = true, trade = true, assault = 0, jobs = true, keep_civs = true, lanes = false, repair = 1.0},
+	# A man at the keys and not a machine: looks at the wall every four
+	# seconds.
+	steady = {party = 4, sorties = 9, deep = 0.75, bail = 0.45, rooms = true, trade = true, assault = 0, jobs = true, keep_civs = true, lanes = true, repair = 1.0, react = 4},
 	idle = {party = 0, sorties = 0, deep = 0.0, bail = 1.0, rooms = false, trade = false, assault = 0, jobs = false, keep_civs = false, lanes = false, repair = 0.0},
 }
 
 var style: Dictionary
 var _home: bool = false
+var _ticks: int = 0
 var _mission: Variant = null
 var _stuck_x: float = 0.0
 var _stuck_t: float = 0.0
@@ -40,9 +46,11 @@ func _init(style_name: String) -> void:
 ## Once a second: each ground soldier to the lane of one of the nearest
 ## threats (the nearest threat first), all at the wall.
 func siege(gs: Dictionary) -> void:
-	if not style["lanes"]:
+	_ticks += 1
+	if not style["lanes"] or _ticks % int(style.get("react", 1)) != 0:
 		return
-	var foes: Array = (gs["humans"] if gs["isHumanWave"] else gs["zombies"]).filter(func(z: Dictionary) -> bool: return z["state"] != "dead")
+	var foes: Array = (gs["humans"] if gs["isHumanWave"] else gs["zombies"]).filter(func(z: Dictionary) -> bool: return z["state"] != "dead" and not Threats.climbing(z))
+	Threats.send_all(gs)
 	if foes.is_empty():
 		return
 	foes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["x"]) < float(b["x"]))
@@ -57,9 +65,14 @@ func siege(gs: Dictionary) -> void:
 	var boss: Variant = gs.get("boss")
 	if boss is Dictionary and boss["state"] != "dead" and gs.get("focusId") == null and float(boss["x"]) < World.WX + 700:
 		SquadOrders.set_focus(gs, boss)
+	if gs.get("focusId") == null:
+		for z: Dictionary in foes:
+			if z["type"] == "bomber" and float(z["x"]) > World.WX + 280 and float(z["x"]) < World.WX + 620:
+				SquadOrders.set_focus(gs, z)
+				break
 	var i := 0
 	for s: Dictionary in gs["soldiers"]:
-		if s["state"] == "dead" or s["onRoof"] or s["onExpedition"] or s["state"] == "reload":
+		if s["state"] == "dead" or s["onRoof"] or s["onExpedition"] or s["state"] == "reload" or s.has("patch"):
 			continue
 		var lane: int = lanes[i % lanes.size()]
 		if int(s["lane"]) != lane:
@@ -94,9 +107,14 @@ func manage(gs: Dictionary) -> void:
 		Command.build_workbench(gs)
 	if int(r["materials"]) >= 70:
 		Command.build_research_lab(gs)
-	for id: String in ["improvedMags", "fieldMedicine", "reinforcedWalls", "apRounds", "combatDrills", "reloadDrills"]:
+	for id: String in ["improvedMags", "fieldMedicine"] + (["reinforcedWalls", "autoloaders", "trappers", "masons"] if style.get("fort", false) else ["combatDrills", "reloadDrills", "apRounds", "marksmanship"]):
 		if Command.start_research(gs, id):
 			break
+	# Room for more first, then rounds: a big wave eats some hundreds.
+	if int(gs["wave"]) >= 8:
+		Command.upgrade_fort(gs, "stores")
+	while int(r["ammo"]) < mini(DStores.cap(gs, "ammo") - 40, 120 + 22 * int(gs["wave"])) and int(r["materials"]) >= 12 and Command.craft(gs, "rifleMag"):
+		pass
 	_fortify(gs)
 	while int(r["ammo"]) < 220 and int(r["materials"]) >= 12 and Command.craft(gs, "rifleMag"):
 		pass
@@ -125,6 +143,9 @@ func _fortify(gs: Dictionary) -> void:
 	while (gs["barricades"] as Array).size() < 2 and int(r["materials"]) >= 30:
 		r["materials"] = int(r["materials"]) - 15
 		gs["barricades"].append(Ent.mk_barricade(480.0 + 40.0 * (gs["barricades"] as Array).size()))
+	for k: String in ["wire", "mine", "spikes", "mine"]:
+		if int(r["materials"]) >= 45 and int(r["ammo"]) >= 200:
+			Traps.lay(gs, k, {wire = 540.0, mine = 610.0, spikes = 575.0}[k] + 24.0 * Traps.count(gs, k))
 	while SiegeScreen.can_build(gs, "turret") and int(r["materials"]) >= 60:
 		r["materials"] = int(r["materials"]) - DQuests.turret_materials(gs)
 		r["turretAmmo"] = int(r["turretAmmo"]) - int(DDifficulty.BALANCE["turretCostAmmo"])
@@ -138,7 +159,10 @@ func _fortify(gs: Dictionary) -> void:
 	while int(r["sniperAmmo"]) < 20 and int(r["materials"]) >= 50 and Command.craft(gs, "sniperBox"):
 		pass
 	# Upgrades with what is left over a working reserve.
-	for id: String in ["guns", "infirmary", "turret", "wall"]:
+	for id: String in DPrep.ITEMS:
+		if id != "crates" or int(r["ammo"]) >= 1100:
+			Prep.buy(gs, id)
+	for id: String in ["stores", "wall", "guns", "turret", "infirmary"]:
 		var n := Command.next_fort_upgrade(gs, id)
 		if n.is_empty():
 			continue
@@ -255,7 +279,7 @@ func _goal(m: Dictionary, s: Dictionary, now: float) -> Dictionary:
 	if m["objective"] == "defend":
 		return {x = float(m["defendAnchor"]) + 10, d = 30.0, sy = 0.0}
 	var hurt := float(s["hp"]) < float(style["bail"]) * float(s["maxHp"]) or (int(s["ammo"]) <= 0 and int(s["magsLeft"]) <= 0)
-	if m["objective"] == "explore" and (hurt or (m.get("strike") is Dictionary and float(m["strike"]["left"]) < x / 150.0 * 1600.0 + 14000.0) or now - float(m["startedAt"] if m.get("startedAt") else now) > 240000):
+	if m["objective"] == "explore" and (hurt or (m.get("strike") is Dictionary and float(m["strike"]["left"]) < x / 150.0 * 1600.0 + 14000.0) or Heat.stage(m) >= int(style.get("heat", 3)) or now - float(m["startedAt"] if m.get("startedAt") else now) > 240000):
 		_home = true
 	var best := {}
 	var bd := INF

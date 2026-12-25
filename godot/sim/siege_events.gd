@@ -127,7 +127,7 @@ static func tick(gs: Dictionary, now: float, dt: float) -> void:
 		var parts := []
 		for kv: Array in loot:
 			var k: String = kv[0]
-			r[k] = mini(99 if k == "sniperAmmo" else 999, int(r.get(k, 0)) + int(kv[1]))
+			DStores.add(gs, k, int(kv[1]))
 			parts.append("+%d %s" % [kv[1], LOOT_ICON[k]])
 		ev["loot"] = loot
 		gs["soundQ"].append({t = "pickup", x = ev["x"]})

@@ -20,6 +20,8 @@ var role_open_id: Variant = null
 var job_note: Dictionary = {}
 var arm_pick: Dictionary = {}
 var radio_open: bool = false
+## The lessons of a first run: which one is up, -1 for none (main.gd).
+var lesson: int = -1
 
 var _scroll: ScrollContainer
 ## Where the section being built puts its parts.
@@ -144,10 +146,12 @@ func _build() -> void:
 	var lab: Variant = gs.get("researchLab")
 	var day := [gs["wave"], gs["day"], Quests.sorties_left_today(gs), DQuests.sorties_per_day(gs)]
 	var turrets: Array = gs.get("turrets", [])
+	_slot("drill", [lesson], _lesson)
 	_slot("situation", [day, gs.get("nextWaveMod"), gs.get("lastSupplyDrop"), gs.get("lastConvoy"), gs.get("lastFoodReport"), gs.get("lastWaveReport"), compact["status"], Settings.sound, Settings.music, Settings.graphics], _situation)
-	_slot("event", [gs.get("run"), gs.get("dayEvent"), gs.get("dayNews"), DayEvents.has_room(gs)], _event)
-	_slot("squad", [gs["soldiers"], (gs.get("reserve", []) as Array).size(), wb, upg_open_id, skill_open_id, role_open_id, DQuests.heal_cost(gs), Command.alive_count(gs)], _squad)
-	_slot("fort", [gs["baseHp"], gs["baseMaxHp"], gs.get("barricades"), turrets.size(), wb, lab, DQuests.turret_materials(gs), gs.get("fort"), int(gs["resources"].get("smoke", 0))], _fort)
+	_slot("event", [gs.get("run"), gs.get("bondNews"), gs.get("dayEvent"), gs.get("dayNews"), DayEvents.has_room(gs)], _event)
+	_slot("squad", [gs["soldiers"], (gs.get("reserve", []) as Array).size(), wb, upg_open_id, skill_open_id, role_open_id, gs.get("bonds"), DQuests.heal_cost(gs), Command.alive_count(gs)], _squad)
+	_slot("fort", [gs["baseHp"], gs["baseMaxHp"], gs.get("barricades"), gs.get("traps"), turrets.size(), wb, lab, DQuests.turret_materials(gs), gs.get("fort"), int(gs["resources"].get("smoke", 0))], _fort)
+	_slot("prep", [Prep.open(gs), gs.get("prep")], _prep)
 	_slot("survivors", [int(gs["wave"]) >= 2, q, job_note], _survivors)
 	_slot("compact", [compact, city["locs"]["compound"]["discovered"], day, res], _compact)
 	_slot("radio", [Radio.radio_log().size(), Radio.radio_log().slice(0, 1), radio_open], func() -> void:
@@ -229,7 +233,7 @@ func _build_top() -> void:
 	var B := DDifficulty.BALANCE
 	var r: Dictionary = gs["resources"]
 	var tabs := _tabs()
-	var sig := hash([I18n.lang, size, SpriteCache.screen_scale(), gs["wave"], gs["day"], tabs])
+	var sig := hash([I18n.lang, size, SpriteCache.screen_scale(), gs["wave"], gs["day"], tabs, DDifficulty.fort_level(gs, "stores")])
 	if int(_top.get_meta("sig", 0)) != sig:
 		_top.set_meta("sig", sig)
 		_counters.clear()
@@ -271,21 +275,24 @@ func _build_top() -> void:
 
 func _stash_col(id: String) -> Color:
 	var v := float(gs["resources"].get(id, 0))
+	if v >= DStores.cap(gs, id):
+		return Color("#ffb060")
 	if id == "ammo":
 		return CUI.BAD if v < 20 else Color("#f0c040") if v < 50 else Color("#a6e070")
 	return Color("#a6e070") if v > 0 else CUI.BAD
 
 
 func _stash_cell(it: Array, narrow: bool) -> Control:
+	var cap := DStores.cap(gs, it[0])
 	var p := Plate.make("card", Color("#111b0d"), Plate.LINE, Color.TRANSPARENT, 5 if narrow else 7, 3)
 	p.name = "Res_" + str(it[2])
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.tooltip_text = I18n.t(it[2])
+	p.tooltip_text = I18n.t("{res}: room for {n}. The store room makes more.", {res = I18n.t(it[2]), n = cap})
 	var num := Motion.Counter.new(float(gs["resources"].get(it[0], 0)), 15 if not narrow else 16, _stash_col(it[0]))
 	num.name = "Num"
 	num.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_counters[it[0]] = num
-	var lab := CUI.txt(I18n.t(it[2]), 8, Color(C.txt, 0.8))
+	var lab := CUI.txt(("/%d" % cap) if narrow else "%s /%d" % [I18n.t(it[2]), cap], 8, Color(C.txt, 0.8))
 	if narrow:
 		var v := CUI.vbox(0)
 		var top := CUI.hbox(3)
@@ -460,6 +467,41 @@ func _strip(edge: Color, r: Rich) -> Control:
 	return CUI.pad(CUI.note(edge, r, Color(edge.lerp(Color("#0c120a"), 0.86), 0.96)), 0, 6, 0, 0)
 
 
+## A first day at the fort: one thing at a time, with the way to it.
+func _lesson() -> void:
+	if lesson < 0 or lesson >= DDrill.COMMAND.size():
+		return
+	var d: Dictionary = DDrill.COMMAND[lesson]
+	var v := CUI.vbox(5)
+	v.add_child(CUI.txt("%s %d/%d" % [I18n.t("TRAINING"), lesson + 1, DDrill.COMMAND.size()], 9, Color("#c8e08a"), true, false, 0.06))
+	v.add_child(CUI.para(I18n.t(d["text"]), 11, Color("#f0f6e4")))
+	var row := CUI.flow(6)
+	var last := lesson == DDrill.COMMAND.size() - 1
+	if d["to"] != "":
+		var go := CUI.sbtn(I18n.t("SHOW ME"), Color("#1a2638"), Color("#5a80b0"), 10, 10, 3)
+		go.name = "LessonGo"
+		go.pressed.connect(func() -> void: jump(d["to"]))
+		row.add_child(go)
+	var next := CUI.sbtn(I18n.t("GOT IT"), Color("#2e4a1e"), Color("#a8e070"), 10, 10, 3)
+	next.name = "LessonNext"
+	next.pressed.connect(func() -> void: _teach(-1 if last else lesson + 1))
+	row.add_child(next)
+	if not last:
+		var skip := CUI.sbtn(I18n.t("SKIP"), Color("#141a11"), Color("#4a5a40"), 10, 10, 3)
+		skip.name = "LessonSkip"
+		skip.pressed.connect(func() -> void: _teach(-1))
+		row.add_child(skip)
+	v.add_child(row)
+	_box.add_child(CUI.pad(CUI.note(Color("#a8c860"), v, Color(0.05, 0.075, 0.04, 0.96)), 0, 0, 0, 8))
+
+
+func _teach(n: int) -> void:
+	lesson = n
+	if n < 0:
+		Drill.done("command")
+	rebuild()
+
+
 ## The night ahead and the one behind: what is coming, under which
 ## conditions, how the last wave went, and what the day brought.
 func _situation() -> void:
@@ -517,6 +559,12 @@ func _situation() -> void:
 	if intel.get("boss", "") is String and intel.get("boss", "") != "":
 		foes.add_child(_foe_cell("brutes", "", I18n.t("☠ BOSS: {name}", {name = I18n.t(intel["boss"])}), fh, intel["boss"]))
 	body.add_child(foes)
+	# How to answer the ones who came lately.
+	for k: String in DThreats.KINDS:
+		if not human and DThreats.count(k, wave) > 0 and wave < int(DThreats.KINDS[k]["from"]) + 4:
+			body.add_child(_strip(Color("#f0c040"), Rich.make(10, C.txt, false, true).add(I18n.t(k + "s").capitalize(), Color("#f0c040"), true).add("  " + I18n.t(DThreats.HINTS[k]), null, null, 0, false, 0.95)))
+	if DBosses.TRICKS.has(intel.get("boss", "")):
+		body.add_child(_strip(CUI.BAD, Rich.make(10, C.txt, false, true).add(I18n.t(intel["boss"]), Color("#ff9a80"), true).add("  " + I18n.t(DBosses.TRICKS[intel["boss"]]["hint"]), null, null, 0, false, 0.95)))
 	if wave == int(B["maxWaves"]):
 		body.add_child(CUI.pad(CUI.txt(I18n.t("· mega-wave ×{n}", {n = B["megaWaveMultiplier"]}), 11, C.dng, true), 0, 6, 0, 0))
 	if human:
@@ -584,6 +632,13 @@ func _event() -> void:
 		_box.add_child(_strip(CUI.GOLD, tr))
 	for id: String in run["news"]:
 		_box.add_child(_strip(Color("#88ee99"), unlocked_line(id)))
+	for id: String in Medals.news(gs):
+		_box.add_child(_strip(CUI.GOLD, medal_line(id)))
+	for b: Array in gs.get("bondNews", []) if gs.get("bondNews") is Array else []:
+		var br := Rich.make(10, C.txt, false, true).add(I18n.t(Bonds.NAMES[int(b[2])]), Color("#9ad0ff"), true)
+		br.add("  " + I18n.t("{a} and {b} hit {n}% harder when they are close.", {a = b[0], b = b[1], n = roundi((float(Bonds.MUL[int(b[2])]) - 1.0) * 100.0)}))
+		br.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_box.add_child(_strip(Color("#5a90c0"), br))
 	for n: Dictionary in gs.get("dayNews", []) if gs.get("dayNews") is Array else []:
 		_box.add_child(_strip(CUI.GOLD, _told(n, str(n["icon"]) + " ")))
 	var e := DayEvents.today(gs)
@@ -627,6 +682,13 @@ func _event() -> void:
 		b.pressed.connect(func() -> void: changed(DayEvents.choose(gs, i)))
 		row.add_child(b)
 	body.add_child(CUI.pad(row, 0, 8, 0, 0))
+
+
+static func medal_line(id: String) -> Rich:
+	var d: Dictionary = DMedals.MEDALS[id]
+	var r := Rich.make(10, C.txt, false, true).add(I18n.t("MEDAL"), CUI.GOLD, true).add("  %s %s: %s" % [d["icon"], I18n.t(d["name"]), I18n.t(d["desc"])])
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return r
 
 
 static func unlocked_line(id: String) -> Rich:
@@ -745,6 +807,10 @@ func _fort() -> void:
 		func() -> void: build_requested.emit("turret"), func() -> bool: return SiegeScreen.can_build(gs, "turret")))
 	g.add_child(_order("RepairWall", UiArt.icon("wall", 28), CUI.bare(I18n.t("🧱 REPAIR WALL")), "🔧%d → +%d HP" % [B["wallRepairCost"], Command.repair_hp(gs)], Color("#2c1a16"), Color("#a85040"),
 		func() -> void: changed(Command.repair_wall(gs)), func() -> bool: return Command.can_repair(gs)))
+	for k: String in DTraps.TRAPS:
+		var td: Dictionary = DTraps.TRAPS[k]
+		g.add_child(_order("Lay_" + k, pic.call(k), I18n.t(td["name"]), "%s · %d/%d" % [Command.cost_label(td["cost"]), Traps.count(gs, k), Traps.most(gs, k)], Color("#26241a"), Color("#8a8048"),
+			func() -> void: build_requested.emit(k), func() -> bool: return Traps.can_lay(gs, k), I18n.t(td["desc"])))
 	if not _built("workbench"):
 		g.add_child(_order("Workbench", UiArt.icon("hammer", 28), CUI.bare(I18n.t("🔨 WORKBENCH")), "🔧%d" % B["workbenchCost"]["materials"], Color("#2a2412"), Color("#b08a38"),
 			func() -> void: changed(Command.build_workbench(gs)), func() -> bool: return float(gs["resources"].get("materials", 0)) >= float(B["workbenchCost"]["materials"]), I18n.t("Unlocks the crafting bench (convert materials to ammo / medicine).")))
@@ -779,6 +845,37 @@ func _fort() -> void:
 		body.add_child(CUI.para(I18n.t("Auto-fire at the closest hostile in range ({n} px). 1 round / shot from the dedicated 🟠 MG pool.", {n = B["turretRange"]}) + " " + I18n.t("Earns +5 🟠 every wave you survive with a turret on the wall."), 9, Color(C.txt, 0.75)))
 
 
+## The last ten days: what the run for the vaccine can be given.
+func _prep() -> void:
+	if not Prep.open(gs):
+		return
+	var body := CUI.section(_box, "satellite", CUI.bare(I18n.t("🛰 THE LAST RUN — READY {n}/{max}", {n = Prep.count(gs), max = DPrep.ITEMS.size()})), Color("#a8c4ff"))
+	body.add_child(CUI.pad(CUI.para(I18n.t("After wave 30 the squad leaves for the vaccine. What is got ready now goes with it."), 9, Color(C.txt, 0.8)), 0, 0, 0, 6))
+	var row := CUI.grid(_cols(4, 2), 6)
+	for id: String in DPrep.ITEMS:
+		var d: Dictionary = DPrep.ITEMS[id]
+		var done := Prep.has(gs, id)
+		var h := CUI.hbox(8)
+		var pic := UiArt.icon(Icons.id_of(d["icon"]), 28)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(pic)
+		var v := CUI.vbox(2)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(CUI.txt(("✔ " if done else "") + I18n.t(d["name"]), 10, Color("#a6e070") if done else CUI.WHITE_TXT, true, true))
+		v.add_child(CUI.txt(I18n.t("READY") if done else Command.cost_label(d["cost"]), 10, C.acc if done else Color("#d8c89a")))
+		v.add_child(CUI.para(I18n.t(d["desc"]), 9, Color(C.txt, 0.8), 90))
+		h.add_child(v)
+		var b := RichButton.new(h, HORIZONTAL_ALIGNMENT_FILL)
+		CUI.style_button(b, Color("#141e30"), Color("#5a7acc"), CUI.WHITE_TXT, 10, true, 8, 5)
+		b.name = "Prep_" + id
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.set_meta("snd", "build")
+		_gate(b, func() -> bool: return Prep.can(gs, id), I18n.t(d["desc"]))
+		b.pressed.connect(func() -> void: changed(Prep.buy(gs, id)))
+		row.add_child(b)
+	body.add_child(row)
+
+
 ## A fort upgrade: the levels as lamps, what the next one costs.
 func _fort_upgrade(u: Dictionary) -> Control:
 	var id: String = u["id"]
@@ -786,7 +883,7 @@ func _fort_upgrade(u: Dictionary) -> Control:
 	var l := DDifficulty.fort_level(gs, id)
 	var cost := I18n.t("MAX") if n.is_empty() else Command.cost_label(n["cost"])
 	var h := CUI.hbox(8)
-	var pic := UiArt.icon({wall = "wall", turret = "belt", guns = "gear", infirmary = "medic"}[id], 28)
+	var pic: Control = UiArt.BuildPic.new("crate", Vector2(28, 28)) if id == "stores" else UiArt.icon({wall = "wall", turret = "belt", guns = "gear", infirmary = "medic"}[id], 28)
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(pic)
 	var v := CUI.vbox(2)
@@ -797,7 +894,7 @@ func _fort_upgrade(u: Dictionary) -> Control:
 	v.add_child(CUI.txt(cost, 10, C.acc if n.is_empty() else Color("#d8c89a")))
 	v.add_child(CUI.para(I18n.t(u["desc"]), 9, Color(C.txt, 0.8), 90))
 	h.add_child(v)
-	var b := RichButton.new(h, HORIZONTAL_ALIGNMENT_LEFT)
+	var b := RichButton.new(h, HORIZONTAL_ALIGNMENT_FILL)
 	CUI.style_button(b, Color("#1c2616"), Color("#5a7a44"), CUI.WHITE_TXT, 10, true, 8, 5)
 	b.name = "Fort_" + id
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -935,6 +1032,7 @@ func _soldier_card(s: Dictionary, i: int) -> Control:
 		if not (c is CUI.Bar):
 			c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	v.add_child(lv)
+	v.add_child(_spirits(s))
 	if skill_open_id == s["id"]:
 		v.add_child(_skills(s, i))
 	var acts := CUI.flow(4)
@@ -1008,6 +1106,26 @@ func _roles(s: Dictionary, i: int) -> Control:
 
 
 ## Name with what the person is: civilian, volunteer, veteran.
+## Morale, and the closest mate.
+func _spirits(s: Dictionary) -> Control:
+	var m := Bonds.morale(s)
+	var col := Color("#88ee99") if m >= Bonds.HIGH else C.dng if m <= Bonds.LOW else Color("#9ab08a")
+	var h := CUI.hbox(6)
+	h.mouse_filter = Control.MOUSE_FILTER_PASS
+	h.tooltip_text = I18n.t("Morale: over {hi} they hit 5% harder and reload faster, under {lo} they hit 10% softer and reload slower. Deaths and hunger bring it down, waves and sorties done bring it up.", {hi = int(Bonds.HIGH), lo = int(Bonds.LOW)})
+	var w := CUI.txt(I18n.t(Bonds.word(s)), 9, col, true)
+	w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(w)
+	var b := CUI.bar(m / 100.0, col, 4)
+	h.add_child(b)
+	var mate := Bonds.mate(gs, s)
+	if not mate.is_empty():
+		var t := CUI.txt(("♥♥ " if int(mate[1]) == 2 else "♥ ") + str(mate[0]["name"]), 9, Color("#9ad0ff"), true)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(t)
+	return h
+
+
 func _name_line(s: Dictionary, col: Color) -> Rich:
 	var nm := Rich.make(13, col, true, true).add(str(s["name"]))
 	if s.get("civilian", false):
@@ -1426,7 +1544,7 @@ func _recipe(r: Dictionary) -> Control:
 	var v := CUI.vbox(1)
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	v.add_child(CUI.txt(out, 11, CUI.WHITE_TXT, true))
-	var held := " · %d/%d" % [int(gs["resources"].get("smoke", 0)), int(Command.CAPS["smoke"])] if r["id"] == "smokeCan" else ""
+	var held := " · %d/%d" % [int(gs["resources"].get("smoke", 0)), DStores.cap(gs, "smoke")] if r["id"] == "smokeCan" else ""
 	v.add_child(CUI.txt(I18n.t("cost {cost}", {cost = cost}) + held, 9, Color("#d8c89a")))
 	h.add_child(v)
 	var b := RichButton.new(h, HORIZONTAL_ALIGNMENT_LEFT)
@@ -1440,7 +1558,7 @@ func _recipe(r: Dictionary) -> Control:
 	return b
 
 
-const LAB_ICON := {improvedMags = "mags", reinforcedWalls = "wall", combatDrills = "drill", fieldMedicine = "medic", apRounds = "pierce", marksmanship = "scope", reloadDrills = "reload"}
+const LAB_ICON := {improvedMags = "mags", reinforcedWalls = "wall", combatDrills = "drill", fieldMedicine = "medic", apRounds = "pierce", marksmanship = "scope", reloadDrills = "reload", masons = "wall", trappers = "gear", autoloaders = "belt"}
 
 
 func _research(body: VBoxContainer) -> void:
@@ -1473,39 +1591,51 @@ func _research(body: VBoxContainer) -> void:
 		cancel.pressed.connect(func() -> void: changed(Command.cancel_research(gs)))
 		h.add_child(cancel)
 		body.add_child(CUI.pad(b, 0, 0, 0, 6))
-	var row := CUI.grid(_cols(3), 6)
-	for r: Dictionary in DDifficulty.RESEARCHES:
-		if not active.is_empty() and active["id"] == r["id"]:
-			continue
-		var done := completed.has(r["id"])
-		var c := CUI.card(Color("#3e5e38") if done else Color("#443060"), 150, Color("#0e180c") if done else Color("#130e1c"), C.acc if done else Color.TRANSPARENT)
-		c.name = "Research_" + str(r["id"])
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var h := CUI.hbox(8)
-		c.add_child(h)
-		var ic := UiArt.icon(LAB_ICON.get(r["id"], "flask"), 28)
-		ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		h.add_child(ic)
-		var cv := CUI.vbox(2)
-		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(cv)
-		cv.add_child(CUI.para(("✔ " if done else "") + I18n.t(r["name"]), 11, Color("#a6e070") if done else lilac, 90))
-		(cv.get_child(0) as Label).add_theme_font_override("font", Style.bold())
-		cv.add_child(CUI.para(I18n.t(r["desc"]), 9, Color(C.txt, 0.85), 90))
-		var foot := CUI.flow(8, 4)
-		foot.add_child(_mid(CUI.txt(I18n.t("{n} waves · {cost}", {n = r["waves"], cost = Command.cost_label(r["cost"])}), 9, Color(C.txt, 0.85))))
-		if not done:
-			var st := CUI.sbtn(I18n.t("▶ START"), Color("#2c1c40"), Color("#8a5ac0"), 9, 9, 2)
-			st.name = "Start_" + str(r["id"])
-			_gate(st, func() -> bool: return active.is_empty() and Command.can_pay(gs, r["cost"]),
-				func() -> String: return I18n.t("Another research is already running") if not active.is_empty() else I18n.t("Begin research") if Command.can_pay(gs, r["cost"]) else I18n.t("Not enough resources"))
-			var id: String = r["id"]
-			st.set_meta("snd", "confirm")
-			st.pressed.connect(func() -> void: changed(Command.start_research(gs, id)))
-			foot.add_child(st)
-		cv.add_child(foot)
-		row.add_child(c)
-	body.add_child(row)
+	for part: Array in [["", "", lilac], ["fire", "FIREPOWER", Color("#ff9a5a")], ["fort", "FORTIFICATION", Color("#8ac8ff")]]:
+		var row := CUI.grid(_cols(4, 2) if part[0] != "" else _cols(3), 6)
+		var closed := false
+		for r: Dictionary in DDifficulty.RESEARCHES:
+			if r.get("branch", "") == part[0] and not (not active.is_empty() and active["id"] == r["id"]):
+				closed = Command.branch_closed(gs, r)
+				row.add_child(_node(r, active, completed, closed))
+		if part[0] != "":
+			body.add_child(CUI.pad(CUI.txt(I18n.t(part[1]) + (" · " + I18n.t("CLOSED: the lab went the other way") if closed else ""), 10, Color(part[2], 0.5 if closed else 1.0), true), 0, 9, 0, 4))
+		body.add_child(row)
+		if part[0] == "" and Command.in_branch(gs, "fire") + Command.in_branch(gs, "fort") == 0:
+			body.add_child(CUI.pad(CUI.para(I18n.t("Two ways from here, and only one can be taken: the first node of one closes the other."), 10, Color("#ffd54a")), 0, 7, 0, 0))
+
+
+func _node(r: Dictionary, active: Dictionary, completed: Array, closed: bool) -> Control:
+	var lilac := Color("#cfa4ff")
+	var done := completed.has(r["id"])
+	var c := CUI.card(Color("#3e5e38") if done else Color("#443060"), 150, Color("#0e180c") if done else Color("#130e1c"), C.acc if done else Color.TRANSPARENT)
+	c.name = "Research_" + str(r["id"])
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var h := CUI.hbox(8)
+	c.add_child(h)
+	var ic := UiArt.icon(LAB_ICON.get(r["id"], "flask"), 28)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(ic)
+	var cv := CUI.vbox(2)
+	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(cv)
+	cv.add_child(CUI.para(("✔ " if done else "") + I18n.t(r["name"]), 11, Color("#a6e070") if done else lilac, 90))
+	(cv.get_child(0) as Label).add_theme_font_override("font", Style.bold())
+	cv.add_child(CUI.para(I18n.t(r["desc"]), 9, Color(C.txt, 0.85), 90))
+	var foot := CUI.flow(8, 4)
+	foot.add_child(_mid(CUI.txt(I18n.t("{n} waves · {cost}", {n = r["waves"], cost = Command.cost_label(r["cost"])}), 9, Color(C.txt, 0.85))))
+	if not done:
+		var st := CUI.sbtn(I18n.t("▶ START"), Color("#2c1c40"), Color("#8a5ac0"), 9, 9, 2)
+		st.name = "Start_" + str(r["id"])
+		_gate(st, func() -> bool: return active.is_empty() and not closed and Command.can_pay(gs, r["cost"]),
+			func() -> String: return I18n.t("CLOSED: the lab went the other way") if closed else I18n.t("Another research is already running") if not active.is_empty() else I18n.t("Begin research") if Command.can_pay(gs, r["cost"]) else I18n.t("Not enough resources"))
+		var id: String = r["id"]
+		st.set_meta("snd", "confirm")
+		st.pressed.connect(func() -> void: changed(Command.start_research(gs, id)))
+		foot.add_child(st)
+	cv.add_child(foot)
+	c.modulate.a = 0.45 if closed and not done else 1.0
+	return c
 
 
 func _reserve() -> void:

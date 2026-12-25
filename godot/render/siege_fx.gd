@@ -137,10 +137,14 @@ const BOX_TURRET := Rect2(-26, -18, 66, 32)
 
 
 ## The mount (sandbags, tripod, ammunition box) and the gun that recoils
-## on it.
-static func turret_frame(gun: bool) -> SpriteCache.Frame:
-	return SpriteCache.frame("tur|%d" % int(gun), BOX_TURRET, func(g: VecCanvas) -> void:
+## on it. `level`: the turret mounts bought (a shield, a drum of
+## rounds, a second barrel).
+static func turret_frame(gun: bool, level: int = 0) -> SpriteCache.Frame:
+	return SpriteCache.frame("tur|%d|%d" % [int(gun), level if gun else 0], BOX_TURRET, func(g: VecCanvas) -> void:
 		if gun:
+			if level >= 3:
+				Paint.tube(g, [Vector3(22.0, -10.4, 0.8), Vector3(35.0, -10.4, 0.7)] as Array[Vector3], Color("#3c4044"), false, 0.6)
+				Paint.shape(g, [Vector2(6, -12.4), Vector2(22, -12.4), Vector2(22, -8.4), Vector2(6, -8.4)], Color("#4a4e50"))
 			g.save()
 			var M := Weapons.METAL
 			var P := Weapons.POLY
@@ -158,6 +162,11 @@ static func turret_frame(gun: bool) -> SpriteCache.Frame:
 			Weapons._part(g, [Vector2(38, -11), Vector2(40, -11), Vector2(40.6, -7), Vector2(37.4, -7)], M, -11.0, -7.0)
 			Weapons._spec(g, -11.0, -7.4, 15.0, 0.4)
 			g.restore()
+			if level >= 2:
+				Paint.shape(g, [Vector2(-3, -2.4), Vector2(3, -2.4), Vector2(4.4, 0), Vector2(3, 3.4), Vector2(-3, 3.4), Vector2(-4.4, 0)], Color("#5a5f3a"))
+			if level >= 1:
+				Paint.shape(g, [Vector2(8.6, -16.4), Vector2(12.6, -15.2), Vector2(13.4, 1.6), Vector2(9.4, 3.4)], Color("#59614f"))
+				Paint.line(g, [Vector2(10.2, -9.6), Vector2(12.4, -9.2)] as Array[Vector2], Paint.INNER, 1.6)
 			return
 		for l: Array in [[-9.0, 7.0], [10.0, 7.0], [1.0, 8.0]]:
 			Paint.tube(g, [Vector3(0.0, -3.0, 1.1), Vector3(l[0], l[1], 0.8)] as Array[Vector3], Color("#33342e"), false, 0.6)
@@ -178,14 +187,14 @@ static func turret_frame(gun: bool) -> SpriteCache.Frame:
 		People.sandbag(g, 21.0, 6.8, 7.0, 3.8, 0.05, Color("#5a4d36")), 2.0, true)
 
 
-static func d_turret(ci: CanvasItem, view: Transform2D, t: Dictionary, now: float, alpha: float = 1.0) -> void:
+static func d_turret(ci: CanvasItem, view: Transform2D, t: Dictionary, now: float, alpha: float = 1.0, level: int = 0) -> void:
 	var x := float(t["x"])
 	var y := float(t.get("y", World.GY - 50))
 	var xf := view * Transform2D(0.0, Vector2(x, y))
 	var a := Color(1, 1, 1, alpha)
 	var last := float(t.get("lastShot", 0.0))
 	var recoil := absf(sin(now / 28.0)) * 1.8 if now - last < 100 else 0.0
-	LivePaint.blit(ci, turret_frame(true), xf * Transform2D(0.0, Vector2(-recoil, 0.0)), 0.0, a)
+	LivePaint.blit(ci, turret_frame(true, level), xf * Transform2D(0.0, Vector2(-recoil, 0.0)), 0.0, a)
 	LivePaint.blit(ci, turret_frame(false), xf, 0.0, a)
 	ci.draw_set_transform_matrix(xf)
 	if last > 0.0 and now - last < 800.0 and now >= last:
@@ -638,7 +647,7 @@ static func d_wave_condition(ci: CanvasItem, view: Transform2D, gs: Dictionary, 
 				var by := World.GY - 150 + (i % 4) * 46
 				Fx.glow(ci, Vector2(bx, by), 190, FOG_BANK)
 		"night":
-			ci.draw_rect(Rect2(cam - 10, 0, CW + 20, CH), Color(2 / 255.0, 4 / 255.0, 14 / 255.0, 0.28))
+			ci.draw_rect(Rect2(cam - 10, 0, CW + 20, CH), Color(2 / 255.0, 4 / 255.0, 14 / 255.0, 0.28 * (1.0 - Weather.dawn(gs, now))))
 		"acid":
 			ci.draw_rect(Rect2(cam - 10, 0, CW + 20, CH), Color(60 / 255.0, 110 / 255.0, 30 / 255.0, 0.10))
 			var lines := PackedVector2Array()

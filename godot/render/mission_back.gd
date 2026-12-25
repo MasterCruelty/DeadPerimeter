@@ -153,6 +153,8 @@ static func draw(g: Canvas2D, m: Dictionary, now: float, key: String) -> void:
 				chunk(m, pre, c)
 				break
 	_live(g, m, plan, now, cam)
+	if Weather.of_mission(m) == "rain" and plan["kind"] != "room":
+		_wet(g, m, plan, now, cam)
 	if m.get("room") == null:
 		for d: Dictionary in m.get("rdoors", []) if m.get("rdoors") is Array else []:
 			if float(d["x"]) > cam - 60 and float(d["x"]) < cam + 960:
@@ -223,13 +225,13 @@ static func _distant(id: String, m: Dictionary, plan: Dictionary, pre: String) -
 	var dark: bool = m.get("dark", false)
 	match id:
 		"sky":
-			return Scenery.bake(pre + id, Rect2(0, 0, World.CW, SKY_H), minf(_k(), 1.25), func(p: Scenery.Pen) -> void: _sky(p, street, seed, dark), false)
+			return Scenery.bake(pre + id, Rect2(0, 0, World.CW, SKY_H), minf(_k(), 1.25), func(p: Scenery.Pen) -> void: _sky(p, street, seed, dark, str(m.get("weather", ""))), false)
 		"far":
 			return Scenery.bake(pre + id, Rect2(0, SKY_H - 300, _far_w(W, FAR), 300), minf(_k(), 1.0), func(p: Scenery.Pen) -> void: _city(p, street, seed, _far_w(W, FAR), 0, dark))
-	return Scenery.bake(pre + id, Rect2(0, SKY_H - 260, _far_w(W, MID), 260), minf(_k(), 1.25), func(p: Scenery.Pen) -> void: _city(p, street, seed + 5, _far_w(W, MID), 1, dark))
+	return Scenery.bake(pre + id, Rect2(0, SKY_H - 260, _far_w(W, MID), 260), minf(_k(), 1.25), func(p: Scenery.Pen) -> void: _city(p, street, seed + 5, _far_w(W, MID), 1, dark, str(plan.get("district", ""))))
 
 
-static func _sky(p: Scenery.Pen, street: String, seed: int, dark: bool) -> void:
+static func _sky(p: Scenery.Pen, street: String, seed: int, dark: bool, weather: String = "") -> void:
 	var N: Array = NIGHT[street]
 	var W := float(World.CW)
 	var k := 0.5 if dark else 1.0
@@ -241,7 +243,7 @@ static func _sky(p: Scenery.Pen, street: String, seed: int, dark: bool) -> void:
 	var r := Skyline.rng(seed)
 	for i in 3:
 		p.glow(r.randf() * W, SKY_H, 200 + r.randf() * 180, 110, Color(Color(N[3]), 0.20 + r.randf() * 0.12))
-	for i in 170:
+	for i in 170 if weather == "" else 0:
 		var y := pow(r.randf(), 1.4) * SKY_H * 0.7
 		var s := r.randf()
 		p.rect(r.randf() * W, y, 0.9 if s < 0.94 else 1.5, 0.9 if s < 0.94 else 1.5, Color(0.86, 0.90, 1.0, (0.18 + s * 0.6) * (1.0 - y / SKY_H)))
@@ -249,7 +251,7 @@ static func _sky(p: Scenery.Pen, street: String, seed: int, dark: bool) -> void:
 	for i in 11:
 		var y := 60 + r.randf() * 190
 		p.glow(r.randf() * W, y, 150 + r.randf() * 190, 9 + r.randf() * 15, Color(c2.lerp(c1, r.randf()) * 1.15, 0.42), false)
-	if not dark:
+	if not dark and weather == "":
 		var m := Lighting.MOON_POS
 		p.glow(m.x, m.y, 200, 180, Color(0.46, 0.56, 0.86, 0.28))
 		p.glow(m.x, m.y, 62, 62, Color(0.74, 0.82, 1.0, 0.40))
@@ -257,9 +259,14 @@ static func _sky(p: Scenery.Pen, street: String, seed: int, dark: bool) -> void:
 		for q: Array in [[-6, -4, 5, 4], [4, 4, 4, 3], [2, -9, 3, 2], [-4, 8, 3, 2.4], [10, -4, 2.6, 3]]:
 			p.ell(m.x + float(q[0]), m.y + float(q[1]), q[2], q[3], Color(0.52, 0.54, 0.54, 0.42))
 		p.glow(m.x + 11, m.y + 10, 18, 18, Color(0.10, 0.13, 0.22, 0.5), false)
+	if weather != "":
+		# A low ceiling of cloud, thicker towards the top.
+		var cc := c1.lerp(Color("#3a4252") if weather == "rain" else Color("#6a7486"), 0.7)
+		for i in 26:
+			p.glow(r.randf() * W, 10 + r.randf() * SKY_H * 0.55, 130 + r.randf() * 190, 26 + r.randf() * 40, Color(cc, 0.5), false)
 
 
-static func _city(p: Scenery.Pen, street: String, seed: int, w: float, detail: int, dark: bool) -> void:
+static func _city(p: Scenery.Pen, street: String, seed: int, w: float, detail: int, dark: bool, district: String = "") -> void:
 	var N: Array = NIGHT[street]
 	var B := SKY_H
 	var k := 0.6 if dark else 1.0
@@ -274,6 +281,11 @@ static func _city(p: Scenery.Pen, street: String, seed: int, w: float, detail: i
 		Skyline.crane(p, fmod(seed * 7.0, w - 200.0) + 100, B, 190 * h + 40, 70, BuildingArt.dim(wall, 0.9), Color(0.62, 0.72, 0.96, 0.25))
 		Skyline.row(p, seed, -14, w, B, pal, {w0 = 26.0, w1 = 62.0, h0 = 80.0 * h, h1 = 232.0 * h, gap = 16.0, wave = 0.012})
 	else:
+		# The district's own landmark, never far out of view.
+		var lx := 250.0 + fposmod(seed * 13.0, 90.0)
+		while lx < w and district != "":
+			DistrictArt.landmark(p, district, lx, B, BuildingArt.dim(wall, 1.12))
+			lx += 820.0
 		Skyline.row(p, seed, -14, w, B, pal, {w0 = 46.0, w1 = 98.0, h0 = 66.0 * h, h1 = 186.0 * h, gap = 44.0, wave = 0.010})
 		if street == "yard":
 			# Stacks of the works.
@@ -307,7 +319,7 @@ static func _street(p: Scenery.Pen, m: Dictionary, plan: Dictionary) -> void:
 	for q: Dictionary in plan["gaps"]:
 		GapArt.piece(p, q)
 	_props(p, m, true)
-	_ground(p, plan)
+	_ground(p, plan, str(m.get("weather", "")))
 	for b: Dictionary in plan["buildings"]:
 		BuildingArt.building(p, b, plan["theme"], plan)
 		_inside_floor(p, b, plan)
@@ -319,6 +331,7 @@ static func _street(p: Scenery.Pen, m: Dictionary, plan: Dictionary) -> void:
 	for l: Dictionary in m.get("ladders", []) if m.get("ladders") is Array else []:
 		if l["type"] != "stairs":
 			BuildingArt.ladder(p, l)
+	DistrictArt.paint(p, plan)
 	_props(p, m, false)
 	for f: Dictionary in plan["fires"]:
 		StreetArt.barrel(p, f["x"], MGY + 2, 1.0, Color("#5a4434"))
@@ -328,7 +341,7 @@ static func _street(p: Scenery.Pen, m: Dictionary, plan: Dictionary) -> void:
 
 
 ## Pavement, road and kerbs.
-static func _ground(p: Scenery.Pen, plan: Dictionary) -> void:
+static func _ground(p: Scenery.Pen, plan: Dictionary, weather: String = "") -> void:
 	var W := float(plan["W"])
 	var front := MGY + Depth.BAND + 6
 	var street: String = plan["street"]
@@ -371,6 +384,7 @@ static func _ground(p: Scenery.Pen, plan: Dictionary) -> void:
 	for i in int(W / 420):
 		StreetArt.blood(p, 240 + r.randf() * (W - 300), MGY + 8 + r.randf() * 54, 18 + r.randf() * 16, r.randi() % 999)
 	StreetArt.litter(p, 0, W, MGY + 2, front - 3, int(W / 9), seed)
+	Weather.ground(p, weather, W, MGY + 1, front, seed)
 	_kerb(p, -20, W + 40, front, walk)
 
 
@@ -478,6 +492,34 @@ static func _canopy(p: Scenery.Pen, plan: Dictionary) -> void:
 
 # ── Live ───────────────────────────────────────────────────────────
 
+## Fires, lamps and signs in the wet road.
+static func _wet(g: Canvas2D, m: Dictionary, plan: Dictionary, now: float, cam: float) -> void:
+	var out := []
+	for f: Dictionary in plan["fires"]:
+		out.append([float(f["x"]), 24.0, Color(1.0, 0.42, 0.12, 0.42 * Lighting.flick(now, float(f["x"])))])
+	for p: Dictionary in m.get("props", []):
+		if p["type"] == "streetlamp-broken":
+			out.append([float(p["x"]) + 4, 15.0, Color(1.0, 0.56, 0.24, 0.34 * lamp_flicker(float(p["x"]), now))])
+		elif p["type"] == "lamppost-hospital":
+			out.append([float(p["x"]) + 4, 15.0, Color(0.7, 0.88, 1.0, 0.32)])
+	for b: Dictionary in plan["buildings"]:
+		if str(b["sign"]) != "" and str(plan["theme"]["neon"]) != "":
+			out.append([(float(b["x0"]) + float(b["x1"])) / 2.0, 60.0, Color(Color(plan["theme"]["neon"]), 0.26)])
+	for b: Dictionary in plan.get("beacons", []):
+		if float(b["r"]) > 20.0:
+			var c: Color = b["col"]
+			out.append([float(b["x"]), 14.0, Color(c, c.a * 0.55 * DistrictArt.glow_now(b, now))])
+	for l: Array in out:
+		var x := float(l[0])
+		if x < cam - 140 or x > cam + World.CW + 140:
+			continue
+		var c: Color = l[2]
+		_light(g, x, MGY + 46, l[1], 34, Color(c, c.a * 0.8))
+		for k in 3:
+			_light(g, x + 3.0 * sin(now / 310.0 + k * 2.2 + x), MGY + 26 + k * 17, float(l[1]) * (1.5 - 0.25 * k), 2.6, Color(c, c.a * (0.9 - 0.2 * k)))
+
+
+
 static func _live(g: Canvas2D, m: Dictionary, plan: Dictionary, now: float, cam: float) -> void:
 	for l: Dictionary in plan["lamps"]:
 		var x := float(l["x"])
@@ -502,6 +544,7 @@ static func _live(g: Canvas2D, m: Dictionary, plan: Dictionary, now: float, cam:
 			var on := lamp_flicker(float(p["x"]), now)
 			_light(g, float(p["x"]) + 4, MGY - 114, 28, 22, Color(1.0, 0.56, 0.24, 0.8 * on))
 			_light(g, float(p["x"]) + 4, MGY - 40, 52, 92, Color(1.0, 0.50, 0.20, 0.15 * on))
+	DistrictArt.live(g, plan, now, cam)
 	for f: Dictionary in plan["fires"]:
 		var x := float(f["x"])
 		if x < cam - 120 or x > cam + World.CW + 120:

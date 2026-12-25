@@ -39,9 +39,11 @@ static func finish_mission(m: Dictionary, gs: Dictionary) -> Variant:
 			var spare := maxi(0, int(ms.get("magsLeft", 0))) * int(ms.get("maxAmmo", 0)) + maxi(0, int(ms.get("_loose", 0)))
 			if spare > 0:
 				var key := DWeapons.ammo_pool(ms["weapon"])
-				res[key] = mini(99 if key == "sniperAmmo" else 999, int(res.get(key, 0)) + spare)
+				DStores.add(gs, key, spare)
 				returned += spare
 		orig["onExpedition"] = false
+	Bonds.after_sortie(gs, party, m["state"] == "won")
+	Medals.sortie(m, gs, party)
 
 	if _soldier(gs, m["origSoldier"]["id"]) == null:
 		return null
@@ -83,8 +85,12 @@ static func finish_mission(m: Dictionary, gs: Dictionary) -> Variant:
 		for k: String in ["ammo", "medicine", "food", "materials", "sniperAmmo", "turretAmmo"]:
 			var v := int(c.get(k, 0))
 			if v:
-				res[k] = mini(99 if k == "sniperAmmo" else 999, int(res.get(k, 0)) + v)
+				var kept := DStores.add(gs, k, v)
 				reward[k] = v
+				if kept < v:
+					if not reward.has("left"):
+						reward["left"] = {}
+					reward["left"][k] = v - kept
 
 	# Rescued civilians go to the reserve as future recruits.
 	var rescued := int(c.get("rescuedCivs", 0))

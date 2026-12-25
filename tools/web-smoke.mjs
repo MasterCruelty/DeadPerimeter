@@ -156,6 +156,9 @@ try {
     await page.screenshot({ path: join(out, 'siege.png') });
     s = await state();
     check(!!s.perf, `the siege runs (${JSON.stringify(s.perf)})`);
+    // A first run opens with the training, which holds the wave back.
+    check(!!s.buttons.SkipDrill, 'the first wave opens with the training');
+    await click('SkipDrill');
     // Wave 1 plays out (six walkers) and returns to the command center.
     s = await waitFor(x => x.screen === 'Command', 'wave 1 cleared', 240000);
     check(true, 'wave 1 cleared, back at the command center');

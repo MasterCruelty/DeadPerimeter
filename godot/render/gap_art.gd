@@ -21,7 +21,7 @@ static func piece(p: Scenery.Pen, g: Dictionary) -> void:
 	var r := Skyline.rng(int(g["seed"]))
 	match g["t"]:
 		"shop":
-			_shop(p, x, w, float(g["h"]), r)
+			_shop(p, x, w, float(g["h"]), r, g.get("names", SHOPS))
 		"house":
 			_house(p, x, w, float(g["h"]) + 30, r)
 		"alley":
@@ -55,7 +55,7 @@ static func _front(p: Scenery.Pen, x: float, w: float, h: float, kind: int, col:
 	p.rect(x + w - 1, y, 1.0, h, INK)
 
 
-static func _shop(p: Scenery.Pen, x: float, w: float, h: float, r: RandomNumberGenerator) -> void:
+static func _shop(p: Scenery.Pen, x: float, w: float, h: float, r: RandomNumberGenerator, names: Array) -> void:
 	var col: Color = [_c(82, 58, 50), _c(74, 78, 76), _c(86, 74, 56), _c(62, 70, 84)][r.randi() % 4]
 	_front(p, x, w, h, [Scenery.BRICK, Scenery.PLASTER, Scenery.PLASTER][r.randi() % 3], col, r)
 	_upper_windows(p, x, w, MGY - h, MGY - 92, col, r)
@@ -66,7 +66,7 @@ static func _shop(p: Scenery.Pen, x: float, w: float, h: float, r: RandomNumberG
 	p.rect(sx - 3, MGY - 84, w - 14, 17, INK)
 	p.surf(Scenery.STEEL, sx - 2, MGY - 83, w - 16, 15, bc, Vector2(x, 0))
 	p.rect(sx - 2, MGY - 83, w - 16, 1.0, Color(1, 1, 1, 0.22))
-	p.text(sx + (w - 20) / 2, MGY - 71.5, SHOPS[r.randi() % SHOPS.size()], 10.5, _c(206, 194, 162, 0.85))
+	p.text(sx + (w - 20) / 2, MGY - 71.5, names[r.randi() % names.size()], 10.5, _c(206, 194, 162, 0.85))
 	p.rect(sx - 1, MGY - 64, sw + 2, 64, INK)
 	var up := 0.0 if r.randf() < 0.6 else 14 + r.randf() * 20
 	p.rect(sx, MGY - 63, sw, 63, _c(11, 11, 15))

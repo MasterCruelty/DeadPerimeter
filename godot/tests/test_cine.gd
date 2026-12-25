@@ -103,12 +103,12 @@ func test_extraction_params_follow_the_tier() -> void:
 
 
 func test_supply_drop_applies_once_and_caps() -> void:
-	var gs := {resources = {ammo = 950, food = 0, sniperAmmo = 90}, pendingTransmission = 10}
+	var gs := {resources = {ammo = 430, food = 0, sniperAmmo = 40}, pendingTransmission = 10}
 	Transmissions.apply_drop(gs, 10)
-	eq(gs["resources"]["ammo"], 999)
+	eq(gs["resources"]["ammo"], 450, "no more than the store holds")
 	eq(gs["resources"]["food"], 100)
-	eq(gs["resources"]["sniperAmmo"], 99)
-	eq(gs["lastSupplyDrop"]["breakdown"]["ammo"], 49)
+	eq(gs["resources"]["sniperAmmo"], 45)
+	eq(gs["lastSupplyDrop"]["breakdown"]["ammo"], 20)
 	eq(gs["pendingTransmission"], null)
 	Transmissions.apply_drop(gs, 10)
 	eq(gs["resources"]["food"], 100, "second time: no drop")

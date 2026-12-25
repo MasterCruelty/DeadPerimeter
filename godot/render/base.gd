@@ -1,9 +1,9 @@
 class_name Base
 ## Fort Omega: a concrete wall with steel cladding, a gate, firing
 ## slits, sandbags, razor wire, floodlights and a watchtower, on a
-## concrete apron. Three states of repair as the wall loses HP: worn;
-## cracked and patched (below 70%); breached and scorched (below 45%).
-## Fires burn on it below 25%. The wall is one baked texture per state
+## concrete apron. Four states of repair as the wall loses HP: worn;
+## cracked and patched (below 70%); breached and scorched (below 45%);
+## open to the rooms behind, with fires on it (below 25%). The wall is one baked texture per state
 ## (Scenery); beams, fires, lamps and the HP bar are live.
 
 const BOX := Rect2(-20, World.GY - 290, World.WX + 140, 312)
@@ -18,13 +18,13 @@ const FIRES := [Vector2(World.WX - 28, World.GY - 156), Vector2(50, World.GY - 1
 
 
 static func stage_of(pct: float) -> int:
-	return 2 if pct < 0.45 else 1 if pct < 0.7 else 0
+	return 3 if pct < 0.25 else 2 if pct < 0.45 else 1 if pct < 0.7 else 0
 
 
-## `plates`: levels of the wall plating bought (0-3).
-static func texture(stage: int, plates: int = 0) -> Texture2D:
+## `fit`: what was bought and built, and snow (FortKit.fit_of).
+static func texture(stage: int, fit: int = 0) -> Texture2D:
 	var sc := SpriteCache.screen_scale()
-	return Scenery.bake("fort|%.2f|%d|%d" % [sc, stage, plates], BOX, minf(sc, Scenery.max_k()), func(p: Scenery.Pen) -> void: paint(p, stage, plates))
+	return Scenery.bake("fort|%.2f|%d|%d" % [sc, stage, fit], BOX, minf(sc, Scenery.max_k()), func(p: Scenery.Pen) -> void: paint(p, stage, fit))
 
 
 static func _c(r: float, g: float, b: float, a: float = 1.0) -> Color:
@@ -41,11 +41,12 @@ static func beam_angle(i: int, now: float) -> float:
 const INK := Color(0.030, 0.030, 0.038)
 
 
-static func paint(p: Scenery.Pen, stage: int, plates: int = 0) -> void:
+static func paint(p: Scenery.Pen, stage: int, fit: int = 0) -> void:
 	var GY := float(World.GY)
 	var WX := float(World.WX)
 	var top := GY - 160.0
 	_tower(p, top)
+	FortKit.roof(p, top, fit)
 	# The wall, its top bitten when breached.
 	var edge := PackedVector2Array([Vector2(-20, top)])
 	if stage >= 2:
@@ -72,7 +73,7 @@ static func paint(p: Scenery.Pen, stage: int, plates: int = 0) -> void:
 	_buttress(p, -6, top, GY)
 	_cladding(p, top, stage)
 	_slits(p, GY)
-	_plating(p, GY, top, stage, plates)
+	_plating(p, GY, top, stage, fit & 3)
 	_gate(p, WX / 2 + 30, GY)
 	_emblem(p, GY)
 	_name_board(p, GY)
@@ -81,8 +82,13 @@ static func paint(p: Scenery.Pen, stage: int, plates: int = 0) -> void:
 		_damage_1(p, GY, WX, stage)
 	if stage >= 2:
 		_damage_2(p, GY, WX, top)
+	if stage >= 3:
+		FortKit.breach(p, top, GY)
 	_parapet(p, top, WX, stage)
+	FortKit.foot(p, GY, fit)
 	_sandbags(p, GY, WX)
+	if fit & 256:
+		FortKit.snow(p, top, GY, WX, stage)
 
 
 static func _buttress(p: Scenery.Pen, x: float, top: float, GY: float) -> void:
@@ -406,10 +412,10 @@ static func _tower(p: Scenery.Pen, top: float) -> void:
 ## dBase: the wall in world space (view = world -> canvas item), on the
 ## backdrop's item (premultiplied colours). `lamps`: how bright the
 ## floodlights are.
-static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now: float, lamps: float = 1.0, bar: bool = true, plates: int = 0) -> void:
+static func d_base(ci: CanvasItem, view: Transform2D, hp: float, mhp: float, now: float, lamps: float = 1.0, bar: bool = true, fit: int = 0) -> void:
 	var pct := clampf(hp / maxf(1.0, mhp), 0.0, 1.0)
 	ci.draw_set_transform_matrix(view)
-	ci.draw_texture_rect(texture(stage_of(pct), plates), BOX, false)
+	ci.draw_texture_rect(texture(stage_of(pct), fit), BOX, false)
 	if lamps > 0.0:
 		var pts := PackedVector2Array()
 		var cols := PackedColorArray()

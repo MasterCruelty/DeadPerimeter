@@ -77,7 +77,7 @@ static func buy(gs: Dictionary, item_id: String) -> String:
 		Ent.stash_gear(gs, {kind = "gun", w = item["gun"]})
 	if item.has("give"):
 		for k: String in item["give"]:
-			r[k] = mini(99 if k == "sniperAmmo" else 999, int(r.get(k, 0)) + int(item["give"][k]))
+			DStores.add(gs, k, int(item["give"][k]))
 	c["standing"] = mini(100, int(c["standing"]) + int(DFaction.STANDING_PER_BUY))
 	if item.has("gun"):
 		return DWeapons.WPN[item["gun"]]["name"]
