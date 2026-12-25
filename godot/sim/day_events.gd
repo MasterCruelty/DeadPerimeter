@@ -38,7 +38,7 @@ static func morning(gs: Dictionary) -> void:
 	if int(gs["wave"]) < DEvents.FIRST_WAVE or g.next() >= DEvents.CHANCE:
 		return
 	var past: Array = gs["eventsPast"] if gs.get("eventsPast") is Array else []
-	var pool := DEvents.EVENTS.keys().filter(func(id: String) -> bool: return not past.has(id) and _fits(gs, DEvents.EVENTS[id]))
+	var pool := DEvents.EVENTS.keys().map(func(k: Variant) -> String: return str(k)).filter(func(id: String) -> bool: return not past.has(id) and _fits(gs, DEvents.EVENTS[id]))
 	if pool.is_empty():
 		return
 	set_event(gs, pool[int(g.next() * pool.size())], int(g.next() * 1e9))

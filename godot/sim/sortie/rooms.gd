@@ -178,9 +178,9 @@ static func exit_room(m: Dictionary, party: Array, now: Variant = null) -> void:
 	SortieWorld.set_mission_width(m["W"])
 	_place_party(party, float(door["x"]), -1, 12)
 	_hide_fallen(m, false)
-	# The street is frozen while you're inside: an SOS deadline waits too.
+	# The street is frozen while you're inside: the clock of an SOS or a crate waits too.
 	var sd: Variant = m.get("side")
-	if now != null and sd is Dictionary and sd["type"] == "sos" and sd["state"] == "active":
+	if now != null and sd is Dictionary and MissionExtras.CLOCKED.has(sd["type"]) and sd["state"] == "active":
 		sd["timeLimit"] = float(sd["timeLimit"]) + float(now) - float(rm["enteredAt"])
 	if now != null:
 		m["soundQ"].append({t = "door", x = door["x"]})

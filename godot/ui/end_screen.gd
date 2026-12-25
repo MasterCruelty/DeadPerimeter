@@ -6,6 +6,8 @@ extends Control
 ## stats ("gameover").
 
 signal finale_requested
+signal endless_requested
+signal title_requested
 signal new_game_requested
 
 const TIERS := {
@@ -35,7 +37,7 @@ func _init(state: Dictionary = {}, screen_kind: String = "gameover", finale_resu
 
 
 func _ready() -> void:
-	name = {briefing = "Briefing", victory = "Victory", gameover = "GameOver"}.get(kind, "End")
+	name = {briefing = "Briefing", victory = "Victory", gameover = "GameOver", daily = "DailyOver"}.get(kind, "End")
 	if gs.is_empty():
 		gs = Game.state
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -51,7 +53,7 @@ func scene_mode() -> String:
 	if kind == "gameover":
 		return "fallen"
 	var won: bool = kind == "victory" and finale is Dictionary and finale.get("tier") in ["gold", "silver"]
-	return "dawn" if won else "quiet"
+	return "dawn" if won or kind == "daily" else "quiet"
 
 
 func ambience() -> Dictionary:
@@ -61,6 +63,7 @@ func ambience() -> Dictionary:
 func music() -> Array:
 	match kind:
 		"gameover": return ["title", 0.0, {}]
+		"daily": return ["victory", 0.0, {}]
 		"victory":
 			var tier: Variant = finale.get("tier") if finale is Dictionary else null
 			return ["defeat" if tier == "failure" else "victory", 0.0, {}]
@@ -145,6 +148,7 @@ func build() -> void:
 	match kind:
 		"briefing": _briefing()
 		"victory": _victory()
+		"daily": _daily()
 		_: _gameover()
 	CUI.reflow(_box, size.x)
 
@@ -189,6 +193,57 @@ func _briefing() -> void:
 	go.set_meta("snd", "confirm")
 	go.pressed.connect(func() -> void: finale_requested.emit())
 	_box.add_child(_center(go))
+	_offer_endless(I18n.t("Or let the sample go and keep the wall, night after night."))
+
+
+## STAY: endless mode with the squad and the fort as they are.
+func _offer_endless(why: String) -> void:
+	if (gs.get("soldiers", []) as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead").is_empty():
+		return
+	var note := why
+	if FileAccess.file_exists("%s_endless.json" % Game.save_path.trim_suffix(".json")):
+		note += " " + I18n.t("It replaces the endless run you have saved.")
+	_box.add_child(Style.gap(10))
+	var p := CUI.para(note, 9, Color(C.txt, 0.85))
+	p.set("horizontal_alignment", HORIZONTAL_ALIGNMENT_CENTER)
+	_box.add_child(p)
+	_box.add_child(Style.gap(4))
+	var b := CUI.btn(I18n.t("🧱 STAY — ENDLESS MODE"), Color("#2c2612"), Color("#c8a040"), 12, 18, 6, true, Color.WHITE)
+	b.name = "Endless"
+	b.set_meta("snd", "confirm")
+	b.pressed.connect(func() -> void: endless_requested.emit())
+	_box.add_child(_center(b))
+
+
+## How it compares with the best so far, and the bonuses it earned.
+func _records() -> void:
+	var run := RunModes.of(gs)
+	var line := ""
+	match run["mode"]:
+		"daily":
+			line = I18n.t("Daily challenge of {date} — best score today: {n}", {date = RunModes.date_text(run["date"]), n = Profile.daily_score(run["date"])})
+		"endless":
+			line = I18n.t("Endless mode — record: wave {n}", {n = Profile.count("endless")})
+	if line != "":
+		var l := CUI.para(line, 11, CUI.GOLD)
+		l.set("horizontal_alignment", HORIZONTAL_ALIGNMENT_CENTER)
+		_box.add_child(CUI.pad(l, 0, 10, 0, 0))
+	for id: String in run["news"]:
+		_box.add_child(CUI.pad(CUI.note(Color("#88ee99"), CommandScreen.unlocked_line(id), Color(0.03, 0.07, 0.03, 0.96)), 0, 8, 0, 0))
+
+
+func _daily() -> void:
+	_box = _page.compose(_head("medal", I18n.t("CHALLENGE COMPLETE"), CUI.GOLD, 420), 420)
+	_box.add_child(CUI.para(I18n.t("Ten waves and the wall is still up. Tomorrow the rules change."), 11, Color("#d2e0c6")))
+	_box.add_child(Style.gap(10))
+	_box.add_child(_stats([["star", "Score", gs.get("score", 0)], ["skull", "Kills", gs.get("kills", 0)], ["clock", "Play Time", fmt_play_time(gs)], ["helmet", "Soldiers Lost", gs.get("soldiersLost", 0)]], 2))
+	_records()
+	_box.add_child(Style.gap(14))
+	var back := CUI.btn(I18n.t("BACK TO THE TITLE"), Color("#1f4a78"), Color("#8ab8f0"), 14, 22, 8, true, Color.WHITE)
+	back.name = "ToTitle"
+	back.set_meta("snd", "confirm")
+	back.pressed.connect(func() -> void: title_requested.emit())
+	_box.add_child(_center(back))
 
 
 func _victory() -> void:
@@ -205,12 +260,14 @@ func _victory() -> void:
 		["clock", "Play Time", fmt_play_time(gs)], ["helmet", "Soldiers Lost", gs.get("soldiersLost", 0)], ["bust", "Civilians Lost", gs.get("civiliansLost", 0)],
 		["truck", "Convoy Cleared", ("%d / 3" % int(r["scenariosCleared"])) if r.has("scenariosCleared") else "—"],
 		["syringe", "Vaccine", ("✓" if r.get("vaccineDelivered", false) else "✗") if not r.is_empty() else "—"]], 2 if size_small() else 3))
+	_records()
 	_box.add_child(Style.gap(12))
 	var again := CUI.btn(I18n.t("↻ NEW OPERATION"), Color("#1f4a78"), Color("#8ab8f0"), 14, 22, 8, true, Color.WHITE)
 	again.name = "NewOperation"
 	again.set_meta("snd", "confirm")
 	again.pressed.connect(func() -> void: new_game_requested.emit())
 	_box.add_child(_center(again))
+	_offer_endless(I18n.t("The fort still stands. Those who are left can go on holding it."))
 	_box.add_child(Style.gap(8))
 	_box.add_child(_center(CUI.donate()))
 
@@ -219,9 +276,14 @@ func _gameover() -> void:
 	_box = _page.compose(_head("skull", I18n.t("FORT OMEGA FALLEN"), CUI.BAD, 400), 400)
 	_box.add_child(_stats([["crescent", "Days", gs.get("day", 1)], ["shield", "Waves Cleared", int(gs.get("wave", 1)) - 1], ["skull", "Kills", gs.get("kills", 0)], ["star", "Score", gs.get("score", 0)],
 		["clock", "Play Time", fmt_play_time(gs)], ["helmet", "Soldiers Lost", gs.get("soldiersLost", 0)], ["bust", "Civilians Lost", gs.get("civiliansLost", 0)]], 2))
+	_records()
 	_box.add_child(Style.gap(14))
 	var again := CUI.btn(I18n.t("↺ TRY AGAIN"), Color("#7a2018"), Color("#ff9a88"), 14, 26, 8, true, Color.WHITE)
 	again.name = "TryAgain"
 	again.set_meta("snd", "confirm")
 	again.pressed.connect(func() -> void: new_game_requested.emit())
 	_box.add_child(_center(again))
+	var back := CUI.btn(I18n.t("BACK TO THE TITLE"), Color("#141a11"), Color("#4a5a40"), 11, 16, 5, true, C.txt)
+	back.name = "ToTitle"
+	back.pressed.connect(func() -> void: title_requested.emit())
+	_box.add_child(CUI.pad(_center(back), 0, 8, 0, 0))

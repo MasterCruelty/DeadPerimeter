@@ -951,7 +951,7 @@ static func _wave_clear(gs: Dictionary, now: float) -> void:
 
 ## The day after a cleared wave: XP, city and Compact ticks, research,
 ## rations, resupply, repairs, roster (the second half of the React wave
-## clear). Leaves gs.phase at "management" or "vaccine-briefing".
+## clear). Leaves gs.phase at "management", or at "vaccine-briefing" / "daily-over".
 static func end_of_day(gs: Dictionary) -> void:
 	var B := DDifficulty.BALANCE
 	var r := _res(gs)
@@ -977,12 +977,19 @@ static func end_of_day(gs: Dictionary) -> void:
 			if fx.has("baseHpBonus"):
 				gs["baseMaxHp"] = float(gs["baseMaxHp"]) + float(fx["baseHpBonus"])
 				gs["baseHp"] = minf(float(gs["baseMaxHp"]), float(gs["baseHp"]) + float(fx["baseHpBonus"]))
-	if int(gs["wave"]) > int(B["maxWaves"]):
-		gs["phase"] = "vaccine-briefing"
+	if int(gs["wave"]) > RunModes.last_wave(gs):
+		gs["phase"] = "daily-over" if RunModes.mode(gs) == "daily" else "vaccine-briefing"
 		return
+	next_day(gs)
+
+
+## The morning after: supplies, food, the infirmary, the choices.
+static func next_day(gs: Dictionary) -> void:
+	var B := DDifficulty.BALANCE
+	var r := _res(gs)
 	gs["phase"] = "management"
 	gs["boss"] = null
-	gs["nextWaveMod"] = DWaveMods.roll_wave_mod(gs["wave"], DHumans.is_human_wave_number(gs["wave"]), gs.get("waveMod"), B["maxWaves"])
+	gs["nextWaveMod"] = RunModes.roll_weather(gs)
 	if not (gs.get("transmissionsDone") is Array):
 		gs["transmissionsDone"] = []
 	if DTransmissions.TRANSMISSION_WAVES.has(gs["wave"]) and not (gs["transmissionsDone"] as Array).has(gs["wave"]):
@@ -1103,7 +1110,7 @@ static func _rations(gs: Dictionary) -> void:
 ## The upcoming wave's condition, rolled once and kept until it starts.
 static func ensure_next_wave_mod(gs: Dictionary) -> Variant:
 	if not gs.has("nextWaveMod"):
-		gs["nextWaveMod"] = DWaveMods.roll_wave_mod(gs["wave"], DHumans.is_human_wave_number(gs["wave"]), gs.get("waveMod"), DDifficulty.BALANCE["maxWaves"])
+		gs["nextWaveMod"] = RunModes.roll_weather(gs)
 	return gs["nextWaveMod"]
 
 
@@ -1128,7 +1135,7 @@ static func start_wave(gs: Dictionary) -> void:
 			s["ammo"] = int(s["ammo"]) + give2
 	gs["isHumanWave"] = DHumans.is_human_wave_number(gs["wave"])
 	gs["compactRaid"] = false
-	if DFaction.raid_due(gs) and int(gs["wave"]) < int(DDifficulty.BALANCE["maxWaves"]):
+	if DFaction.raid_due(gs) and int(gs["wave"]) < RunModes.last_wave(gs):
 		gs["isHumanWave"] = true
 		gs["compactRaid"] = true
 		DFaction.raid_launched(gs)

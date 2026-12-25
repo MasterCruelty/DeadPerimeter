@@ -255,7 +255,7 @@ func _goal(m: Dictionary, s: Dictionary, now: float) -> Dictionary:
 	if m["objective"] == "defend":
 		return {x = float(m["defendAnchor"]) + 10, d = 30.0, sy = 0.0}
 	var hurt := float(s["hp"]) < float(style["bail"]) * float(s["maxHp"]) or (int(s["ammo"]) <= 0 and int(s["magsLeft"]) <= 0)
-	if m["objective"] == "explore" and (hurt or now - float(m["startedAt"] if m.get("startedAt") else now) > 240000):
+	if m["objective"] == "explore" and (hurt or (m.get("strike") is Dictionary and float(m["strike"]["left"]) < x / 150.0 * 1600.0 + 14000.0) or now - float(m["startedAt"] if m.get("startedAt") else now) > 240000):
 		_home = true
 	var best := {}
 	var bd := INF

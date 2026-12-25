@@ -145,7 +145,7 @@ func _build() -> void:
 	var day := [gs["wave"], gs["day"], Quests.sorties_left_today(gs), DQuests.sorties_per_day(gs)]
 	var turrets: Array = gs.get("turrets", [])
 	_slot("situation", [day, gs.get("nextWaveMod"), gs.get("lastSupplyDrop"), gs.get("lastConvoy"), gs.get("lastFoodReport"), gs.get("lastWaveReport"), compact["status"], Settings.sound, Settings.music, Settings.graphics], _situation)
-	_slot("event", [gs.get("dayEvent"), gs.get("dayNews"), DayEvents.has_room(gs)], _event)
+	_slot("event", [gs.get("run"), gs.get("dayEvent"), gs.get("dayNews"), DayEvents.has_room(gs)], _event)
 	_slot("squad", [gs["soldiers"], (gs.get("reserve", []) as Array).size(), wb, upg_open_id, skill_open_id, role_open_id, DQuests.heal_cost(gs), Command.alive_count(gs)], _squad)
 	_slot("fort", [gs["baseHp"], gs["baseMaxHp"], gs.get("barricades"), turrets.size(), wb, lab, DQuests.turret_materials(gs), gs.get("fort"), int(gs["resources"].get("smoke", 0))], _fort)
 	_slot("survivors", [int(gs["wave"]) >= 2, q, job_note], _survivors)
@@ -242,7 +242,7 @@ func _build_top() -> void:
 		var who := CUI.vbox(0)
 		who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		who.add_child(CUI.txt(I18n.t("COMMAND CENTER"), 15 if not narrow else 16, C.acc, true, false, 0.06))
-		var sub := CUI.txt(I18n.t("DAY {day} — Wave {n}/{max} incoming", {day = gs["day"], n = gs["wave"], max = B["maxWaves"]}), 9, Color(C.txt, 0.8), false, narrow)
+		var sub := CUI.txt(I18n.t("DAY {day} — Wave {n}/{max} incoming", {day = gs["day"], n = gs["wave"], max = RunModes.last_text(gs)}), 9, Color(C.txt, 0.8), false, narrow)
 		who.add_child(sub)
 		if narrow:
 			who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -255,7 +255,7 @@ func _build_top() -> void:
 			stash.add_child(_stash_cell(it, narrow))
 		if not narrow:
 			row.add_child(stash)
-		row.add_child(WaveDial.new(int(gs["wave"]), int(B["maxWaves"]), I18n.t("WAVE {n}/{max}", {n = gs["wave"], max = B["maxWaves"]})))
+		row.add_child(WaveDial.new(int(gs["wave"]), RunModes.dial(gs), I18n.t("WAVE {n}/{max}", {n = gs["wave"], max = RunModes.last_text(gs)})))
 		if narrow:
 			all.add_child(stash)
 		if size.y >= 480:
@@ -440,7 +440,7 @@ func _build_foot() -> void:
 
 static func next_sortie_note(state: Dictionary) -> String:
 	var nxt := DDifficulty.next_sortie_wave(int(state["wave"]))
-	if nxt > int(DDifficulty.BALANCE["maxWaves"]):
+	if nxt > RunModes.last_wave(state):
 		return I18n.t("No sortie days left before the final wave.")
 	return I18n.t("Next sortie window: after wave {n}.", {n = nxt - 1})
 
@@ -524,7 +524,7 @@ func _situation() -> void:
 			I18n.t("Survivor gangs spotted in the perimeter. Knifemen rush the wall; gunmen open fire from a distance. They drop ammo when killed.") + " " + I18n.t("Barricades stop most of a bullet; smoke hides the squad from gunmen.")))
 	else:
 		var gang := DHumans.next_human_wave(wave)
-		if gang - wave <= 2 and gang < int(B["maxWaves"]):
+		if gang - wave <= 2 and gang < RunModes.last_wave(gs):
 			var gr := Rich.make(10, C.txt).add("⚠ " + I18n.t("GANG SIGHTED"), Color("#ffb070"), true)
 			gr.add("  " + (I18n.t("They reach the wall tomorrow.") if gang - wave == 1 else I18n.t("They reach the wall in {n} days.", {n = gang - wave})) + " " + I18n.t("Barricades stop most of a bullet; smoke hides the squad from gunmen."), null, null, 0, false, 0.9)
 			body.add_child(_strip(Color("#c07040"), gr))
@@ -535,7 +535,7 @@ func _situation() -> void:
 		var mr := Rich.make(10, C.txt).add("%s %s" % [md["icon"], I18n.t("CONDITION: {name}", {name = I18n.t(md["name"])})], Color(md["color"]), true)
 		mr.add("  " + I18n.t(md["desc"]), null, null, 0, false, 0.9)
 		body.add_child(_strip(Color(md["color"]), mr))
-	if wave == int(B["maxWaves"]):
+	if wave == int(B["maxWaves"]) and RunModes.mode(gs) == "campaign":
 		body.add_child(_banner(Color("#6a8ae0"), I18n.t("★ EXTRACTION DAY — FINAL WAVE"), Color("#9ab8ff"),
 			I18n.t("Central Command needs the vaccine sample out. Hold the wall through one last assault — the convoy is on standby.")))
 
@@ -574,6 +574,16 @@ func _situation() -> void:
 
 ## What came of the old choices, and today's.
 func _event() -> void:
+	var run := RunModes.of(gs)
+	if run["mode"] == "daily":
+		var tr := Rich.make(10, C.txt, false, true).add(I18n.t("DAILY CHALLENGE") + " · " + RunModes.date_text(run["date"]), CUI.GOLD, true)
+		for id: String in run["twists"]:
+			var tw: Dictionary = DModes.TWISTS[id]
+			tr.add("  %s %s" % [tw["icon"], I18n.t(tw["name"])], C.dng if tw["bad"] else Color("#88ee99"), true).add(" " + I18n.t(tw["desc"]))
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_box.add_child(_strip(CUI.GOLD, tr))
+	for id: String in run["news"]:
+		_box.add_child(_strip(Color("#88ee99"), unlocked_line(id)))
 	for n: Dictionary in gs.get("dayNews", []) if gs.get("dayNews") is Array else []:
 		_box.add_child(_strip(CUI.GOLD, _told(n, str(n["icon"]) + " ")))
 	var e := DayEvents.today(gs)
@@ -617,6 +627,13 @@ func _event() -> void:
 		b.pressed.connect(func() -> void: changed(DayEvents.choose(gs, i)))
 		row.add_child(b)
 	body.add_child(CUI.pad(row, 0, 8, 0, 0))
+
+
+static func unlocked_line(id: String) -> Rich:
+	var b: Dictionary = DModes.BONUSES[id]
+	var r := Rich.make(10, C.txt, false, true).add(I18n.t("NEW STARTING BONUS"), Color("#88ee99"), true).add("  %s %s: %s" % [b["icon"], I18n.t(b["name"]), I18n.t(b["desc"])])
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return r
 
 
 ## An outcome: what happened, what it gave or took, who was hurt.

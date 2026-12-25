@@ -237,7 +237,7 @@ func _build_bar() -> void:
 	hold.call("Up", "▲", "up")
 	hold.call("Down", "▼", "down")
 	for spec: Array in [["Jump", "C", "inputJump"], ["Door", "🚪", "inputInteract"], ["Roll", "🤸", "inputRoll"], ["Nade", "💣", "inputGrenade"],
-			["Melee", "🔪", "inputMelee"], ["Reload", "R", "inputReload"], ["Swap", "⇄", "inputSwap"], ["Ability", "⭐", "inputAbility"]]:
+			["Melee", "🔪", "inputMelee"], ["Reload", "R", "inputReload"], ["Swap", "⇄", "inputSwap"], ["Ability", "⭐", "inputAbility"], ["Sneak", "👁", "inputSneak"]]:
 		var k: String = spec[2]
 		var b := _btn(spec[0], spec[1])
 		b.pressed.connect(_press_move.bind(k))
@@ -299,7 +299,8 @@ func touch_buttons() -> Array:
 		out.append({id = k[0], text = k[1], side = k[3], press = _press_move.bind(k[2])})
 	var ab := MissionHud.ability(m, now_ms())
 	out.append({id = "Ability", side = 0, text = ab["icon"], sub = ab["text"], on = ab["on"], press = _press_move.bind("inputAbility")})
-	out.append({id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), side = 1, on = paused, press = toggle_pause})
+	out.append({id = "Sneak", side = 0, text = "👁", sub = I18n.t("SNEAK"), on = Stealth.on(m), press = _press_move.bind("inputSneak")})
+	out.append({id = "Pause", text = "▶" if paused else "⏸", sub = I18n.t("▶ RESUME" if paused else "⏸ PAUSE").get_slice(" ", 1), side = 1, on = paused, press = toggle_pause})
 	return out
 
 
@@ -714,7 +715,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			finalize()
 		return
 	if down and not k.echo and m.get("dialog") == null and not paused and not k.ctrl_pressed and not k.meta_pressed and not k.alt_pressed:
-		var act: String = {KEY_SHIFT: "inputRoll", KEY_G: "inputGrenade", KEY_R: "inputReload", KEY_Q: "inputSwap", KEY_F: "inputMelee", KEY_C: "inputJump", KEY_E: "inputInteract", KEY_V: "inputAbility"}.get(code, "")
+		var act: String = {KEY_SHIFT: "inputRoll", KEY_G: "inputGrenade", KEY_R: "inputReload", KEY_Q: "inputSwap", KEY_F: "inputMelee", KEY_C: "inputJump", KEY_E: "inputInteract", KEY_V: "inputAbility", KEY_X: "inputSneak"}.get(code, "")
 		if act != "":
 			m[act] = true
 	get_viewport().set_input_as_handled()

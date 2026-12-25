@@ -8,7 +8,7 @@ extends "res://data/tables/difficulty.gd"
 ## "foeDmg", "supply").
 static func level_mul(gs: Dictionary, key: String) -> float:
 	var l: Dictionary = LEVELS.get(gs.get("difficulty", "normal"), LEVELS["normal"])
-	return float(l[key])
+	return float(l[key]) * DModes.mul(gs, key)
 
 
 static func fort_upgrade(id: String) -> Dictionary:

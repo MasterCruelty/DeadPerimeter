@@ -38,6 +38,7 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, view: Transform2D) -
 	for z: Dictionary in dead:
 		z["lane"] = 0
 		SiegeView.d_zombie(ci, Depth.at_depth(view, float(z["x"]), Depth.dep(z), Depth.sy(z)), z, now)
+	var cam := float(m.get("cameraX", 0.0))
 	var items: Array = []
 	var add := func(x: float, d: float, fn: Callable, y_off: float = 0.0) -> void:
 		items.append([d, x, fn, y_off])
@@ -51,6 +52,11 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, view: Transform2D) -
 		add.call(float(sd["x"]), Depth.dep(sd), _d_cache.bind(sd, now))
 	elif sd is Dictionary and sd["type"] == "nest":
 		add.call(float(sd["x"]), Depth.dep(sd), _d_nest.bind(sd, now))
+	elif sd is Dictionary and sd["type"] == "drop" and sd["state"] == "active":
+		add.call(float(sd["x"]), Depth.dep(sd), _d_drop.bind(sd, now - Sortie.f(m, "startedAt", now), now))
+	if m.get("strike") is Dictionary and m.get("room") == null:
+		for sh: Dictionary in m["strike"]["shells"]:
+			add.call(float(sh["x"]), 0.0, _d_shell.bind(sh, now), float(sh["depth"]))
 	if m["objective"] == "explore" and m.get("room") == null:
 		add.call(CityMission.VAN_X, VAN_DEPTH, _d_van.bind(now))
 		for s: Dictionary in m.get("segs", []) if m.get("segs") is Array else []:
@@ -70,6 +76,8 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, view: Transform2D) -
 		if z["state"] != "dead" and z["activated"]:
 			z["lane"] = 0
 			add.call(float(z["x"]), Depth.dep(z), _d_zombie.bind(z, now), Depth.sy(z))
+		elif z["state"] != "dead" and absf(float(z["x"]) - cam - World.CW / 2.0) < World.CW / 2.0 + 60.0 and not _shut_in(m, z):
+			add.call(float(z["x"]), Depth.dep(z), _d_sleeper.bind(z, m, now), Depth.sy(z))
 	for r: Dictionary in m.get("rescuables", []):
 		if r["state"] == "dead" or float(r["hp"]) <= 0:
 			continue
@@ -108,6 +116,63 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, view: Transform2D) -
 static func _d_zombie(ci: CanvasItem, xf: Transform2D, z: Dictionary, now: float) -> void:
 	SiegeView.d_zombie(ci, xf, z, now)
 	SiegeView.d_tags(ci, xf, z, now, MGY, 1.0, false)
+
+
+## Behind a barricade nobody has opened yet.
+static func _shut_in(m: Dictionary, z: Dictionary) -> bool:
+	var sg: Variant = CityMission.seg_at(m, float(z["x"])) if m.get("segs") is Array and m.get("room") == null else null
+	return sg != null and sg["locked"]
+
+
+## One that has noticed nothing yet; with the squad on tiptoe, what it
+## can see is marked on the road.
+static func _d_sleeper(ci: CanvasItem, xf: Transform2D, z: Dictionary, m: Dictionary, now: float) -> void:
+	var look := Stealth.looks(z, now)
+	var c := z.duplicate()
+	c["facing"] = look
+	c["lane"] = 0
+	c["state"] = "idle"
+	if Stealth.on(m):
+		var s: Dictionary = m["soldier"]
+		var x := float(z["x"])
+		var d := absf(x - float(s["x"]))
+		if d < 460.0 and absf(Depth.sy(z) - Depth.sy(s)) < 22:
+			ci.draw_set_transform_matrix(xf)
+			var near := (float(s["x"]) - x) * look > 0 and d + 2.0 * Depth.d_gap(z, s) < Stealth.SEES * 1.35
+			var col := Color("#ff5a3c") if near else Color("#ffd060")
+			var a := Vector2(x, MGY - 1)
+			var b := Vector2(x + look * Stealth.SEES, MGY - 14)
+			var e := Vector2(x + look * Stealth.SEES, MGY + 14)
+			ci.draw_polygon(PackedVector2Array([a, b, e]), PackedColorArray([Color(col, 0.75), Color(col, 0.22), Color(col, 0.22)]))
+			ci.draw_polyline(PackedVector2Array([a, b, e, a]), Color(col, 0.85), 1.2, true)
+	SiegeView.d_zombie(ci, xf, c, now)
+
+
+## The crate: down under its parachute in the first seconds, then smoke.
+static func _d_drop(ci: CanvasItem, xf: Transform2D, sd: Dictionary, age: float, now: float) -> void:
+	var x := float(sd["x"])
+	var fall := clampf(1.0 - age / 3500.0, 0.0, 1.0)
+	ci.draw_set_transform_matrix(xf)
+	_ground_shadow(ci, x, 30.0)
+	if fall <= 0.0:
+		for i in 6:
+			var ph := fmod(now / 1600.0 + i / 6.0, 1.0)
+			ci.draw_circle(Vector2(x + 6 + ph * 24, MGY - 18 - ph * 80), 5 + ph * 15, Color(0.86, 0.46, 0.3, 0.32 * (1 - ph)))
+	SiegeFx.d_crate(ci, xf * Transform2D(0.0, Vector2(1.25, 1.25), 0.0, Vector2(x, MGY - 9 - fall * 300)), 1.0 if fall > 0.0 else 0.0, now)
+	if fall <= 0.0:
+		_label(ci, xf, x, MGY - 44, I18n.t("SUPPLIES"), Color("#ffd54a"), now)
+
+
+## Where a shell is about to land.
+static func _d_shell(ci: CanvasItem, xf: Transform2D, sh: Dictionary, now: float) -> void:
+	var k := clampf((now - float(sh["at"])) / MissionExtras.SHELL_MS, 0.0, 1.0)
+	var c := Vector2(float(sh["x"]), MGY)
+	ci.draw_set_transform_matrix(xf * Transform2D(0.0, Vector2(1.0, 0.3), 0.0, Vector2(0, MGY * 0.7)))
+	ci.draw_circle(c, Moves.NADE_R * k, Color(1.0, 0.3, 0.15, 0.16 + 0.16 * k))
+	ci.draw_arc(c, Moves.NADE_R, 0, TAU, 40, Color(1.0, 0.42, 0.2, 0.75), 3.0, true)
+	ci.draw_set_transform_matrix(xf)
+	var y := MGY - 620.0 * (1.0 - k)
+	ci.draw_line(Vector2(c.x, y - 46), Vector2(c.x, y), Color(1.0, 0.8, 0.5, 0.75), 2.5, true)
 
 
 static func _d_rescuable(ci: CanvasItem, xf: Transform2D, r: Dictionary, now: float) -> void:

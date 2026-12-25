@@ -13,6 +13,7 @@ class_name Moves
 ##          loose and repacked into a spare once there are enough.
 ##   Q      swap between the gun and the melee weapon. Holstered, fire
 ##          swings the melee weapon and the auto-melee takes over.
+##   X      move quietly (stealth.gd).
 ##   F      melee swing on demand (the automatic one when the gun is
 ##          dry stays).
 ##
@@ -268,6 +269,7 @@ static func _step_nades(m: Dictionary, now: float, dt: float) -> void:
 ## distance counts the depth gap (weighted: the band is shallow) and
 ## the height gap (a floor above or below).
 static func blast(m: Dictionary, x: float, y: float, d: float, now: float, src: Variant) -> void:
+	Stealth.loud(m, now)
 	var R := NADE_R
 	var W := SortieWorld.W
 	var lvl := y + 6 - (MGY + d)                 # 0 on the street, < 0 on a floor
@@ -508,6 +510,9 @@ static func tick_moves(m: Dictionary, now: float, dt: float) -> void:
 			s["state"] = "idle"
 		if m.get("inputAbility", false) and not Roles.use_on_sortie(m, Roles.sortie_pick(m, now), now):
 			_note(m, s, now, I18n.t("NOTHING TO USE NOW"), "#cc9933")
+		if m.get("inputSneak", false) and not Stealth.toggle(m, now):
+			_note(m, s, now, I18n.t("THEY ARE STILL LISTENING"), "#cc9933")
+	m["inputSneak"] = false
 	m["inputAbility"] = false
 	m["inputRoll"] = false
 	m["inputGrenade"] = false

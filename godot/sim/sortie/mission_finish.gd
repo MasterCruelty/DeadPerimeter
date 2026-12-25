@@ -13,6 +13,8 @@ static func finish_mission(m: Dictionary, gs: Dictionary) -> Variant:
 	var returned := 0
 	var level_ups: Array = []
 	var res: Dictionary = gs["resources"]
+	var run := RunModes.of(gs)
+	run["quiet"] = int(run.get("quiet", 0)) + int(m.get("quiet", 0))
 	for ms: Dictionary in party:
 		var orig: Variant = _soldier(gs, ms["origId"])
 		if orig == null:

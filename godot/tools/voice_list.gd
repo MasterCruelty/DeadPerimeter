@@ -10,7 +10,8 @@ const SOLDIER := ["{boss} is down!", "Got the crate!", "I've got point!", "Dry! 
 	"Bolt cutters. That chained barricade will not hold now.", "Barricaded. Tearing it down, cover me!", "Frag out!", "Nest is burning!",
 	"Car alarm! Here they come!", "Cracking the cache. Cover me!", "Got the survivor! Get them to the exit!", "SOS went quiet... we were too late."]
 const NPC := {
-	hale = ["{boss} incoming, middle lane! Focus fire!", "Survivor running for the gate, lane {lane}! Cover them!", "{name} is inside! Good work!", "Crate is lost. They overran it."],
+	hale = ["{boss} incoming, middle lane! Focus fire!", "Survivor running for the gate, lane {lane}! Cover them!", "{name} is inside! Good work!", "Crate is lost. They overran it.",
+		"Thirty seconds to the bombs. Get to the van!", "Ten seconds. Run!"],
 	reyes = ["{name} is down. I can't reach them out there.", "We lost {name}..."],
 	jun = ["The wall is coming apart! I can patch it after, just keep them off it!"],
 	voss = ["Omega, this is Colonel Voss. You had your chance. Northgate is at your wall.", "This is Colonel Voss. Turn back, Omega, or be buried with the dead."],
@@ -26,9 +27,9 @@ const MOOD := {
 	alarm = ["{boss} incoming, middle lane! Focus fire!", "Survivor running for the gate, lane {lane}! Cover them!",
 		"The wall is coming apart! I can patch it after, just keep them off it!", "Runners! A whole pack of them!", "Big ones incoming. Focus fire!",
 		"Spitters in the field! Watch the acid!", "Fog rolling in, can't see past the cars!", "Barricaded. Tearing it down, cover me!", "Cracking the cache. Cover me!",
-		"\"Hold the perimeter. Civilians evacuate west.\""],
+		"\"Hold the perimeter. Civilians evacuate west.\"", "Thirty seconds to the bombs. Get to the van!"],
 	shout = ["Dry! Knife out!", "Frag out!", "Car alarm! Here they come!", "Mount up! Move move move!", "I've got point!", "Mag dry!", "They're everywhere!", "For Fort Omega!",
-		"Got the survivor! Get them to the exit!"],
+		"Got the survivor! Get them to the exit!", "Ten seconds. Run!"],
 	hurt = ["\"…command, this is 0451. We can't hold.\""],
 	grim = ["{name} is down. I can't reach them out there.", "We lost {name}...", "Crate is lost. They overran it.", "SOS went quiet... we were too late.",
 		"\"All we have left, this is it.\"", "This is all of us. The sample is intact.", "Negative. The sample is gone. Just get us out.",

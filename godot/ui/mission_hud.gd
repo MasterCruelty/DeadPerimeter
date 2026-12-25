@@ -27,7 +27,7 @@ static func _mx(m: Dictionary, x: float, r: Rect2) -> float:
 ## `band`: with the band, the party, the objectives; PhoneHud shows them
 ## beside the picture otherwise.
 static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true, band: bool = true) -> void:
-	if m.get("cond") == "night":
+	if m.get("dark", false):
 		ci.draw_rect(Rect2(0, 0, CW, CH), Color(2 / 255.0, 4 / 255.0, 14 / 255.0, 0.22))
 	if band:
 		HudKit.band(ci, 40)
@@ -477,16 +477,25 @@ static func ability(m: Dictionary, now: float) -> Dictionary:
 static func d_ability(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	if m["state"] != "active":
 		return
+	var w := 78.0
+	var x := CW - 209.0
+	var y := CH - 59.0 - 21
+	var hid := Stealth.on(m)
+	var heard := now < Sortie.f(m, "_loudUntil", -1.0)
+	var sc := Color("#9ad0ff") if hid else HudKit.DIM if heard else HudKit.TXT
+	HudKit.plate(ci, Rect2(x, y, w, 19), sc if hid else HudKit.EDGE, 1.0, Color.TRANSPARENT, HudKit.FACE, 4)
+	HudKit.key(ci, x + 6, y + 13, "X")
+	HudKit.icon(ci, "eye", x + 22, y + 3, 13, 1.0 if hid else 0.5)
+	HudKit.squeezed(ci, x + 38, y + 13, I18n.t("SNEAK"), 9, w - 43, sc, hid)
+	x += w + 2
+	w = 124.0
 	var a := ability(m, now)
 	if a["who"] == "":
 		return
-	var w := 204.0
-	var x := CW - w - 5
-	var y := CH - 59.0 - 21
 	HudKit.plate(ci, Rect2(x, y, w, 19), HudKit.OK if a["on"] else HudKit.EDGE, 1.0, Color.TRANSPARENT, HudKit.FACE, 4)
-	HudKit.key(ci, x + 7, y + 13, "V")
-	HudKit.icon(ci, Icons.split(a["icon"])[0], x + 24, y + 3, 13, 1.0 if a["on"] else 0.5)
-	HudKit.squeezed(ci, x + 42, y + 13, "%s · %s" % [a["who"], a["text"]], 9, w - 50, HudKit.OK if a["on"] else HudKit.DIM, a["on"])
+	HudKit.key(ci, x + 6, y + 13, "V")
+	HudKit.icon(ci, Icons.split(a["icon"])[0], x + 22, y + 3, 13, 1.0 if a["on"] else 0.5)
+	HudKit.squeezed(ci, x + 38, y + 13, a["text"], 9, w - 43, HudKit.OK if a["on"] else HudKit.DIM, a["on"])
 
 
 ## Keeps the dark shapes in front of the street behind the key hints.

@@ -568,7 +568,8 @@ static func indoor_at(m: Dictionary, x: float) -> bool:
 ## One melee swing (knife / bat / machete / axe) with wear and credit.
 static func melee_hit(m: Dictionary, who: Dictionary, tgt: Dictionary, now: float) -> void:
 	var ms := Ent.melee_stats(who)
-	var dmg := float(ms["dmg"])
+	var dmg := Stealth.stab(m, tgt, float(ms["dmg"]))
+	var asleep: bool = Stealth.on(m) and not tgt.get("activated", false)
 	tgt["hp"] = float(tgt["hp"]) - dmg
 	tgt["hurtTimer"] = 220.0
 	_sound(m, {t = "melee", m = ms["type"], zt = tgt.get("type", ""), kill = float(tgt["hp"]) <= 0, x = who["x"]})
@@ -584,6 +585,9 @@ static func melee_hit(m: Dictionary, who: Dictionary, tgt: Dictionary, now: floa
 		tgt["deadAt"] = now
 		m["killedCount"] = int(m["killedCount"]) + 1
 		who["_kills"] = int(who.get("_kills", 0)) + 1
+		if asleep:
+			m["quiet"] = int(m.get("quiet", 0)) + 1
+			_txt(m, tgt["x"], MGY - 74 + Depth.dep(tgt) + Depth.sy(tgt), I18n.t("SILENT KILL"), "#9ad0ff", now, 1200)
 		if tgt.get("type"):
 			_sound(m, {t = "zdie", zt = tgt["type"], x = tgt["x"]})
 		else:
@@ -624,6 +628,8 @@ static func ai_shoot(m: Dictionary, who: Dictionary, now: float, dt: float) -> v
 	var cands: Array = (m["zombies"] as Array).filter(in_range)
 	cands.append_array((m.get("humans", []) as Array).filter(func(h: Dictionary) -> bool: return h.get("hostile", false) and in_range.call(h)))
 	var tgt: Variant = _min_by(cands, func(e: Dictionary) -> float: return absf(float(e["x"]) - wx) + 2 * Depth.d_gap(e, who))
+	if tgt != null and Stealth.on(m) and absf(float(tgt["x"]) - wx) > Stealth.HOLD_FIRE:
+		tgt = null
 	if tgt == null:
 		who.erase("_aimDepth")
 		if who["state"] == "shoot" and now - float(who["shootAt"]) > 200:
@@ -677,6 +683,7 @@ static func ai_shoot(m: Dictionary, who: Dictionary, now: float, dt: float) -> v
 ## Party gunfire: one bullet per pellet, travelling at the shooter's
 ## depth. Pellet spread fans out in depth as well as on screen.
 static func fire_gun(m: Dictionary, who: Dictionary, w: Dictionary, range_: float) -> float:
+	Stealth.loud(m, float(who["lastShot"]))
 	var fc := float(who["facing"])
 	var bx := float(who["x"]) + fc * 38
 	var shooter_y := Depth.sy(who)
@@ -808,7 +815,7 @@ static func update_mission(m: Dictionary, now: float, dt: float) -> void:
 		if h["type"] == "acid" and in_acid(h, s):
 			on_acid = true
 			break
-	var move_spd := 2.4 * (dt / 16.0) * (0.5 if on_acid else 1.0)
+	var move_spd := 2.4 * (dt / 16.0) * (0.5 if on_acid else 1.0) * (Stealth.SPEED if Stealth.on(m) else 1.0)
 	var prev_depth := Depth.dep(s)
 	if Moves.roll_step(m, s, dt):
 		pass   # dodge roll in progress: no steering
@@ -988,13 +995,14 @@ static func update_mission(m: Dictionary, now: float, dt: float) -> void:
 	# Activation: any party member or rescuable wakes the dead.
 	var triggers := alive_targets(m)
 	var act_range := float(DDifficulty.BALANCE["missionActivationRange"]) * _f(m, "activationMul", 1.0)
+	var sneak := Stealth.on(m)
 	for z: Dictionary in m["zombies"]:
 		if z["activated"]:
 			continue
 		var closest := INF
 		for p: Dictionary in triggers:
 			closest = minf(closest, absf(float(z["x"]) - float(p["x"])))
-		if closest < act_range:
+		if Stealth.seen(m, z, now) if sneak else closest < act_range:
 			z["activated"] = true
 			m["activatedCount"] = int(m["activatedCount"]) + 1
 			_sound(m, {t = "roar" if z["type"] == "brute" else "groan", now = now, zt = z["type"], x = z["x"]})
@@ -1394,11 +1402,12 @@ static func _humans_ai(m: Dictionary, now: float, dt: float) -> void:
 						dmg = base, life = ceilf(float(wm["range"]) / float(wm["spd"]) * 1.15), hostile = true})
 				_sound(m, {"t": "fire", "w": h["weapon"], "x": h["x"], "in": indoor_at(m, float(h["x"]))})
 	# Hostiles wake when the party comes within their weapon's reach.
+	var sneak := Stealth.on(m)
 	var party := alive_party(m)
 	for h: Dictionary in m.get("humans", []):
 		if h.get("activated", false) or not h.get("hostile", false) or h["state"] == "dead":
 			continue
-		var reach := maxf(360.0, (float(DWeapons.WPN[h["weapon"]]["range"]) if DWeapons.WPN.has(h["weapon"]) else 220.0) + 80)
+		var reach := maxf(360.0, (float(DWeapons.WPN[h["weapon"]]["range"]) if DWeapons.WPN.has(h["weapon"]) else 220.0) + 80) * (Stealth.PEOPLE if sneak else 1.0)
 		for p: Dictionary in party:
 			if absf(float(p["x"]) - float(h["x"])) < reach:
 				alert_humans(m, h)

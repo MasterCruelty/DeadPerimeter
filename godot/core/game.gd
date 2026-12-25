@@ -27,10 +27,14 @@ const SAVE_PATH := "user://save.json"
 
 var state: Dictionary = {}
 var save_path: String = SAVE_PATH
+var slot: String = "campaign"
 
 
 func _ready() -> void:
-	WebStore.restore(save_path)
+	for id: String in DModes.MODES:
+		slot = id
+		WebStore.restore(file())
+	slot = "campaign"
 	WebStore.restore(Report.RECORDS_PATH)
 	ReactImport.import_save(save_path)
 
@@ -54,6 +58,16 @@ static func fresh_state() -> Dictionary:
 	return restore(snapshot(gs))
 
 
+## Endless mode and the daily challenge have saves of their own, beside
+## the campaign's (save_path).
+func file() -> String:
+	return save_path if slot == "campaign" else "%s_%s.json" % [save_path.trim_suffix(".json"), slot]
+
+
+func use_slot(id: String) -> void:
+	slot = id
+
+
 func has_save() -> bool:
 	return not _read().is_empty()
 
@@ -65,18 +79,18 @@ func save_game() -> bool:
 	# The live session's time goes into playMs; the next one starts now.
 	state["playMs"] = data["playMs"]
 	state["startedAt"] = _now_ms()
-	var tmp := save_path + ".tmp"
+	var tmp := file() + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		push_warning("save failed (%s)" % error_string(FileAccess.get_open_error()))
 		return false
 	f.store_string(JSON.stringify(data))
 	f.close()
-	var err := DirAccess.rename_absolute(tmp, save_path)
+	var err := DirAccess.rename_absolute(tmp, file())
 	if err != OK:
 		push_warning("save failed (%s)" % error_string(err))
 		return false
-	WebStore.keep(save_path)
+	WebStore.keep(file())
 	saved.emit()
 	return true
 
@@ -100,14 +114,15 @@ func peek_save() -> Dictionary:
 	for s: Variant in d.get("soldiers", []):
 		if s is Dictionary and s.get("state") != "dead":
 			alive += 1
-	return {difficulty = d.get("difficulty", "normal"), wave = int(d.get("wave", 1)), day = int(d.get("day", 1)), savedAt = int(d.get("savedAt", 0)), alive = alive, kills = int(d.get("kills", 0))}
+	var run: Dictionary = d["run"] if d.get("run") is Dictionary else {}
+	return {date = str(run.get("date", "")), difficulty = d.get("difficulty", "normal"), wave = int(d.get("wave", 1)), day = int(d.get("day", 1)), savedAt = int(d.get("savedAt", 0)), alive = alive, kills = int(d.get("kills", 0))}
 
 
 func clear_save() -> void:
-	for p: String in [save_path, save_path + ".tmp"]:
+	for p: String in [file(), file() + ".tmp"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
-	WebStore.drop(save_path)
+	WebStore.drop(file())
 
 
 static func _now_ms() -> int:
@@ -188,6 +203,7 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 	data["difficulty"] = gs.get("difficulty", "normal")
 	for k: String in EVENT_KEYS:
 		data[k] = _dup(gs.get(k))
+	data["run"] = _dup(RunModes.of(gs))
 	data["research"] = {
 		activeId = res.get("activeId"), progress = res.get("progress", 0) if res.get("progress") != null else 0,
 		completed = (res["completed"] as Array).duplicate() if res.get("completed") is Array else [],
@@ -288,6 +304,9 @@ static func restore(data: Dictionary) -> Dictionary:
 	gs["fort"] = (data["fort"] as Dictionary).duplicate() if data.get("fort") is Dictionary else {}
 	gs["difficulty"] = data["difficulty"] if DDifficulty.LEVELS.has(data.get("difficulty")) else "normal"
 	var ev: Variant = data.get("dayEvent")
+	if data.get("run") is Dictionary:
+		RunModes.of(gs).merge((data["run"] as Dictionary).duplicate(true), true)
+		gs["run"]["twists"] = (gs["run"]["twists"] as Array).filter(func(id: String) -> bool: return DModes.TWISTS.has(id))
 	gs["dayEvent"] = ev if ev is Dictionary and DEvents.EVENTS.has(ev.get("id")) else null
 	for k: String in ["eventLater", "eventsPast", "dayNews"]:
 		gs[k] = (data[k] as Array).duplicate(true) if data.get(k) is Array else []
@@ -303,7 +322,7 @@ static func restore(data: Dictionary) -> Dictionary:
 	gs["civiliansLost"] = data.get("civiliansLost", 0) if data.get("civiliansLost") else 0
 	DRoles.assign(gs)
 	# Saved after wave 30 was cleared: the vaccine briefing.
-	gs["phase"] = "vaccine-briefing" if int(gs["wave"]) > int(DDifficulty.BALANCE["maxWaves"]) else "management"
+	gs["phase"] = "vaccine-briefing" if int(gs["wave"]) > RunModes.last_wave(gs) else "management"
 	return gs
 
 
@@ -322,10 +341,10 @@ static func migrate(data: Dictionary) -> Dictionary:
 
 
 func _read() -> Dictionary:
-	if not FileAccess.file_exists(save_path):
+	if not FileAccess.file_exists(file()):
 		return {}
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(save_path)) != OK:
+	if json.parse(FileAccess.get_file_as_string(file())) != OK:
 		return {}
 	var parsed: Variant = json.data
 	if not (parsed is Dictionary):

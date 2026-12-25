@@ -311,7 +311,7 @@ static func mk_gs() -> Dictionary:
 		workbench = {built = false}, researchLab = {built = false},
 		research = {activeId = null, progress = 0, completed = []},
 		fort = {}, difficulty = "normal",
-		dayEvent = null, eventLater = [], eventsPast = [], dayNews = [],
+		dayEvent = null, eventLater = [], eventsPast = [], dayNews = [], run = null,
 		city = DCity.mk_city(), armory = mk_armory(), compact = DFaction.mk_compact(),
 		quests = DQuests.mk_quests(),
 		startedAt = int(Time.get_unix_time_from_system() * 1000.0), playMs = 0,

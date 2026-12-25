@@ -71,6 +71,13 @@ static func today_of(gs: Dictionary, st: Dictionary) -> Dictionary:
 	if not (st.get("today") is Dictionary) or st["today"].get("day") != gs["day"]:
 		var ex := DMissionExtras.roll_mission_extras(risk_of(float(st["infest"])))
 		st["today"] = {day = gs["day"], cond = ex["cond"], side = ex["side"]}
+		# Places with nothing special may have something against the clock;
+		# from the day and the place, not from the game's dice.
+		var key := "%d|%d" % [int(gs["day"]), int(st["seed"])]
+		if ex["cond"] == null and risk_of(float(st["infest"])) != "LOW" and Volunteers.hash01("strike|" + key) < 0.22:
+			st["today"]["cond"] = "strike"
+		if ex["side"] == null and Volunteers.hash01("drop|" + key) < 0.5:
+			st["today"]["side"] = "drop"
 	return st["today"]
 
 

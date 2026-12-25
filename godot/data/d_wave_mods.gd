@@ -20,7 +20,7 @@ static func roll_wave_mod(wave: int, is_human: bool, prev: Variant = null, max_w
 
 
 static func is_boss_wave(wave: int, max_waves: int = 30) -> bool:
-	return wave % 5 == 0 and wave < max_waves
+	return wave % 5 == 0 and wave != max_waves
 
 
 static func boss_name(wave: int) -> String:

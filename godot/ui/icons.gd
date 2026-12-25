@@ -11,7 +11,7 @@ class_name Icons
 ## separates a leading emoji from the text so the screen can draw it.
 
 ## Emoji -> icon id.
-const EMOJI := {
+const EMOJI := {"👁": "eye", 
 	"🍺": "beer", "🎵": "music", "🔊": "sound", "🔇": "muted", "🧟": "zombie",
 	"🇬🇧": "flag_en", "🇮🇹": "flag_it",
 }

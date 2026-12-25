@@ -94,6 +94,17 @@ func _open() -> void:
 		var f := FileAccess.open(_opts["dump"], FileAccess.WRITE)
 		f.store_string(JSON.stringify(snap))
 		f.close()
+	if _opts.has("mode"):
+		# A profile that has seen something, and the mode shown.
+		var P: GDScript = load("res://core/profile.gd")
+		P.call("load_from", "user://tests/shot_profile_%s.cfg" % OS.get_process_id())
+		for k: String in ["best", "endless", "wins", "kills", "quiet"]:
+			P.call("add", k, {best = 30, endless = 34, wins = 1, kills = 2210, quiet = 6}[k])
+		P.call("top_daily", (load("res://sim/run_modes.gd") as GDScript).call("today"), 12840)
+		P.get("_d")["bonus"] = "wall"
+		(load("res://ui/title_screen.gd") as GDScript).set("mode", _opts["mode"])
+		(load("res://sim/run_modes.gd") as GDScript).call("setup", gs, _opts["mode"])
+		gs["run"]["news"] = ["turret"]
 	if _opts["screen"] == "title":
 		if _opts["save"] != "0":
 			game.call("save_game")

@@ -88,7 +88,7 @@ static func d_hud(ci: CanvasItem, gs: Dictionary, now: float, muted: bool, band:
 
 
 static func night_text(gs: Dictionary) -> String:
-	return I18n.t("DAY {d} · WAVE {w}/{max}", {d = gs["day"], w = gs["wave"], max = DDifficulty.BALANCE["maxWaves"]})
+	return I18n.t("DAY {d} · WAVE {w}/{max}", {d = gs["day"], w = gs["wave"], max = RunModes.last_text(gs)})
 
 
 static func left_text(gs: Dictionary) -> String:

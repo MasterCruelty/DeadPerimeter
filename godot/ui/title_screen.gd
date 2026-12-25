@@ -10,6 +10,9 @@ extends Control
 signal begin_requested
 signal continue_requested
 
+## Mode the title shows (DModes.MODES); BEGIN starts it.
+static var mode: String = "campaign"
+var show_bonus: bool = false
 var show_help: bool = false
 var _confirm: Control
 var _page: ScenePage
@@ -131,6 +134,8 @@ func build() -> void:
 	v.add_child(Style.gap(9))
 	v.add_child(_intro())
 	v.add_child(Style.gap(12))
+	v.add_child(mode_select())
+	v.add_child(Style.gap(8))
 	v.add_child(_actions())
 	if show_help:
 		v.add_child(_manual())
@@ -177,7 +182,11 @@ func _actions() -> Control:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 6)
+	Game.use_slot(mode)
 	var sv := Game.peek_save()
+	if mode == "daily" and not sv.is_empty() and sv["date"] != RunModes.today():
+		Game.clear_save()   # yesterday's challenge is over
+		sv = {}
 	if not sv.is_empty():
 		var b := Button.new()
 		b.name = "Continue"
@@ -188,7 +197,8 @@ func _actions() -> Control:
 		inner.mouse_filter = MOUSE_FILTER_IGNORE
 		inner.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), Balance.MAX_WAVES), max = Balance.MAX_WAVES}), 15, Color.WHITE, true, 0.03))
+		var last: int = {campaign = Balance.MAX_WAVES, daily = DModes.DAILY_WAVES}.get(mode, 0)
+		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), last) if last > 0 else int(sv["wave"]), max = last if last > 0 else "∞"}), 15, Color.WHITE, true, 0.03))
 		inner.add_child(Style.label(I18n.t("day {day} · {alive} soldiers · {kills} kills · saved {ago}",
 			{day = sv["day"], alive = sv["alive"], kills = sv["kills"], ago = fmt_ago(sv["savedAt"])}), 10, Color("#e4f4d4")))
 		if sv["difficulty"] != "normal" and DDifficulty.LEVELS.has(sv["difficulty"]):
@@ -211,17 +221,22 @@ func _actions() -> Control:
 	Style.btn(begin, Color("#1c2b15") if not sv.is_empty() else Color("#3a721b"), Color("#5a8a40") if not sv.is_empty() else Color("#a8e070"))
 	_bigger(begin)
 	begin.custom_minimum_size = Vector2(300, CUI.touch_h())
+	begin.disabled = mode == "endless" and not Profile.endless_open()
 	begin.pressed.connect(func() -> void:
 		if sv.is_empty():
 			begin_requested.emit()
 		else:
 			_ask_new_game())
 	_center_in(box, begin)
-	_center_in(box, difficulty_select())
-	var note := Style.label(I18n.t(DDifficulty.LEVELS[Settings.difficulty]["desc"]), 10, Color(C.txt, 0.85))
-	note.name = "DifficultyNote"
-	note.custom_minimum_size = Vector2(minf(300.0, size.x - 48.0), 0)
-	_center_in(box, note)
+	if mode == "daily":
+		_center_in(box, _today())
+	else:
+		_center_in(box, difficulty_select())
+		var note := Style.label(I18n.t(DDifficulty.LEVELS[Settings.difficulty]["desc"]), 10, Color(C.txt, 0.85))
+		note.name = "DifficultyNote"
+		note.custom_minimum_size = Vector2(minf(300.0, size.x - 48.0), 0)
+		_center_in(box, note)
+		_bonus_picker(box)
 	var help := Button.new()
 	help.name = "Manual"
 	help.text = I18n.t("▴ HIDE FIELD MANUAL") if show_help else I18n.t("▾ FIELD MANUAL (controls)")
@@ -331,6 +346,106 @@ static func graphics_label() -> String:
 func _style_music() -> void:
 	_set_icon_text(_music, I18n.t("🎵 MUSIC") if Settings.music else I18n.t("🎵 MUSIC OFF"), Vector2i(13, 13))
 	_music.modulate.a = 1.0 if Settings.music else 0.6
+
+
+## Campaign, endless or the daily challenge: a pill each, and under them
+## what it is and how far it went.
+func mode_select() -> Control:
+	var v := CUI.vbox(5)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
+	for id: String in DModes.MODES:
+		var on := id == mode
+		var b := Button.new()
+		b.name = "Mode_" + id
+		_set_icon_text(b, "%s %s" % [DModes.MODES[id]["icon"], I18n.t(DModes.MODES[id]["name"])], Vector2i(14, 14))
+		b.custom_minimum_size = Vector2(0, CUI.touch_h())
+		Style.style_button(b, Color("#3a3212") if on else Color("#11180c"), Color("#c8a040") if on else Color("#3a4a30"), Color("#ffe8a8") if on else Color("#a8b89c"), 11, on, 10, 5, 0.04)
+		b.pressed.connect(func() -> void:
+			mode = id
+			build())
+		row.add_child(b)
+	v.add_child(row)
+	var text := I18n.t(DModes.MODES[mode]["desc"])
+	match mode:
+		"campaign":
+			if Profile.count("best") > 0:
+				text += " " + I18n.t("Best so far: wave {n}.", {n = Profile.count("best")})
+		"endless":
+			if not Profile.endless_open():
+				text = I18n.t("Opens when you clear wave {n} of the campaign.", {n = DModes.ENDLESS_FROM})
+			elif Profile.count("endless") > 0:
+				text += " " + I18n.t("Record: wave {n}.", {n = Profile.count("endless")})
+	var l := Style.label(text, 10, Color(C.txt, 0.9))
+	l.name = "ModeNote"
+	l.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
+	l.custom_minimum_size = Vector2(minf(330.0, size.x - 48.0), 0)
+	_center_in(v, l)
+	return v
+
+
+## Today's rules and today's best.
+func _today() -> Control:
+	var v := CUI.vbox(3)
+	v.name = "Today"
+	var d := RunModes.today()
+	var w := minf(330.0, size.x - 48.0)
+	v.custom_minimum_size = Vector2(w, 0)
+	for id: String in RunModes.twists_of(d):
+		var tw: Dictionary = DModes.TWISTS[id]
+		var r := Rich.make(10, C.txt, false, true).add("%s %s" % [tw["icon"], I18n.t(tw["name"])], C.dng if tw["bad"] else Color("#88ee99"), true).add("  " + I18n.t(tw["desc"]))
+		r.size_flags_horizontal = SIZE_EXPAND_FILL
+		v.add_child(r)
+	var best := Profile.daily_score(d)
+	v.add_child(CUI.pad(CUI.txt(I18n.t("Rules of {date}", {date = RunModes.date_text(d)}) + (" · " + I18n.t("best score today: {n}", {n = best}) if best > 0 else ""), 10, CUI.GOLD, true), 0, 4, 0, 0))
+	return v
+
+
+## The bonus the next run starts with; the closed ones say what opens them.
+func _bonus_picker(box: Container) -> void:
+	var now := Profile.bonus()
+	var b := Button.new()
+	b.name = "Bonus"
+	_set_icon_text(b, "🎖 %s: %s %s" % [I18n.t("STARTING BONUS"), I18n.t(DModes.BONUSES[now]["name"]) if now != "" else I18n.t("none"), "▴" if show_bonus else "▾"], Vector2i(13, 13))
+	Style.mbtn(b)
+	b.custom_minimum_size = Vector2(0, CUI.touch_h())
+	b.pressed.connect(func() -> void:
+		show_bonus = not show_bonus
+		build())
+	_center_in(box, b)
+	if not show_bonus:
+		return
+	var list := CUI.vbox(3)
+	list.custom_minimum_size = Vector2(minf(340.0, size.x - 48.0), 0)
+	for id: String in DModes.BONUSES:
+		var d: Dictionary = DModes.BONUSES[id]
+		var open := Profile.has_bonus(id)
+		var on := now == id
+		var h := CUI.hbox(8)
+		h.add_child(UiArt.icon(Icons.id_of(d["icon"]), 18))
+		var t := CUI.vbox(0)
+		t.size_flags_horizontal = SIZE_EXPAND_FILL
+		t.add_child(CUI.txt(I18n.t(d["name"]), 10, Color("#d8f0c0") if open else C.txt, true))
+		var need := ""
+		for k: String in d["need"]:
+			need = "🔒 " + I18n.t(DModes.NEEDS[k], {n = d["need"][k]}) + (" (%d)" % Profile.count(k) if int(d["need"][k]) > 1 else "")
+		var room := roundi(minf(340.0, size.x - 48.0) - 60.0)
+		t.add_child(CUI.para(I18n.t(d["desc"]) if open else need, 9, C.txt, room))
+		h.add_child(t)
+		var rb := RichButton.new(h, HORIZONTAL_ALIGNMENT_LEFT)
+		rb.name = "Bonus_" + id
+		CUI.style_button(rb, Color("#2e4a1e") if on else Color("#11180c"), Color("#a8e070") if on else Color("#3a4a30"), CUI.WHITE_TXT, 10, on, 8, 4)
+		rb.size_flags_horizontal = SIZE_EXPAND_FILL
+		rb.disabled = not open
+		if not open:
+			rb.modulate.a = 0.6
+		rb.pressed.connect(func() -> void:
+			Profile.choose_bonus("" if on else id)
+			build())
+		list.add_child(rb)
+	_center_in(box, list)
 
 
 ## Difficulty of the next new run: a pill per level, the chosen one lit.
