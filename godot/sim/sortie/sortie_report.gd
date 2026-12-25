@@ -98,7 +98,9 @@ static func sortie_report(m: Dictionary) -> Dictionary:
 	var jobs_done := 0
 	var main_missed := false
 	for o: Dictionary in objs:
-		if o.get("side", false):
+		if o["id"] == "strike":
+			pass
+		elif o.get("side", false):
 			if side == null:
 				side = o
 		elif o.get("job", false):
@@ -116,6 +118,7 @@ static func sortie_report(m: Dictionary) -> Dictionary:
 		+ 8.0 * jobs_done \
 		+ (-20.0 if won and main_missed else 0.0) \
 		+ (10.0 if won and time <= par else 0.0) \
+		+ minf(10.0, 2.0 * int(m.get("quiet", 0))) \
 		- 15.0 * lost \
 		- minf(20.0, (dmg / pool) * 40)
 	var c: Dictionary = m.get("collected", {})
@@ -124,7 +127,7 @@ static func sortie_report(m: Dictionary) -> Dictionary:
 		score = maxi(0, int(Js.rnd(pts * 10))),
 		time = time, par = par, shots = shots, hits = hits, acc = acc,
 		kills = int(m.get("killedCount", 0)), dmg = int(dmg), lost = lost, party = party.size(),
-		side = side["state"] if side != null else null, jobs = jobs_done,
+		side = side["state"] if side != null else null, jobs = jobs_done, quiet = int(m.get("quiet", 0)),
 		# Loot brought home: resource units + weapons (a wipe brings nothing).
 		loot = _loot_units(c) + ((c["gear"] as Array).size() if c.get("gear") is Array else 0) if won else 0,
 	}
@@ -209,6 +212,8 @@ static func report_rows(r: Dictionary) -> Array:
 		[I18n.t("Soldiers lost"), "%d/%d" % [r["lost"], r["party"]]],
 		[I18n.t("Side objective"), side_txt[r["side"]] if r.get("side") != null else "—"],
 	]
+	if int(r.get("quiet", 0)) > 0:
+		rows.append([I18n.t("Silent kills"), str(r["quiet"])])
 	if int(r.get("jobs", 0)) > 0:
 		rows.append([I18n.t("Jobs done"), str(r["jobs"])])
 	rows.append([I18n.t("Loot home"), str(r["loot"]) if int(r["loot"]) > 0 else "—"])

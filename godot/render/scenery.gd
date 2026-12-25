@@ -251,7 +251,7 @@ static func _parent() -> Node:
 	if _host == null or not is_instance_valid(_host):
 		_host = Node.new()
 		_host.name = "Scenery"
-		(Engine.get_main_loop() as SceneTree).root.add_child(_host)
+		WorldView.early().add_child(_host)
 	return _host
 
 
@@ -410,9 +410,14 @@ class FlameBed:
 			RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), _idx, _pts, _cols, _uvs, PackedInt32Array(), PackedFloat32Array(), Scenery.live_tex(FIRE).get_rid())
 
 
+static var _soft: Texture2D
+
+
 ## White soft spot with premultiplied falloff.
 static func soft() -> Texture2D:
-	return Fx.radial([[0.0, Color(1, 1, 1, 1)], [0.35, Color(0.52, 0.52, 0.52, 0.52)], [0.7, Color(0.13, 0.13, 0.13, 0.13)], [1.0, Color(0, 0, 0, 0)]])
+	if _soft == null:
+		_soft = Fx.radial([[0.0, Color(1, 1, 1, 1)], [0.35, Color(0.52, 0.52, 0.52, 0.52)], [0.7, Color(0.13, 0.13, 0.13, 0.13)], [1.0, Color(0, 0, 0, 0)]])
+	return _soft
 
 
 ## Light added around `c` (premult item).

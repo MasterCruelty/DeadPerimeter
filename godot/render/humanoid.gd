@@ -958,7 +958,7 @@ static func paint_upper(T: VecCanvas, look: Dictionary, back: bool, bone: float 
 	var kind: String = look.get("sleeves", "long")
 	var k: float = look.get("limbK", 1.0)
 	T.z = 1.0 if back else 10.0
-	var js: Array[Vector3] = [Vector3(0.0, 0.0, 3.35 * k), Vector3(bone * 0.42, -0.25 * k, 2.95 * k), Vector3(bone, 0.0, 2.35 * k)]
+	var js: Array[Vector3] = [Vector3(0.0, 0.0, 3.3 * k), Vector3(bone * 0.26, -0.3 * k, 3.15 * k), Vector3(bone * 0.66, 0.05 * k, 2.5 * k), Vector3(bone, 0.0, 2.15 * k)]
 	Paint.tube(T, js, sleeve if kind == "long" else skin)
 	if kind == "none":
 		# Bare shoulder: the seam of the vest and the muscle under the skin.
@@ -1030,7 +1030,7 @@ static func paint_fore(T: VecCanvas, look: Dictionary, back: bool, claw: bool = 
 	var long: bool = look.get("sleeves", "long") == "long"
 	var hcol := hand_col(look, back) if not claw else skin
 	T.z = 2.0 if back else 11.0
-	var js: Array[Vector3] = [Vector3(0.0, 0.0, 2.35 * k), Vector3(bone * 0.32, -0.3 * k, 2.5 * k), Vector3(bone * 0.92, 0.0, 1.65 * k)]
+	var js: Array[Vector3] = [Vector3(0.0, 0.0, 2.15 * k), Vector3(bone * 0.28, -0.35 * k, 2.4 * k), Vector3(bone * 0.62, -0.1 * k, 1.95 * k), Vector3(bone * 0.92, 0.0, 1.5 * k)]
 	if claw:
 		_paint_claw(T, Vector2(bone, 0.0), hcol, k, look)
 	else:
@@ -1085,12 +1085,17 @@ static func hand_col(look: Dictionary, back: bool) -> Color:
 
 ## Hand shapes, in the space of what is held: the point held at the
 ## origin, the barrel or handle along +x.
-##   palm   the back of the hand behind a grip (far hand, under the gun)
-##   wrap   its fingers closing round the grip (drawn over the gun)
-##   fore   the near hand under a fore-end, thumb along the side
-##   cup    the near hand closed over the far one on a pistol
-##   fist   round a handle
-##   open   empty, fingers a little curled
+## Near hand, seen from its back, on what it holds:
+##   grip     round a pistol grip, the finger straight along the frame
+##   trigger  the same with the finger on the trigger
+##   wrist    over the small of a straight stock, thumb across it
+##   fist     round a handle
+##   fore     under a fore-end (a figure that holds its gun in the left)
+## Far hand, in two halves with the gun between them:
+##   under    the palm a fore-end rests on         tips   its fingers over the near side
+##   palm     behind a grip                        clasp  its fingers over the other hand
+##   wrap     fingers and trigger finger of a hand behind a grip
+## Either: open, fingers a little curled.
 static func paint_hand(T: VecCanvas, look: Dictionary, kind: String, back: bool = false) -> void:
 	var col := hand_col(look, back)
 	var glove: bool = look.get("gloves") != null
@@ -1104,6 +1109,42 @@ static func paint_hand(T: VecCanvas, look: Dictionary, kind: String, back: bool 
 				_finger(T, [Vector2(2.1 - i * 0.1, y - 0.1), Vector2(0.9, y + 0.15), Vector2(-0.4 + i * 0.12, y + 0.35)] as Array[Vector2], 1.05, col)
 			# Trigger finger, straight along the frame.
 			_finger(T, [Vector2(0.4, -1.75), Vector2(2.0, -1.9), Vector2(3.1, -1.6)] as Array[Vector2], 0.95, col)
+		"grip", "trigger":
+			# Back of the hand behind the grip, three fingers round its front.
+			for i: int in [2, 1, 0]:
+				var y := -0.55 + i * 1.22
+				_finger(T, [Vector2(0.2, y), Vector2(1.7 - i * 0.12, y - 0.1), Vector2(2.6 - i * 0.22, y + 0.25)] as Array[Vector2], 1.1, col)
+			if kind == "grip":
+				_finger(T, [Vector2(0.2, -1.75), Vector2(2.2, -2.15), Vector2(4.1, -2.1)] as Array[Vector2], 1.0, col)
+			else:
+				_finger(T, [Vector2(0.2, -1.75), Vector2(2.2, -1.95), Vector2(3.2, -1.2)] as Array[Vector2], 1.0, col)
+			Paint.shape(T, [Vector2(-2.1, -0.9), _q(Vector2(-1.5, -2.6), Vector2(-0.2, -2.45)), _q(Vector2(1.1, -2.2), Vector2(1.05, -0.6)), _q(Vector2(1.1, 1.3), Vector2(0.3, 2.3)), _q(Vector2(-1.2, 3.1), Vector2(-2.5, 2.3)), _q(Vector2(-2.9, 0.8), Vector2(-2.1, -0.9))], col)
+			Paint.detail(T, func(g: VecCanvas) -> void:
+				# Knuckles, and the web of the thumb going over the tang.
+				for i in 3:
+					var y := -0.9 + i * 1.2
+					_curve(g, Vector2(1.05, y - 0.35), Vector2(0.4, y), Vector2(1.0, y + 0.4), Color(Paint.shade(col, -0.6), 0.65), 0.4)
+				_curve(g, Vector2(-1.9, -1.9), Vector2(-0.8, -2.3), Vector2(0.4, -1.9), Color(Paint.shade(col, 0.35), 0.5), 0.45))
+		"wrist":
+			for i: int in [2, 1, 0]:
+				var x := 1.7 - i * 1.0
+				_finger(T, [Vector2(x - 0.6, 0.2 + i * 0.15), Vector2(x + 0.3, 1.6 + i * 0.1), Vector2(x - 0.1, 2.5 + i * 0.1)] as Array[Vector2], 1.1, col)
+			_finger(T, [Vector2(0.6, -0.5), Vector2(2.6, -0.1), Vector2(4.1, 0.9)] as Array[Vector2], 1.0, col)
+			Paint.shape(T, [Vector2(-2.8, 0.6), _q(Vector2(-2.9, -1.7), Vector2(-1.0, -2.0)), _q(Vector2(1.2, -2.2), Vector2(2.0, -0.6)), _q(Vector2(2.0, 0.9), Vector2(0.9, 1.3)), _q(Vector2(-0.8, 2.0), Vector2(-1.9, 1.8)), Vector2(-2.8, 0.6)], col)
+			_finger(T, [Vector2(-1.2, -1.2), Vector2(-0.2, -2.2), Vector2(1.0, -2.5)] as Array[Vector2], 1.1, col)
+		"under":
+			Paint.shape(T, [Vector2(-2.9, -0.6), Vector2(2.7, -0.6), _q(Vector2(3.2, 1.4), Vector2(2.0, 2.3)), _q(Vector2(0.0, 3.0), Vector2(-1.8, 2.5)), _q(Vector2(-3.2, 1.6), Vector2(-2.9, -0.6))], col)
+			_finger(T, [Vector2(-1.4, -0.8), Vector2(0.2, -2.6), Vector2(1.6, -3.4)] as Array[Vector2], 1.0, col)
+		"tips":
+			# Four fingers coming up from the palm, the first the furthest.
+			for i in 4:
+				var x := 2.25 - i * 1.2
+				var up: float = [-1.35, -1.75, -1.6, -1.0][i]
+				_finger(T, [Vector2(x - 0.25, 1.9), Vector2(x + 0.1, 0.2), Vector2(x - 0.05, up)] as Array[Vector2], 1.1, col)
+		"clasp":
+			for i: int in [2, 1, 0]:
+				var y := -0.1 + i * 1.2
+				_finger(T, [Vector2(3.0 - i * 0.2, y), Vector2(2.0 - i * 0.2, y + 0.2), Vector2(0.9 - i * 0.1, y + 0.3)] as Array[Vector2], 1.05, col)
 		"fore":
 			Paint.shape(T, [Vector2(-2.8, 0.2), _q(Vector2(-2.4, -1.4), Vector2(-0.4, -1.3)), Vector2(1.6, -1.1), _q(Vector2(3.0, -0.4), Vector2(2.7, 1.0)), _q(Vector2(1.9, 2.5), Vector2(0.0, 2.4)), _q(Vector2(-2.4, 2.2), Vector2(-2.8, 0.2))], col)
 			# Knuckles rolling under, thumb up along the side.
@@ -1132,9 +1173,9 @@ static func paint_hand(T: VecCanvas, look: Dictionary, kind: String, back: bool 
 					var x := -0.75 + i * 0.85
 					_curve(g, Vector2(x, 2.3), Vector2(x + 0.3, 1.0), Vector2(x + 0.05, -0.4), Color(Paint.shade(col, -0.65), 0.75), 0.42))
 			_finger(T, [Vector2(-1.2, -1.2), Vector2(0.4, -1.5), Vector2(1.7, -0.8)] as Array[Vector2], 1.05, col)
-	if glove and kind in ["fore", "cup", "fist"]:
+	if glove and kind in ["fore", "cup", "fist", "grip", "trigger", "wrist"]:
 		# Hard knuckle guard and the cuff's strap.
-		Paint.plate(T, [Vector2(-1.5, 0.0), Vector2(0.9, 0.1), Vector2(0.8, 1.2), Vector2(-1.3, 1.1)] if kind == "fore" else [Vector2(-1.3, -0.4), Vector2(0.2, -0.6), Vector2(0.3, 0.7), Vector2(-1.2, 0.8)], Paint.shade(col, -0.35), 2.0, 0.3)
+		Paint.plate(T, [Vector2(-1.5, 0.0), Vector2(0.9, 0.1), Vector2(0.8, 1.2), Vector2(-1.3, 1.1)] if kind == "fore" else [Vector2(-1.2, -1.4), Vector2(0.4, -1.5), Vector2(0.5, 1.3), Vector2(-0.8, 1.5)] if kind in ["grip", "trigger"] else [Vector2(-1.6, -1.0), Vector2(0.6, -1.1), Vector2(0.9, 0.1), Vector2(-1.5, 0.3)] if kind == "wrist" else [Vector2(-1.3, -0.4), Vector2(0.2, -0.6), Vector2(0.3, 0.7), Vector2(-1.2, 0.8)], Paint.shade(col, -0.35), 2.0, 0.3)
 	T.z = 0.0
 
 

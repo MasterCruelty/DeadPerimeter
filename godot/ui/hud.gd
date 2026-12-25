@@ -88,7 +88,7 @@ static func d_hud(ci: CanvasItem, gs: Dictionary, now: float, muted: bool, band:
 
 
 static func night_text(gs: Dictionary) -> String:
-	return I18n.t("DAY {d} · WAVE {w}/{max}", {d = gs["day"], w = gs["wave"], max = DDifficulty.BALANCE["maxWaves"]})
+	return I18n.t("DAY {d} · WAVE {w}/{max}", {d = gs["day"], w = gs["wave"], max = RunModes.last_text(gs)})
 
 
 static func left_text(gs: Dictionary) -> String:
@@ -444,7 +444,7 @@ static func d_paused(ci: CanvasItem, title: String, lines: Array, top: float, h:
 		ci.draw_line(o + Vector2(float(q[1]) * 5, 0), o + Vector2(float(q[1]) * 16, 0), Color("#a8e070"), 1.5)
 		ci.draw_line(o + Vector2(0, float(q[2]) * 5), o + Vector2(0, float(q[2]) * 16), Color("#a8e070"), 1.5)
 	_t(ci, CW / 2, top + 38, title, HudKit.fit(title, 28, 370, true), Color("#c8f4a0"), true, 0)
-	_t(ci, CW / 2, top + 58, I18n.t("Esc — resume"), 11, HudKit.TXT, true, 0)
+	_t(ci, CW / 2, top + 58, I18n.t("START — resume" if Pad.active else "Esc — resume"), 11, HudKit.TXT, true, 0)
 	ci.draw_rect(Rect2(CW / 2 - 150, top + 67, 300, 1), Color("#3d6030"))
 	for i in lines.size():
 		var s := I18n.t(lines[i])
@@ -453,7 +453,8 @@ static func d_paused(ci: CanvasItem, title: String, lines: Array, top: float, h:
 
 ## The pause overlay of the siege, with the radio log.
 static func d_pause(ci: CanvasItem) -> void:
-	d_paused(ci, I18n.t("⏸ PAUSED"), ["click lane: move · 1-9: select soldier", "←/→ or radar: pan · F: 2× speed · wheel or +/−: zoom"], World.CH / 2.0 - 82, 114)
+	d_paused(ci, I18n.t("⏸ PAUSED"), Pad.help(["click lane: move · 1-9: select soldier", "←/→ or radar: pan · F: 2× speed · wheel or +/−: zoom",
+		"H: hold · T or click an enemy: focus fire · B: to the wall", "E: ability · G: smoke"], "siege"), World.CH / 2.0 - 98, 146)
 	d_radio_log(ci, World.CW / 2.0 - 260, World.CH - 186, 520, 6)
 
 

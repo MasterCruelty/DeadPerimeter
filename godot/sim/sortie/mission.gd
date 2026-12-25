@@ -129,6 +129,8 @@ static func mission_modifiers(orig: Dictionary, research_completed: Array) -> Di
 		rangeBonus = DDifficulty.get_soldier_perk_effect(orig, "rangeBonus", 0.0) + (float(res.call("sniperRangeBonus", 0.0)) if is_sniper else 0.0),
 		tankMul = float(res.call("rifleVsTankMul", 1.0)) if DWeapons.wbase(orig["weapon"]) == "rifle" else 1.0,
 	}
+	out["rlMul"] = float(out["rlMul"]) * Roles.reload_mul(orig)
+	out["rangeBonus"] = float(out["rangeBonus"]) + Roles.range_bonus(orig)
 	# Civilian volunteers: untrained aim, less wind.
 	if orig.get("volunteer", false):
 		out["aimJitter"] = DDifficulty.BALANCE["volunteerAimJitter"]
@@ -159,6 +161,15 @@ static func _mk_z(type: String, x: float, extra: Dictionary = {}, d: Variant = n
 
 
 # ── mkMission ──────────────────────────────────────────────────────
+
+## The run's difficulty on the health of whoever is out there.
+static func toughen(m: Dictionary, k: float) -> void:
+	if k == 1.0:
+		return
+	for z: Dictionary in (m["zombies"] as Array) + (m.get("humans", []) as Array):
+		z["hp"] = float(roundi(float(z["hp"]) * k))
+		z["maxHp"] = z["hp"]
+
 
 ## mkMission(party, dest, wave, magsPerSoldier, researchCompleted).
 ## magsPerSoldier: how many magazines each party member carries (1 =
@@ -396,6 +407,8 @@ static func mk_mission(party_soldiers: Array, dest: Dictionary, wave: int = 1, m
 		}
 		if orig.get("lookId") != null:
 			s["lookId"] = orig["lookId"]
+		if orig.has("role"):
+			s["role"] = orig["role"]
 		s.merge(mission_modifiers(orig, research_completed), true)
 		return s
 	var msol: Dictionary = build.call(lead, 0)
@@ -555,7 +568,8 @@ static func indoor_at(m: Dictionary, x: float) -> bool:
 ## One melee swing (knife / bat / machete / axe) with wear and credit.
 static func melee_hit(m: Dictionary, who: Dictionary, tgt: Dictionary, now: float) -> void:
 	var ms := Ent.melee_stats(who)
-	var dmg := float(ms["dmg"])
+	var dmg := Stealth.stab(m, tgt, float(ms["dmg"]))
+	var asleep: bool = Stealth.on(m) and not tgt.get("activated", false)
 	tgt["hp"] = float(tgt["hp"]) - dmg
 	tgt["hurtTimer"] = 220.0
 	_sound(m, {t = "melee", m = ms["type"], zt = tgt.get("type", ""), kill = float(tgt["hp"]) <= 0, x = who["x"]})
@@ -571,6 +585,9 @@ static func melee_hit(m: Dictionary, who: Dictionary, tgt: Dictionary, now: floa
 		tgt["deadAt"] = now
 		m["killedCount"] = int(m["killedCount"]) + 1
 		who["_kills"] = int(who.get("_kills", 0)) + 1
+		if asleep:
+			m["quiet"] = int(m.get("quiet", 0)) + 1
+			_txt(m, tgt["x"], MGY - 74 + Depth.dep(tgt) + Depth.sy(tgt), I18n.t("SILENT KILL"), "#9ad0ff", now, 1200)
 		if tgt.get("type"):
 			_sound(m, {t = "zdie", zt = tgt["type"], x = tgt["x"]})
 		else:
@@ -611,6 +628,8 @@ static func ai_shoot(m: Dictionary, who: Dictionary, now: float, dt: float) -> v
 	var cands: Array = (m["zombies"] as Array).filter(in_range)
 	cands.append_array((m.get("humans", []) as Array).filter(func(h: Dictionary) -> bool: return h.get("hostile", false) and in_range.call(h)))
 	var tgt: Variant = _min_by(cands, func(e: Dictionary) -> float: return absf(float(e["x"]) - wx) + 2 * Depth.d_gap(e, who))
+	if tgt != null and Stealth.on(m) and absf(float(tgt["x"]) - wx) > Stealth.HOLD_FIRE:
+		tgt = null
 	if tgt == null:
 		who.erase("_aimDepth")
 		if who["state"] == "shoot" and now - float(who["shootAt"]) > 200:
@@ -639,7 +658,7 @@ static func ai_shoot(m: Dictionary, who: Dictionary, now: float, dt: float) -> v
 	# Not lined up yet, or a wreck in the way: hold fire.
 	if Depth.d_gap(tgt, who) > (14.0 if w.get("pel") else 9.0) or Depth.cover_between(m, wx, float(tgt["x"]), Depth.dep(who)):
 		return
-	if now - float(who["lastShot"]) >= float(w["rate"]):
+	if now - float(who["lastShot"]) >= float(w["rate"]) * Roles.rate_mul(who, now):
 		who["state"] = "shoot"
 		who["lastShot"] = now
 		who["shootAt"] = now
@@ -664,6 +683,7 @@ static func ai_shoot(m: Dictionary, who: Dictionary, now: float, dt: float) -> v
 ## Party gunfire: one bullet per pellet, travelling at the shooter's
 ## depth. Pellet spread fans out in depth as well as on screen.
 static func fire_gun(m: Dictionary, who: Dictionary, w: Dictionary, range_: float) -> float:
+	Stealth.loud(m, float(who["lastShot"]))
 	var fc := float(who["facing"])
 	var bx := float(who["x"]) + fc * 38
 	var shooter_y := Depth.sy(who)
@@ -795,7 +815,7 @@ static func update_mission(m: Dictionary, now: float, dt: float) -> void:
 		if h["type"] == "acid" and in_acid(h, s):
 			on_acid = true
 			break
-	var move_spd := 2.4 * (dt / 16.0) * (0.5 if on_acid else 1.0)
+	var move_spd := 2.4 * (dt / 16.0) * (0.5 if on_acid else 1.0) * (Stealth.SPEED if Stealth.on(m) else 1.0)
 	var prev_depth := Depth.dep(s)
 	if Moves.roll_step(m, s, dt):
 		pass   # dodge roll in progress: no steering
@@ -975,13 +995,14 @@ static func update_mission(m: Dictionary, now: float, dt: float) -> void:
 	# Activation: any party member or rescuable wakes the dead.
 	var triggers := alive_targets(m)
 	var act_range := float(DDifficulty.BALANCE["missionActivationRange"]) * _f(m, "activationMul", 1.0)
+	var sneak := Stealth.on(m)
 	for z: Dictionary in m["zombies"]:
 		if z["activated"]:
 			continue
 		var closest := INF
 		for p: Dictionary in triggers:
 			closest = minf(closest, absf(float(z["x"]) - float(p["x"])))
-		if closest < act_range:
+		if Stealth.seen(m, z, now) if sneak else closest < act_range:
 			z["activated"] = true
 			m["activatedCount"] = int(m["activatedCount"]) + 1
 			_sound(m, {t = "roar" if z["type"] == "brute" else "groan", now = now, zt = z["type"], x = z["x"]})
@@ -999,7 +1020,7 @@ static func update_mission(m: Dictionary, now: float, dt: float) -> void:
 	# ── Lead: player-driven shoot / knife ──
 	var w: Dictionary = DWeapons.WPN[s["weapon"]]
 	if m.get("inputShoot", false) and s["state"] != "reload" and int(s["ammo"]) > 0 and not s.get("knifeReady", false) and not Moves.dodging(s):
-		if now - float(s["lastShot"]) >= float(w["rate"]):
+		if now - float(s["lastShot"]) >= float(w["rate"]) * Roles.rate_mul(s, now):
 			s["state"] = "shoot"
 			s["lastShot"] = now
 			s["shootAt"] = now
@@ -1093,7 +1114,7 @@ static func _zombies_ai(m: Dictionary, s: Dictionary, now: float, dt: float) -> 
 		var dx := float(tgt["x"]) - zx
 		var meta: Dictionary = z["z"]
 		var tsy := Depth.sy(tgt)
-		var step := float(z["spd"]) * (dt / 16.0)
+		var step := float(z["spd"]) * (dt / 16.0) * Roles.pace(z, now)
 
 		# Vertical pursuit: walkers and runners climb.
 		if not meta.get("ranged", false) and z["type"] != "tank":
@@ -1357,7 +1378,7 @@ static func _humans_ai(m: Dictionary, now: float, dt: float) -> void:
 				h["ammo"] = int(h["maxAmmo"])
 		elif dist > ideal + 30 or (dist > 60 and Depth.cover_between(m, hx, float(tgt["x"]), Depth.dep(h))):
 			var pressed := now - _f(h, "_hitAt", -1e9) < 3000
-			h["x"] = hx + (1.5 if pressed else 0.9) * (1.15 if compact else 1.0) * float(h["facing"]) * (dt / 16.0)
+			h["x"] = hx + (1.5 if pressed else 0.9) * Roles.pace(h, now) * (1.15 if compact else 1.0) * float(h["facing"]) * (dt / 16.0)
 			h["state"] = "walk"
 		elif dist < ideal - 60:
 			h["x"] = hx - 0.6 * float(h["facing"]) * (dt / 16.0)
@@ -1381,11 +1402,12 @@ static func _humans_ai(m: Dictionary, now: float, dt: float) -> void:
 						dmg = base, life = ceilf(float(wm["range"]) / float(wm["spd"]) * 1.15), hostile = true})
 				_sound(m, {"t": "fire", "w": h["weapon"], "x": h["x"], "in": indoor_at(m, float(h["x"]))})
 	# Hostiles wake when the party comes within their weapon's reach.
+	var sneak := Stealth.on(m)
 	var party := alive_party(m)
 	for h: Dictionary in m.get("humans", []):
 		if h.get("activated", false) or not h.get("hostile", false) or h["state"] == "dead":
 			continue
-		var reach := maxf(360.0, (float(DWeapons.WPN[h["weapon"]]["range"]) if DWeapons.WPN.has(h["weapon"]) else 220.0) + 80)
+		var reach := maxf(360.0, (float(DWeapons.WPN[h["weapon"]]["range"]) if DWeapons.WPN.has(h["weapon"]) else 220.0) + 80) * (Stealth.PEOPLE if sneak else 1.0)
 		for p: Dictionary in party:
 			if absf(float(p["x"]) - float(h["x"])) < reach:
 				alert_humans(m, h)
@@ -1525,6 +1547,7 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 	# Friendly bullets hit hostile humans before zombies.
 	for hh: Dictionary in m.get("humans", []):
 		if hh["state"] != "dead" and hh.get("hostile", false) and absf(float(hh["x"]) - bx) < 16 and absf(Depth.dep(hh) - bd) < Depth.HIT_TOL:
+			b["dmg"] = float(b["dmg"]) * Roles.on_hit(b.get("src"), hh, now)
 			hh["hp"] = float(hh["hp"]) - float(b["dmg"])
 			hh["hurtTimer"] = 210.0
 			SortieReport.track_hit(m, b)
@@ -1564,7 +1587,7 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 			break
 	if hit == null:
 		return true
-	var dmg := float(b["dmg"]) * (_f(b, "tankMul", 1.0) if hit["type"] == "tank" else 1.0)
+	var dmg := float(b["dmg"]) * (_f(b, "tankMul", 1.0) if hit["type"] == "tank" else 1.0) * Roles.on_hit(b.get("src"), hit, now)
 	if not hit["activated"]:
 		for z: Dictionary in m["zombies"]:
 			if not z["activated"] and z["state"] != "dead" and absf(float(z["x"]) - float(hit["x"])) < 260 and absf(Depth.sy(z) - Depth.sy(hit)) < 22:
@@ -1670,13 +1693,25 @@ static func _pickups(m: Dictionary, now: float) -> void:
 				_txt(m, px, MGY - 70 + Depth.dep(p), I18n.t("+{n} {res}", {n = p["value"], res = I18n.t(p["type"])}), "#72bc40", now, 900)
 
 
+## How many of the woken must fall before the exit opens: a share of them,
+## never more than were killed or can still be. Traders who leave after a
+## deal, and enemies felled by others, were counted when they woke up.
+static func goal_need(m: Dictionary) -> int:
+	var need := ceili(float(m.get("activatedCount", 0)) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
+	var can := int(m.get("killedCount", 0))
+	for e: Dictionary in (m["zombies"] as Array) + (m.get("humans", []) as Array):
+		if e["state"] != "dead" and e.get("activated", false) and (e.has("type") or e.get("hostile", false)):
+			can += 1
+	return mini(need, can)
+
+
 ## Reach missions: the exit opens once enough of the woken dead are down
 ## (and the Brute, on HIGH).
 static func _goal(m: Dictionary, s: Dictionary, now: float) -> void:
 	var W := SortieWorld.W
 	if m["objective"] != "reach" or float(s["x"]) < W - 50:
 		return
-	var need := ceili(float(m["activatedCount"]) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
+	var need := goal_need(m)
 	var boss_alive := false
 	for z: Dictionary in m["zombies"]:
 		if z["type"] == "brute" and z["state"] != "dead":

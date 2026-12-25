@@ -10,6 +10,9 @@ extends Control
 signal begin_requested
 signal continue_requested
 
+## Mode the title shows (DModes.MODES); BEGIN starts it.
+static var mode: String = "campaign"
+var show_bonus: bool = false
 var show_help: bool = false
 var _confirm: Control
 var _page: ScenePage
@@ -25,6 +28,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_page = ScenePage.new()
 	add_child(_page)
+	_page.scene.fired.connect(_on_fired)
 	_center = _page.center
 	build()
 	I18n.lang_changed.connect(func(_id: String) -> void: build())
@@ -40,6 +44,14 @@ func ambience() -> Dictionary:
 	return {night = 1.0, wind = 0.5, fire = 0.35}
 
 
+## The men behind the menu are heard, under the music and the texts.
+const FIRE_LEVEL := 0.35
+
+func _on_fired(weapon: String, x: float) -> void:
+	if not Cine.is_playing():
+		Audio.play({t = "shot", w = weapon, x = Audio.listener_x + (x - World.CW / 2.0) / Audio.listener_zoom, level = FIRE_LEVEL})
+
+
 func settled() -> bool:
 	return _page.scene.settled()
 
@@ -53,14 +65,28 @@ func _on_resize() -> void:
 func _on_setting(key: String) -> void:
 	if key == "music" and _music != null:
 		_style_music()
+	if key == "difficulty":
+		build()
 	if key == "graphics" and _graphics != null:
 		_set_icon_text(_graphics, graphics_label(), Vector2i(13, 13))
+
+
+const GLOW_STEP := 0.05
+var _glow_at: int = -1
+var _glow_wait: float = 0.0
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	if Motion.reduced():
 		return
+	# With the scene behind, not between its pictures: each change here
+	# draws the whole page again.
+	_glow_wait += delta
+	if _page.scene.drawn == _glow_at and _glow_wait < GLOW_STEP:
+		return
+	_glow_at = _page.scene.drawn
+	_glow_wait = 0.0
 	if _pulse != null:
 		_pulse.modulate.a = (0.6 + 0.4 * (0.5 - 0.5 * cos(TAU * _t / 2.4)))
 	if _title != null:
@@ -108,6 +134,8 @@ func build() -> void:
 	v.add_child(Style.gap(9))
 	v.add_child(_intro())
 	v.add_child(Style.gap(12))
+	v.add_child(mode_select())
+	v.add_child(Style.gap(8))
 	v.add_child(_actions())
 	if show_help:
 		v.add_child(_manual())
@@ -154,7 +182,11 @@ func _actions() -> Control:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 6)
+	Game.use_slot(mode)
 	var sv := Game.peek_save()
+	if mode == "daily" and not sv.is_empty() and sv["date"] != RunModes.today():
+		Game.clear_save()   # yesterday's challenge is over
+		sv = {}
 	if not sv.is_empty():
 		var b := Button.new()
 		b.name = "Continue"
@@ -165,9 +197,12 @@ func _actions() -> Control:
 		inner.mouse_filter = MOUSE_FILTER_IGNORE
 		inner.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), Balance.MAX_WAVES), max = Balance.MAX_WAVES}), 15, Color.WHITE, true, 0.03))
+		var last: int = {campaign = Balance.MAX_WAVES, daily = DModes.DAILY_WAVES}.get(mode, 0)
+		inner.add_child(Style.label(I18n.t("↻ CONTINUE — WAVE {n}/{max}", {n = mini(int(sv["wave"]), last) if last > 0 else int(sv["wave"]), max = last if last > 0 else "∞"}), 15, Color.WHITE, true, 0.03))
 		inner.add_child(Style.label(I18n.t("day {day} · {alive} soldiers · {kills} kills · saved {ago}",
 			{day = sv["day"], alive = sv["alive"], kills = sv["kills"], ago = fmt_ago(sv["savedAt"])}), 10, Color("#e4f4d4")))
+		if sv["difficulty"] != "normal" and DDifficulty.LEVELS.has(sv["difficulty"]):
+			inner.add_child(Style.label(I18n.t("level|" + str(DDifficulty.LEVELS[sv["difficulty"]]["name"])), 10, Color("#ffe08a"), true, 0.06))
 		b.add_child(inner)
 		# The two lines size the button once their fonts are known.
 		var fit := func() -> void:
@@ -186,22 +221,39 @@ func _actions() -> Control:
 	Style.btn(begin, Color("#1c2b15") if not sv.is_empty() else Color("#3a721b"), Color("#5a8a40") if not sv.is_empty() else Color("#a8e070"))
 	_bigger(begin)
 	begin.custom_minimum_size = Vector2(300, CUI.touch_h())
+	begin.disabled = mode == "endless" and not Profile.endless_open()
 	begin.pressed.connect(func() -> void:
 		if sv.is_empty():
 			begin_requested.emit()
 		else:
 			_ask_new_game())
 	_center_in(box, begin)
+	if mode == "daily":
+		_center_in(box, _today())
+	else:
+		_center_in(box, difficulty_select())
+		var note := Style.label(I18n.t(DDifficulty.LEVELS[Settings.difficulty]["desc"]), 10, Color(C.txt, 0.85))
+		note.name = "DifficultyNote"
+		note.custom_minimum_size = Vector2(minf(300.0, size.x - 48.0), 0)
+		_center_in(box, note)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	if mode != "daily":
+		row.add_child(_bonus_button())
 	var help := Button.new()
 	help.name = "Manual"
-	help.text = I18n.t("▴ HIDE FIELD MANUAL") if show_help else I18n.t("▾ FIELD MANUAL (controls)")
+	help.text = I18n.t("▴ HIDE FIELD MANUAL") if show_help else I18n.t("▾ FIELD MANUAL")
 	Style.mbtn(help)
 	help.custom_minimum_size = Vector2(0, CUI.touch_h())
 	help.pressed.connect(func() -> void:
 		show_help = not show_help
 		build())
-	box.add_child(Style.gap(4))
-	_center_in(box, help)
+	row.add_child(help)
+	box.add_child(row)
+	if show_bonus and mode != "daily":
+		_bonus_list(box)
 	return box
 
 
@@ -226,12 +278,15 @@ func _manual() -> Control:
 	m.add_child(Style.gap(10))
 	var sections := [
 		["SIEGE", [["Click lane", "move squad / selected soldier"], ["1 – 9", "select a soldier"],
-			["← → / A D", "pan camera (or click the radar)"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
+			["← → / A D", "pan camera (or click the radar)"], ["H / T / B", "hold · focus fire · to the wall"], ["E", "a soldier's ability"], ["G", "smoke: hides the squad from gunmen"], ["F", "toggle 2× speed"], ["Esc", "pause"]]],
 		["SORTIE", [["A D / ← →", "move"], ["Space / hold mouse", "fire — hold while backing off to strafe"],
 			["W S / ↑ ↓", "move in depth (toward the buildings / the kerb)"], ["C", "jump (costs stamina)"],
 			["E", "climb stairs or a ladder · enter / leave a room"], ["Shift", "dodge roll — brief invulnerability, costs stamina"],
 			["G", "throw a grenade (loud: draws the dead)"], ["F", "melee attack"], ["R", "reload"],
-			["Q", "swap gun / melee weapon"], ["Y / N", "accept / refuse a trade"], ["Esc", "pause"]]],
+			["Q", "swap gun / melee weapon"], ["X", "sneak past the sleeping dead"], ["V", "ability of the one leading"], ["Y / N", "accept / refuse a trade"], ["Esc", "pause"]]],
+		["GAMEPAD", [["LS / A", "siege and menus: cursor and click"], ["D-pad", "menus: from button to button"], ["LB / RB", "siege: soldier before, after"], ["B / Y / LT", "siege: hold · focus fire · to the wall"],
+			["X / RT", "siege: ability · smoke"], ["LS / RT", "sortie: move · fire"], ["A / B / X / Y", "sortie: jump · roll · melee · doors and stairs"], ["LB / RB / LT", "sortie: grenade · reload · ability"],
+			["D-pad ↑ ↓", "sortie: swap weapon · sneak"], ["START", "pause"]]],
 		["CINEMATICS", [["Space / Esc / click", "skip"]]],
 	]
 	var first := true
@@ -301,6 +356,131 @@ static func graphics_label() -> String:
 func _style_music() -> void:
 	_set_icon_text(_music, I18n.t("🎵 MUSIC") if Settings.music else I18n.t("🎵 MUSIC OFF"), Vector2i(13, 13))
 	_music.modulate.a = 1.0 if Settings.music else 0.6
+
+
+## Campaign, endless or the daily challenge: a pill each, and under them
+## what it is and how far it went.
+func mode_select() -> Control:
+	var v := CUI.vbox(5)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
+	for id: String in DModes.MODES:
+		var on := id == mode
+		var b := Button.new()
+		b.name = "Mode_" + id
+		_set_icon_text(b, "%s %s" % [DModes.MODES[id]["icon"], I18n.t(DModes.MODES[id]["name"])], Vector2i(14, 14))
+		b.custom_minimum_size = Vector2(0, CUI.touch_h())
+		Style.style_button(b, Color("#3a3212") if on else Color("#11180c"), Color("#c8a040") if on else Color("#3a4a30"), Color("#ffe8a8") if on else Color("#a8b89c"), 11, on, 10, 5, 0.04)
+		b.pressed.connect(func() -> void:
+			mode = id
+			build())
+		row.add_child(b)
+	v.add_child(row)
+	var text := I18n.t(DModes.MODES[mode]["desc"])
+	match mode:
+		"campaign":
+			if Profile.count("best") > 0:
+				text += " " + I18n.t("Best so far: wave {n}.", {n = Profile.count("best")})
+		"endless":
+			if not Profile.endless_open():
+				text = I18n.t("Opens when you clear wave {n} of the campaign.", {n = DModes.ENDLESS_FROM})
+			elif Profile.count("endless") > 0:
+				text += " " + I18n.t("Record: wave {n}.", {n = Profile.count("endless")})
+	var l := Style.label(text, 10, Color(C.txt, 0.9))
+	l.name = "ModeNote"
+	l.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
+	l.custom_minimum_size = Vector2(minf(330.0, size.x - 48.0), 0)
+	_center_in(v, l)
+	return v
+
+
+## Today's rules and today's best.
+func _today() -> Control:
+	var v := CUI.vbox(3)
+	v.name = "Today"
+	var d := RunModes.today()
+	var w := minf(330.0, size.x - 48.0)
+	v.custom_minimum_size = Vector2(w, 0)
+	for id: String in RunModes.twists_of(d):
+		var tw: Dictionary = DModes.TWISTS[id]
+		var r := Rich.make(10, C.txt, false, true).add("%s %s" % [tw["icon"], I18n.t(tw["name"])], C.dng if tw["bad"] else Color("#88ee99"), true).add("  " + I18n.t(tw["desc"]))
+		r.size_flags_horizontal = SIZE_EXPAND_FILL
+		v.add_child(r)
+	var best := Profile.daily_score(d)
+	v.add_child(CUI.pad(CUI.txt(I18n.t("Rules of {date}", {date = RunModes.date_text(d)}) + (" · " + I18n.t("best score today: {n}", {n = best}) if best > 0 else ""), 10, CUI.GOLD, true), 0, 4, 0, 0))
+	return v
+
+
+## The bonus the next run starts with.
+func _bonus_button() -> Button:
+	var now := Profile.bonus()
+	var b := Button.new()
+	b.name = "Bonus"
+	_set_icon_text(b, "🎖 %s %s" % [I18n.t(DModes.BONUSES[now]["name"]) if now != "" else I18n.t("STARTING BONUS"), "▴" if show_bonus else "▾"], Vector2i(13, 13))
+	Style.mbtn(b)
+	b.custom_minimum_size = Vector2(0, CUI.touch_h())
+	b.pressed.connect(func() -> void:
+		show_bonus = not show_bonus
+		build())
+	return b
+
+
+## All of them; the closed ones say what opens them.
+func _bonus_list(box: Container) -> void:
+	var now := Profile.bonus()
+	var list := CUI.vbox(3)
+	list.custom_minimum_size = Vector2(minf(340.0, size.x - 48.0), 0)
+	for id: String in DModes.BONUSES:
+		var d: Dictionary = DModes.BONUSES[id]
+		var open := Profile.has_bonus(id)
+		var on := now == id
+		var h := CUI.hbox(8)
+		h.add_child(UiArt.icon(Icons.id_of(d["icon"]), 18))
+		var t := CUI.vbox(0)
+		t.size_flags_horizontal = SIZE_EXPAND_FILL
+		t.add_child(CUI.txt(I18n.t(d["name"]), 10, Color("#d8f0c0") if open else C.txt, true))
+		var need := ""
+		for k: String in d["need"]:
+			need = "🔒 " + I18n.t(DModes.NEEDS[k], {n = d["need"][k]}) + (" (%d)" % Profile.count(k) if int(d["need"][k]) > 1 else "")
+		var room := roundi(minf(340.0, size.x - 48.0) - 60.0)
+		t.add_child(CUI.para(I18n.t(d["desc"]) if open else need, 9, C.txt, room))
+		h.add_child(t)
+		var rb := RichButton.new(h, HORIZONTAL_ALIGNMENT_LEFT)
+		rb.name = "Bonus_" + id
+		CUI.style_button(rb, Color("#2e4a1e") if on else Color("#11180c"), Color("#a8e070") if on else Color("#3a4a30"), CUI.WHITE_TXT, 10, on, 8, 4)
+		rb.size_flags_horizontal = SIZE_EXPAND_FILL
+		rb.disabled = not open
+		if not open:
+			rb.modulate.a = 0.6
+		rb.pressed.connect(func() -> void:
+			Profile.choose_bonus("" if on else id)
+			build())
+		list.add_child(rb)
+	_center_in(box, list)
+
+
+## Difficulty of the next new run: a pill per level, the chosen one lit.
+func difficulty_select() -> Control:
+	var frame := PanelContainer.new()
+	var fs := Style.box(Color.TRANSPARENT, Color("#3a4a30"), 1, 0, 0, 3)
+	fs.draw_center = false
+	frame.add_theme_stylebox_override("panel", fs)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 1)
+	frame.add_child(h)
+	for id: String in DDifficulty.LEVELS:
+		var on := id == Settings.difficulty
+		var b := Button.new()
+		b.name = "Level_" + id
+		b.text = I18n.t("level|" + str(DDifficulty.LEVELS[id]["name"]))
+		b.tooltip_text = I18n.t(DDifficulty.LEVELS[id]["desc"])
+		b.custom_minimum_size = Vector2(0, CUI.touch_h())
+		Style.style_button(b, Color("#2e4a1e") if on else Color("#11180c"), Color.TRANSPARENT, Color("#d8f0c0") if on else Color("#a8b89c"), 11, on, 12, 5, 0.04)
+		b.pressed.connect(func() -> void: Settings.set_difficulty(id))
+		h.add_child(b)
+	return frame
 
 
 ## Language selector: a pill per language, the current one lit.

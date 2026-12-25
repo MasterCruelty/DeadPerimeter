@@ -25,15 +25,24 @@ var paused: bool = false
 ## Stops the clock without the pause overlay (screenshots, tests).
 var frozen: bool = false
 var _acc: float = 0.0
+var _steps: int = 0
+var _redraw := Redraw.new()
+var _speed_fast: bool = false
 var _ended: bool = false
 var _back: SiegeBack
 var _world: SiegeWorld
+var _view: WorldView
 var _post: ColorRect
 var _hud: HudLayer
 var _bar: HBoxContainer
 var _chips: HBoxContainer
 var _pause_btn: Button
 var _speed_btn: Button
+var _smoke_btn: Button
+## The orders over the bar's left end, and what they showed last.
+var _orders: HBoxContainer
+var _order_btns: Dictionary = {}
+var _orders_shown: Array = []
 var _place: Dictionary = {}
 var _shake: Vector2 = Vector2.ZERO
 var _hold := {left = false, right = false}
@@ -53,23 +62,20 @@ func _init(state: Dictionary, place_kind: String = "") -> void:
 
 
 func _ready() -> void:
+	add_to_group("pad")
 	name = "Siege"
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	focus_mode = FOCUS_ALL
+	_view = WorldView.new()
+	add_child(_view)
+	_post = _view.post
 	_back = SiegeBack.new()
 	_back.screen = self
-	add_child(_back)
+	_view.layers.add_child(_back)
 	_world = SiegeWorld.new()
 	_world.screen = self
-	add_child(_world)
-	_post = ColorRect.new()
-	_post.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_post.mouse_filter = MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://render/postfx.gdshader")
-	_post.material = mat
-	add_child(_post)
+	_view.layers.add_child(_world)
 	Gfx.settle()
 	Decals.reset()
 	_post.visible = Gfx.screen_pass() and not WebHooks.test_option("nofx")
@@ -96,6 +102,10 @@ func _build_bar() -> void:
 	_chips.add_theme_constant_override("separation", 3)
 	_bar.add_child(_chips)
 	_bar.add_child(_btn("Advance", I18n.t("ADVANCE ▶"), func() -> void: Siege.move_squad(gs, "advance")))
+	_smoke_btn = _btn("Smoke", "", func() -> void: Siege.throw_smoke(gs))
+	_smoke_btn.icon = Icons.texture("smoke", Vector2i(12, 12))
+	_smoke_btn.tooltip_text = I18n.t("Smoke: gunmen and spitters lose sight of the squad")
+	_bar.add_child(_smoke_btn)
 	_pause_btn = _btn("Pause", I18n.t("⏸ PAUSE"), toggle_pause)
 	_bar.add_child(_pause_btn)
 	_speed_btn = _btn("Speed", "▶ 1×", func() -> void: Siege.toggle_speed(gs))
@@ -103,6 +113,69 @@ func _build_bar() -> void:
 	_bar.add_child(_btn("ZoomOut", "🔍−", func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) / 1.25)))
 	_bar.add_child(_btn("ZoomIn", "🔍+", func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)))
 	_rebuild_chips()
+	_orders = HBoxContainer.new()
+	_orders.name = "Orders"
+	_orders.position = Vector2(4, World.CH - BAR_H - 27)
+	_orders.add_theme_constant_override("separation", 3)
+	add_child(_orders)
+	for o: Array in [["Hold", "🛡 H", I18n.t("Hold: stay put, fire only at close range, +30% damage")], ["Focus", "🎯 T", I18n.t("Focus fire: everybody shoots the same enemy (or click on it)")],
+			["Wall", "🏰 B", I18n.t("To the wall: run back under it")], ["Ability", "⭐ E", I18n.t("Ability of the selected soldier, or of whoever can use one now")]]:
+		var b := _btn(o[0], o[1], _order.bind(o[0]))
+		b.tooltip_text = o[2]
+		b.custom_minimum_size = Vector2(36, 23)
+		_orders.add_child(b)
+		_order_btns[o[0]] = b
+
+
+func _order(id: String) -> void:
+	if paused or gs.get("phase") != "siege":
+		return
+	match id:
+		"Hold": SquadOrders.hold(gs)
+		"Focus": SquadOrders.next_focus(gs)
+		"Wall": SquadOrders.to_wall(gs)
+		"Ability": Roles.use(gs, _able())
+
+
+## Whose ability the key would use; with nobody ready, the next to be.
+func _able() -> Dictionary:
+	var s := Roles.siege_pick(gs)
+	if not s.is_empty():
+		return s
+	var at := float(gs.get("simNow", 0.0))
+	for o: Dictionary in gs["soldiers"]:
+		if o["state"] != "dead" and not o.get("onExpedition", false) and not DRoles.of(o).is_empty() and (s.is_empty() or Roles.left(o, at) < Roles.left(s, at)):
+			s = o
+	return s
+
+
+## [icon, ready, seconds left or ""] of the ability button.
+func _ability_state() -> Array:
+	var s := _able()
+	var d := DRoles.of(s)
+	if d.is_empty():
+		return ["⭐", false, ""]
+	var at := float(gs.get("simNow", 0.0))
+	return [d["icon"], Roles.can(s, at) and Roles.useful(gs, s), Roles.wait_text(s, at)]
+
+
+func _show_orders() -> void:
+	var ab := _ability_state()
+	var now := [SquadOrders.holding(gs), gs.get("focusId") != null, ab, Pad.active]
+	if now == _orders_shown:
+		return
+	_orders_shown = now
+	var lit := func(id: String, on: bool) -> void:
+		(_order_btns[id] as Button).add_theme_color_override("font_color", C.wrn if on else C.txt)
+		(_order_btns[id] as Button).self_modulate = Color(1.5, 1.7, 1.3) if on else Color.WHITE
+	lit.call("Hold", now[0])
+	lit.call("Focus", now[1])
+	for q: Array in [["Hold", "H"], ["Focus", "T"], ["Wall", "B"]]:
+		(_order_btns[q[0]] as Button).text = Pad.label(q[1])
+	var b: Button = _order_btns["Ability"]
+	b.icon = Icons.texture(Icons.split(ab[0])[0], Vector2i(12, 12))
+	b.text = ab[2] if ab[2] != "" else Pad.label("E")
+	b.modulate = Color.WHITE if ab[1] else Color(1, 1, 1, 0.5)
 
 
 func _btn(id: String, text: String, cb: Callable) -> Button:
@@ -141,6 +214,7 @@ func _rebuild_chips() -> void:
 func show_bar(on: bool) -> void:
 	if _bar != null:
 		_bar.visible = on
+		_orders.visible = on
 
 
 ## PhoneHud has the band of the view (a phone held upright).
@@ -160,15 +234,23 @@ func touch_buttons() -> Array:
 			{id = "Cancel", side = 1, text = I18n.t("CANCEL"), press = _cancel_placement}]
 	var fast := int(gs.get("speed", 1)) > 1
 	var out := [
-		{id = "Retreat", text = I18n.t("◀ RETREAT"), press = Siege.move_squad.bind(gs, "retreat")},
-		{id = "Advance", text = I18n.t("ADVANCE ▶"), press = Siege.move_squad.bind(gs, "advance")},
+		{id = "Retreat", text = "◀", sub = I18n.t("◀ RETREAT").trim_prefix("◀ "), press = Siege.move_squad.bind(gs, "retreat")},
+		{id = "Advance", text = "▶", sub = I18n.t("ADVANCE ▶").trim_suffix(" ▶"), press = Siege.move_squad.bind(gs, "advance")},
 		{id = "PanLeft", text = "←", hold = func(d: bool) -> void: _hold["left"] = d},
 		{id = "PanRight", text = "→", hold = func(d: bool) -> void: _hold["right"] = d},
+		{id = "Smoke", text = "💨 %d" % int(gs["resources"].get("smoke", 0)), on = Siege.smoke_left(gs) > 0.0, press = func() -> void: Siege.throw_smoke(gs)},
 		{id = "ZoomOut", text = "🔍−", press = func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) / 1.25)},
 		{id = "ZoomIn", text = "🔍+", press = func() -> void: Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)},
-		{id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), on = paused, press = toggle_pause},
+		{id = "Pause", text = "▶" if paused else "⏸", sub = I18n.t("▶ RESUME" if paused else "⏸ PAUSE").get_slice(" ", 1), on = paused, press = toggle_pause},
 		{id = "Speed", text = "▶▶ 2×" if fast else "▶ 1×", on = fast, press = Siege.toggle_speed.bind(gs)},
 	]
+	var ab := _ability_state()
+	out.append_array([
+		{id = "Hold", text = "🛡", sub = I18n.t("HOLD"), on = SquadOrders.holding(gs), press = _order.bind("Hold")},
+		{id = "Focus", text = "🎯", sub = I18n.t("FOCUS"), on = gs.get("focusId") != null, press = _order.bind("Focus")},
+		{id = "Wall", text = "🏰", sub = I18n.t("TO THE WALL"), press = _order.bind("Wall")},
+		{id = "Ability", text = ab[0], sub = ab[2] if ab[2] != "" else I18n.t("ABILITY"), on = ab[1], press = _order.bind("Ability")},
+	])
 	if hud_out:
 		# The band's own button went with it.
 		out.append({id = "Mute", text = "🔊" if Settings.sound else "🔇", on = not Settings.sound, press = func() -> void: Settings.set_sound(not Settings.sound)})
@@ -195,22 +277,41 @@ func toggle_pause() -> void:
 
 # ── Loop ───────────────────────────────────────────────────────────
 
+## A held picture still answers to orders.
+func _input(_event: InputEvent) -> void:
+	_redraw.nudge()
+
+
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	_steps = 0
 	if mode == "siege" and not _ended:
 		_tick(delta)
 	elif mode == "placement":
 		_pan_placement(minf(delta * 1000.0, 50.0))
 		var target := clampf(float(_place["mouseWorldX"]) - World.CW / 2.0, 0.0, World.WORLD_W - World.CW)
 		_place["cameraX"] = float(_place.get("cameraX", target)) + (target - float(_place.get("cameraX", target))) * 0.18
-	_back.queue_redraw()
-	_world.queue_redraw()
-	_hud.queue_redraw()
-	var now := view_now()
-	var scene := Lighting.siege_lights(_light_state(), now)
-	Lighting.apply(_post.material as ShaderMaterial if _post.visible else null, Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
-	if _speed_btn != null:
-		var fast := int(gs.get("speed", 1)) > 1
+	if _redraw.due(_steps > 0 or mode == "placement", mode == "placement" or not (paused or frozen or _ended), [size, SpriteCache.screen_scale(), Gfx.level, _post.visible, Settings.sound, Pad.active, I18n.lang,
+			gs.get("cameraX"), Siege.zoom_of(gs), gs.get("selectedSoldierId"), gs.get("squadTarget"), gs.get("squadLane"), hud_out, gs.get("focusId"), SquadOrders.holding(gs)], gs.get("radioMsg"), delta):
+		_back.queue_redraw()
+		_world.queue_redraw()
+		_hud.queue_redraw()
+		_view.refresh()
+		var now := view_now()
+		var scene := Lighting.siege_lights(_light_state(), now)
+		Lighting.apply(_view.material_on(), Lighting.zoom_lights(scene, Siege.zoom_of(gs) if mode == "siege" else 1.0), now)
+	var fast := int(gs.get("speed", 1)) > 1
+	if _orders != null and _orders.visible:
+		_show_orders()
+	if _smoke_btn != null:
+		var left := Siege.smoke_left(gs)
+		var cans := int(gs["resources"].get("smoke", 0))
+		var label := "%d" % cans if left <= 0.0 else "%d · %ds" % [cans, ceili(left / 1000.0)]
+		if _smoke_btn.text != label:
+			_smoke_btn.text = label
+			_smoke_btn.disabled = cans <= 0 or left > 0.0
+	if _speed_btn != null and fast != _speed_fast:
+		_speed_fast = fast
 		_speed_btn.text = "▶▶ 2×" if fast else "▶ 1×"
 		_speed_btn.add_theme_color_override("font_color", C.wrn if fast else C.txt)
 	var ms := Time.get_ticks_msec()
@@ -283,13 +384,12 @@ func _tick(delta: float) -> void:
 	var dt := minf(delta * 1000.0, 50.0)
 	if not paused and not frozen:
 		_acc += dt * float(gs.get("speed", 1))
-		var steps := 0
-		while _acc >= Siege.STEP and steps < 8:
+		while _acc >= Siege.STEP and _steps < 8:
 			_acc -= Siege.STEP
-			steps += 1
+			_steps += 1
 			if not Siege.step(gs):
 				break
-		if steps == 8:
+		if _steps == 8:
 			_acc = 0.0
 		Audio.listener_x = float(gs.get("cameraX", 0.0))
 		Audio.listener_zoom = Siege.zoom_of(gs)
@@ -366,6 +466,21 @@ func click(p: Vector2) -> void:
 	Siege.click_world(gs, w.x, w.y)
 
 
+func pad_map() -> String:
+	return "place" if mode == "placement" else "menu" if paused or gs.get("phase") != "siege" else "siege"
+
+
+## The soldier before or after the selected one (gamepad).
+func next_soldier(step: int) -> void:
+	var g := Siege.ground_soldiers(gs)
+	if g.is_empty():
+		return
+	var i := g.map(func(s: Dictionary) -> int: return s["id"]).find(gs.get("selectedSoldierId"))
+	i = posmod(i + step, g.size()) if i >= 0 else 0 if step > 0 else g.size() - 1
+	if gs.get("selectedSoldierId") != g[i]["id"]:
+		Siege.select_index(gs, i)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null:
@@ -400,6 +515,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif code == KEY_F:
 		if not k.echo:
 			Siege.toggle_speed(gs)
+	elif code == KEY_G:
+		if not k.echo:
+			Siege.throw_smoke(gs)
+	elif code == KEY_H or code == KEY_T or code == KEY_B or code == KEY_E:
+		if not k.echo:
+			_order({KEY_H: "Hold", KEY_T: "Focus", KEY_B: "Wall", KEY_E: "Ability"}[code])
 	elif code == KEY_PLUS or code == KEY_EQUAL or code == KEY_KP_ADD:
 		Siege.set_zoom(gs, Siege.zoom_of(gs) * 1.25)
 	elif code == KEY_MINUS or code == KEY_UNDERSCORE or code == KEY_KP_SUBTRACT:
@@ -536,8 +657,19 @@ class SquadChip:
 	func _ready() -> void:
 		mouse_filter = MOUSE_FILTER_STOP
 
+	var _shown: Array = []
+
 	func _process(_d: float) -> void:
-		queue_redraw()
+		var s := _sol()
+		if s.is_empty():
+			return
+		var now := [screen.gs.get("selectedSoldierId") == sid, s["ammo"], s["maxAmmo"], s["hp"], s.get("maxHp"), s["lane"], s.get("onRoof"), s["state"], s["name"], size, I18n.lang, Siege.ground_soldiers(screen.gs).size(), s.get("role", ""), _ready_now(s), s.get("hold", false)]
+		if now != _shown:
+			_shown = now
+			queue_redraw()
+
+	func _ready_now(s: Dictionary) -> bool:
+		return Roles.can(s, float(screen.gs.get("simNow", 0.0)))
 
 	func _sol() -> Dictionary:
 		for s: Dictionary in screen.gs["soldiers"]:
@@ -583,5 +715,10 @@ class SquadChip:
 		var st: String = "ROOF" if s.get("onRoof", false) else "MELEE" if s["state"] == "knife" else str(s["state"]).to_upper()
 		var st_s := I18n.t(st) if wide else str(int(s["ammo"]))
 		var st_w := HudKit.width(st_s, 7)
-		HudKit.bar(self, Rect2(4, 15, size.x - 8 - (st_w + 4), 4), hp, hc)
+		var rd := DRoles.of(s)
+		var bx := 4.0
+		if not rd.is_empty():
+			HudKit.icon(self, Icons.split(rd["icon"])[0], 3, 12.5, 9, 1.0 if _ready_now(s) else 0.35)
+			bx = 14.0
+		HudKit.bar(self, Rect2(bx, 15, size.x - 4 - bx - (st_w + 4), 4), hp, hc)
 		HudKit.text(self, size.x - 4, 20, st_s, 7, HudKit.BAD if dry and not wide else HudKit.TXT, false, 1)

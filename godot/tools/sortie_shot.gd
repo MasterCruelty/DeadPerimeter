@@ -20,6 +20,8 @@ extends SceneTree
 ##   {"trade": 0}                               the trade dialog, offer n
 ##   {"toast": "Nest burned"}                   an objective's toast
 ##   {"cond": "night"}                          the sortie's condition
+##   {"sneak": 1}                               on tiptoe, all the dead asleep
+##   {"cond": "strike", "left": 0}              bombs in that many ms
 ##   {"side": "nest"}                           a side objective by the lead
 
 var _o := {case = "", dest = "pharm", seed = "11", out = "sortie.png", steps = "[]", fps = "0", nofx = "0", lang = "", act = "0", wave = "8", pause = "0", quality = "high", touch = "0"}
@@ -46,6 +48,8 @@ func _process(_d: float) -> bool:
 			(load("res://ui/screen_fit.gd") as GDScript).set("fake_touch", true)
 		change_scene_to_file("res://scenes/main.tscn")
 	elif _f == 4:
+		if _o.has("pad"):
+			root.get_node("Pad").call("_enter")
 		(load("res://render/gfx.gd") as GDScript).call("choose", _o["quality"])
 		if _o["lang"] != "":
 			(root.get_node("I18n") as Node).call("set_lang", _o["lang"])
@@ -125,8 +129,15 @@ func _run_steps(m: Dictionary, gs: Dictionary, steps: Variant) -> void:
 				i += 1
 		if st.has("cond"):
 			m["cond"] = st["cond"]
+			m["dark"] = st["cond"] == "night"
+			if st["cond"] == "strike":
+				m["strike"] = {ms = 90000.0, left = float(st.get("left", 60000.0)), next = 0.0, shells = []}
+		if st.has("sneak"):
+			m["sneak"] = true
+			for z: Dictionary in m["zombies"]:
+				z["activated"] = false
 		if st.has("side"):
-			m["side"] = {type = st["side"], x = float(m["soldier"]["x"]) + 130.0, depth = 26.0, hp = 60.0, maxHp = 100.0, nextSpawn = 1e12, spawned = 0, progress = 0.0, state = "active"}
+			m["side"] = {type = st["side"], x = float(m["soldier"]["x"]) + 130.0, depth = 26.0, hp = 60.0, maxHp = 100.0, nextSpawn = 1e12, spawned = 0, progress = 0.0, state = "active", timeLimit = 60000.0}
 		if st.has("wake"):
 			for z: Dictionary in m["zombies"]:
 				z["activated"] = true

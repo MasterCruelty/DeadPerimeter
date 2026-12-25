@@ -47,7 +47,7 @@ static func _infest_after(m: Dictionary) -> float:
 	return maxf(0.1, Sortie.f(m["dest"], "infest") - 0.45 * minf(1.0, float(m.get("killedCount", 0)) / z_total))
 
 
-const SIDE_TEXT := {cache = "Crack the military cache", nest = "Burn the nest", sos = "Answer the SOS"}
+const SIDE_TEXT := {cache = "Crack the military cache", nest = "Burn the nest", sos = "Answer the SOS", drop = "Reach the supply crate"}
 
 
 static func mission_objectives(m: Dictionary, now: float) -> Array:
@@ -91,9 +91,14 @@ static func mission_objectives(m: Dictionary, now: float) -> Array:
 	else:
 		if int(m.get("_vaccineIndex", -1)) == 1:
 			vial.call()
-		var need := ceili(float(m.get("activatedCount", 0)) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
+		var need := Mission.goal_need(m)
 		prim.call("main", I18n.t("Break through to the end of Highway 17") if int(m.get("_vaccineIndex", -1)) == 0 else I18n.t("Reach the exit"), won,
 			"%d/%d" % [mini(int(m["killedCount"]), need), need] if need > 0 else null)
+
+	var bombs: Variant = MissionExtras.strike_left(m)
+	if bombs != null:
+		out.append({id = "strike", side = true, text = I18n.t("Be out before the bombs"), count = "%ds" % int(bombs) if int(bombs) > 0 and not over else null,
+			state = ("done" if won else "failed") if over else "failed" if int(bombs) <= 0 else "active", clear = true})
 
 	# Jobs from the fort at this place.
 	var dest: Dictionary = m["dest"]

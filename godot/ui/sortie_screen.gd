@@ -35,11 +35,14 @@ var paused: bool = false
 ## Stops the clock without the pause panel (screenshots, tests).
 var frozen: bool = false
 var _acc: float = 0.0
+var _steps: int = 0
+var _redraw := Redraw.new()
 var _done: bool = false
 var _hold := {left = false, right = false, up = false, down = false, shoot = false, mouse = false, tleft = false, tright = false, tshoot = false}
 var _back: Control
 var _actors: _Actors
 var _front: Control
+var _view: WorldView
 var _post: ColorRect
 var _radio: _Radio
 var _hud: Control
@@ -111,6 +114,7 @@ static func start(state: Dictionary, party_ids: Array, dest_id: Variant, mags_pe
 		return null
 	var research: Array = state["research"].get("completed", []) if state.get("research") is Dictionary else []
 	var mission := Mission.mk_mission(party, dest, int(state.get("wave", 1)), mags, research)
+	Mission.toughen(mission, DDifficulty.level_mul(state, "foeHp"))
 	if dest.get("faction", false):
 		Radio.push_radio(mission, "deploy", {line = "This is Colonel Voss. Turn back, Omega, or be buried with the dead.", from = "voss", cooldown = 0.0})
 	else:
@@ -143,23 +147,20 @@ func _checkpoint_banner() -> void:
 # ── Nodes ──────────────────────────────────────────────────────────
 
 func _ready() -> void:
+	add_to_group("pad")
 	name = "Sortie"
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	focus_mode = FOCUS_ALL
+	_view = WorldView.new()
+	add_child(_view)
+	_post = _view.post
 	_back = _layer("Back")
 	_actors = _Actors.new()
 	_actors.screen = self
 	_actors.material = LivePaint.shader_material()
-	_add(_actors)
+	_add(_actors, _view.layers)
 	_front = _layer("Front")
-	_post = ColorRect.new()
-	_post.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_post.mouse_filter = MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://render/postfx.gdshader")
-	_post.material = mat
-	add_child(_post)
 	Gfx.settle()
 	Decals.reset()
 	_post.visible = Gfx.screen_pass() and not WebHooks.test_option("nofx")
@@ -202,14 +203,14 @@ func _ready() -> void:
 func _layer(id: String) -> Control:
 	var c := Control.new()
 	c.name = id
-	_add(c)
+	_add(c, _view.layers)
 	return c
 
 
-func _add(c: Control) -> void:
+func _add(c: Control, to: Control = self) -> void:
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	c.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(c)
+	to.add_child(c)
 
 
 func _exit_tree() -> void:
@@ -224,10 +225,10 @@ func _exit_tree() -> void:
 func _build_bar() -> void:
 	_bar = HBoxContainer.new()
 	_bar.name = "Bar"
-	_bar.add_theme_constant_override("separation", 2)
+	_bar.add_theme_constant_override("separation", 1)
 	# In the gutter under the street, clear of the key hints (bottom
 	# left) and the moves panel (bottom right).
-	_bar.position = Vector2(432, World.CH - 54)
+	_bar.position = Vector2(430, World.CH - 54)
 	_bar.size = Vector2(258, 20)
 	add_child(_bar)
 	var hold := func(id: String, text: String, key: String) -> void:
@@ -237,7 +238,7 @@ func _build_bar() -> void:
 	hold.call("Up", "▲", "up")
 	hold.call("Down", "▼", "down")
 	for spec: Array in [["Jump", "C", "inputJump"], ["Door", "🚪", "inputInteract"], ["Roll", "🤸", "inputRoll"], ["Nade", "💣", "inputGrenade"],
-			["Melee", "🔪", "inputMelee"], ["Reload", "R", "inputReload"], ["Swap", "⇄", "inputSwap"]]:
+			["Melee", "🔪", "inputMelee"], ["Reload", "R", "inputReload"], ["Swap", "⇄", "inputSwap"], ["Ability", "⭐", "inputAbility"], ["Sneak", "👁", "inputSneak"]]:
 		var k: String = spec[2]
 		var b := _btn(spec[0], spec[1])
 		b.pressed.connect(_press_move.bind(k))
@@ -252,10 +253,10 @@ func _btn(id: String, text: String) -> Button:
 	var b := Button.new()
 	b.name = id
 	_set_btn_text(b, text)
-	Style.style_button(b, Color("#182413"), Color("#3a5a2c"), HudKit.TXT, 10, true, 2, 1)
+	Style.style_button(b, Color("#182413"), Color("#3a5a2c"), HudKit.TXT, 9, true, 1, 1)
 	b.add_theme_constant_override("icon_max_width", 11)
 	b.focus_mode = FOCUS_NONE
-	b.custom_minimum_size = Vector2(21, 19)
+	b.custom_minimum_size = Vector2(17, 19)
 	_bar.add_child(b)
 	return b
 
@@ -297,7 +298,10 @@ func touch_buttons() -> Array:
 	for k: Array in [["Door", "🚪 E", "inputInteract", 0], ["Jump", "↑ C", "inputJump", 0], ["Roll", "🤸", "inputRoll", 0],
 			["Nade", "💣", "inputGrenade", 1], ["Melee", "🔪", "inputMelee", 1], ["Reload", "↻ R", "inputReload", 1], ["Swap", "⇄ Q", "inputSwap", 1]]:
 		out.append({id = k[0], text = k[1], side = k[3], press = _press_move.bind(k[2])})
-	out.append({id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), side = 1, on = paused, press = toggle_pause})
+	var ab := MissionHud.ability(m, now_ms())
+	out.append({id = "Ability", side = 0, text = ab["icon"], sub = ab["text"], on = ab["on"], press = _press_move.bind("inputAbility")})
+	out.append({id = "Sneak", side = 0, text = "👁", sub = I18n.t("SNEAK"), on = Stealth.on(m), press = _press_move.bind("inputSneak")})
+	out.append({id = "Pause", text = "▶" if paused else "⏸", sub = I18n.t("▶ RESUME" if paused else "⏸ PAUSE").get_slice(" ", 1), side = 1, on = paused, press = toggle_pause})
 	return out
 
 
@@ -355,14 +359,24 @@ func _queue_prewarm() -> void:
 
 # ── Loop ───────────────────────────────────────────────────────────
 
+## A held picture still answers to orders.
+func _input(_event: InputEvent) -> void:
+	_redraw.nudge()
+
+
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	_steps = 0
 	var warming := Time.get_ticks_msec() < _warm_until and Prewarm.pending() > 0
 	if warming:
 		Prewarm.run(28)
 	elif not _done:
 		_tick(delta)
-	_draw_layers()
+	# Only the clock moves the picture: nothing to draw between its steps.
+	var still := paused or frozen or _done
+	if _redraw.due(_steps > 0 or warming, warming or not still, [size, SpriteCache.screen_scale(), Gfx.level, _post.visible, I18n.lang, m["state"], m.get("cameraX"), hud_out, _key(), key_hints(), Pad.active], m.get("radioMsg"), delta):
+		_draw_layers()
+	_adapt()
 	var ms := Time.get_ticks_msec()
 	if _last_frame_ms > 0:
 		frame_ms.append(ms - _last_frame_ms)
@@ -390,10 +404,9 @@ func _tick(delta: float) -> void:
 	if frozen:
 		return
 	_acc += minf(delta * 1000.0, 100.0)
-	var steps := 0
-	while _acc >= STEP and steps < 6:
+	while _acc >= STEP and _steps < 6:
 		_acc -= STEP
-		steps += 1
+		_steps += 1
 		m["inputUp"] = _hold["up"]
 		m["inputDown"] = _hold["down"]
 		m["inputLeft"] = _hold["left"] or _hold["tleft"]
@@ -406,7 +419,7 @@ func _tick(delta: float) -> void:
 			m["simNow"] = float(m["simNow"]) + sdt
 			Mission.update_mission(m, float(m["simNow"]), sdt)
 			Moves.juice_watch(m)
-	if steps == 6:
+	if _steps == 6:
 		_acc = 0.0
 	Audio.listener_x = float(m.get("cameraX", 0.0))
 	Audio.listener_zoom = 1.0
@@ -425,6 +438,7 @@ func _draw_layers() -> void:
 	SortieWorld.set_mission_width(m["W"])
 	var cam := float(m.get("cameraX", 0.0))
 	var key := _key()
+	_view.refresh()
 	_ctx_back.begin_frame()
 	_ctx_back.save()
 	_ctx_back.translate(-cam + _shake.x, _shake.y)
@@ -438,8 +452,7 @@ func _draw_layers() -> void:
 	MissionFront.draw(_ctx_front, m, now)
 	_ctx_front.restore()
 	_ctx_front.end_frame()
-	Lighting.apply(_post.material as ShaderMaterial if _post.visible else null, MissionLights.mission_lights(m, now), now)
-	_adapt()
+	Lighting.apply(_view.material_on(), MissionLights.mission_lights(m, now), now)
 	_radio.queue_redraw()
 	_hud.queue_redraw()
 	_log.visible = paused and m["state"] == "active"
@@ -674,6 +687,10 @@ func _touch(t: InputEventScreenTouch) -> void:
 		_hold[k] = _fingers.values().has(k)
 
 
+func pad_map() -> String:
+	return "trade" if m.get("dialog") is Dictionary else "menu" if paused or m.get("state") != "active" else "sortie"
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null:
@@ -703,7 +720,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			finalize()
 		return
 	if down and not k.echo and m.get("dialog") == null and not paused and not k.ctrl_pressed and not k.meta_pressed and not k.alt_pressed:
-		var act: String = {KEY_SHIFT: "inputRoll", KEY_G: "inputGrenade", KEY_R: "inputReload", KEY_Q: "inputSwap", KEY_F: "inputMelee", KEY_C: "inputJump", KEY_E: "inputInteract"}.get(code, "")
+		var act: String = {KEY_SHIFT: "inputRoll", KEY_G: "inputGrenade", KEY_R: "inputReload", KEY_Q: "inputSwap", KEY_F: "inputMelee", KEY_C: "inputJump", KEY_E: "inputInteract", KEY_V: "inputAbility", KEY_X: "inputSneak"}.get(code, "")
 		if act != "":
 			m[act] = true
 	get_viewport().set_input_as_handled()
@@ -757,6 +774,7 @@ class _Hud:
 			MissionHud.d_move_keys(self)
 		if not screen.hud_out:
 			MissionHud.d_moves_hud(self, m, now)
+			MissionHud.d_ability(self, m, now)
 		MissionHud.draw(self, m, now, screen.key_hints(), not screen.hud_out)
 		MissionHud.d_checkpoint_banner(self, m, 2.0 if screen.hud_out else 1.0)
 		if Time.get_ticks_msec() < screen._warm_until and Prewarm.pending() > 0:

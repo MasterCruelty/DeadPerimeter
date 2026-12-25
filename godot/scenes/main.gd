@@ -16,6 +16,12 @@ func _ready() -> void:
 	# a phone is turned).
 	get_tree().root.size_changed.connect(_update_scale, CONNECT_DEFERRED)
 	_update_scale()
+	# Frames in which nothing changed are not drawn again: a still page
+	# costs nothing. The browser paces the frames itself; the wait between
+	# them would keep it busy.
+	OS.low_processor_usage_mode = true
+	if OS.has_feature("web"):
+		OS.low_processor_usage_mode_sleep_usec = 1
 	Cine.started.connect(_on_cine_started)
 	Gfx.choose(Settings.graphics)
 	Settings.changed.connect(func(key: String) -> void:
@@ -27,7 +33,7 @@ func _ready() -> void:
 		return
 	# Web smoke test: open an end screen straight away (window.dpTest.screen).
 	var test_screen: Variant = WebHooks.test_option("screen")
-	if test_screen is String and ["briefing", "victory", "gameover"].has(test_screen):
+	if test_screen is String and ["briefing", "victory", "gameover", "daily"].has(test_screen):
 		Game.new_game()
 		if test_screen == "briefing":
 			show_briefing()
@@ -152,18 +158,23 @@ func _swap(next: Control) -> void:
 func show_title() -> void:
 	var t := TitleScreen.new()
 	t.name = "Title"
-	t.begin_requested.connect(begin)
+	t.begin_requested.connect(func() -> void: begin(TitleScreen.mode))
 	t.continue_requested.connect(func() -> void:
 		if Game.load_game():
 			show_command())
 	_swap(t)
 
 
-## BEGIN / NEW OPERATION / TRY AGAIN: a new run, the opening cinematic,
-## then the command center.
-func begin() -> void:
+## BEGIN / NEW OPERATION / TRY AGAIN: a new run, the opening cinematic
+## (campaign only), then the command center.
+func begin(mode: String = "campaign") -> void:
+	Game.use_slot(mode)
 	Game.new_game()
+	RunModes.setup(Game.state, mode, Profile.bonus())
 	Game.save_game()
+	if mode != "campaign":
+		show_command()
+		return
 	Cine.play("intro", {}, show_command)
 
 
@@ -207,7 +218,17 @@ func show_briefing() -> void:
 	b.finale_requested.connect(func() -> void:
 		Game.state["phase"] = "vaccine-mission"
 		SortieBridge.start_finale(Game.state, _swap, _on_finale_done))
+	b.endless_requested.connect(go_endless)
 	_swap(b)
+
+
+## The wall goes on being held after the campaign, in a save of its own.
+func go_endless() -> void:
+	Game.clear_save()
+	Game.use_slot("endless")
+	RunModes.go_endless(Game.state)
+	Game.save_game()
+	show_command()
 
 
 ## The finale is over: the run ends (no save to continue), the ending
@@ -216,6 +237,7 @@ func _on_finale_done(result: Variant) -> void:
 	var gs := Game.state
 	var r: Dictionary = result if result is Dictionary else {}
 	gs["phase"] = "victory"
+	RunModes.note(gs, r.get("tier", "failure") != "failure")
 	Game.clear_save()
 	var party := (gs["soldiers"] as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead")
 	Cine.play("extraction", CineExtraction.mk(gs, r, party), func(_d: Variant = null) -> void: show_end("victory", r))
@@ -223,7 +245,9 @@ func _on_finale_done(result: Variant) -> void:
 
 func show_end(kind: String, finale: Variant = null) -> void:
 	var e := EndScreen.new(Game.state, kind, finale)
-	e.new_game_requested.connect(begin)
+	e.new_game_requested.connect(func() -> void: begin(RunModes.mode(Game.state)))
+	e.endless_requested.connect(go_endless)
+	e.title_requested.connect(show_title)
 	_swap(e)
 
 
@@ -258,13 +282,20 @@ func show_placement(kind: String) -> void:
 func _on_siege_ended(phase: String) -> void:
 	match phase:
 		"management":
+			RunModes.note(Game.state)
 			Game.save_game()
 			show_command()
 		"gameover":
+			RunModes.note(Game.state)
 			Game.clear_save()
 			Cine.play("defeat", {}, func(_d: Variant = null) -> void: show_end("gameover"))
+		"daily-over":
+			RunModes.note(Game.state, true)
+			Game.clear_save()
+			show_end("daily")
 		_:
 			# Wave 30 cleared: saved, then the vaccine briefing.
+			RunModes.note(Game.state)
 			Game.save_game()
 			show_briefing()
 

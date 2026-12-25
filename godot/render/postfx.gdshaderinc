@@ -6,6 +6,7 @@ const float RANGE = 4.0;
 uniform sampler2D light_tex : filter_linear, repeat_disable;
 uniform vec3 amb = vec3(0.58, 0.62, 0.78);
 uniform float bloom = 0.62;
+uniform float threshold = 0.6;
 uniform float scatter_k = 0.26;
 uniform float vignette = 0.38;
 uniform float grain = 0.035;
@@ -48,4 +49,14 @@ vec3 grade(vec3 col, vec2 uv, vec2 px) {
 	float n = hash(px + fract(time) * 61.7);
 	col += (n - 0.5) * (1.6 / 255.0 + grain * (0.25 + 0.5 * luma));
 	return clamp(col, 0.0, 1.0);
+}
+
+// What is bright spreads: b1 the picture blurred a little, b2 a lot.
+vec3 add_bloom(vec3 col, vec3 b1, vec3 b2) {
+	float t = threshold * 0.62;
+	b1 *= smoothstep(t, t + 0.4, max(max(b1.r, b1.g), b1.b));
+	b2 *= smoothstep(t * 0.4, t * 0.4 + 0.4, max(max(b2.r, b2.g), b2.b));
+	// Added like light on film: what is bright already gains little.
+	col += (b1 * 0.55 + b2 * 0.8) * bloom * max(vec3(1.0) - col * 0.85, vec3(0.0));
+	return col;
 }

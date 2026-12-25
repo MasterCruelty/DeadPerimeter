@@ -167,6 +167,29 @@ static func script(m: Dictionary, won: bool) -> void:
 	m["endedAt"] = 181000.0
 
 
+## Nobody left to kill: the exit opens whatever the count of the woken.
+func test_exit_never_asks_for_the_gone() -> void:
+	var b := _build(ref["cases"][0])
+	var m: Dictionary = b[1]
+	m["objective"] = "reach"
+	m["state"] = "active"
+	m["zombies"] = []
+	m["humans"] = []
+	m["killedCount"] = 2
+	m["activatedCount"] = 5
+	eq(Mission.goal_need(m), 2)
+	m["soldier"]["x"] = SortieWorld.W - 45.0
+	Mission._goal(m, m["soldier"], 20000.0)
+	eq(m["state"], "won", "out")
+	m["state"] = "active"
+	m["killedCount"] = 0
+	m["activatedCount"] = 2
+	m["humans"] = [{state = "idle", activated = true, hostile = true}, {state = "idle", activated = true, hostile = true}]
+	m["soldier"]["x"] = SortieWorld.W - 45.0
+	Mission._goal(m, m["soldier"], 20000.0)
+	eq(m["state"], "active", "with enemies up it still asks")
+
+
 func test_finalize_matches_react() -> void:
 	for c: Dictionary in ref["cases"]:
 		var b := _build(c)

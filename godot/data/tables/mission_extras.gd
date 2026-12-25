@@ -12,6 +12,12 @@ const MISSION_CONDS = {
 		"color": "#b8a878",
 		"desc": "40% fewer dead, loot worth −40%.",
 	},
+	"strike": {
+		"name": "BOMBING RUN",
+		"icon": "🚨",
+		"color": "#ff8a4a",
+		"desc": "Command bombs the place today. Loot worth +40%, but be back at the van before the clock runs out.",
+	},
 }
 const SIDE_OBJ = {
 	"cache": {
@@ -31,5 +37,11 @@ const SIDE_OBJ = {
 		"icon": "🆘",
 		"desc": "A survivor is trapped. Reach them before time runs out.",
 		"reward": "👤",
+	},
+	"drop": {
+		"name": "SUPPLY CRATE",
+		"icon": "📦",
+		"desc": "A crate came down in the street. Get there before somebody else does.",
+		"reward": "🔫 💊 🟠 💣",
 	},
 }

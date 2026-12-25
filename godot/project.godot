@@ -29,6 +29,7 @@ I18n="*res://core/i18n.gd"
 Game="*res://core/game.gd"
 Audio="*res://audio/audio.gd"
 Cine="*res://cine/cine.gd"
+Pad="*res://ui/pad.gd"
 
 [debug]
 

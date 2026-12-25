@@ -58,6 +58,9 @@ static func state(kind: String) -> Dictionary:
 	gs["city"]["locs"]["super"]["visits"] = 2
 	gs["city"]["locs"]["super"]["lastDay"] = 4
 	gs["compact"]["standing"] = 32
+	DRoles.assign(gs)
+	DayEvents.set_event(gs, "bite", 5)
+	gs["dayNews"] = [{icon = "🚪", text = "The family from the gate made it. They left a crate on the road for you.", who = "Alpha", gain = {materials = 14, medicine = 3}, new = "", hurt = []}]
 	var q := Quests.ensure_quests(gs)
 	q["done"] = ["s1"]
 	q["unlocks"] = {infirmary = true}
@@ -130,6 +133,8 @@ static func screen(kind: String, gs: Dictionary, open: String = "") -> Control:
 			return EndScreen.new(gs, "briefing")
 		"victory":
 			return EndScreen.new(gs, "victory", {tier = open if EndScreen.TIERS.has(open) else "silver", scenariosCleared = 3, vaccineDelivered = open not in ["bronze", "failure"]})
+		"daily":
+			return EndScreen.new(gs, "daily")
 		"gameover":
 			return EndScreen.new(gs, "gameover")
 	var c := CommandScreen.new(gs)

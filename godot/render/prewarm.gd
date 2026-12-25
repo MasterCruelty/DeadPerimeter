@@ -38,7 +38,7 @@ static func queue_siege(gs: Dictionary) -> void:
 	for id: String in Background.LAYERS:
 		_jobs.append(Background.layer.bind(id, mod))
 	for st in 3:
-		_jobs.append(Base.texture.bind(st))
+		_jobs.append(Base.texture.bind(st, DDifficulty.fort_level(gs, "wall")))
 		_jobs.append(SiegeFx.barricade_frame.bind(st))
 	for w: String in Weapons.WSCALE:
 		_jobs.append(People.weapon_frame.bind(w))

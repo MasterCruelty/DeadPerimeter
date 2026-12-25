@@ -30,14 +30,15 @@ godot/
 │                        live_paint.gd, decals.gd,
 │                        humanoid.gd, people.gd, weapons.gd, zombies.gd, portrait.gd,
 │                        background.gd, base.gd, siege_fx.gd, siege_view.gd, fx.gd,
-│                        lighting.gd, prewarm.gd, actor/postfx .gdshader,
+│                        lighting.gd, world_view.gd, prewarm.gd,
+│                        actor/postfx*/shrink .gdshader,
 │                        scenery.gd, skyline.gd, street_art.gd, places.gd,
 │                        building_art.gd, gap_art.gd, room_art.gd, furniture.gd,
 │                        props.gd, surface/scenery_tex/premult .gdshader (§4.2)
 ├── ui/                  style.gd, plate.gd, cmd_ui.gd, motion.gd, ui_art.gd,
 │                        icons*.gd, rich*.gd, hud.gd, hud_kit.gd, mission_hud.gd,
 │                        scene_page.gd, title_scene.gd, logo.gd, title_screen.gd,
-│                        siege_screen.gd, command_screen.gd, expedition_screen.gd,
+│                        siege_screen.gd, redraw.gd, command_screen.gd, expedition_screen.gd,
 │                        end_screen.gd, city_map.gd, touch_pad.gd, phone_hud.gd, … (§5, §12-15)
 ├── scenes/              main.tscn / main.gd (screen switcher, wave flow)
 ├── sim/                 siege.gd, siege_events.gd, entities.gd, radio.gd, report.gd,
@@ -77,7 +78,8 @@ Stretch mode **`canvas_items`**, aspect **`keep`**:
 | --- | --- | --- |
 | `Settings` | `core/settings.gd` | `lang`, `sound`, `music`, `graphics` in `user://settings.cfg`; `changed(key)` |
 | `I18n` | `core/i18n.gd` | `t(text, params)`, `t_if_any`, `set_lang`, `langs`, `lang_changed` |
-| `Game` | `core/game.gd` | `state` (`gs`, the whole run), `new_game/save_game/load_game/peek_save/clear_save` |
+| `Game` | `core/game.gd` | `state` (`gs`, the whole run), `new_game/save_game/load_game/peek_save/clear_save`, `use_slot(mode)` |
+| `Pad` | `ui/pad.gd` | the gamepad (§5) |
 
 `user://` is a folder on desktop and IndexedDB in the browser (the
 engine syncs it some frames after a file is closed: a page closed within
@@ -101,6 +103,14 @@ character.
 upgrades older versions step by step; newer, unversioned or broken files
 are ignored (no CONTINUE). Bump `SAVE_VERSION` and add a migration step
 whenever the shape changes. Saved: between waves only, as in React.
+Endless mode and the daily challenge have files of their own beside it
+(`save_endless.json`, `save_daily.json`; `Game.use_slot`). A saved
+challenge of another date is dropped by the title screen.
+
+**Profile** (`core/profile.gd`, `user://profile.cfg`): what outlives a run,
+i.e. highest waves, kills, silent kills, daily scores, the chosen starting
+bonus. `RunModes.note` writes it after every wave and at the end of a run;
+tests point it at a file of theirs with `Profile.load_from(path)`.
 
 ## 4. Drawing
 
@@ -115,8 +125,9 @@ frame in GDScript would be far too slow on the web. So:
   rasteriser (`Image.load_svg_from_string`, ThorVG) turns it into an
   anti-aliased image on the CPU.
 - **`SpriteCache`** — `frame(key, box, painter, res)` draws once,
-  keeps an `ImageTexture` (LRU, 1300 frames, cleared when the screen
-  scale changes) and `blit(ci, frame, xf)` draws it with any transform
+  keeps an `ImageTexture` (1300 frames, those unused the longest leave
+  first, cleared when the screen scale changes; `painted(key)` is the
+  quick way to a frame already there) and `blit(ci, frame, xf)` draws it with any transform
   (lane scale, facing flip). Works headless, so tests and tools can
   render without a GPU.
 - **`Paint`** (`paint.js`): `limb`, `blob`, `shape`, `detail`, `line`,
@@ -151,9 +162,18 @@ head turns, the action cycles and the chest breathes without new frames.
 `People.armed_pose(s, now)` works out everything (pose, joints, where the
 gun is, what each hand holds) without drawing, and is what the tests check;
 `draw_soldier_body` draws it. Hands are painted in the space of what they
-hold (`Humanoid.paint_hand`: palm, wrap, fore, cup, fist, open), not at the
-end of the forearm. `Humanoid.Arm.root` is where an arm starts when that is
-not the rig's shoulder. `body_frame` is still the whole body in one frame
+hold (`Humanoid.paint_hand` lists the kinds), not at the end of the
+forearm. `Humanoid.Arm.root` is where an arm starts when that is
+not the rig's shoulder.
+
+Guns are held right-handed: facing right, the near arm is the right one, so
+the near hand has the grip (`grip`, `trigger`, or `wrist` on a straight
+stock) and works the bolt, the far hand lifts the fore-end and does the
+reload. The far hand is two pieces with the gun between them, `under` and
+`tips` (`palm` and `clasp` on a pistol). The body is bladed: `NEAR_SHOULDER`
+and `FAR_SHOULDER` are where the arms start, `POCKET` where the butt sits.
+A long gun hangs on the back (`_slung`) while a blade is in hand.
+`body_frame` is still the whole body in one frame
 (roll, fall).
 
 Poses: `idle` in one of four `STANCES` (look `stance`), with `idle_life`
@@ -171,7 +191,9 @@ person; at 32 px and below they crop closer (`Portrait.CROP_SMALL`).
 `paint_moving` that part, `paint_mag` the magazine; `action(w, since_shot)`
 is how far back it is, `BOLT` / `bolt_reach` send the hand to the bolt of
 the rifles worked by hand. `WPOINTS.fore` must stay within reach of a bent
-arm (`test_hands_stay_on_the_gun`).
+arm (`test_hands_stay_on_the_gun`). `_round` paints what is turned on a
+lathe (barrels, tubes, scopes), `_part` what is flat. The sheets `guns`,
+`hold` and `hands` of `tools/actor_sheet.gd` show them all.
 
 **The dead.** `Zombies.BODIES` gives eight builds (thin and tall, fat,
 hunchback, broken neck...) by variant number, so any day's pool of eight
@@ -210,7 +232,7 @@ map from it, stored as a `CanvasTexture`. `Frame.rect()` is then the
 trimmed box, so always draw with it. Only items with the material of
 `LivePaint.shader_material()` light such frames.
 
-**Light.** `Lighting.apply(mat, scene, now)` every frame, with `mat =
+**Light.** `Lighting.apply(mat, scene, now)` whenever the world is drawn, with `mat =
 null` when the screen pass is off. The lights are drawn once into a
 226×133 light map (`lightmap.gdshader`); the screen pass multiplies the
 picture by it, and `actor.gdshader` multiplies bodies by the ratio
@@ -242,13 +264,30 @@ when a world view or a room starts).
 
 **Graphics levels** (`Gfx.level`): high, medium, low. `Settings.graphics`
 is "auto" (default: starts high, one level down per 1.5 s of frames over
-34 ms), or a fixed level through `Settings.set_graphics(id)`. High: bloom
-from the screen's mip levels, 8 lights per body, grain. Medium: a blended
+34 ms), or a fixed level through `Settings.set_graphics(id)`. High:
+bloom (below), 8 lights per body, grain. Medium: a blended
 light overlay without a copy of the screen, 4 lights. Low: no pass and no
 normal maps, painted shading and moon shadows. A world screen calls
 `Gfx.settle()` when it opens and `Gfx.adapt(frame_ms)` every frame, and
 shows its pass while `Gfx.screen_pass()`. New effects scale their count
 with `Gfx.particles()`.
+
+**World view** (`render/world_view.gd`). The siege and the sorties put
+their layers in a `WorldView`. On high it draws them into a viewport of
+its own (at most 3 pixels per unit) that `postfx_view.gdshader` reads,
+with two small copies (1/4 and 1/16, `shrink.gdshader`) for the bloom.
+Reading the screen instead costs a copy of every pixel and a chain of
+mips: the title and the cinematics, which draw at 30 fps or alone, still
+do it (`postfx.gdshader`). On medium and low the layers draw straight to
+the screen. Viewports whose picture the world shows (baked scenery, sky,
+light map) go under `WorldView.early()`, or they come a frame late.
+
+**When a frame is drawn.** `main.gd` turns on low processor mode: a
+frame in which no canvas item changed is not rendered, so a still page
+costs nothing. Do not call `queue_redraw()` from `_process` unless what
+is shown changed. The world screens ask `Redraw.due()`: once per
+simulation step while the clock runs, and when held only after an input
+or a change. `Engine.get_frames_drawn()` stands still meanwhile.
 
 Judging the painting: `godot/tools/actor_sheet.gd` (large sheets drawn by
 the live calls; `heads`, `portraits`, `life`, `effects` for the new parts), `siege_shot.gd --fight 200 --quality high`,
@@ -368,6 +407,18 @@ frame before it fades in. A machine that is slow already with the menu
 alone, or that asks for less motion, gets one held picture. `Logo` draws
 the title's letters itself (stencil, barbed wire, claw marks).
 
+**Gamepad** (`ui/pad.gd`). The pad has no input path of its own: `Pad`
+turns its buttons into the key and mouse events the screens already
+handle, marked with `device = Pad.DEVICE`, through `Window.push_input`.
+Which map holds comes from `Pad.map()`: `cine` during a cinematic, what
+`pad_map()` of the screen in the group `pad` answers (`siege`, `place`,
+`sortie`, `trade`, `menu`), else `menu`. A new key on one of those screens
+needs a place in `Pad.KEYS` and `Pad.LABELS`. In `menu` the D-pad moves the
+cursor to the nearest enabled button that way (`_jump`), scrolling it into
+view, so a page needs no focus order. `Pad.active` lasts until the mouse or
+the keyboard is touched; `HudKit.key` and `hints` pass their caps through
+`Pad.label`.
+
 **Links.** `Links.open(url)`: `window.open` on the web (from the click,
 so pop-up blockers allow it), the system browser elsewhere.
 
@@ -427,6 +478,9 @@ Size: `index.wasm` 39.5 MB (≈10 MB gzipped), `index.pck`
   and a row in `README.md`.
 - No per-frame vector drawing: cache frames (`SpriteCache`), quantise
   what animates continuously, and say so in the module header.
+- What runs for every figure or line of text in every frame builds no
+  strings, arrays or lambdas it can keep (`RichLine`, `Fx.radial`,
+  `Zombies.zombie_look`).
 - Strip metadata from generated PNG / WAV / Ogg files before committing
   (`tools/audio/ogg.mjs` does it for the sound files).
 
@@ -525,6 +579,11 @@ gets to a man, `cut` the one a knife stops, `rise` time to get up first.
 muzzles, `CineFight.sound(state, key, plan, t)` queues the same shots,
 hits and falls. So: no shots or deaths in the `SOUNDS` tables that a plan
 already has. The aftermath of the defeat is the same plan, later.
+
+**Guns in a puppet's hands.** `gun = {w, tilt, butt}` in the options of
+`puppet` places the gun, both arms and both hands as the soldiers of the
+siege hold it; `gun_point` gives the muzzle or the scope's glass for smoke
+and glints, `near_to` the reach for a hand that must land on a prop.
 
 **Feet.** A figure that moves is given `dist`, the px it has covered, and
 takes its step from it (`WALK_STEP`, `RUN_STEP`, `dead_step`): change the
@@ -765,6 +824,20 @@ lines go through `Radio.push_radio` (`sim/radio.gd` = `audio/radio.js`,
 voice by `Audio.speak`). Mid-wave events: `sim/siege_events.gd`; wave
 report and records: `sim/report.gd`.
 
+**Roles and orders.** `DRoles` (`data/d_roles.gd`) has the four roles,
+`Roles` (`sim/roles.gd`) uses their abilities here and on sorties: `abilAt`
+on the soldier, `markUntil` / `slowUntil` on an enemy, on the clock of the
+place. `SquadOrders` (`sim/orders.gd`): `hold` on the soldier, `gs.focusId`
+for the squad's target, `to_wall`. Neither draws from `Rng`.
+
+**Modes** (`sim/run_modes.gd`, `data/d_modes.gd`). `gs.run` = {mode, date,
+twists, bonus, counted, quiet, news}. The last wave is
+`RunModes.last_wave(gs)`, never `BALANCE.maxWaves`, which is the campaign's.
+Twists and endless mode's growth multiply the difficulty numbers in
+`DDifficulty.level_mul`; the rules of a day come from a hash of the UTC
+date. `Siege.end_of_day` stops at the last wave (`vaccine-briefing`, or
+`daily-over`); `RunModes.go_endless` calls the rest of it, `next_day`.
+
 **Drawing.** `SiegeView.draw_world` keeps the React order (backdrop,
 fort, per lane back to front: dead then live zombies, humans, soldiers,
 barricades; turrets, effects, bullets, event, condition, marker).
@@ -798,7 +871,8 @@ DEPLOY → `Siege.start_wave(Game.state)` → `SiegeScreen`; its
 plays first: `Cine.play("transmission")`, then
 `Transmissions.apply_drop`); `"gameover"` → clear the save →
 `Cine.play("defeat")` → title; `"vaccine-briefing"` (wave 30 cleared) →
-saved, then the finale's briefing (§13).
+saved, then the finale's briefing (§13); `"daily-over"` → clear the save →
+end screen `daily`.
 
 **Tests** (`tests/test_siege.gd`): spawn counts per wave and condition,
 human waves, wave-clear ammo, perks / skills, XP and levels and the wave
@@ -833,6 +907,12 @@ envoy, assault_outcome), `Volunteers` (update/volunteers.js), and in
 screen then saves (`Game.save_game`) and rebuilds, as each React handler
 called saveGame and setUi. `Report.report_rows` gives the rows of any
 report (wave, sortie, campaign).
+
+**Decisions** (`data/d_events.gd`, `sim/day_events.gd`). Some mornings
+`DayEvents.morning` puts one in `gs.dayEvent`, by a hash of the day;
+`choose(gs, i)` pays and gives at once, what comes later waits in
+`gs.eventLater` and is told in `gs.dayNews`. `Game.EVENT_KEYS` lists what
+the save keeps of them.
 
 **Pages.** `CUI.page(host, max_w)`: a scroll container, the column
 centred, `max_w` its width. Around it, strips that do not scroll. In the
@@ -973,12 +1053,19 @@ CHECKPOINT / ACCEPT THE OUTCOME; at the end `finished(result)` carries
 finishVaccineCampaign's result + `report` + `party`, with gs.phase
 "victory" (main.gd clears the save and plays the extraction). Input:
 A/D, W/S, Space or mouse held (below the HUD bar), C, E, Shift, G, F,
-R, Q, Y/N in the trade dialog, Esc pause; touch: the thirds of the view
+R, Q, X, V, Y/N in the trade dialog, Esc pause; touch: the thirds of the view
 (left / fire / right) and the button strip in the gutter under the
 street (▲ ▼ C 🚪 🤸 💣 🔪 R ⇄ ⏸ 🔊). Shake is off when the browser asks
 for reduced motion. Ambience: wind outdoors, room tone indoors.
 Music: `sortie` / `finale` with sortieHeat. The first frames after a
 start rasterise the street's frames (`Prewarm`), up to 1.5 s.
+
+**Sneaking** (`sim/sortie/stealth.gd`): `m.sneak`, `m._loudUntil` (no hiding
+before), `m.quiet` (kills in their sleep, for the report and the profile).
+`Stealth.seen` decides who wakes; the cone drawn in front of a sleeper is
+the same shape. The expedition screen sets `dest.night` to leave after dark;
+`m.dark` is true for that and for a night raid. Against the clock: `strike`
+(`m.strike`, the bombs) and the side job `drop`.
 
 **Dev entry.** `?sortie=<location id>` in the web build's address (or
 `compound`, `finale`) starts a new run straight into it with the first
@@ -1070,7 +1157,24 @@ Where the rules differ from version 1 on purpose:
   on a coin toss;
 - a transmission not yet seen and the briefing after wave 30 survive
   closing the page (React lost the supply drop, and the wave);
-- the radio picks its lines with a generator of its own.
+- the radio picks its lines with a generator of its own;
+- fog and night shorten the gunmen's range as they do ours (they used to
+  outrange a squad that could not see them), gunmen aim at the nearest
+  man in their lane and never at the roof, and an empty lane has them
+  fire at the wall instead of walking past it;
+- barricades take part of a bullet, gangs come in groups
+  (`humanGroup`, `humanLull`), the sniper picks his targets (`_worth`);
+- the exit of a sortie never asks for more kills than there are enemies
+  (`Mission.goal_need`; traders who left used to lock it);
+- smoke, fort upgrades (`FORT_UPGRADES`, `gs.fort`) and difficulty
+  (`LEVELS`, `gs.difficulty`) are new. Difficulty scales how many
+  enemies a wave has, their health
+  (sieges and the enemies a sortie starts with), the damage taken in a
+  siege and what Command sends; a save without it is on "normal";
+- roles, orders, decisions, sneaking, night departures, endless mode and
+  the daily challenge are new. A sortie that uses none of them draws the
+  same numbers as before; whole runs differ, because soldiers have a role
+  from the first day and the bot answers the decisions.
 
 The runner awaits tests that need frames, and fails a test that leaves a
 script or engine error behind (`expected_errors` lists wanted ones).

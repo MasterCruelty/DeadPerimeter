@@ -4,6 +4,29 @@ extends "res://data/tables/difficulty.gd"
 ## (src/data/difficulty.js).
 
 
+## One number of the run's difficulty level ("foes", "foeHp",
+## "foeDmg", "supply").
+static func level_mul(gs: Dictionary, key: String) -> float:
+	var l: Dictionary = LEVELS.get(gs.get("difficulty", "normal"), LEVELS["normal"])
+	return float(l[key]) * DModes.mul(gs, key)
+
+
+static func fort_upgrade(id: String) -> Dictionary:
+	for u: Dictionary in FORT_UPGRADES:
+		if u["id"] == id:
+			return u
+	return {}
+
+
+## Levels bought of a fort upgrade, and what they add up to for `key`.
+static func fort_level(gs: Dictionary, id: String) -> int:
+	return int((gs.get("fort", {}) as Dictionary).get(id, 0)) if gs.get("fort") is Dictionary else 0
+
+
+static func fort_bonus(gs: Dictionary, id: String, key: String) -> float:
+	return fort_level(gs, id) * float(fort_upgrade(id)[key])
+
+
 ## Ammo issued on clearing wave `wave`.
 static func wave_clear_ammo_for(wave: int) -> int:
 	return mini(BALANCE["waveClearAmmoMax"], BALANCE["waveClearAmmo"] + BALANCE["waveClearAmmoPerWave"] * wave)

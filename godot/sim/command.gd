@@ -7,8 +7,8 @@ class_name Command
 ## playMission). Each returns whether it changed anything; the screen
 ## saves and redraws after a change, as the React handlers did.
 
-const CAPS := {food = 999, ammo = 999, medicine = 999, materials = 999, sniperAmmo = 99, turretAmmo = 999}
-const RES_ICON := {food = "🥫", ammo = "🔫", sniperAmmo = "🎯", turretAmmo = "🟠", medicine = "💊", materials = "🔧"}
+const CAPS := {food = 999, ammo = 999, medicine = 999, materials = 999, sniperAmmo = 99, turretAmmo = 999, smoke = 5}
+const RES_ICON := {food = "🥫", ammo = "🔫", sniperAmmo = "🎯", turretAmmo = "🟠", medicine = "💊", materials = "🔧", smoke = "💨"}
 
 
 static func B() -> Dictionary:
@@ -86,9 +86,20 @@ static func recruit(gs: Dictionary) -> bool:
 	var weapon: String = DExpeditions.RECRUIT_WEAPONS[Rng.pick(DExpeditions.RECRUIT_WEAPONS.size())]
 	used.append(name)
 	gs["usedNames"] = used
-	var ns := Ent.mk_soldier(name, weapon, 270, 100, Rng.pick(3))
+	var ns := Ent.mk_soldier(name, weapon, 270, 100, Rng.pick(3), false, false, {role = DRoles.missing(gs)})
 	ns["ammo"] = 0
 	gs["soldiers"].append(ns)
+	return true
+
+
+## A soldier trains for another role.
+static func set_role(gs: Dictionary, idx: int, role: String) -> bool:
+	if gs.get("phase") != "management" or idx < 0 or idx >= (gs["soldiers"] as Array).size() or not DRoles.ROLES.has(role):
+		return false
+	var s: Dictionary = gs["soldiers"][idx]
+	if s["state"] == "dead" or not Volunteers.sortie_ready(s) or s.get("role", "") == role:
+		return false
+	s["role"] = role
 	return true
 
 
@@ -96,9 +107,13 @@ static func repair_wall(gs: Dictionary) -> bool:
 	if gs.get("phase") != "management" or not can_repair(gs):
 		return false
 	_r(gs)["materials"] = int(_r(gs)["materials"]) - int(B()["wallRepairCost"])
-	var hp_per_tick := float(B()["wallRepairHp"]) + DDifficulty.get_research_effect(gs, "wallRepairBonus", 0)
-	gs["baseHp"] = minf(float(gs["baseMaxHp"]), float(gs["baseHp"]) + hp_per_tick)
+	gs["baseHp"] = minf(float(gs["baseMaxHp"]), float(gs["baseHp"]) + repair_hp(gs))
 	return true
+
+
+## Wall HP one repair gives.
+static func repair_hp(gs: Dictionary) -> float:
+	return float(B()["wallRepairHp"]) + DDifficulty.get_research_effect(gs, "wallRepairBonus", 0) + (DRoles.REPAIR_BONUS if Roles.has(gs, "engineer") else 0.0)
 
 
 static func build_workbench(gs: Dictionary) -> bool:
@@ -109,6 +124,33 @@ static func build_workbench(gs: Dictionary) -> bool:
 		return false
 	_r(gs)["materials"] = int(_r(gs)["materials"]) - int(cost["materials"])
 	gs["workbench"] = {built = true}
+	return true
+
+
+## The next level of a fort upgrade: {cost, level} or {} at the top.
+static func next_fort_upgrade(gs: Dictionary, id: String) -> Dictionary:
+	var u := DDifficulty.fort_upgrade(id)
+	var l := DDifficulty.fort_level(gs, id)
+	return {level = l + 1, cost = u["costs"][l]} if l < (u["costs"] as Array).size() else {}
+
+
+static func can_upgrade_fort(gs: Dictionary, id: String) -> bool:
+	var n := next_fort_upgrade(gs, id)
+	return not n.is_empty() and can_pay(gs, n["cost"])
+
+
+static func upgrade_fort(gs: Dictionary, id: String) -> bool:
+	if gs.get("phase") != "management" or not can_upgrade_fort(gs, id):
+		return false
+	var n := next_fort_upgrade(gs, id)
+	_pay(gs, n["cost"])
+	if not (gs.get("fort") is Dictionary):
+		gs["fort"] = {}
+	gs["fort"][id] = n["level"]
+	if id == "wall":
+		var hp := float(DDifficulty.fort_upgrade(id)["wallHp"])
+		gs["baseMaxHp"] = float(gs["baseMaxHp"]) + hp
+		gs["baseHp"] = float(gs["baseHp"]) + hp
 	return true
 
 
@@ -129,11 +171,18 @@ static func craft_output(gs: Dictionary, r: Dictionary) -> Dictionary:
 	return out
 
 
+## Payable, and not a canister more than the squad can carry.
+static func can_craft(gs: Dictionary, r: Dictionary) -> bool:
+	if r["id"] == "smokeCan" and int(_r(gs).get("smoke", 0)) >= int(CAPS["smoke"]):
+		return false
+	return can_pay(gs, r["cost"])
+
+
 static func craft(gs: Dictionary, recipe_id: String) -> bool:
 	if not (gs.get("workbench", {}) as Dictionary).get("built", false):
 		return false
 	var r := recipe(recipe_id)
-	if r.is_empty() or not can_pay(gs, r["cost"]):
+	if r.is_empty() or not can_craft(gs, r):
 		return false
 	_pay(gs, r["cost"])
 	if r.get("melee"):

@@ -58,6 +58,24 @@ func _build() -> void:
 				for st: Dictionary in [{state = "idle"}, {state = "idle", shootAt = now - 400.0}, {state = "shoot", shootAt = now - 30.0}, {state = "shoot", shootAt = now - 110.0},
 						{state = "reload", reloadStart = now - 500.0}, {state = "reload", reloadStart = now - 1000.0}, {state = "knife", shootAt = now - 60.0}, {state = "knife", shootAt = now - 240.0}]:
 					_human(_sol(1, {weapon = w}).merged(st, true), now)
+		"hold":
+			_cols = 9
+			for st: Dictionary in [{state = "idle", shootAt = now - 500.0}, {state = "idle"}]:
+				for i in guns.size():
+					_human(_sol(i + 2, {weapon = guns[i]}).merged(st, true), now)
+		"hands":
+			for m: String in ["knife", "bat", "machete", "axe"]:
+				for t: float in [20.0, 280.0]:
+					_human(_sol(4, {state = "knife", weapon = "ak", melee = {type = m}, shootAt = now - t}), now)
+			for t: float in [40.0, 130.0, 240.0, 350.0]:
+				_human(_sol(6, {throwAt = now - t}), now)
+			for w: String in ["rifle", "pistol", "sniper", "smg"]:
+				_human(_sol(9, {weapon = w, kneel = true, shootAt = now - 500.0}), now)
+			for w: String in ["sniper", "hunting"]:
+				for t: float in [300.0, 550.0, 800.0]:
+					_human(_sol(2, {weapon = w, shootAt = now - t}), now)
+			for w: String in ["shotgun", "dbarrel"]:
+				_human(_sol(3, {weapon = w, state = "reload", reloadStart = now - 1200.0}), now)
 		"walk":
 			_cols = 10
 			for f in 10:
@@ -227,7 +245,7 @@ func _build() -> void:
 		"guns":
 			_cols = 3
 			_cw = 48.0
-			_ch = 24.0
+			_ch = 26.0
 			_ox = 14.0
 			for w: String in guns:
 				_add(func(xf: Transform2D) -> void: LivePaint.blit(self, People.weapon_frame(w), xf * Transform2D(0.0, Vector2(0, 0.0))))

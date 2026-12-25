@@ -13,6 +13,7 @@ extends SceneTree
 ## brings home (campaign-ref.mjs --sorties N: the same on React).
 ## --save file goes on from a save (a React one too), --ending bronze |
 ## silver | failure steers the finale there.
+## --level easy|normal|hard: the difficulty of the runs.
 ## --draw 0 skips the drawn frames; --verbose 1 prints every step.
 
 
@@ -27,7 +28,7 @@ func _process(_d: float) -> bool:
 
 
 func _run() -> void:
-	var opt := {styles = "careful", seeds = "1", lang = "en", json = "", until = "31", assist = "1", retries = "2", draw = "1", verbose = "0", reload = "2", wall = "0"}
+	var opt := {styles = "careful", seeds = "1", lang = "en", json = "", until = "31", assist = "1", retries = "2", draw = "1", verbose = "0", reload = "2", wall = "0", level = "normal"}
 	var args := OS.get_cmdline_user_args()
 	for i in range(0, args.size() - 1, 2):
 		opt[args[i].trim_prefix("--")] = args[i + 1]
@@ -40,6 +41,7 @@ func _run() -> void:
 	(root.get_node("Settings") as Node).call("load_from", "user://tests/settings-%s.cfg" % tag)
 	var game := root.get_node("Game")
 	game.set("save_path", "user://tests/campaign-%s.json" % tag)
+	(load("res://core/profile.gd") as GDScript).call("load_from", "user://tests/profile-%s.cfg" % tag)
 	var i18n := root.get_node("I18n")
 	i18n.set("missing", {})
 	i18n.call("set_lang", opt["lang"])
@@ -77,6 +79,7 @@ func _run() -> void:
 			c.ending = opt.get("ending", "")
 			if opt.has("save"):
 				DirAccess.copy_absolute(opt["save"], game.get("save_path"))
+			(root.get_node("Settings") as Node).set("difficulty", opt["level"])
 			await c.begin(self, style)
 			var res: String
 			if opt.has("save"):

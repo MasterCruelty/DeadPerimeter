@@ -220,7 +220,7 @@ static func _distant(id: String, m: Dictionary, plan: Dictionary, pre: String) -
 	var W := float(plan["W"])
 	var street: String = plan["street"]
 	var seed := int(plan["seed"])
-	var dark: bool = m.get("cond") == "night"
+	var dark: bool = m.get("dark", false)
 	match id:
 		"sky":
 			return Scenery.bake(pre + id, Rect2(0, 0, World.CW, SKY_H), minf(_k(), 1.25), func(p: Scenery.Pen) -> void: _sky(p, street, seed, dark), false)
@@ -580,7 +580,7 @@ static func flashlight(g: Canvas2D, m: Dictionary, _now: float) -> void:
 	if float(s["hp"]) <= 0 or s["state"] == "dead" or m["state"] != "active":
 		return
 	var f := Sortie.f(s, "facing", 1.0)
-	var dark: bool = m.get("cond") == "night" or CityMission.is_indoor_at(m, float(s["x"]))
+	var dark: bool = m.get("dark", false) or CityMission.is_indoor_at(m, float(s["x"]))
 	g.save()
 	g.translate(float(s["x"]) + f * 16, MGY - 36 + Depth.dep(s) + Depth.sy(s) + Depth.jy(s))
 	g.scale(f, 1)

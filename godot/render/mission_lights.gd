@@ -71,7 +71,7 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 		var lead_in := CityMission.is_indoor_at(m, float(lead["x"]))
 		var y := MGY - 30 + Depth.dep(lead) + Depth.sy(lead) + Depth.jy(lead)
 		var f := Sortie.f(lead, "facing", 1.0)
-		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.31, 540.0, 0.82 if lead_in or m.get("cond") == "night" else 0.74, Vector3(1.0, 0.96, 0.85))
+		_cone(cones, float(lead["x"]) - cam + f * 14, y, 0.08 if f > 0 else PI - 0.08, 0.31, 540.0, 0.82 if lead_in or m.get("dark", false) else 0.74, Vector3(1.0, 0.96, 0.85))
 		push.call(float(lead["x"]), y, 70, 0.25, Vector3(1.0, 0.95, 0.85))
 	for h: Dictionary in m.get("humans", []):
 		if h["state"] != "dead" and now - Sortie.f(h, "lastShot", -1e9) < 75:
@@ -121,11 +121,11 @@ static func mission_lights(m: Dictionary, now: float) -> Dictionary:
 	var sd: Variant = m.get("side")
 	if sd is Dictionary and sd["type"] == "nest" and sd["state"] == "active":
 		push.call(float(sd["x"]), MGY - 24 + Depth.dep(sd), 90, 0.4, Vector3(1.0, 0.3, 0.4))
-	var base := {lights = lights, cones = cones, flash = 0.0, moon = 0.0 if fully_indoor else 0.35 if m.get("cond") == "night" else 0.9}
+	var base := {lights = lights, cones = cones, flash = 0.0, moon = 0.0 if fully_indoor else 0.35 if m.get("dark", false) else 0.9}
 	# Each kind of street has its own night: warm and dirty downtown, cold
 	# and clean on the medical side, sodium yellow around the yards.
 	var tint: Vector3 = {town = Vector3(0.86, 0.82, 1.0), medical = Vector3(0.74, 0.92, 1.0), yard = Vector3(0.95, 0.94, 0.82), highway = Vector3(0.90, 0.80, 1.0), rooftop = Vector3(0.74, 0.84, 1.08)}[plan["street"]]
-	if m.get("cond") == "night" and not fully_indoor:
+	if m.get("dark", false) and not fully_indoor:
 		base.merge({ambient = 0.56, tint = tint * Vector3(0.82, 0.88, 1.05), bloom = 0.66, threshold = 0.58, scatter = 0.32, vignette = 0.48, grain = 0.035, sat = 1.0})
 	elif fully_indoor:
 		base.merge({ambient = 0.66, tint = Vector3(0.90, 0.90, 0.98), bloom = 0.6, threshold = 0.6, scatter = 0.30, vignette = 0.40, grain = 0.03, sat = 1.16})

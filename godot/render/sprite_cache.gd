@@ -10,6 +10,7 @@ class_name SpriteCache
 ## resolution on their next use.
 
 const MAX_FRAMES := 1300
+const EVICT := 24
 ## Rasterising above this many texels per logical pixel adds memory, not
 ## detail.
 const MAX_K := 6.0
@@ -27,6 +28,8 @@ class Frame:
 	var k: float
 	## Has a normal map (tex is a CanvasTexture): the light pass shapes it.
 	var lit: bool = false
+	## When it was last asked for.
+	var used: int = 0
 
 	func rect() -> Rect2:
 		return Rect2(-ox, -oy, w, h)
@@ -37,6 +40,7 @@ class Frame:
 const NORMAL_K := 0.5
 
 static var _frames: Dictionary[String, Frame] = {}
+static var _clock: int = 0
 static var _screen: float = 1.0
 ## The process frame Prewarm last worked in: others wait for it. Kept here
 ## because Cine naming Prewarm closes a circle of scripts that the engine
@@ -169,8 +173,8 @@ static func frame(key: String, box: Rect2, draw: Callable, res: float = 1.5, lit
 		key += "^%.1f" % res
 	var f: Frame = _frames.get(key)
 	if f != null:
-		_frames.erase(key)   # LRU touch: move to the back
-		_frames[key] = f
+		_clock += 1
+		f.used = _clock
 		return f
 	if later is Array:
 		if not _asked.has(key):
@@ -227,8 +231,32 @@ static func _blank() -> Frame:
 static func _store(key: String, f: Frame) -> void:
 	_frames[key] = f
 	drawn += 1
+	_clock += 1
+	f.used = _clock
 	if _frames.size() > MAX_FRAMES:
-		_frames.erase(_frames.keys()[0])
+		_evict()
+
+
+## Drops the frames not asked for the longest, some at a time: looking
+## for them takes a walk through all.
+static func _evict() -> void:
+	var by_use := _frames.keys()
+	by_use.sort_custom(func(a: String, b: String) -> bool: return _frames[a].used < _frames[b].used)
+	for i in _frames.size() - MAX_FRAMES + EVICT:
+		_frames.erase(by_use[i])
+
+
+## The frame `key` when it is painted and nothing special is going on (a
+## close-up, a scale painted ahead), else null: ask frame() then. Spares
+## the callers of every frame the painter they would not use.
+static func painted(key: String) -> Frame:
+	if closeup > 0.0 or _mark != "":
+		return null
+	var f: Frame = _frames.get(key)
+	if f != null:
+		_clock += 1
+		f.used = _clock
+	return f
 
 
 static func _lit_frame(box: Rect2, draw: Callable, k: float) -> Frame:

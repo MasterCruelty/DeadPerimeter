@@ -5,7 +5,7 @@ class_name MissionFront
 ## (dRoomsWorld, dCityWorld, dClimbPrompt).
 
 const MGY := Depth.MGY
-const SHARED := ["blood", "shell", "slash", "hit", "blast"]
+const SHARED := ["blood", "shell", "slash", "hit", "blast", "ring"]
 
 
 ## The effects shared with the siege (SiegeFx), over the actors in
@@ -42,10 +42,12 @@ static func draw(g: Canvas2D, m: Dictionary, now: float) -> void:
 	d_nades(g, m, now)
 	# SOS timer.
 	var sd: Variant = m.get("side")
-	if sd is Dictionary and sd["type"] == "sos" and sd["state"] == "active":
+	if sd is Dictionary and MissionExtras.CLOCKED.has(sd["type"]) and sd["state"] == "active":
 		var left: Variant = MissionExtras.sos_left(m, now)
+		if sd["type"] == "drop" and m.get("room") == null:
+			_label(g, float(sd["x"]), MGY - 62 + Depth.dep(sd), "📦 %ds" % int(left), "#ff5544" if int(left) < 15 else "#ffd54a", now)
 		for r: Dictionary in m.get("rescuables", []):
-			if r["id"] == sd["rid"] and left != null:
+			if r["id"] == sd.get("rid") and left != null:
 				_label(g, float(r["x"]), MGY - 96 + Depth.dep(r), "🆘 %ds" % int(left), "#ff5544" if int(left) < 15 else "#88ddff", now)
 	if m["objective"] == "explore":
 		_rooms_world(g, m, now)
@@ -200,7 +202,7 @@ static func prompt(g: Canvas2D, x: float, y: float, text: String, now: float) ->
 	g.fill_rect(x - w / 2 + 5, y - 11 + b, 14, 12)
 	g.fill_style = Css.c("#111")
 	g.text_align = "center"
-	g.fill_text("E", x - w / 2 + 12, y - 1.5 + b)
+	g.fill_text(Pad.label("E"), x - w / 2 + 12, y - 1.5 + b)
 	g.fill_style = Css.c("#e8d8b0")
 	g.fill_text(text, x + 9, y - 1.5 + b)
 	g.text_align = "left"

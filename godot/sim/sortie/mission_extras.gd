@@ -20,6 +20,14 @@ class_name MissionExtras
 ##   the lead walks past it, pulling dead in from both sides.
 
 const MGY := Depth.MGY
+## Leaving at night by choice: more dead, and more to bring home.
+const NIGHT_DEAD := 0.25
+const NIGHT_LOOT := 1.25
+## A bombing run: the time to be out, on top of the walk there and back.
+const STRIKE_MS := 75000.0
+const SHELL_MS := 1300.0
+## Things that wait while the party is in a room (Rooms).
+const CLOCKED := ["sos", "drop"]
 
 
 static func mz(type: String, x: float, activated: bool, extra: Dictionary = {}) -> Dictionary:
@@ -55,10 +63,15 @@ static func setup_mission_extras(m: Dictionary, dest: Dictionary, wave: int) -> 
 	var cond: Variant = dest.get("cond")
 	var side: Variant = dest.get("side")
 	m["cond"] = cond
+	# Left after dark by choice (the loadout), or the place is dark today.
+	var by_choice: bool = dest.get("night", false) and cond != "night"
+	m["dark"] = cond == "night" or by_choice
+	if by_choice:
+		m["sneak"] = true
 	# Conditions are fair trades, not free bonuses (value per unit of risk
 	# stays put): night = stealthier but the dead that do wake are runners;
 	# horde = more dead, proportionally more loot; picked over = the reverse.
-	if cond == "night":
+	if m["dark"]:
 		m["activationMul"] = 0.65
 		var rz: Dictionary = DZombies.ZTP["runner"]
 		for z: Dictionary in m["zombies"]:
@@ -68,12 +81,12 @@ static func setup_mission_extras(m: Dictionary, dest: Dictionary, wave: int) -> 
 				z["hp"] = float(rz["hp"])
 				z["maxHp"] = float(rz["hp"])
 				z["spd"] = float(rz["spd"]) * (0.85 + Rng.rand() * 0.3)
-	if cond == "horde":
+	if cond == "horde" or by_choice:
 		var n := 0
 		for z: Dictionary in m["zombies"]:
 			if z["type"] != "brute":
 				n += 1
-		var extra := ceili(n * 0.6)
+		var extra := ceili(n * ((0.6 if cond == "horde" else 0.0) + (NIGHT_DEAD if by_choice else 0.0)))
 		for i in extra:
 			var t := "walker" if Rng.rand() < 0.7 else "runner"
 			m["zombies"].append(mz(t, 400 + Rng.rand() * (W - 700), false))
@@ -89,7 +102,12 @@ static func setup_mission_extras(m: Dictionary, dest: Dictionary, wave: int) -> 
 				if zs[k]["type"] != "brute" and not zs[k]["activated"]:
 					zs.remove_at(k)
 					break
-	var loot_mul := 1.6 if cond == "horde" else 0.6 if cond == "scavenged" else 1.0
+	var loot_mul := 1.6 if cond == "horde" else 0.6 if cond == "scavenged" else 1.4 if cond == "strike" else 1.0
+	if by_choice:
+		loot_mul *= NIGHT_LOOT
+	if cond == "strike":
+		m["strike"] = {ms = STRIKE_MS + W / 150.0 * 1500.0, left = 0.0, next = 0.0, shells = []}
+		m["strike"]["left"] = m["strike"]["ms"]
 	if loot_mul != 1.0:
 		for p: Dictionary in m["pickups"]:
 			if (p["value"] is int or p["value"] is float) and p["type"] != "civilian" and p["type"] != "lostSoldier" and p["type"] != "vaccine":
@@ -106,6 +124,11 @@ static func setup_mission_extras(m: Dictionary, dest: Dictionary, wave: int) -> 
 		var r := {id = Rng.uid(), name = "SOS-%d" % Rng.rng(10, 99), x = x, depth = Depth.any_depth(), hp = 30.0, maxHp = 30.0, facing = -1, state = "idle", hurtTimer = 0.0, walkPhase = 0.0, sos = true}
 		m["rescuables"].append(r)
 		m["side"] = {type = "sos", x = x, rid = r["id"], timeLimit = 80000.0 if dest.get("risk") == "HIGH" else 70000.0, state = "active"}
+
+	elif side == "drop":
+		var r := Rng.Mulberry.new(int(W) * 31 + wave * 977 + int(dest.get("visits", 0)))
+		var x := Js.rnd(W * (0.5 + r.next() * 0.25))
+		m["side"] = {type = "drop", x = x, depth = 10.0 + r.next() * (Depth.BAND - 24), timeLimit = 45000.0 + x / 150.0 * 2200.0, state = "active"}
 
 	# Explore streets: no objective behind a barricade (the SOS timer
 	# or the nest would be unreachable until the door is forced).
@@ -190,10 +213,13 @@ static func tick_mission_extras(m: Dictionary, now: float, dt: float, party: Arr
 			xs.append(float(al["x"]) - 420 - i * 40)
 		pack(m, xs, ["runner", "walker", "runner"])
 
+	_tick_strike(m, now, dt)
 	var sd: Variant = m.get("side")
 	if not (sd is Dictionary) or sd["state"] != "active":
 		return
-	if sd["type"] == "cache":
+	if sd["type"] == "drop":
+		_tick_drop(m, sd, now, elapsed, party)
+	elif sd["type"] == "cache":
 		var p: Variant = _near(party, sd, float(sd["x"]), 34, Depth.SEARCH_DEPTH)
 		if p != null:
 			if float(sd["progress"]) == 0.0:
@@ -255,9 +281,64 @@ static func tick_mission_extras(m: Dictionary, now: float, dt: float, party: Arr
 			Radio.push_radio(m, "hurt", {line = "SOS went quiet... we were too late.", speaker = lead, cooldown = 0.0})
 
 
+## The crate under its parachute: whoever gets there first has it.
+static func _tick_drop(m: Dictionary, sd: Dictionary, now: float, elapsed: float, party: Array) -> void:
+	if m.get("room") != null:
+		return
+	var p: Variant = _near(party, sd, float(sd["x"]), 30, Depth.SEARCH_DEPTH)
+	if p != null:
+		sd["state"] = "done"
+		sd["endedAt"] = now
+		var c: Dictionary = m["collected"]
+		var k := DRewards.wave_mul(int(m.get("wave", 1))) * float(m.get("valueMul", 1.0))
+		var got := {ammo = int(Js.rnd(40 * k)), medicine = int(Js.rnd(6 * k)), turretAmmo = int(Js.rnd(18 * k))}
+		for t: String in got:
+			c[t] = int(c[t]) + int(got[t])
+		Moves.give_nade(m, float(sd["x"]), now, Depth.dep(sd))
+		m["soundQ"].append({t = "pickup", x = sd["x"]})
+		m["effects"].append({type = "txt", x = sd["x"], y = MGY - 100 + Depth.dep(sd), v = I18n.t("CRATE OPEN  +{a} 🔫 +{m} 💊 +{tu} 🟠", {a = got["ammo"], m = got["medicine"], tu = got["turretAmmo"]}), col = "#ffd54a", at = now, dur = 2600.0})
+	elif elapsed > float(sd["timeLimit"]):
+		sd["state"] = "failed"
+		sd["endedAt"] = now
+		m["effects"].append({type = "txt", x = sd["x"], y = MGY - 90 + Depth.dep(sd), v = I18n.t("SOMEBODY TOOK THE CRATE"), col = "#ee5544", at = now, dur = 2400.0})
+
+
+## The planes are on time, whatever the party is doing: once the clock is
+## out, shells fall around the man in front until he leaves the street.
+static func _tick_strike(m: Dictionary, now: float, dt: float) -> void:
+	var st: Variant = m.get("strike")
+	if not (st is Dictionary) or m["state"] != "active":
+		return
+	var was := float(st["left"])
+	st["left"] = was - dt
+	var lead: Dictionary = m["soldier"]
+	for at: float in [30000.0, 10000.0]:
+		if was > at and float(st["left"]) <= at:
+			m["soundQ"].append({t = "siren"})
+			Radio.push_radio(m, "baseHit", {line = "Thirty seconds to the bombs. Get to the van!" if at > 2e4 else "Ten seconds. Run!", urgent = true, from = "hale", cooldown = 0.0})
+	if float(st["left"]) > 0:
+		return
+	if now >= float(st["next"]) and m.get("room") == null:
+		var r := Rng.Mulberry.new(int(now))
+		st["next"] = now + 520.0 + r.next() * 500.0
+		st["shells"].append({x = float(lead["x"]) + (r.next() - 0.42) * 460.0, depth = r.next() * Depth.BAND, at = now})
+	for i in range((st["shells"] as Array).size() - 1, -1, -1):
+		var sh: Dictionary = st["shells"][i]
+		if now - float(sh["at"]) >= SHELL_MS:
+			st["shells"].remove_at(i)
+			if m.get("room") == null:
+				Moves.blast(m, float(sh["x"]), MGY + float(sh["depth"]) - 6, float(sh["depth"]), now, null)
+
+
+## Seconds before the bombs, null when none are coming.
+static func strike_left(m: Dictionary) -> Variant:
+	var st: Variant = m.get("strike")
+	return maxi(0, ceili(float(st["left"]) / 1000.0)) if st is Dictionary else null
+
+
 static func sos_left(m: Dictionary, now: float) -> Variant:
 	var sd: Variant = m.get("side")
-	if sd is Dictionary and sd["type"] == "sos" and sd["state"] == "active":
+	if sd is Dictionary and CLOCKED.has(sd["type"]) and sd["state"] == "active":
 		var st := float(m["startedAt"]) if m.get("startedAt") else now
 		return maxi(0, ceili((float(sd["timeLimit"]) - (now - st)) / 1000.0))
 	return null

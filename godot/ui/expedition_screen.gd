@@ -15,6 +15,7 @@ var gs: Dictionary
 var picked: Array = []
 var dest_idx: int = -1
 var mags: int = 2
+var night: bool = false
 var vol_note: Dictionary = {}
 var result: Dictionary = {}
 var dests: Array = []
@@ -115,7 +116,17 @@ func can_launch() -> bool:
 
 func launch() -> void:
 	if can_launch():
-		launch_requested.emit(picked.duplicate(), dest(), mags)
+		var d := dest()
+		if night and can_wait(d):
+			d = d.duplicate()
+			d["night"] = true
+		launch_requested.emit(picked.duplicate(), d, mags)
+
+
+## The squad can wait for the dark, unless the place is dark today
+## already or it is the Compact's compound.
+static func can_wait(d: Dictionary) -> bool:
+	return not d.is_empty() and d.get("cond") != "night" and not d.get("faction", false)
 
 
 # ── Page ───────────────────────────────────────────────────────────
@@ -170,7 +181,7 @@ func _header() -> void:
 			v.add_child(CUI.txt(Report.num(gs["resources"].get(it[1], 0)), 14, Color("#a6e070"), true))
 			c.add_child(v)
 			h.add_child(c)
-	h.add_child(CommandScreen.WaveDial.new(int(gs["wave"]), int(B["maxWaves"]), I18n.t("WAVE {n}/{max}", {n = gs["wave"], max = B["maxWaves"]})))
+	h.add_child(CommandScreen.WaveDial.new(int(gs["wave"]), RunModes.dial(gs), I18n.t("WAVE {n}/{max}", {n = gs["wave"], max = RunModes.last_text(gs)})))
 	_top.add_child(h)
 
 
@@ -490,6 +501,21 @@ func _loadout(parent: Container) -> void:
 		line.add("   " + I18n.t("⚠ stash short — soldiers will go in light"))
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(CUI.pad(line, 0, 8, 0, 0))
+	if not can_wait(dest()):
+		return
+	v.add_child(CUI.pad(CUI.txt(I18n.t("DEPARTURE"), 10, C.acc, true), 0, 10, 0, 5))
+	var when := CUI.grid(2, 5)
+	for n: bool in [false, true]:
+		var on := night == n
+		var b := CUI.btn(I18n.t("🌙 AT NIGHT") if n else I18n.t("RIGHT AWAY"), Color("#1d2c52") if on and n else Color("#2c5a1c") if on else Color("#141a11"), Color("#8aa8f0") if on and n else Color("#a8e070") if on else Color("#3a4a34"), 11, 6, 6, true, Color.WHITE if on else C.txt)
+		b.name = "Night" if n else "Now"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			night = n
+			rebuild())
+		when.add_child(b)
+	v.add_child(when)
+	v.add_child(CUI.pad(CUI.para(I18n.t("In the dark the dead wake later and loot is worth +25%, but there are 25% more of them and many run. The squad sets out sneaking.") if night else I18n.t("Press X in the street to sneak: the sleeping dead see little, and a blade from behind makes no noise."), 9, C.txt), 0, 5, 0, 0))
 
 
 # ── Result ─────────────────────────────────────────────────────────

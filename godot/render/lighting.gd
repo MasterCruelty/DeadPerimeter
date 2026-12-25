@@ -114,6 +114,7 @@ static func zoom_lights(scene: Dictionary, z: float) -> Dictionary:
 ## The light map is drawn at a quarter of the view's resolution.
 const MAP_SIZE := Vector2i(226, 133)
 const SCREEN_SHADER := "res://render/postfx.gdshader"
+const VIEW_SHADER := "res://render/postfx_view.gdshader"
 const LITE_SHADER := "res://render/postfx_lite.gdshader"
 ## The moon of the siege backdrop, in view units: it stands behind the
 ## street, so it rims the figures and throws their shadows at the viewer.
@@ -147,7 +148,7 @@ static func _light_map() -> SubViewport:
 	_map_mat.shader = load("res://render/lightmap.gdshader")
 	r.material = _map_mat
 	_map.add_child(r)
-	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
+	WorldView.early().add_child(_map)
 	return _map
 
 
@@ -193,7 +194,7 @@ static func apply(mat: ShaderMaterial, scene: Dictionary, now: float) -> void:
 	_map_mat.set_shader_parameter("cone_cols", KC)
 	_map_mat.set_shader_parameter("cone_ri", KP)
 	_map_mat.set_shader_parameter("n_cones", nc)
-	var shader: Shader = load(SCREEN_SHADER if Gfx.level == Gfx.HIGH else LITE_SHADER)
+	var shader: Shader = load(LITE_SHADER if Gfx.level != Gfx.HIGH else VIEW_SHADER if mat.get_meta("own", false) else SCREEN_SHADER)
 	if mat.shader != shader:
 		mat.shader = shader
 	mat.set_shader_parameter("light_tex", vp.get_texture())

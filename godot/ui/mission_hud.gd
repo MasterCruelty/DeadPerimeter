@@ -27,7 +27,7 @@ static func _mx(m: Dictionary, x: float, r: Rect2) -> float:
 ## `band`: with the band, the party, the objectives; PhoneHud shows them
 ## beside the picture otherwise.
 static func draw(ci: CanvasItem, m: Dictionary, now: float, keys: bool = true, band: bool = true) -> void:
-	if m.get("cond") == "night":
+	if m.get("dark", false):
 		ci.draw_rect(Rect2(0, 0, CW, CH), Color(2 / 255.0, 4 / 255.0, 14 / 255.0, 0.22))
 	if band:
 		HudKit.band(ci, 40)
@@ -141,7 +141,7 @@ static func route_at(ci: CanvasItem, m: Dictionary, now: float, R: Rect2, k: flo
 			ci.draw_primitive(PackedVector2Array([Vector2(x - 4 * e, PY - 6 * e), Vector2(x + 4 * e, PY - 6 * e), Vector2(x, PY - 1)]), PackedColorArray([Color.WHITE]), PackedVector2Array())
 	ci.draw_rect(Rect2(PX - 0.5, PY - 0.5, PW + 1, PH + 1), Color("#4c7038"), false, 1.0)
 
-	var need := ceili(float(m["activatedCount"]) * float(DDifficulty.BALANCE["missionGoalKillRatio"]))
+	var need := Mission.goal_need(m)
 	if m.get("compactAssault", false):
 		var gr := Objectives.garrison_of(m)
 		HudKit.text(ci, PX, ty, I18n.t("🏴 GARRISON {a}/{b}", {a = gr["down"], b = gr["total"]}) + (I18n.t(" · VOSS DOWN") if gr["voss"] else ""), fs, HudKit.OK if gr["done"] else Color("#e8c478"), true)
@@ -457,6 +457,48 @@ static func d_moves_hud(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	HudKit.squeezed(ci, rx + 17, y + 49, rl, 8, x + w - 6 - rx - 17, HudKit.BAD if dry else HudKit.TXT, dry)
 
 
+## The ability V would use: {icon, text, on, who}. With nobody able, the
+## next one that will be.
+static func ability(m: Dictionary, now: float) -> Dictionary:
+	var p := Roles.sortie_pick(m, now)
+	var on := not p.is_empty()
+	if not on:
+		for o: Dictionary in Mission.alive_party(m):
+			if Roles.uses_left(o) > 0 and (p.is_empty() or Roles.left(o, now) < Roles.left(p, now)):
+				p = o
+	if p.is_empty():
+		return {icon = "⭐", text = "—", on = false, who = ""}
+	var d := DRoles.of(p)
+	var wait := Roles.wait_text(p, now)
+	return {icon = d["icon"], text = wait if wait != "" else I18n.t(d["ability"]), on = on, who = p["name"]}
+
+
+## The ability, on a tab over the moves panel.
+static func d_ability(ci: CanvasItem, m: Dictionary, now: float) -> void:
+	if m["state"] != "active":
+		return
+	var w := 78.0
+	var x := CW - 209.0
+	var y := CH - 59.0 - 21
+	var hid := Stealth.on(m)
+	var heard := now < Sortie.f(m, "_loudUntil", -1.0)
+	var sc := Color("#9ad0ff") if hid else HudKit.DIM if heard else HudKit.TXT
+	HudKit.plate(ci, Rect2(x, y, w, 19), sc if hid else HudKit.EDGE, 1.0, Color.TRANSPARENT, HudKit.FACE, 4)
+	HudKit.key(ci, x + 6, y + 13, "X")
+	HudKit.icon(ci, "eye", x + 22, y + 3, 13, 1.0 if hid else 0.5)
+	HudKit.squeezed(ci, x + 38, y + 13, I18n.t("SNEAK"), 9, w - 43, sc, hid)
+	x += w + 2
+	w = 124.0
+	var a := ability(m, now)
+	if a["who"] == "":
+		return
+	HudKit.plate(ci, Rect2(x, y, w, 19), HudKit.OK if a["on"] else HudKit.EDGE, 1.0, Color.TRANSPARENT, HudKit.FACE, 4)
+	x += maxf(0.0, HudKit.key(ci, x + 6, y + 13, "V") - 12.0)
+	w -= x - (CW - 209.0 + 80.0)
+	HudKit.icon(ci, Icons.split(a["icon"])[0], x + 22, y + 3, 13, 1.0 if a["on"] else 0.5)
+	HudKit.squeezed(ci, x + 38, y + 13, a["text"], 9, w - 43, HudKit.OK if a["on"] else HudKit.DIM, a["on"])
+
+
 ## Keeps the dark shapes in front of the street behind the key hints.
 const KEYS_BACK := Color(0.02, 0.028, 0.02, 0.88)
 
@@ -464,7 +506,7 @@ const KEYS_BACK := Color(0.02, 0.028, 0.02, 0.88)
 ## The second row of key hints, above the walking keys.
 static func d_move_keys(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(0, CH - 38, 428, 18), KEYS_BACK)
-	HudKit.hints(ci, 10, CH - 25, I18n.t("SHIFT ROLL · G GRENADE · F MELEE · R RELOAD · Q GUN/MELEE"), 8, 412)
+	HudKit.hints(ci, 10, CH - 25, I18n.t("SHIFT ROLL · G GRENADE · F MELEE · R RELOAD · Q GUN/MELEE · V ABILITY"), 8, 412)
 
 
 # ── Checkpoint banner (render/checkpoint.js) ───────────────────────
@@ -514,6 +556,6 @@ static func d_report_grade(ci: CanvasItem, rep: Dictionary, cx: float, y: float,
 # ── Pause panel (the mission branch of the frame loop) ─────────────
 
 static func d_pause(ci: CanvasItem) -> void:
-	Hud.d_paused(ci, I18n.t("⏸ SORTIE PAUSED"), ["A/D or ←/→ move · Space / mouse hold: fire", "hold fire while moving back = backpedal shooting",
+	Hud.d_paused(ci, I18n.t("⏸ SORTIE PAUSED"), Pad.help(["A/D or ←/→ move · Space / mouse hold: fire", "hold fire while moving back = backpedal shooting",
 		"W/S: move in depth · C: jump · E: stairs, ladders, doors", "stand by ★ containers to search them",
-		"Shift: dodge roll · G: grenade · F: melee", "R: reload · Q: swap gun / melee weapon"], CH / 2 - 94, 188)
+		"Shift: dodge roll · G: grenade · F: melee", "R: reload · Q: swap gun / melee weapon · V: ability"], "sortie"), CH / 2 - 94, 188)

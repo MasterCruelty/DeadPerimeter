@@ -13,7 +13,7 @@ const LOOT_ICON := {ammo = "🔫", medicine = "💊", materials = "🔧", turret
 
 static func roll_siege_event(gs: Dictionary) -> Variant:
 	var wave: int = gs["wave"]
-	if wave < 3 or wave >= int(DDifficulty.BALANCE["maxWaves"]):
+	if wave < 3 or wave >= RunModes.last_wave(gs):
 		return null
 	var last_rich: int = gs.get("lastRichCrate", -9) if gs.get("lastRichCrate") != null else -9
 	if float(gs["resources"].get("ammo", 0)) < 15 + wave * 2 and wave - last_rich >= 3 and Rng.rand() < 0.6:

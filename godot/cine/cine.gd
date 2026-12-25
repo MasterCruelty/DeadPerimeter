@@ -175,9 +175,19 @@ func _now_ms() -> float:
 	return _clock if manual_clock else Time.get_ticks_usec() / 1000.0
 
 
+const LEAST_MS := 10.5
+var _since: float = 0.0
+
+
 func _process(delta: float) -> void:
 	if is_playing() and not manual_clock:
-		_frame_ms = delta * 1000.0
+		# A 60 or 90 Hz screen gets every frame, a faster one every second
+		# or third.
+		_since += delta * 1000.0
+		if _since < LEAST_MS:
+			return
+		_frame_ms = _since
+		_since = 0.0
 		if _opening:
 			_hold_clock()
 		if not _opening and elapsed() > 900.0:

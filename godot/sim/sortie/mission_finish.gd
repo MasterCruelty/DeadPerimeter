@@ -13,6 +13,8 @@ static func finish_mission(m: Dictionary, gs: Dictionary) -> Variant:
 	var returned := 0
 	var level_ups: Array = []
 	var res: Dictionary = gs["resources"]
+	var run := RunModes.of(gs)
+	run["quiet"] = int(run.get("quiet", 0)) + int(m.get("quiet", 0))
 	for ms: Dictionary in party:
 		var orig: Variant = _soldier(gs, ms["origId"])
 		if orig == null:
@@ -158,10 +160,12 @@ static func _push_recruit(gs: Dictionary, kind: String) -> Variant:
 		var ns := Ent.mk_soldier(name, weapon, 270, hp, Rng.pick(3), not is_vet, false, {veteran = is_vet})
 		ns["ammo"] = 0
 		gs["soldiers"].append(ns)
+		DRoles.assign(gs)
 	elif (gs.get("reserve", []) as Array).size() < int(DDifficulty.BALANCE["maxReserveSoldiers"]):
 		if not (gs.get("reserve") is Array):
 			gs["reserve"] = []
 		gs["reserve"].append({name = name, weapon = weapon, civilian = not is_vet, veteran = is_vet, hp = hp, lookId = Rng.uid()})
+		DRoles.assign(gs)
 	else:
 		return null
 	return {name = name, weapon = weapon, hp = hp, civilian = not is_vet, veteran = is_vet}

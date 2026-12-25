@@ -3,9 +3,10 @@ extends SceneTree
 ##
 ##   xvfb-run -s "-screen 0 1920x1080x24" godot --path godot -s res://tools/siege_shot.gd -- \
 ##     --wave 7 --ms 30000 --seed 3 --out /tmp/siege.png [--zoom 1.5] [--cam 300] [--mod fog] [--pause 1] [--place barricade]
+##     [--smoke 2500]   (a canister that many ms old)  [--plates 0-3]   (levels of wall plating)
 ##     [--quality high|medium|low] [--fight 1] [--wall 0.4]   (a staged firefight: every gun firing, hits, blood, a blast)
 
-var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", touch = "0", fight = "0", clear = "0", wall = "1"}
+var _o := {wave = "3", ms = "25000", seed = "1", out = "siege.png", zoom = "1", cam = "-1", mod = "", pause = "0", place = "", lang = "", lineup = "", fps = "0", nofx = "0", nomat = "0", nobg = "0", quality = "high", touch = "0", fight = "0", clear = "0", wall = "1", smoke = "", plates = "0"}
 var _t0 := 0
 var _f := 0
 
@@ -29,6 +30,8 @@ func _process(_d: float) -> bool:
 			(load("res://ui/screen_fit.gd") as GDScript).set("fake_touch", true)
 		change_scene_to_file("res://scenes/main.tscn")
 	elif _f == 4:
+		if _o.has("pad"):
+			root.get_node("Pad").call("_enter")
 		if ResourceLoader.exists("res://render/gfx.gd"):
 			(load("res://render/gfx.gd") as GDScript).call("choose", _o["quality"])
 		if _o["lang"] != "":
@@ -39,6 +42,7 @@ func _process(_d: float) -> bool:
 		var gs: Dictionary = game.get("state")
 		gs["wave"] = int(_o["wave"])
 		gs["day"] = int(_o["wave"])
+		gs["fort"] = {wall = int(_o["plates"])}
 		if _o["mod"] != "":
 			gs["nextWaveMod"] = _o["mod"]
 		var S := _cls("Siege")
@@ -52,6 +56,10 @@ func _process(_d: float) -> bool:
 				if not S.call("step", gs, 1000.0 / 60.0):
 					break
 				gs["soundQ"].clear()
+			if _o["smoke"] != "":
+				S.call("throw_smoke", gs)
+				for i in int(float(_o["smoke"]) / (1000.0 / 60.0)):
+					S.call("step", gs, 1000.0 / 60.0)
 			if _o["lineup"] != "":
 				_lineup(gs, JSON.parse_string(FileAccess.get_file_as_string(_o["lineup"])))
 			if _o["clear"] != "0":

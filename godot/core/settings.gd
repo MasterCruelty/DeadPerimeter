@@ -16,6 +16,8 @@ var music: bool = true
 ## Graphics level: "auto" (steps down by frame time), "high", "medium"
 ## or "low" (render/gfx.gd).
 var graphics: String = "auto"
+## Difficulty of the next new run (DDifficulty.LEVELS); a run keeps its own.
+var difficulty: String = "normal"
 
 var _path: String = PATH
 
@@ -39,12 +41,16 @@ func load_from(path: String) -> void:
 	sound = true
 	music = true
 	graphics = "auto"
+	difficulty = "normal"
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
 	lang = str(cfg.get_value(SECTION, "lang", ""))
 	sound = bool(cfg.get_value(SECTION, "sound", true))
 	music = bool(cfg.get_value(SECTION, "music", true))
+	difficulty = str(cfg.get_value(SECTION, "difficulty", "normal"))
+	if not DDifficulty.LEVELS.has(difficulty):
+		difficulty = "normal"
 	graphics = _level(cfg.get_value(SECTION, "graphics", "auto"))
 
 
@@ -54,6 +60,7 @@ func save() -> void:
 	cfg.set_value(SECTION, "sound", sound)
 	cfg.set_value(SECTION, "music", music)
 	cfg.set_value(SECTION, "graphics", graphics)
+	cfg.set_value(SECTION, "difficulty", difficulty)
 	var err := cfg.save(_path)
 	if err != OK:
 		push_warning("settings not saved (%s)" % error_string(err))
@@ -75,6 +82,10 @@ func set_music(on: bool) -> void:
 
 func set_graphics(id: String) -> void:
 	_set_value("graphics", _level(id))
+
+
+func set_difficulty(id: String) -> void:
+	_set_value("difficulty", id if DDifficulty.LEVELS.has(id) else "normal")
 
 
 ## The next level of the graphics button: auto, high, medium, low.

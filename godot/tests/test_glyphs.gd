@@ -9,7 +9,7 @@ const TITLE_STRINGS := [
 	"vaccine", "out when the 30th night ends.", "↻ CONTINUE — WAVE {n}/{max}",
 	"day {day} · {alive} soldiers · {kills} kills · saved {ago}", "just now", "{m} min ago", "{h}h ago", "{d}d ago",
 	"Start a new operation? Your saved run will be overwritten.", "NEW OPERATION", "BEGIN OPERATION",
-	"▴ HIDE FIELD MANUAL", "▾ FIELD MANUAL (controls)", "🔊 click once to enable audio · auto-saves between waves",
+	"▴ HIDE FIELD MANUAL", "▾ FIELD MANUAL", "🔊 click once to enable audio · auto-saves between waves",
 	"SIEGE", "SORTIE", "CINEMATICS", "Click lane", "move squad / selected soldier", "1 – 9", "select a soldier",
 	"← → / A D", "pan camera (or click the radar)", "toggle 2× speed", "pause", "A D / ← →", "move",
 	"Space / hold mouse", "fire — hold while backing off to strafe", "W S / ↑ ↓",

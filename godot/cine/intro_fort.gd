@@ -175,12 +175,17 @@ static func gunner(st: CineStage, t: float, ms: float, now: float) -> void:
 	var back := CineAir.window(ms, 250.0, 1250.0, 260.0)
 	var mood := "blink" if (ms > 1250.0 and ms < 1370.0) or (ms > 2400.0 and ms < 2500.0) else "aim" if ms > 1450.0 else "calm"
 	var o := {lean = 0.06 + bob.y * 1.4 + 0.05 * near, turn = -0.10 * back + 0.02 * sin(now / 600.0) - 0.04, mood = mood, breath = sin(now / 640.0),
-		near = Vector2(17.5, 9.0), near_hand = "fist", near_ang = 0.1, far = Vector2(18.5, 7.0), far_hand = "fist", far_ang = 0.1,
-		over = func(ci: CanvasItem, xf: Transform2D, G: Humanoid.Rig) -> void: _scarf(ci, xf, G, now)}
+		near_hand = "trigger", near_ang = 0.06, far_hand = "palm", far_ang = 0.06}
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		var ride := v * Transform2D(bob.y, Vector2(0, bob.x))
-		CineCast.puppet(ci, CineCast.at(ride, 372, 434, 5.2), lk, o)
-		_mount(ci, ride, now)
+		# Both hands on the spade grips, the near one in front of the gun.
+		var body := CineCast.at(ride, 372, 434, 5.2)
+		o["near"] = CineCast.near_to(body, o, ride * _mount_xf(now) * Vector2(-75.0, 1.0))
+		o["far"] = o["near"] + Vector2(3.0, 0.4)
+		o["over"] = func(c: CanvasItem, xf: Transform2D, G: Humanoid.Rig) -> void:
+			_scarf(c, xf, G, now)
+			_mount(c, ride, now)
+		CineCast.puppet(ci, body, lk, o)
 		# The roof he stands in, seen from beside it.
 		LivePaint.blit(ci, _roof_frame(), ride * Transform2D(0.0, Vector2(1.0, 1.0), 0.0, Vector2(360, 500))), 1.0, 5.0)
 	st.plain(func(ci: CanvasItem, v: Transform2D) -> void:
@@ -217,12 +222,21 @@ static func _scarf(ci: CanvasItem, xf: Transform2D, G: Humanoid.Rig, now: float)
 
 
 ## The machine gun and its shield in front of the gunner.
+static func _mount_xf(now: float) -> Transform2D:
+	return Transform2D(-0.02 + 0.012 * sin(now / 760.0), Vector2(506, 338))
+
+
 static func _mount(ci: CanvasItem, v: Transform2D, now: float) -> void:
-	var f := SpriteCache.frame("cine|mount", Rect2(-70, -90, 330, 190), func(g: VecCanvas) -> void:
+	var f := SpriteCache.frame("cine|mount", Rect2(-92, -90, 352, 190), func(g: VecCanvas) -> void:
 		var c := CineVehicles.OLIVE
 		Props.box(g, -6, 6, 20, 70, Color("#2a2c28"), 3.0, 2.0)
 		# Receiver, spade grips, feed tray, barrel in its jacket.
-		Props.box(g, -58, -12, 14, 24, Color("#1e2022"), 5.0, 1.8)
+		for y: float in [-19.0, 17.0]:
+			Props.box(g, -78, y, 24, 5, Color("#34383a"), 4.0, 1.6)
+		Props.box(g, -79, -17, 9, 37, Color("#1a1b1c"), 5.0, 1.8)
+		for i in 5:
+			Props.flat(g, -78, -10.0 + i * 5.6, 7, 1.2, Color(1, 1, 1, 0.12))
+		Props.box(g, -58, -14, 14, 28, Color("#1e2022"), 5.0, 1.8)
 		Props.box(g, -44, -16, 92, 28, Color("#3a3e40"), 5.0, 2.2)
 		Props.box(g, -36, -24, 54, 9, Color("#2c3032"), 6.0, 1.8)
 		Props.box(g, 48, -9, 150, 11, Color("#2b2e31"), 5.0, 1.8)
@@ -243,7 +257,7 @@ static func _mount(ci: CanvasItem, v: Transform2D, now: float) -> void:
 			Props.dot(g, q[0], q[1], 3.4, Paint.shade(c, 0.4))
 			Props.dot(g, q[0], q[1], 2.0, INK)
 		Props.grime(g, 62, -40, 46, 90, 3), 1.2, true)
-	LivePaint.blit(ci, f, v * Transform2D(-0.02 + 0.012 * sin(now / 760.0), Vector2(506, 338)))
+	LivePaint.blit(ci, f, v * _mount_xf(now))
 
 
 static func _roof_frame() -> SpriteCache.Frame:
@@ -375,20 +389,16 @@ static func aiming(st: CineStage, t: float, ms: float, now: float) -> void:
 	var after := ms - SCOPE_END
 	var tilt := lerpf(0.26, 0.055, set_in) + br * 0.007 - (0.10 * (1.0 - CineAir.ease(after / 380.0)) if after > 0.0 else 0.0)
 	var lk := CineCast.look("recruit", 26, "marksman", {eyewear = null, mask = null, scarf = Color("#4e4c3a"), headgear = Humanoid.boonie(Color("#565a3e")), hair = Color("#4a3220"), beard = Color("#4a3220"), beardStyle = 1, stubble = true, sleeves = "long", gloves = Color("#2c2c24"), pack = null})
-	var gun := func(ci: CanvasItem, xf: Transform2D, G: Humanoid.Rig) -> void:
-		var pivot := G.shoulder + Vector2(1.8, -2.6 + br * 0.3)
-		var m := xf * Transform2D(tilt, pivot) * Transform2D(0.0, -Weapons.wpt("sniper", "butt"))
-		LivePaint.blit(ci, People.gun_frame("sniper"), m)
-		LivePaint.blit(ci, People.gun_part_frame("sniper"), m)
-	var butt := Weapons.wpt("sniper", "butt")
-	var grip := (Weapons.wpt("sniper", "grip") - butt).rotated(tilt) + Vector2(2.8, -3.2)
-	var fore := (Weapons.wpt("sniper", "fore") - butt).rotated(tilt) + Vector2(0.2, -3.8)
-	var o := {lean = lerpf(0.10, 0.24, set_in), turn = lerpf(-0.02, 0.17, set_in) - (0.16 * CineAir.ease((after - 250.0) / 300.0) if after > 0.0 else 0.0), mood = mood, breath = br, far = grip, far_hand = "palm", far_ang = tilt, near = fore, near_hand = "fore", near_ang = tilt, over = gun}
+	var gun := {w = "sniper", tilt = tilt, butt = Vector2(1.8, -2.6 + br * 0.3)}
+	var o := {lean = lerpf(0.10, 0.24, set_in), turn = lerpf(-0.02, 0.17, set_in) - (0.16 * CineAir.ease((after - 250.0) / 300.0) if after > 0.0 else 0.0), mood = mood, breath = br, gun = gun}
 	st.act(func(ci: CanvasItem, v: Transform2D) -> void:
 		CineCast.puppet(ci, CineCast.at(v, 318, 448, 5.0), lk, o)
 		ci.draw_set_transform_matrix(v), 1.0, 5.0)
 	st.back(func(ci: CanvasItem, v: Transform2D) -> void:
 		ci.draw_set_transform_matrix(v)
+		var man := CineCast.at(Transform2D.IDENTITY, 318, 448, 5.0)
+		var muzzle := CineCast.gun_point(man, o, Weapons.wpt("sniper", "muzzle"))
+		var glass := CineCast.gun_point(man, o, Weapons.wpt("sniper", "glass"))
 		# Breath in the cold; none once he holds it.
 		for i in 4:
 			var s := fposmod(now / 2450.0 + i * 0.09, 1.0)
@@ -400,11 +410,11 @@ static func aiming(st: CineStage, t: float, ms: float, now: float) -> void:
 				var s := fposmod(after / 1300.0 + i * 0.2, 1.0)
 				var r := 5.0 + 20.0 * s
 				var a := 0.22 * (1.0 - s) * minf(1.0, s * 6.0)
-				ci.draw_texture_rect(Scenery.soft(), Rect2(622 + 14 * s - r, 268 - 70 * s - r, r * 2, r * 2), false, Color(a, a, a, a * 0.6))
+				ci.draw_texture_rect(Scenery.soft(), Rect2(muzzle.x + 14 * s - r, muzzle.y - 70 * s - r, r * 2, r * 2), false, Color(a, a, a, a * 0.6))
 		# The moon in the glass of the scope.
 		var gl := 0.4 + 0.6 * maxf(0.0, sin(now / 640.0))
-		Scenery.light(ci, Vector2(478, 254), 26 * gl, 5, Color(0.8, 0.9, 1.0, 0.7 * set_in * gl))
-		Scenery.light(ci, Vector2(478, 254), 6, 20 * gl, Color(0.8, 0.9, 1.0, 0.7 * set_in * gl)))
+		Scenery.light(ci, glass, 26 * gl, 5, Color(0.8, 0.9, 1.0, 0.7 * set_in * gl))
+		Scenery.light(ci, glass, 6, 20 * gl, Color(0.8, 0.9, 1.0, 0.7 * set_in * gl)))
 	st.plate("aim|wall", Rect2(-80, 384, 1100, 190), func(p: Scenery.Pen) -> void:
 		p.surf(Scenery.CONCRETE, -80, 456, 1100, 130, Color("#57544d"))
 		p.rect(-80, 454, 1100, 3, Color(0.72, 0.80, 1.0, 0.55))

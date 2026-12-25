@@ -6,7 +6,7 @@ class_name IconsSiege
 
 const EMOJI := {
 	"🔫": "gun", "🎯": "target", "🟠": "belt", "🔧": "wrench", "💊": "pills", "📦": "crate",
-	"🧍": "person", "📻": "radio", "🔪": "knife", "🔍": "zoom", "⭐": "star", "⏸": "pause", "🪵": "log", "🛠": "tools", "🌫": "fog", "🌑": "moon", "🏃": "runner", "🛡": "shield",
+	"🧍": "person", "📻": "radio", "🔪": "knife", "🔍": "zoom", "⭐": "star", "⏸": "pause", "🪵": "log", "🛠": "tools", "🌫": "fog", "🌑": "moon", "🏃": "runner", "🛡": "shield", "💨": "smoke",
 }
 
 
@@ -30,6 +30,7 @@ static func painter(id: String) -> Callable:
 		"runner": return _runner
 		"shield": return _shield
 		"tools": return _tools
+		"smoke": return _smoke
 	return IconsSortie.painter(id)
 
 
@@ -53,6 +54,26 @@ static func _target(T: VecCanvas, w: float, h: float) -> void:
 	T.move_to(14.5, 1.5)
 	T.line_to(8.4, 7.6)
 	T.stroke()
+
+
+## A smoke canister with its plume.
+static func _smoke(T: VecCanvas, w: float, h: float) -> void:
+	T.scale(w / 16.0, h / 16.0)
+	for c: Array in [[10.6, 4.4, 3.6, "#8f9894"], [6.4, 3.4, 3.0, "#a9b1ad"], [12.6, 7.4, 2.6, "#7d8683"], [8.4, 5.8, 2.6, "#c3cac6"]]:
+		T.fill_style = Color(c[3])
+		T.begin_path()
+		T.arc(c[0], c[1], c[2], 0, TAU)
+		T.fill()
+	T.fill_style = Color("#16190f")
+	T.fill_rect(2.6, 6.8, 6.4, 9.0)
+	T.fill_style = Color("#5d6b45")
+	T.fill_rect(3.2, 8.0, 5.2, 7.2)
+	T.fill_style = Color("#d8d2a8")
+	T.fill_rect(3.2, 10.2, 5.2, 1.6)
+	T.fill_style = Color("#9aa38a")
+	T.fill_rect(4.4, 6.0, 2.8, 1.8)
+	T.fill_style = Color(1, 1, 1, 0.22)
+	T.fill_rect(3.8, 8.0, 1.0, 7.2)
 
 
 ## A length of machine-gun belt.

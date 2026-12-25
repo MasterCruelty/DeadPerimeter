@@ -231,7 +231,7 @@ static func dragged(st: CineStage, t: float, ms: float, now: float) -> void:
 	var aim := lerpf(-0.06, -1.0 + 0.30 * sin(now / 150.0), CineAir.ease((ms - DRAG_DOWN + 100.0) / 350.0)) - 0.12 * kick
 	var bx := 760.0 - minf(ms, DRAG_KILL) * 0.085
 	var o := {lean = -0.24 + 0.05 * sin(now / 95.0) * fight, turn = -0.22 + 0.10 * sin(now / 160.0), mood = "shout" if age > 120.0 else "shut", legs = "brace" if ms < DRAG_DOWN else "kick" if fposmod(now, 460.0) < 230.0 else "sprawl", breath = sin(now / 120.0),
-		near = Vector2(cos(aim), sin(aim)) * (19.0 - 2.5 * kick), near_ang = aim - 0.10 * kick, near_hand = "wrap",
+		near = Vector2(cos(aim), sin(aim)) * (19.0 - 2.5 * kick), near_ang = aim - 0.10 * kick, near_hand = "trigger",
 		far = Vector2(6.0 + 4.0 * sin(now / 130.0), -8.0).lerp(Vector2(12.0, 4.0 + 5.0 * sin(now / 110.0)), pull), far_hand = "open",
 		held = func(ci: CanvasItem, h: Transform2D) -> void:
 			var g := h * Transform2D(0.0, -Weapons.wpt("pistol", "grip"))

@@ -113,7 +113,7 @@ static func pose_of(anim: String, frame: int, stance: int = 0) -> Dictionary:
 		"walk": return Humanoid.walk_pose(float(frame) / WALK_FRAMES)
 		"kneel": return Humanoid.kneel_pose(float(frame) / IDLE_FRAMES)
 		"roll": return Humanoid.roll_pose()
-		"aim": return Humanoid.stand_pose(float(frame) / IDLE_FRAMES, {lean = 0.13, head = 0.2})
+		"aim": return Humanoid.stand_pose(float(frame) / IDLE_FRAMES, {lean = 0.18, head = 0.22, legF = Vector2(0.42, 0.46), legB = Vector2(-0.36, 0.16)})
 	return Humanoid.stand_pose(float(frame) / IDLE_FRAMES, STANCES[stance])
 
 
@@ -188,6 +188,16 @@ static func _pump_step(w: String, since_shot: float) -> int:
 	return 1 + int((since_shot - 120.0) / 50.0)
 
 
+## The gun is held right-handed. Facing +x the right side is the near one:
+## that hand is on the trigger, the far one lifts the fore-end. The body
+## stands bladed, so the far shoulder is ahead of the other. From
+## Rig.shoulder: both arms' roots, and the pocket the butt sits in.
+const NEAR_SHOULDER := Vector2(0.0, 1.2)
+const FAR_SHOULDER := Vector2(5.4, 1.2)
+const FAR_SHOULDER_PISTOL := Vector2(2.6, 1.0)
+const POCKET := Vector2(2.4, -2.5)
+
+
 ## Rig of the gun and both arms (the armed branch of drawSoldierBody).
 static func arms_rig(w: String, anim: String, frame: int, tilt: float, rcl: float, aim_k: float, since_shot: float) -> Dictionary:
 	var D := Humanoid.BODY
@@ -200,7 +210,7 @@ static func arms_rig(w: String, anim: String, frame: int, tilt: float, rcl: floa
 		var reach := 13.0 - (1.0 - aim_k) * 3.0
 		pivot = Vector2(G.shoulder.x + reach, G.shoulder.y - 2.0 + (1.0 - aim_k) * 5.0)
 	else:
-		pivot = Vector2(G.shoulder.x + 1.5, G.shoulder.y - 2.5)
+		pivot = G.shoulder + POCKET
 	var c := cos(tilt)
 	var sn := sin(tilt)
 	var to_world := func(p: Vector2) -> Vector2:
@@ -209,16 +219,16 @@ static func arms_rig(w: String, anim: String, frame: int, tilt: float, rcl: floa
 		return Vector2(pivot.x + x * c - y * sn, pivot.y + x * sn + y * c)
 	var origin: Vector2 = to_world.call(Vector2.ZERO)
 	var anchor := origin + Vector2(rcl * c, rcl * sn)
-	var far_t: Vector2 = to_world.call(Weapons.wpt(w, "grip"))
+	var near_t: Vector2 = to_world.call(Weapons.wpt(w, "grip"))
 	var fore := Weapons.wpt(w, "fore")
 	var step := _pump_step(w, since_shot)
 	if step > 0:
 		fore.x -= sin(((step - 0.5) * 50.0 / 400.0) * PI) * 5.0
-	var near_t: Vector2 = to_world.call(fore)
+	var far_t: Vector2 = to_world.call(fore)
 	return {
 		G = G, anchor = anchor,
-		far = Humanoid.ik(G.shoulder + Vector2(-1.5, 0.5), far_t, D["upper"], D["fore"], 1.0),
-		near = Humanoid.ik(G.shoulder + Vector2(1.0, 1.0), near_t, D["upper"], D["fore"], 1.0),
+		far = Humanoid.ik(G.shoulder + (FAR_SHOULDER_PISTOL if is_pistol else FAR_SHOULDER), far_t, D["upper"], D["fore"], 1.0),
+		near = Humanoid.ik(G.shoulder + NEAR_SHOULDER, near_t, D["upper"], D["fore"], 1.0),
 	}
 
 
@@ -370,7 +380,11 @@ static func _paint_fall(T: VecCanvas, look: Dictionary, t: float) -> void:
 
 
 static func corpse_frame(look: Dictionary) -> SpriteCache.Frame:
-	return SpriteCache.frame("hd|" + str(look["key"]), BOX_DEAD, func(T: VecCanvas) -> void:
+	var key := "hd|" + str(look["key"])
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_DEAD, func(T: VecCanvas) -> void:
 		paint_pool(T, Paint.rgba(84, 7, 7, 0.85))
 		_paint_fall(T, look, 1.0), 1.5, true)
 
@@ -389,14 +403,22 @@ static func body_frame(look: Dictionary, anim: String, frame: int) -> SpriteCach
 ## Legs, torso and neck of a pose. The head is a frame of its own, so a
 ## few faces serve every pose and the head can turn live.
 static func trunk_frame(look: Dictionary, anim: String, frame: int) -> SpriteCache.Frame:
-	return SpriteCache.frame("ht|%s|%s|%d" % [look["key"], anim, frame], BOX_STAND, func(T: VecCanvas) -> void:
+	var key := "ht|%s|%s|%d" % [look["key"], anim, frame]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_STAND, func(T: VecCanvas) -> void:
 		paint_trunk(T, Humanoid.rig(pose_of(anim, frame, look.get("stance", 0))), look), 1.6 if Gfx.level == Gfx.HIGH else 1.5, true)
 
 
 ## Head of a look with one of Humanoid.MOODS on its face, centred on the
 ## origin and upright.
 static func head_frame(look: Dictionary, mood: String) -> SpriteCache.Frame:
-	return SpriteCache.frame("hh|%s|%s" % [look["key"], mood], BOX_HEAD, func(T: VecCanvas) -> void:
+	var key := "hh|%s|%s" % [look["key"], mood]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_HEAD, func(T: VecCanvas) -> void:
 		Humanoid.paint_skull(T, head_rig(), look, {mood = mood}), 2.6 if Gfx.level == Gfx.HIGH else 2.0, true)
 
 
@@ -415,21 +437,37 @@ static func head_xf(G: Humanoid.Rig, turn: float = 0.0) -> Transform2D:
 
 
 static func hand_frame(look: Dictionary, kind: String, back: bool) -> SpriteCache.Frame:
-	return SpriteCache.frame("hn|%s|%s|%d" % [look["key"], kind, int(back)], Rect2(-5, -5, 11, 11), func(T: VecCanvas) -> void: Humanoid.paint_hand(T, look, kind, back), 2.4, true)
+	var key := "hn|%s|%s|%d" % [look["key"], kind, int(back)]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, Rect2(-5, -5, 11, 11), func(T: VecCanvas) -> void: Humanoid.paint_hand(T, look, kind, back), 2.4, true)
 
 
 ## The gun without its moving part (mag = false: open, being loaded), the
 ## moving part, and the magazine.
 static func gun_frame(w: String, mag: bool = true) -> SpriteCache.Frame:
-	return SpriteCache.frame("wb|%s|%d" % [w, int(mag)], BOX_WPN, func(T: VecCanvas) -> void: Weapons.paint(T, w, mag), 2.4, true)
+	var key := "wb|%s|%d" % [w, int(mag)]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_WPN, func(T: VecCanvas) -> void: Weapons.paint(T, w, mag), 2.4, true)
 
 
 static func gun_part_frame(w: String) -> SpriteCache.Frame:
-	return SpriteCache.frame("wp|" + w, BOX_WPN, func(T: VecCanvas) -> void: Weapons.paint_moving(T, w), 2.4, true)
+	var key := "wp|" + w
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_WPN, func(T: VecCanvas) -> void: Weapons.paint_moving(T, w), 2.4, true)
 
 
 static func mag_frame(w: String) -> SpriteCache.Frame:
-	return SpriteCache.frame("wm|" + w, Rect2(-8, -8, 16, 16), func(T: VecCanvas) -> void: Weapons.paint_mag(T, w), 2.4, true)
+	var key := "wm|" + w
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, Rect2(-8, -8, 16, 16), func(T: VecCanvas) -> void: Weapons.paint_mag(T, w), 2.4, true)
 
 
 ## Frames a soldier may need in the field, as jobs for Prewarm.
@@ -445,7 +483,10 @@ static func soldier_jobs(look: Dictionary, weapon: String, roof: bool = false) -
 		jobs.append(upper_frame.bind(look, back))
 		jobs.append(fore_frame.bind(look, back, "none"))
 	var pistol := Weapons.base_of(weapon) == "pistol"
-	for h: Array in [["palm", true], ["wrap", true], ["cup" if pistol else "fore", false], ["fist", false], ["open", false]]:
+	var hold: Array = [["palm", true], ["tips", true], ["fist", true], ["fist", false]]
+	hold.append_array([["wrist", false]] if weapon in Weapons.WRIST else [["grip", false], ["trigger", false]])
+	hold.append(["clasp" if pistol else "under", true])
+	for h: Array in hold:
 		jobs.append(hand_frame.bind(look, h[0], h[1]))
 	return jobs
 
@@ -457,7 +498,11 @@ static func weapon_frame(w: String) -> SpriteCache.Frame:
 
 ## Melee weapon in hand space (pointing +x), cached.
 static func melee_frame(type: String) -> SpriteCache.Frame:
-	return SpriteCache.frame("m|" + type, BOX_MELEE, func(T: VecCanvas) -> void: paint_melee(T, type), 2.0, true)
+	var key := "m|" + type
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_MELEE, func(T: VecCanvas) -> void: paint_melee(T, type), 2.0, true)
 
 
 ## Melee weapons in hand space: the grip around the origin, the business
@@ -607,10 +652,10 @@ static func armed_pose(s: Dictionary, now: float) -> Dictionary:
 	var butt := Weapons.wpt(w, "butt")
 	var pivot: Vector2
 	if is_pistol:
-		var reach := 13.0 - (1.0 - aim_k) * 3.0 - rl_tilt * 4.0
-		pivot = Vector2(G.shoulder.x + reach, G.shoulder.y - 2.0 + (1.0 - aim_k) * 5.0 + rl_tilt * 3.0)
+		var reach := 17.0 - (1.0 - aim_k) * 6.0 - rl_tilt * 4.0
+		pivot = Vector2(G.shoulder.x + reach, G.shoulder.y - 4.0 + (1.0 - aim_k) * 7.0 + rl_tilt * 3.0)
 	else:
-		pivot = Vector2(G.shoulder.x + 1.5 - rl_tilt * 2.0, G.shoulder.y - 2.5 + rl_tilt * 2.0 + look_over * 5.0)
+		pivot = Vector2(G.shoulder.x + POCKET.x - rl_tilt * 2.0, G.shoulder.y + POCKET.y + rl_tilt * 2.0 + look_over * 5.0)
 	var c := cos(tilt)
 	var sn := sin(tilt)
 	var to_world := func(p: Vector2) -> Vector2:
@@ -620,12 +665,11 @@ static func armed_pose(s: Dictionary, now: float) -> Dictionary:
 	var origin: Vector2 = to_world.call(Vector2.ZERO)
 	# The shoulder takes the kick: the whole body gives a little.
 	var P := {look = look, anim = anim, frame = frame, G = G, turn = life["turn"], mood = mood, sway = life["sway"], hurt = hurt, tilt = tilt, rcl = rcl, weapon = w,
-		give = Vector2(-rcl * (0.2 if is_pistol else 0.45), 0.0), anchor = origin + Vector2(rcl * c, rcl * sn), knife = null, slide = 0.0, open = false, mag = null, nade = null}
+		give = Vector2(-rcl * (0.2 if is_pistol else 0.45), 0.0), anchor = origin + Vector2(rcl * c, rcl * sn), knife = null, slide = 0.0, open = false, mag = null, nade = null, loading = false, bolt = 0.0}
 	if is_rl:
 		P["turn"] += 0.1
-	# Long guns bring the near shoulder forward behind the fore-end.
-	var sh_far := G.shoulder + Vector2(-1.5, 0.5)
-	var sh_near := G.shoulder + (Vector2(1.0, 1.0) if is_pistol or is_knife or throwing else Vector2(3.2, 1.2))
+	var sh_far := G.shoulder + (Vector2(1.0, 0.8) if is_knife else FAR_SHOULDER_PISTOL if is_pistol else FAR_SHOULDER)
+	var sh_near := G.shoulder + (Vector2(1.0, 1.0) if is_knife or throwing else NEAR_SHOULDER)
 	var far_t: Vector2
 	var near_t: Vector2
 	if is_knife:
@@ -636,15 +680,16 @@ static func armed_pose(s: Dictionary, now: float) -> Dictionary:
 		# Both hands on a bat or an axe, the other fist guarding with a knife.
 		far_t = near_t - Vector2(cos(ang), sin(ang)) * 4.6 if heavy else Vector2(G.shoulder.x + 8.0 - kf * 4.0, G.shoulder.y + 5.0 + kf * 5.0)
 	else:
-		far_t = to_world.call(Weapons.wpt(w, "grip"))
+		near_t = to_world.call(Weapons.wpt(w, "grip"))
 		var fore := Weapons.wpt(w, "fore")
 		var ws: float = Weapons.WSCALE.get(w, 0.42)
 		var act := Weapons.action(w, since_shot)
 		P["slide"] = act * float(Weapons.TRAVEL.get(w, 0.0))
 		if w == "shotgun":
 			fore.x -= act * float(Weapons.TRAVEL[w])
-		near_t = to_world.call(fore)
+		far_t = to_world.call(fore)
 		var br := Weapons.bolt_reach(w, since_shot)
+		P["bolt"] = br
 		if br > 0.0:
 			var knob: Vector2 = (Weapons.BOLT[w] as Vector2) * ws - Vector2(P["slide"], 0.0)
 			near_t = near_t.lerp(to_world.call(knob), br)
@@ -655,12 +700,13 @@ static func armed_pose(s: Dictionary, now: float) -> Dictionary:
 			if single:
 				k = fposmod(k * 3.0, 1.0)
 			var well: Vector2 = to_world.call((Weapons.WELL[w] as Vector2) * ws)
-			var pouch := Vector2(G.hip.x + 7, G.hip.y - 5)
+			var pouch := Vector2(G.hip.x + 8.5, G.hip.y - 6)
 			var t := k * 2.0 if k < 0.5 else (1.0 - k) * 2.0
-			near_t = well.lerp(pouch, smoothstep(0.0, 1.0, t))
+			far_t = well.lerp(pouch, smoothstep(0.0, 1.0, t))
 			if k > 0.5:
-				P["mag"] = near_t
+				P["mag"] = far_t
 			P["open"] = true
+			P["loading"] = true
 		elif is_rl and rlp >= 0.82 and rlp < 0.94:
 			# Charged again: the action comes back once.
 			P["slide"] = sin((rlp - 0.82) / 0.12 * PI) * float(Weapons.TRAVEL.get(w, 0.0))
@@ -723,37 +769,56 @@ static func draw_soldier_body(ci: CanvasItem, s: Dictionary, now: float, xf: Tra
 	var far: Humanoid.Arm = P["far"]
 	var near: Humanoid.Arm = P["near"]
 	var knife: bool = P["knife"] != null
+	var pistol := Weapons.base_of(w) == "pistol"
+	var far_xf := xf * Transform2D(tilt, far.hand)
+	var throwing: bool = P["anim"] == "throw"
+	if knife:
+		if not pistol:
+			_slung(ci, w, G, xf)
+		far_xf = xf * Transform2D(float(P["knife"]), far.hand)
 	LivePaint.arm(ci, G, far, look, true, xf, "none")
-	LivePaint.blit(ci, hand_frame(look, "fist" if knife else "palm", true), xf * Transform2D(float(P["knife"]) if knife else tilt, far.hand))
+	LivePaint.blit(ci, hand_frame(look, "fist" if knife else "palm" if pistol or P["loading"] else "under", true), far_xf)
 	LivePaint.blit(ci, trunk, xf, hurt)
 	LivePaint.blit(ci, head, xf * hx, hurt)
 	var at_gun := xf * Transform2D(tilt, P["anchor"]) * Transform2D(0.0, Vector2(-rcl, 0.0))
 	var near_hand := "fist"
 	var near_ang := (near.hand - near.elbow).angle()
 	if not knife:
-		LivePaint.blit(ci, gun_frame(w, not P["open"]), at_gun)
-		if Weapons.TRAVEL.has(w):
-			LivePaint.blit(ci, gun_part_frame(w), at_gun * Transform2D(0.0, Vector2(-float(P["slide"]), 0.0)))
-		LivePaint.blit(ci, hand_frame(look, "wrap", true), xf * Transform2D(tilt, far.hand))
 		if P.has("dropped"):
 			var dt: float = P["dropped"]
 			LivePaint.blit(ci, mag_frame(w), xf * Transform2D(tilt + dt * 2.2, (P["drop_from"] as Vector2) + Vector2(dt * 3.0, dt * dt * 30.0)))
 		if P["mag"] != null:
+			# Comes up from the pouch and into the well, behind its lips.
 			LivePaint.blit(ci, mag_frame(w), xf * Transform2D(tilt, P["mag"]))
+			LivePaint.blit(ci, hand_frame(look, "tips", true), far_xf * Transform2D(0.0, Vector2(0.0, 1.2)))
+		LivePaint.blit(ci, gun_frame(w, not P["open"]), at_gun)
+		if Weapons.TRAVEL.has(w):
+			LivePaint.blit(ci, gun_part_frame(w), at_gun * Transform2D(0.0, Vector2(-float(P["slide"]), 0.0)))
+		if not P["loading"] and not pistol:
+			LivePaint.blit(ci, hand_frame(look, "tips", true), far_xf)
 		if P["nade"] != null:
 			ci.draw_set_transform_matrix(xf)
-			ci.draw_circle((P["nade"] as Vector2) + Vector2(0.4, -1.8), 2.4, LivePaint.OUTLINE)
-			ci.draw_circle((P["nade"] as Vector2) + Vector2(0.4, -1.8), 1.8, Color("#46542e"))
-		elif P["anim"] != "throw" and P["mag"] == null and near.hand.distance_to(P["near_at"]) < 1.0 and Weapons.bolt_reach(w, now - float(s.get("shootAt", -1e9) if s.get("shootAt") else -1e9)) < 0.3 and not P["open"]:
-			near_hand = "cup" if Weapons.base_of(w) == "pistol" else "fore"
+			ci.draw_circle((P["nade"] as Vector2) + Vector2(-0.6, -3.4), 2.4, LivePaint.OUTLINE)
+			ci.draw_circle((P["nade"] as Vector2) + Vector2(-0.6, -3.4), 1.8, Color("#46542e"))
+		elif not throwing and float(P["bolt"]) < 0.3:
+			near_hand = "wrist" if w in Weapons.WRIST else "trigger" if P["mood"] == "aim" else "grip"
 			near_ang = tilt
 	else:
 		near_ang = P["knife"]
 		LivePaint.blit(ci, melee_frame(DWeapons.melee_of(s)), xf * Transform2D(near_ang, near.hand))
 	LivePaint.arm(ci, G, near, look, false, xf, "none")
 	LivePaint.blit(ci, hand_frame(look, near_hand, false), xf * Transform2D(near_ang, near.hand))
+	if pistol and not knife and not throwing and not P["loading"]:
+		LivePaint.blit(ci, hand_frame(look, "clasp", true), far_xf)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 	return {anchor = (P["anchor"] as Vector2) + (P["give"] as Vector2), tilt = tilt, rcl = rcl}
+
+
+## A long gun on the back while the hands are busy with a blade: muzzle
+## down, behind the pack.
+static func _slung(ci: CanvasItem, w: String, G: Humanoid.Rig, xf: Transform2D) -> void:
+	var at := Humanoid.torso_point(G, -8.0, 24.0)
+	LivePaint.blit(ci, gun_frame(w), xf * Transform2D(PI / 2.0 + 0.32 + G.lean, at) * Transform2D(0.0, -Weapons.wpt(w, "butt")))
 
 
 ## Rescuable civilians: they call out behind a hand and wave the other
@@ -841,9 +906,9 @@ static func draw_hostile_body(ci: CanvasItem, h: Dictionary, now: float, xf: Tra
 		var kick := maxf(0.0, 1.0 - (now - last) / 160.0) * 3.0 if atk and last else 0.0
 		var near := Humanoid.ik(G.shoulder, G.shoulder + Vector2(17 - kick, 1 - kick), D["upper"], D["fore"], 1.0) if atk \
 			else Humanoid.fk_arm(G, 0.1 + swing * 0.3, 0.6)
-		var far := Humanoid.ik(G.shoulder + Vector2(-1.5, 0.5), near.hand + Vector2(-1.0, 1.6), D["upper"], D["fore"], 1.0) if atk else Humanoid.fk_arm(G, -swing * 0.4, 0.4)
+		var far := Humanoid.ik(G.shoulder + FAR_SHOULDER_PISTOL, near.hand + Vector2(0.6, 0.4), D["upper"], D["fore"], 1.0) if atk else Humanoid.fk_arm(G, -swing * 0.4, 0.4)
 		var ga := -kick * 0.05 if atk else 1.1
-		LivePaint.arm(ci, G, far, look, true, xf, "fist")
+		LivePaint.arm(ci, G, far, look, true, xf, "palm" if atk else "fist")
 		LivePaint.blit(ci, trunk, xf, hurt)
 		LivePaint.blit(ci, head, xf * hx, hurt)
 		var grip := Weapons.wpt("pistol", "grip")
@@ -851,7 +916,9 @@ static func draw_hostile_body(ci: CanvasItem, h: Dictionary, now: float, xf: Tra
 		LivePaint.blit(ci, gun_frame("pistol"), gun_xf)
 		LivePaint.blit(ci, gun_part_frame("pistol"), gun_xf * Transform2D(0.0, Vector2(-Weapons.action("pistol", now - last if last else INF) * float(Weapons.TRAVEL["pistol"]), 0.0)))
 		LivePaint.arm(ci, G, near, look, false, xf, "none")
-		LivePaint.blit(ci, hand_frame(look, "cup", false), xf * Transform2D(ga, near.hand))
+		LivePaint.blit(ci, hand_frame(look, "trigger" if atk else "grip", false), xf * Transform2D(ga, near.hand))
+		if atk:
+			LivePaint.blit(ci, hand_frame(look, "clasp", true), xf * Transform2D(ga, far.hand))
 		if last and now - last < 90:
 			var fa := 1.0 - (now - last) / 90.0
 			var mz := Weapons.wpt("pistol", "muzzle")
@@ -878,11 +945,19 @@ const BOX_BONE := Rect2(-7, -8, 25, 16)
 
 
 static func upper_frame(look: Dictionary, back: bool) -> SpriteCache.Frame:
-	return SpriteCache.frame("au|%s|%d" % [look["key"], int(back)], BOX_BONE, func(T: VecCanvas) -> void: Humanoid.paint_upper(T, look, back), 2.0, true)
+	var key := "au|%s|%d" % [look["key"], int(back)]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_BONE, func(T: VecCanvas) -> void: Humanoid.paint_upper(T, look, back), 2.0, true)
 
 
 static func fore_frame(look: Dictionary, back: bool, hand: String = "fist") -> SpriteCache.Frame:
-	return SpriteCache.frame("af|%s|%d|%s" % [look["key"], int(back), hand], BOX_BONE, func(T: VecCanvas) -> void: Humanoid.paint_fore(T, look, back, false, 10.0, hand), 2.0, true)
+	var key := "af|%s|%d|%s" % [look["key"], int(back), hand]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_BONE, func(T: VecCanvas) -> void: Humanoid.paint_fore(T, look, back, false, 10.0, hand), 2.0, true)
 
 
 ## Sandbags in front of the kneeling rooftop sniper (cached).

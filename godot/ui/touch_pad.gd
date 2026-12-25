@@ -118,12 +118,14 @@ static func layout(specs: Array, pads: Array) -> Array[Rect2]:
 					idx.append(i)
 			if idx.is_empty():
 				continue
-			var h := minf(96.0, (r.size.y - GAP * (idx.size() - 1)) / idx.size())
+			var cols := 2 if idx.size() > 9 else 1
+			var rows := ceili(idx.size() / float(cols))
+			var h := minf(96.0, (r.size.y - GAP * (rows - 1)) / rows)
+			var w := (r.size.x - GAP * (cols - 1)) / cols
 			# From the bottom up: where the thumbs are.
-			var y := r.end.y - idx.size() * h - (idx.size() - 1) * GAP
-			for i: int in idx:
-				out[i] = Rect2(r.position.x, y, r.size.x, h)
-				y += h + GAP
+			var top := r.end.y - rows * h - (rows - 1) * GAP
+			for k in idx.size():
+				out[idx[k]] = Rect2(r.position.x + (k % cols) * (w + GAP), top + (k / cols) * (h + GAP), w, h)
 	return out
 
 
@@ -212,7 +214,11 @@ func _draw() -> void:
 		var cy := b.get_center().y + size * 0.35 - ((20.0 if large else 10.0) if two else 0.0)
 		RichLine.draw(self, f, Vector2(b.get_center().x, cy), text, size, Color.WHITE if on else Style.ink(s.get("col", HudKit.TXT)), 0)
 		if s.has("sub"):
-			RichLine.draw(self, Style.regular(), Vector2(b.get_center().x, cy + (36 if large else 20)), s["sub"], 27 if large else 16, HudKit.TXT, 0)
+			var ss := 27 if large else 16
+			var sw := RichLine.width(Style.regular(), s["sub"], ss)
+			if sw > b.size.x - 8:
+				ss = maxi(8, floori(ss * (b.size.x - 8) / sw))
+			RichLine.draw(self, Style.regular(), Vector2(b.get_center().x, cy + (36 if large else 20)), s["sub"], ss, HudKit.TXT, 0)
 		if s.has("bar"):
 			var v := clampf(float(s["bar"]), 0.0, 1.0)
 			var br := Rect2(b.position.x + 8, b.end.y - (20 if large else 12), b.size.x - 16, 12 if large else 5)

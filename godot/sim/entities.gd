@@ -28,7 +28,7 @@ static func _i32(v: int) -> int:
 
 
 ## mkSoldier(name, weapon, destX, hp?, lane?, civilian?, onRoof?, opts?)
-## opts = {veteran, volunteer, lookId}
+## opts = {veteran, volunteer, lookId, role}
 static func mk_soldier(name: String, weapon: String, dest_x: float, hp: Variant = null, lane: int = 0, civilian: bool = false, on_roof: bool = false, opts: Dictionary = {}) -> Dictionary:
 	var w: Dictionary = DWeapons.WPN[weapon]
 	var veteran: bool = opts.get("veteran", false)
@@ -49,6 +49,8 @@ static func mk_soldier(name: String, weapon: String, dest_x: float, hp: Variant 
 		s["volunteer"] = true
 	if opts.get("lookId") != null:
 		s["lookId"] = opts["lookId"]
+	if opts.get("role", "") != "":
+		s["role"] = opts["role"]
 	return s
 
 
@@ -58,11 +60,13 @@ static func bench_entry(s: Dictionary) -> Dictionary:
 		lookId = s.get("lookId", s.get("id")), hp = s["hp"]}
 	if s.get("volunteer", false):
 		e["volunteer"] = true
+	if s.has("role"):
+		e["role"] = s["role"]
 	return e
 
 
 static func reserve_opts(r: Dictionary) -> Dictionary:
-	return {veteran = bool(r.get("veteran", false)), volunteer = bool(r.get("volunteer", false)), lookId = r.get("lookId", 0) if r.get("lookId") != null else 0}
+	return {veteran = bool(r.get("veteran", false)), volunteer = bool(r.get("volunteer", false)), lookId = r.get("lookId", 0) if r.get("lookId") != null else 0, role = r.get("role", "")}
 
 
 # ── Hostiles ───────────────────────────────────────────────────────
@@ -117,11 +121,11 @@ static func mk_turret(idx: int = 0, x: Variant = null) -> Dictionary:
 # ── Waves ──────────────────────────────────────────────────────────
 
 ## Zombie spawn queue for wave n under an optional modifier, paced in
-## surges (mkWave).
-static func mk_wave(n: int, mod: Variant = null) -> Array:
+## surges (mkWave). `foes`: the difficulty's share of them.
+static func mk_wave(n: int, mod: Variant = null, foes: float = 1.0) -> Array:
 	var D := DDifficulty.DIFFICULTY
 	var B := DDifficulty.BALANCE
-	var mul: float = B["megaWaveMultiplier"] if n == int(B["maxWaves"]) else 1.0
+	var mul: float = (B["megaWaveMultiplier"] if n == int(B["maxWaves"]) else 1.0) * foes
 	var nw := int(floor((float(D["walkerBase"]) + n * float(D["walkerPerWave"])) * mul))
 	var nr := int(floor(maxi(0, n - (int(D["runnerFromWave"]) - 1)) * float(D["runnerPerWave"]) * mul))
 	var nt := int(floor(maxi(0, n - (int(D["tankFromWave"]) - 1)) * float(D["tankPerWave"]) * mul))
@@ -174,18 +178,26 @@ static func mk_wave(n: int, mod: Variant = null) -> Array:
 	return q
 
 
-## Hostile survivor wave (mkHumanWave).
-static func mk_human_wave(n: int) -> Array:
+## Hostile survivor wave: groups of knifemen with their gunmen behind
+## them, and a pause to reload and regroup before the next group.
+static func mk_human_wave(n: int, foes: float = 1.0) -> Array:
 	var D := DDifficulty.DIFFICULTY
 	var total: int = int(D["humanBase"]) + int(floor((n - DHumans.HUMAN_WAVE_FIRST) / float(DHumans.HUMAN_WAVE_EVERY))) * int(D["humanPerHumanWave"]) + int(floor(n / 2.0))
+	total = roundi(total * foes)
 	var gunmen := maxi(2, int(floor(total * float(D["humanGunmanRatio"]))))
 	var knifemen := total - gunmen
 	var q := []
 	var cad := float(D["humanCadence"])
-	for i in knifemen:
-		q.append({type = "knifeman", at = i * cad + Rng.rand() * 500.0})
-	for i in gunmen:
-		q.append({type = "gunman", at = 2200.0 + i * (cad + 300.0) + Rng.rand() * 500.0})
+	var groups := maxi(2, ceili(total / float(D["humanGroup"])))
+	var t := 0.0
+	for g in groups:
+		var kn := knifemen * (g + 1) / groups - knifemen * g / groups
+		var gn := gunmen * (g + 1) / groups - gunmen * g / groups
+		for i in kn:
+			q.append({type = "knifeman", at = t + i * cad * 0.7 + Rng.rand() * 500.0})
+		for i in gn:
+			q.append({type = "gunman", at = t + 2200.0 + i * cad + Rng.rand() * 500.0})
+		t += maxf(kn * cad * 0.7, 2200.0 + gn * cad) + float(D["humanLull"])
 	q.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at"]) < float(b["at"]))
 	return q
 
@@ -281,7 +293,7 @@ static func mk_gs() -> Dictionary:
 	delta["state"] = "idle"
 	var gs := {
 		phase = "menu", day = 1, wave = 1, baseHp = 300.0, baseMaxHp = 300.0,
-		resources = {food = 80, ammo = 150, medicine = 12, materials = 35, sniperAmmo = 15, turretAmmo = 30},
+		resources = {food = 80, ammo = 150, medicine = 12, materials = 35, sniperAmmo = 15, turretAmmo = 30, smoke = 1},
 		soldiers = [
 			mk_soldier("Alpha", "rifle", 224, 100, 0),
 			mk_soldier("Bravo", "rifle", 248, 100, 1),
@@ -298,6 +310,8 @@ static func mk_gs() -> Dictionary:
 		usedNames = ["Alpha", "Bravo", "Charlie", "Delta"],
 		workbench = {built = false}, researchLab = {built = false},
 		research = {activeId = null, progress = 0, completed = []},
+		fort = {}, difficulty = "normal",
+		dayEvent = null, eventLater = [], eventsPast = [], dayNews = [], run = null,
 		city = DCity.mk_city(), armory = mk_armory(), compact = DFaction.mk_compact(),
 		quests = DQuests.mk_quests(),
 		startedAt = int(Time.get_unix_time_from_system() * 1000.0), playMs = 0,

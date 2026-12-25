@@ -45,7 +45,7 @@ func test_tabs_are_not_cut() -> void:
 			var f := b.get_theme_font("font")
 			var need := f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x + 13 + 4 + b.get_theme_stylebox("normal").get_minimum_size().x
 			check(b.size.x >= need - 0.5, "%s %s: %d px of %d" % [lang, b.text, int(b.size.x), int(need)])
-		eq(n, 8, "a tab for each section")
+		eq(n, 9, "a tab for each section")
 		host.queue_free()
 
 
@@ -139,8 +139,13 @@ func test_title_scene_leaves_the_run_alone() -> void:
 		Rng.seed_mulberry(5)
 		var n := Rng.draws()
 		var sc := TitleScene.new(mode)
+		var heard := {}
+		sc.fired.connect(func(w: String, x: float) -> void:
+			heard[w] = true
+			check(x > 0.0 and x < 450.0, "from the fort's side"))
 		for i in 600:
 			sc.step(1000.0 / 60.0)
+		eq(heard.size(), 4 if mode == "hold" else 0, "%s: each gun of the picture fires" % mode)
 		eq(Rng.draws(), n, "%s: no draw from the game's stream" % mode)
 		check((sc.gs["effects"] as Array).size() < 200, "%s: effects do not pile up" % mode)
 		sc.free()

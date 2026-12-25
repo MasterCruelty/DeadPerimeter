@@ -573,8 +573,31 @@ static func boss_look(name: String, skin: Color) -> Dictionary:
 
 ## zombieLook(type, z): cached per type / variant / boss.
 static func zombie_look(type: String, z: Dictionary) -> Dictionary:
-	var base := Color(DZombies.ZTP[type]["sc"])
 	var id: int = int(z.get("id", 0))
+	# A named boss is looked up by its name below; the others by their id,
+	# every frame.
+	var named: bool = type == "brute" and z.get("bossName")
+	if _pool_of_ids != pool_offset or _by_id.size() > 4000:
+		_by_id.clear()
+		_pool_of_ids = pool_offset
+	var who := id * 8 + KINDS.find(type)
+	if not named:
+		var mine: Variant = _by_id.get(who)
+		if mine != null:
+			return mine
+	var look := _look_of(type, id, z)
+	if not named:
+		_by_id[who] = look
+	return look
+
+
+const KINDS := ["walker", "runner", "spitter", "tank", "brute"]
+static var _by_id: Dictionary[int, Dictionary] = {}
+static var _pool_of_ids: int = -1
+
+
+static func _look_of(type: String, id: int, z: Dictionary) -> Dictionary:
+	var base := Color(DZombies.ZTP[type]["sc"])
 	var v := 0
 	if type == "walker":
 		v = (pool_offset + Humanoid.hash_of("w%d" % id) % POOL) % WALKER_VARIANTS
@@ -1235,14 +1258,22 @@ static func _res(type: String) -> float:
 static func frame_sprite(type: String, look: Dictionary, anim: String, f: int) -> SpriteCache.Frame:
 	if anim == "fall_b" and f < FALL_SPLIT:
 		anim = "fall"
+	var key := "z|%s|%s|%d" % [look["key"], anim, f]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
 	var box := BOX_FALL_F if anim == "fall_f" else BOX_FALL if anim in FALLS else BOX
-	return SpriteCache.frame("z|%s|%s|%d" % [look["key"], anim, f], box, func(T: VecCanvas) -> void:
+	return SpriteCache.frame(key, box, func(T: VecCanvas) -> void:
 		paint_zombie(T, look, pose_for(type, look, anim, f)), _res(type), true)
 
 
 ## A body on the ground; `way` = the fall that brought it there.
 static func corpse(type: String, look: Dictionary, way: int = 0) -> SpriteCache.Frame:
-	return SpriteCache.frame("zd|%s|%d" % [look["key"], way], BOX_DEAD_F if way == 2 else BOX_DEAD, func(T: VecCanvas) -> void:
+	var key := "zd|%s|%d" % [look["key"], way]
+	var known := SpriteCache.painted(key)
+	if known != null:
+		return known
+	return SpriteCache.frame(key, BOX_DEAD_F if way == 2 else BOX_DEAD, func(T: VecCanvas) -> void:
 		T.save()
 		if way == 2:
 			T.scale(-1.0, 1.0)
