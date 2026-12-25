@@ -22,7 +22,7 @@ const ROLES := {
 	},
 	scout = {
 		name = "Scout", icon = "🎯", ability = "MARK", cd = 28000.0, uses = 9, color = "#8ac8ff",
-		desc = "Marks the 5 worst enemies for 10 s: everyone hits them 35% harder and from further away.",
+		desc = "Marks the 5 worst enemies for 10 s: everyone hits them 25% harder and from further away.",
 		perk = "Sees 30 px further.",
 	},
 }
@@ -41,7 +41,7 @@ const SLOW_MS := 1300.0
 const SLOW := 0.5
 const GUNNER_RL := 0.9
 const MARK_MS := 10000.0
-const MARK_MUL := 1.35
+const MARK_MUL := 1.25
 const MARK_RANGE := 1.2
 const MARK_COUNT := 5
 const SCOUT_RANGE := 30.0
