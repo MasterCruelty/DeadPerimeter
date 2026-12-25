@@ -52,6 +52,7 @@ static func ask_volunteers(gs: Dictionary) -> Dictionary:
 	for s: Dictionary in askable_civilians(gs):
 		if hash01("ask|%s|%d" % [s["name"], int(gs["day"])]) < willingness(s):
 			s["volunteer"] = true
+			DRoles.assign(gs)
 			yes.append(s["name"])
 		else:
 			no.append(s["name"])

@@ -129,6 +129,8 @@ static func mission_modifiers(orig: Dictionary, research_completed: Array) -> Di
 		rangeBonus = DDifficulty.get_soldier_perk_effect(orig, "rangeBonus", 0.0) + (float(res.call("sniperRangeBonus", 0.0)) if is_sniper else 0.0),
 		tankMul = float(res.call("rifleVsTankMul", 1.0)) if DWeapons.wbase(orig["weapon"]) == "rifle" else 1.0,
 	}
+	out["rlMul"] = float(out["rlMul"]) * Roles.reload_mul(orig)
+	out["rangeBonus"] = float(out["rangeBonus"]) + Roles.range_bonus(orig)
 	# Civilian volunteers: untrained aim, less wind.
 	if orig.get("volunteer", false):
 		out["aimJitter"] = DDifficulty.BALANCE["volunteerAimJitter"]
@@ -405,6 +407,8 @@ static func mk_mission(party_soldiers: Array, dest: Dictionary, wave: int = 1, m
 		}
 		if orig.get("lookId") != null:
 			s["lookId"] = orig["lookId"]
+		if orig.has("role"):
+			s["role"] = orig["role"]
 		s.merge(mission_modifiers(orig, research_completed), true)
 		return s
 	var msol: Dictionary = build.call(lead, 0)
@@ -648,7 +652,7 @@ static func ai_shoot(m: Dictionary, who: Dictionary, now: float, dt: float) -> v
 	# Not lined up yet, or a wreck in the way: hold fire.
 	if Depth.d_gap(tgt, who) > (14.0 if w.get("pel") else 9.0) or Depth.cover_between(m, wx, float(tgt["x"]), Depth.dep(who)):
 		return
-	if now - float(who["lastShot"]) >= float(w["rate"]):
+	if now - float(who["lastShot"]) >= float(w["rate"]) * Roles.rate_mul(who, now):
 		who["state"] = "shoot"
 		who["lastShot"] = now
 		who["shootAt"] = now
@@ -1008,7 +1012,7 @@ static func update_mission(m: Dictionary, now: float, dt: float) -> void:
 	# ── Lead: player-driven shoot / knife ──
 	var w: Dictionary = DWeapons.WPN[s["weapon"]]
 	if m.get("inputShoot", false) and s["state"] != "reload" and int(s["ammo"]) > 0 and not s.get("knifeReady", false) and not Moves.dodging(s):
-		if now - float(s["lastShot"]) >= float(w["rate"]):
+		if now - float(s["lastShot"]) >= float(w["rate"]) * Roles.rate_mul(s, now):
 			s["state"] = "shoot"
 			s["lastShot"] = now
 			s["shootAt"] = now
@@ -1102,7 +1106,7 @@ static func _zombies_ai(m: Dictionary, s: Dictionary, now: float, dt: float) -> 
 		var dx := float(tgt["x"]) - zx
 		var meta: Dictionary = z["z"]
 		var tsy := Depth.sy(tgt)
-		var step := float(z["spd"]) * (dt / 16.0)
+		var step := float(z["spd"]) * (dt / 16.0) * Roles.pace(z, now)
 
 		# Vertical pursuit: walkers and runners climb.
 		if not meta.get("ranged", false) and z["type"] != "tank":
@@ -1366,7 +1370,7 @@ static func _humans_ai(m: Dictionary, now: float, dt: float) -> void:
 				h["ammo"] = int(h["maxAmmo"])
 		elif dist > ideal + 30 or (dist > 60 and Depth.cover_between(m, hx, float(tgt["x"]), Depth.dep(h))):
 			var pressed := now - _f(h, "_hitAt", -1e9) < 3000
-			h["x"] = hx + (1.5 if pressed else 0.9) * (1.15 if compact else 1.0) * float(h["facing"]) * (dt / 16.0)
+			h["x"] = hx + (1.5 if pressed else 0.9) * Roles.pace(h, now) * (1.15 if compact else 1.0) * float(h["facing"]) * (dt / 16.0)
 			h["state"] = "walk"
 		elif dist < ideal - 60:
 			h["x"] = hx - 0.6 * float(h["facing"]) * (dt / 16.0)
@@ -1534,6 +1538,7 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 	# Friendly bullets hit hostile humans before zombies.
 	for hh: Dictionary in m.get("humans", []):
 		if hh["state"] != "dead" and hh.get("hostile", false) and absf(float(hh["x"]) - bx) < 16 and absf(Depth.dep(hh) - bd) < Depth.HIT_TOL:
+			b["dmg"] = float(b["dmg"]) * Roles.on_hit(b.get("src"), hh, now)
 			hh["hp"] = float(hh["hp"]) - float(b["dmg"])
 			hh["hurtTimer"] = 210.0
 			SortieReport.track_hit(m, b)
@@ -1573,7 +1578,7 @@ static func _bullet(m: Dictionary, s: Dictionary, b: Dictionary, now: float, bts
 			break
 	if hit == null:
 		return true
-	var dmg := float(b["dmg"]) * (_f(b, "tankMul", 1.0) if hit["type"] == "tank" else 1.0)
+	var dmg := float(b["dmg"]) * (_f(b, "tankMul", 1.0) if hit["type"] == "tank" else 1.0) * Roles.on_hit(b.get("src"), hit, now)
 	if not hit["activated"]:
 		for z: Dictionary in m["zombies"]:
 			if not z["activated"] and z["state"] != "dead" and absf(float(z["x"]) - float(hit["x"])) < 260 and absf(Depth.sy(z) - Depth.sy(hit)) < 22:

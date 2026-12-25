@@ -453,7 +453,8 @@ static func d_paused(ci: CanvasItem, title: String, lines: Array, top: float, h:
 
 ## The pause overlay of the siege, with the radio log.
 static func d_pause(ci: CanvasItem) -> void:
-	d_paused(ci, I18n.t("⏸ PAUSED"), ["click lane: move · 1-9: select soldier", "←/→ or radar: pan · F: 2× speed · wheel or +/−: zoom"], World.CH / 2.0 - 82, 114)
+	d_paused(ci, I18n.t("⏸ PAUSED"), ["click lane: move · 1-9: select soldier", "←/→ or radar: pan · F: 2× speed · wheel or +/−: zoom",
+		"H: hold · T or click an enemy: focus fire · B: to the wall", "E: ability · G: smoke"], World.CH / 2.0 - 98, 146)
 	d_radio_log(ci, World.CW / 2.0 - 260, World.CH - 186, 520, 6)
 
 

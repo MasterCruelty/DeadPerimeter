@@ -28,7 +28,7 @@ static func _i32(v: int) -> int:
 
 
 ## mkSoldier(name, weapon, destX, hp?, lane?, civilian?, onRoof?, opts?)
-## opts = {veteran, volunteer, lookId}
+## opts = {veteran, volunteer, lookId, role}
 static func mk_soldier(name: String, weapon: String, dest_x: float, hp: Variant = null, lane: int = 0, civilian: bool = false, on_roof: bool = false, opts: Dictionary = {}) -> Dictionary:
 	var w: Dictionary = DWeapons.WPN[weapon]
 	var veteran: bool = opts.get("veteran", false)
@@ -49,6 +49,8 @@ static func mk_soldier(name: String, weapon: String, dest_x: float, hp: Variant 
 		s["volunteer"] = true
 	if opts.get("lookId") != null:
 		s["lookId"] = opts["lookId"]
+	if opts.get("role", "") != "":
+		s["role"] = opts["role"]
 	return s
 
 
@@ -58,11 +60,13 @@ static func bench_entry(s: Dictionary) -> Dictionary:
 		lookId = s.get("lookId", s.get("id")), hp = s["hp"]}
 	if s.get("volunteer", false):
 		e["volunteer"] = true
+	if s.has("role"):
+		e["role"] = s["role"]
 	return e
 
 
 static func reserve_opts(r: Dictionary) -> Dictionary:
-	return {veteran = bool(r.get("veteran", false)), volunteer = bool(r.get("volunteer", false)), lookId = r.get("lookId", 0) if r.get("lookId") != null else 0}
+	return {veteran = bool(r.get("veteran", false)), volunteer = bool(r.get("volunteer", false)), lookId = r.get("lookId", 0) if r.get("lookId") != null else 0, role = r.get("role", "")}
 
 
 # ── Hostiles ───────────────────────────────────────────────────────
@@ -307,6 +311,7 @@ static func mk_gs() -> Dictionary:
 		workbench = {built = false}, researchLab = {built = false},
 		research = {activeId = null, progress = 0, completed = []},
 		fort = {}, difficulty = "normal",
+		dayEvent = null, eventLater = [], eventsPast = [], dayNews = [],
 		city = DCity.mk_city(), armory = mk_armory(), compact = DFaction.mk_compact(),
 		quests = DQuests.mk_quests(),
 		startedAt = int(Time.get_unix_time_from_system() * 1000.0), playMs = 0,

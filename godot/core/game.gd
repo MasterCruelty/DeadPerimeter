@@ -21,6 +21,8 @@ signal saved
 
 ## The React save format this file holds (persistence.js `v`).
 const SAVE_VERSION := 3
+## The choices between waves (DayEvents), as they are in the state.
+const EVENT_KEYS := ["dayEvent", "eventLater", "eventsPast", "dayNews"]
 const SAVE_PATH := "user://save.json"
 
 var state: Dictionary = {}
@@ -42,6 +44,7 @@ func new_game() -> void:
 		var w: Dictionary = DWeapons.WPN[s["weapon"]]
 		s["ammo"] = int(w["ammo"])
 		state["resources"]["ammo"] = int(state["resources"]["ammo"]) - int(w["ammoCost"])
+	DRoles.assign(state)
 	Radio.clear_radio_log()
 
 
@@ -127,6 +130,8 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 			o["volunteer"] = true
 		if s.get("lookId") != null:
 			o["lookId"] = s["lookId"]
+		if s.has("role"):
+			o["role"] = s["role"]
 		o["kind"] = s.get("kind")
 		o["onRoof"] = bool(s.get("onRoof", false))
 		o["upgrades"] = (s.get("upgrades", {}) as Dictionary).duplicate(true) if s.get("upgrades") is Dictionary else {}
@@ -143,6 +148,8 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 			e["volunteer"] = true
 		if r.get("lookId") != null:
 			e["lookId"] = r["lookId"]
+		if r.has("role"):
+			e["role"] = r["role"]
 		e["hp"] = r["hp"] if r.get("hp") != null else 100
 		reserve.append(e)
 	var res: Dictionary = gs.get("research", {}) if gs.get("research") is Dictionary else {}
@@ -179,6 +186,8 @@ static func snapshot(gs: Dictionary) -> Dictionary:
 	data["researchLab"] = {built = bool((gs.get("researchLab", {}) as Dictionary).get("built", false))}
 	data["fort"] = (gs["fort"] as Dictionary).duplicate() if gs.get("fort") is Dictionary else {}
 	data["difficulty"] = gs.get("difficulty", "normal")
+	for k: String in EVENT_KEYS:
+		data[k] = _dup(gs.get(k))
 	data["research"] = {
 		activeId = res.get("activeId"), progress = res.get("progress", 0) if res.get("progress") != null else 0,
 		completed = (res["completed"] as Array).duplicate() if res.get("completed") is Array else [],
@@ -224,6 +233,8 @@ static func restore(data: Dictionary) -> Dictionary:
 			o["volunteer"] = true
 		if s.get("lookId") != null:
 			o["lookId"] = s["lookId"]
+		if DRoles.ROLES.has(s.get("role", "")):
+			o["role"] = s["role"]
 		o.merge({
 			onRoof = bool(s.get("onRoof", false)),
 			lastShot = 0.0, reloadStart = 0.0, shootAt = 0.0, knifeTimer = 0.0, recoil = 0.0,
@@ -276,6 +287,11 @@ static func restore(data: Dictionary) -> Dictionary:
 	gs["researchLab"] = {built = bool((data.get("researchLab", {}) as Dictionary).get("built", false)) if data.get("researchLab") is Dictionary else false}
 	gs["fort"] = (data["fort"] as Dictionary).duplicate() if data.get("fort") is Dictionary else {}
 	gs["difficulty"] = data["difficulty"] if DDifficulty.LEVELS.has(data.get("difficulty")) else "normal"
+	var ev: Variant = data.get("dayEvent")
+	gs["dayEvent"] = ev if ev is Dictionary and DEvents.EVENTS.has(ev.get("id")) else null
+	for k: String in ["eventLater", "eventsPast", "dayNews"]:
+		gs[k] = (data[k] as Array).duplicate(true) if data.get(k) is Array else []
+	gs["eventLater"] = (gs["eventLater"] as Array).filter(func(l: Dictionary) -> bool: return DEvents.EVENTS.has(l.get("id")))
 	var res: Dictionary = data["research"] if data.get("research") is Dictionary else {}
 	gs["research"] = {
 		activeId = res.get("activeId"), progress = res.get("progress", 0) if res.get("progress") != null else 0,
@@ -285,6 +301,7 @@ static func restore(data: Dictionary) -> Dictionary:
 	gs["startedAt"] = _now_ms()
 	gs["soldiersLost"] = data.get("soldiersLost", 0) if data.get("soldiersLost") else 0
 	gs["civiliansLost"] = data.get("civiliansLost", 0) if data.get("civiliansLost") else 0
+	DRoles.assign(gs)
 	# Saved after wave 30 was cleared: the vaccine briefing.
 	gs["phase"] = "vaccine-briefing" if int(gs["wave"]) > int(DDifficulty.BALANCE["maxWaves"]) else "management"
 	return gs

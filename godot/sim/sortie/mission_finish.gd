@@ -158,10 +158,12 @@ static func _push_recruit(gs: Dictionary, kind: String) -> Variant:
 		var ns := Ent.mk_soldier(name, weapon, 270, hp, Rng.pick(3), not is_vet, false, {veteran = is_vet})
 		ns["ammo"] = 0
 		gs["soldiers"].append(ns)
+		DRoles.assign(gs)
 	elif (gs.get("reserve", []) as Array).size() < int(DDifficulty.BALANCE["maxReserveSoldiers"]):
 		if not (gs.get("reserve") is Array):
 			gs["reserve"] = []
 		gs["reserve"].append({name = name, weapon = weapon, civilian = not is_vet, veteran = is_vet, hp = hp, lookId = Rng.uid()})
+		DRoles.assign(gs)
 	else:
 		return null
 	return {name = name, weapon = weapon, hp = hp, civilian = not is_vet, veteran = is_vet}

@@ -86,9 +86,20 @@ static func recruit(gs: Dictionary) -> bool:
 	var weapon: String = DExpeditions.RECRUIT_WEAPONS[Rng.pick(DExpeditions.RECRUIT_WEAPONS.size())]
 	used.append(name)
 	gs["usedNames"] = used
-	var ns := Ent.mk_soldier(name, weapon, 270, 100, Rng.pick(3))
+	var ns := Ent.mk_soldier(name, weapon, 270, 100, Rng.pick(3), false, false, {role = DRoles.missing(gs)})
 	ns["ammo"] = 0
 	gs["soldiers"].append(ns)
+	return true
+
+
+## A soldier trains for another role.
+static func set_role(gs: Dictionary, idx: int, role: String) -> bool:
+	if gs.get("phase") != "management" or idx < 0 or idx >= (gs["soldiers"] as Array).size() or not DRoles.ROLES.has(role):
+		return false
+	var s: Dictionary = gs["soldiers"][idx]
+	if s["state"] == "dead" or not Volunteers.sortie_ready(s) or s.get("role", "") == role:
+		return false
+	s["role"] = role
 	return true
 
 
@@ -96,9 +107,13 @@ static func repair_wall(gs: Dictionary) -> bool:
 	if gs.get("phase") != "management" or not can_repair(gs):
 		return false
 	_r(gs)["materials"] = int(_r(gs)["materials"]) - int(B()["wallRepairCost"])
-	var hp_per_tick := float(B()["wallRepairHp"]) + DDifficulty.get_research_effect(gs, "wallRepairBonus", 0)
-	gs["baseHp"] = minf(float(gs["baseMaxHp"]), float(gs["baseHp"]) + hp_per_tick)
+	gs["baseHp"] = minf(float(gs["baseMaxHp"]), float(gs["baseHp"]) + repair_hp(gs))
 	return true
+
+
+## Wall HP one repair gives.
+static func repair_hp(gs: Dictionary) -> float:
+	return float(B()["wallRepairHp"]) + DDifficulty.get_research_effect(gs, "wallRepairBonus", 0) + (DRoles.REPAIR_BONUS if Roles.has(gs, "engineer") else 0.0)
 
 
 static func build_workbench(gs: Dictionary) -> bool:

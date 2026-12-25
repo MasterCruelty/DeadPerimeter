@@ -457,6 +457,38 @@ static func d_moves_hud(ci: CanvasItem, m: Dictionary, now: float) -> void:
 	HudKit.squeezed(ci, rx + 17, y + 49, rl, 8, x + w - 6 - rx - 17, HudKit.BAD if dry else HudKit.TXT, dry)
 
 
+## The ability V would use: {icon, text, on, who}. With nobody able, the
+## next one that will be.
+static func ability(m: Dictionary, now: float) -> Dictionary:
+	var p := Roles.sortie_pick(m, now)
+	var on := not p.is_empty()
+	if not on:
+		for o: Dictionary in Mission.alive_party(m):
+			if Roles.uses_left(o) > 0 and (p.is_empty() or Roles.left(o, now) < Roles.left(p, now)):
+				p = o
+	if p.is_empty():
+		return {icon = "⭐", text = "—", on = false, who = ""}
+	var d := DRoles.of(p)
+	var wait := Roles.wait_text(p, now)
+	return {icon = d["icon"], text = wait if wait != "" else I18n.t(d["ability"]), on = on, who = p["name"]}
+
+
+## The ability, on a tab over the moves panel.
+static func d_ability(ci: CanvasItem, m: Dictionary, now: float) -> void:
+	if m["state"] != "active":
+		return
+	var a := ability(m, now)
+	if a["who"] == "":
+		return
+	var w := 204.0
+	var x := CW - w - 5
+	var y := CH - 59.0 - 21
+	HudKit.plate(ci, Rect2(x, y, w, 19), HudKit.OK if a["on"] else HudKit.EDGE, 1.0, Color.TRANSPARENT, HudKit.FACE, 4)
+	HudKit.key(ci, x + 7, y + 13, "V")
+	HudKit.icon(ci, Icons.split(a["icon"])[0], x + 24, y + 3, 13, 1.0 if a["on"] else 0.5)
+	HudKit.squeezed(ci, x + 42, y + 13, "%s · %s" % [a["who"], a["text"]], 9, w - 50, HudKit.OK if a["on"] else HudKit.DIM, a["on"])
+
+
 ## Keeps the dark shapes in front of the street behind the key hints.
 const KEYS_BACK := Color(0.02, 0.028, 0.02, 0.88)
 
@@ -464,7 +496,7 @@ const KEYS_BACK := Color(0.02, 0.028, 0.02, 0.88)
 ## The second row of key hints, above the walking keys.
 static func d_move_keys(ci: CanvasItem) -> void:
 	ci.draw_rect(Rect2(0, CH - 38, 428, 18), KEYS_BACK)
-	HudKit.hints(ci, 10, CH - 25, I18n.t("SHIFT ROLL · G GRENADE · F MELEE · R RELOAD · Q GUN/MELEE"), 8, 412)
+	HudKit.hints(ci, 10, CH - 25, I18n.t("SHIFT ROLL · G GRENADE · F MELEE · R RELOAD · Q GUN/MELEE · V ABILITY"), 8, 412)
 
 
 # ── Checkpoint banner (render/checkpoint.js) ───────────────────────
@@ -516,4 +548,4 @@ static func d_report_grade(ci: CanvasItem, rep: Dictionary, cx: float, y: float,
 static func d_pause(ci: CanvasItem) -> void:
 	Hud.d_paused(ci, I18n.t("⏸ SORTIE PAUSED"), ["A/D or ←/→ move · Space / mouse hold: fire", "hold fire while moving back = backpedal shooting",
 		"W/S: move in depth · C: jump · E: stairs, ladders, doors", "stand by ★ containers to search them",
-		"Shift: dodge roll · G: grenade · F: melee", "R: reload · Q: swap gun / melee weapon"], CH / 2 - 94, 188)
+		"Shift: dodge roll · G: grenade · F: melee", "R: reload · Q: swap gun / melee weapon · V: ability"], CH / 2 - 94, 188)

@@ -53,6 +53,10 @@ func siege(gs: Dictionary) -> void:
 	# Smoke once a few gunmen have the range.
 	if foes.filter(func(z: Dictionary) -> bool: return z["type"] in ["gunman", "spitter"] and z["state"] == "attack").size() >= 3:
 		Siege.throw_smoke(gs)
+	Roles.use(gs, Roles.siege_pick(gs))
+	var boss: Variant = gs.get("boss")
+	if boss is Dictionary and boss["state"] != "dead" and gs.get("focusId") == null and float(boss["x"]) < World.WX + 700:
+		SquadOrders.set_focus(gs, boss)
 	var i := 0
 	for s: Dictionary in gs["soldiers"]:
 		if s["state"] == "dead" or s["onRoof"] or s["onExpedition"] or s["state"] == "reload":
@@ -80,6 +84,10 @@ func manage(gs: Dictionary) -> void:
 			pass
 	while float(gs["baseHp"]) < float(style["repair"]) * float(gs["baseMaxHp"]) - 10 and Command.repair_wall(gs):
 		pass
+	if not DayEvents.today(gs).is_empty() and not gs["dayEvent"].has("done"):
+		for i in (DayEvents.today(gs)["choices"] as Array).size():
+			if DayEvents.choose(gs, i):
+				break
 	if style["repair"] == 0.0:
 		return
 	if int(r["materials"]) >= 45:

@@ -257,9 +257,9 @@ static func _grant(gs: Dictionary, job: Dictionary) -> Dictionary:
 			var alive := (gs["soldiers"] as Array).filter(func(s: Dictionary) -> bool: return s["state"] != "dead").size()
 			if alive >= int(DDifficulty.BALANCE["maxActiveSoldiers"]):
 				# Squad full: he waits on the bench (the reserve keeps no XP).
-				gs["reserve"].append({name = "Cole", weapon = "ak", veteran = true, hp = 120})
+				gs["reserve"].append({name = "Cole", weapon = "ak", veteran = true, hp = 120, role = "gunner"})
 			else:
-				var cole := Ent.mk_soldier("Cole", "ak", 270, 120, 1, false, false, {veteran = true})
+				var cole := Ent.mk_soldier("Cole", "ak", 270, 120, 1, false, false, {veteran = true, role = "gunner"})
 				cole["ammo"] = 0
 				cole["level"] = 3
 				cole["xp"] = 180

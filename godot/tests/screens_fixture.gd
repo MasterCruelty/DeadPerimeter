@@ -58,6 +58,9 @@ static func state(kind: String) -> Dictionary:
 	gs["city"]["locs"]["super"]["visits"] = 2
 	gs["city"]["locs"]["super"]["lastDay"] = 4
 	gs["compact"]["standing"] = 32
+	DRoles.assign(gs)
+	DayEvents.set_event(gs, "bite", 5)
+	gs["dayNews"] = [{icon = "🚪", text = "The family from the gate made it. They left a crate on the road for you.", who = "Alpha", gain = {materials = 14, medicine = 3}, new = "", hurt = []}]
 	var q := Quests.ensure_quests(gs)
 	q["done"] = ["s1"]
 	q["unlocks"] = {infirmary = true}

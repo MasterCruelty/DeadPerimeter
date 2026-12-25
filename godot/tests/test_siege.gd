@@ -323,11 +323,12 @@ func test_save_round_trip_react_shape() -> void:
 	for k: String in raw:
 		# Extra here: a transmission not yet seen survives a reload, and the
 		# fort upgrades and the difficulty are not of the React game.
-		if not k in ["pendingTransmission", "fort", "difficulty"]:
+		if not k in ["pendingTransmission", "fort", "difficulty"] + Array(GameScript.EVENT_KEYS):
 			check(keys.has(k), "React save knows " + k)
 	var sk: Array = (ref["reactSave"]["soldiers"][0] as Dictionary).keys()
 	for k: String in (raw["soldiers"][0] as Dictionary):
-		check(sk.has(k), "soldier field " + k)
+		if k != "role":
+			check(sk.has(k), "soldier field " + k)
 	var other: Node = GameScript.new()
 	other.save_path = PATH
 	check(other.load_game(), "loaded")

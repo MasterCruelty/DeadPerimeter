@@ -16,6 +16,7 @@ signal expedition_requested
 var gs: Dictionary
 var upg_open_id: Variant = null
 var skill_open_id: Variant = null
+var role_open_id: Variant = null
 var job_note: Dictionary = {}
 var arm_pick: Dictionary = {}
 var radio_open: bool = false
@@ -144,7 +145,8 @@ func _build() -> void:
 	var day := [gs["wave"], gs["day"], Quests.sorties_left_today(gs), DQuests.sorties_per_day(gs)]
 	var turrets: Array = gs.get("turrets", [])
 	_slot("situation", [day, gs.get("nextWaveMod"), gs.get("lastSupplyDrop"), gs.get("lastConvoy"), gs.get("lastFoodReport"), gs.get("lastWaveReport"), compact["status"], Settings.sound, Settings.music, Settings.graphics], _situation)
-	_slot("squad", [gs["soldiers"], (gs.get("reserve", []) as Array).size(), wb, upg_open_id, skill_open_id, DQuests.heal_cost(gs), Command.alive_count(gs)], _squad)
+	_slot("event", [gs.get("dayEvent"), gs.get("dayNews"), DayEvents.has_room(gs)], _event)
+	_slot("squad", [gs["soldiers"], (gs.get("reserve", []) as Array).size(), wb, upg_open_id, skill_open_id, role_open_id, DQuests.heal_cost(gs), Command.alive_count(gs)], _squad)
 	_slot("fort", [gs["baseHp"], gs["baseMaxHp"], gs.get("barricades"), turrets.size(), wb, lab, DQuests.turret_materials(gs), gs.get("fort"), int(gs["resources"].get("smoke", 0))], _fort)
 	_slot("survivors", [int(gs["wave"]) >= 2, q, job_note], _survivors)
 	_slot("compact", [compact, city["locs"]["compound"]["discovered"], day, res], _compact)
@@ -311,8 +313,11 @@ func _stash_cell(it: Array, narrow: bool) -> Control:
 ## Shortcuts to the sections that are on the page: [id, icon, title,
 ## something waits there].
 func _tabs() -> Array:
-	var out := [["squad", "people", "👥 SOLDIERS", (gs["soldiers"] as Array).any(func(s: Dictionary) -> bool: return s["state"] != "dead" and int(s.get("skillPts", 0)) > 0)],
-		["fort", "castle", "", float(gs["baseHp"]) < float(gs["baseMaxHp"]) * 0.6]]
+	var out := []
+	if gs.get("dayEvent") is Dictionary:
+		out.append(["event", Icons.split(DayEvents.today(gs)["icon"])[0], "DECISION", not (gs["dayEvent"] as Dictionary).has("done")])
+	out.append_array([["squad", "people", "👥 SOLDIERS", (gs["soldiers"] as Array).any(func(s: Dictionary) -> bool: return s["state"] != "dead" and int(s.get("skillPts", 0)) > 0)],
+		["fort", "castle", "", float(gs["baseHp"]) < float(gs["baseMaxHp"]) * 0.6]])
 	if int(gs["wave"]) >= 2:
 		var q: Dictionary = gs["quests"]
 		out.append(["survivors", "derelict", "🏚 SURVIVORS AT THE FORT", (q["active"] as Array).any(func(j: Dictionary) -> bool: return j.get("kind") == "deliver" and Quests.can_deliver(gs, j))])
@@ -567,6 +572,65 @@ func _situation() -> void:
 		right.free()
 
 
+## What came of the old choices, and today's.
+func _event() -> void:
+	for n: Dictionary in gs.get("dayNews", []) if gs.get("dayNews") is Array else []:
+		_box.add_child(_strip(CUI.GOLD, _told(n, str(n["icon"]) + " ")))
+	var e := DayEvents.today(gs)
+	if e.is_empty():
+		return
+	var ev: Dictionary = gs["dayEvent"]
+	var params := {who = ev["who"]}
+	var done: Variant = ev.get("done")
+	var body := CUI.section(_box, Icons.split(e["icon"])[0], I18n.t(e["title"]), CUI.GOLD)
+	var h := CUI.hbox(10)
+	for s: Dictionary in gs["soldiers"]:
+		if s["name"] == ev["who"] and str(e["text"]).contains("{who}"):
+			var face := Face.new({soldier = s}, 46)
+			face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			h.add_child(face)
+	var story := CUI.vbox(4)
+	story.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	story.add_child(CUI.para(I18n.t(e["text"], params), 11, C.txt))
+	h.add_child(story)
+	body.add_child(h)
+	if done is Dictionary:
+		body.add_child(CUI.pad(CUI.note(CUI.GOLD, _told(done), Color(0.09, 0.075, 0.03, 0.96)), 0, 8, 0, 0))
+		return
+	var cols := _cols((e["choices"] as Array).size(), 2)
+	var row := CUI.grid(cols, 6)
+	var room := (minf(size.x, 860.0) - 34.0) / cols - 34.0
+	for i in (e["choices"] as Array).size():
+		var c: Dictionary = e["choices"][i]
+		var v := CUI.vbox(1)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var lab := CUI.para(I18n.t(c["label"], params), 10, CUI.WHITE_TXT, roundi(room))
+		v.add_child(lab)
+		var why := DayEvents.shut(gs, i)
+		v.add_child(CUI.txt(I18n.t("No bed left") if why == "room" else Command.cost_label(c["cost"]) if c.has("cost") else I18n.t("free of charge"), 9, Color(CUI.WHITE_TXT, 0.8)))
+		var b := RichButton.new(v, HORIZONTAL_ALIGNMENT_LEFT)
+		b.name = "Event_%d" % i
+		CUI.style_button(b, Color("#2c2612"), Color("#a88838"), CUI.WHITE_TXT, 10, true, 9, 6)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.set_meta("snd", "confirm")
+		_gate(b, func() -> bool: return DayEvents.shut(gs, i) == "")
+		b.pressed.connect(func() -> void: changed(DayEvents.choose(gs, i)))
+		row.add_child(b)
+	body.add_child(CUI.pad(row, 0, 8, 0, 0))
+
+
+## An outcome: what happened, what it gave or took, who was hurt.
+func _told(o: Dictionary, lead: String = "") -> Rich:
+	var r := Rich.make(11, C.txt, false, true).add(lead + DayEvents.say(o))
+	for k: String in o["gain"]:
+		var n := int(o["gain"][k])
+		r.add("  %s%s %s" % ["+" if n > 0 else "−", absi(n), "🧱" if k == "wall" else Command.RES_ICON.get(k, "")], Color("#88ee99") if n > 0 else C.dng, true)
+	if not (o.get("hurt", []) as Array).is_empty():
+		r.add("  " + I18n.t("Hurt: {names}", {names = ", ".join(o["hurt"])}), C.dng)
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return r
+
+
 ## One kind of enemy on the way: its figure, how many, its name.
 func _foe_cell(kind: String, count: String, label: String, h: float, boss: String = "") -> Control:
 	var heavy := boss != "" or kind == "tanks" or kind == "brutes" or kind == "gunmen"
@@ -662,7 +726,7 @@ func _fort() -> void:
 		func() -> void: build_requested.emit("barricade"), func() -> bool: return SiegeScreen.can_build(gs, "barricade")))
 	g.add_child(_order("BuildTurret", pic.call("turret"), CUI.bare(I18n.t("🛠 MG TURRET")), "🔧%d 🟠%d" % [DQuests.turret_materials(gs), B["turretCostAmmo"]], Color("#1a2638"), Color("#5a80b0"),
 		func() -> void: build_requested.emit("turret"), func() -> bool: return SiegeScreen.can_build(gs, "turret")))
-	g.add_child(_order("RepairWall", UiArt.icon("wall", 28), CUI.bare(I18n.t("🧱 REPAIR WALL")), "🔧%d → +%d HP" % [B["wallRepairCost"], B["wallRepairHp"]], Color("#2c1a16"), Color("#a85040"),
+	g.add_child(_order("RepairWall", UiArt.icon("wall", 28), CUI.bare(I18n.t("🧱 REPAIR WALL")), "🔧%d → +%d HP" % [B["wallRepairCost"], Command.repair_hp(gs)], Color("#2c1a16"), Color("#a85040"),
 		func() -> void: changed(Command.repair_wall(gs)), func() -> bool: return Command.can_repair(gs)))
 	if not _built("workbench"):
 		g.add_child(_order("Workbench", UiArt.icon("hammer", 28), CUI.bare(I18n.t("🔨 WORKBENCH")), "🔧%d" % B["workbenchCost"]["materials"], Color("#2a2412"), Color("#b08a38"),
@@ -772,7 +836,7 @@ func _soldier_card(s: Dictionary, i: int) -> Control:
 	var card := CUI.card(Plate.LINE, 130, Plate.FACE, state)
 	card.name = "Soldier_%d" % i
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if upg_open_id != null or skill_open_id != null:
+	if upg_open_id != null or skill_open_id != null or role_open_id != null:
 		# The files beside an open one keep their own height.
 		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var v := CUI.vbox(5)
@@ -857,6 +921,15 @@ func _soldier_card(s: Dictionary, i: int) -> Control:
 	if skill_open_id == s["id"]:
 		v.add_child(_skills(s, i))
 	var acts := CUI.flow(4)
+	var rd := DRoles.of(s)
+	if not rd.is_empty():
+		var rb := CUI.sbtn("%s %s" % [rd["icon"], I18n.t(rd["name"]).to_upper()] + (" ▴" if role_open_id == s["id"] else " ▾"), Color("#16302c"), Color(rd["color"]).darkened(0.35), 9, 7, 2)
+		rb.name = "Role_%d" % i
+		rb.tooltip_text = I18n.t("What this soldier is trained for: one ability in sieges and on sorties")
+		rb.pressed.connect(func() -> void:
+			role_open_id = null if role_open_id == s["id"] else s["id"]
+			rebuild())
+		acts.add_child(rb)
 	if float(s["hp"]) < float(s["maxHp"]):
 		var heal := CUI.sbtn(I18n.t("💊 HEAL {n}", {n = DQuests.heal_cost(gs)}), Color("#1d3a18"), Color("#5a9a3a"), 9, 7, 2)
 		heal.name = "Heal_%d" % i
@@ -883,7 +956,38 @@ func _soldier_card(s: Dictionary, i: int) -> Control:
 	v.add_child(acts)
 	if wb and upg_open_id == s["id"]:
 		v.add_child(_perks(s, i))
+	if role_open_id == s["id"]:
+		v.add_child(_roles(s, i))
 	return card
+
+
+## The four roles, the one the soldier has marked.
+func _roles(s: Dictionary, i: int) -> Control:
+	var v := CUI.vbox(4)
+	for id: String in DRoles.ORDER:
+		var r: Dictionary = DRoles.ROLES[id]
+		var on := DRoles.is_a(s, id)
+		var line := CUI.hbox(4)
+		line.add_child(_mark(r["icon"], 13))
+		var d := CUI.vbox(0)
+		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		d.add_child(Rich.make(9, Color(r["color"]) if on else C.txt, true, true).add("%s · %s" % [I18n.t(r["name"]), I18n.t(r["ability"])]))
+		d.add_child(CUI.para(I18n.t(r["desc"]) + " " + I18n.t(r["perk"]), 9, Color(C.txt, 0.8), 84))
+		line.add_child(d)
+		if on:
+			var o := CUI.txt("✔", 10, C.acc)
+			o.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(o)
+		else:
+			var b := CUI.sbtn(I18n.t("CHOOSE"), Color("#16302c"), Color(r["color"]).darkened(0.35), 8, 5, 2)
+			b.name = "PickRole_%d_%s" % [i, id]
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b.pressed.connect(func() -> void:
+				role_open_id = null
+				changed(Command.set_role(gs, i, id)))
+			line.add_child(b)
+		v.add_child(line)
+	return _sub_panel(v)
 
 
 ## Name with what the person is: civilian, volunteer, veteran.

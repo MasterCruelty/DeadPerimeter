@@ -506,6 +506,9 @@ static func tick_moves(m: Dictionary, now: float, dt: float) -> void:
 			_try_melee(m, s, now)
 		if s["state"] == "knife" and now - float(s["shootAt"]) > 300 and int(s["ammo"]) > 0 and not s.get("knifeReady", false):
 			s["state"] = "idle"
+		if m.get("inputAbility", false) and not Roles.use_on_sortie(m, Roles.sortie_pick(m, now), now):
+			_note(m, s, now, I18n.t("NOTHING TO USE NOW"), "#cc9933")
+	m["inputAbility"] = false
 	m["inputRoll"] = false
 	m["inputGrenade"] = false
 	m["inputReload"] = false

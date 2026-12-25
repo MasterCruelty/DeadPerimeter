@@ -5,7 +5,7 @@ class_name MissionFront
 ## (dRoomsWorld, dCityWorld, dClimbPrompt).
 
 const MGY := Depth.MGY
-const SHARED := ["blood", "shell", "slash", "hit", "blast"]
+const SHARED := ["blood", "shell", "slash", "hit", "blast", "ring"]
 
 
 ## The effects shared with the siege (SiegeFx), over the actors in

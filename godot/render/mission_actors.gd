@@ -107,6 +107,7 @@ static func draw(ci: CanvasItem, m: Dictionary, now: float, view: Transform2D) -
 
 static func _d_zombie(ci: CanvasItem, xf: Transform2D, z: Dictionary, now: float) -> void:
 	SiegeView.d_zombie(ci, xf, z, now)
+	SiegeView.d_tags(ci, xf, z, now, MGY, 1.0, false)
 
 
 static func _d_rescuable(ci: CanvasItem, xf: Transform2D, r: Dictionary, now: float) -> void:
@@ -136,6 +137,7 @@ static func _d_human(ci: CanvasItem, xf: Transform2D, h: Dictionary, now: float)
 	SiegeView.d_soldier(ci, xf, hc, now, false)
 	if h["state"] == "dead":
 		return
+	SiegeView.d_tags(ci, xf, h, now, MGY, 1.0, false)
 	var px := float(h["x"])
 	var py := MGY - 64
 	ci.draw_set_transform_matrix(xf)

@@ -224,10 +224,10 @@ func _exit_tree() -> void:
 func _build_bar() -> void:
 	_bar = HBoxContainer.new()
 	_bar.name = "Bar"
-	_bar.add_theme_constant_override("separation", 2)
+	_bar.add_theme_constant_override("separation", 1)
 	# In the gutter under the street, clear of the key hints (bottom
 	# left) and the moves panel (bottom right).
-	_bar.position = Vector2(432, World.CH - 54)
+	_bar.position = Vector2(430, World.CH - 54)
 	_bar.size = Vector2(258, 20)
 	add_child(_bar)
 	var hold := func(id: String, text: String, key: String) -> void:
@@ -237,7 +237,7 @@ func _build_bar() -> void:
 	hold.call("Up", "▲", "up")
 	hold.call("Down", "▼", "down")
 	for spec: Array in [["Jump", "C", "inputJump"], ["Door", "🚪", "inputInteract"], ["Roll", "🤸", "inputRoll"], ["Nade", "💣", "inputGrenade"],
-			["Melee", "🔪", "inputMelee"], ["Reload", "R", "inputReload"], ["Swap", "⇄", "inputSwap"]]:
+			["Melee", "🔪", "inputMelee"], ["Reload", "R", "inputReload"], ["Swap", "⇄", "inputSwap"], ["Ability", "⭐", "inputAbility"]]:
 		var k: String = spec[2]
 		var b := _btn(spec[0], spec[1])
 		b.pressed.connect(_press_move.bind(k))
@@ -252,10 +252,10 @@ func _btn(id: String, text: String) -> Button:
 	var b := Button.new()
 	b.name = id
 	_set_btn_text(b, text)
-	Style.style_button(b, Color("#182413"), Color("#3a5a2c"), HudKit.TXT, 10, true, 2, 1)
+	Style.style_button(b, Color("#182413"), Color("#3a5a2c"), HudKit.TXT, 9, true, 1, 1)
 	b.add_theme_constant_override("icon_max_width", 11)
 	b.focus_mode = FOCUS_NONE
-	b.custom_minimum_size = Vector2(21, 19)
+	b.custom_minimum_size = Vector2(17, 19)
 	_bar.add_child(b)
 	return b
 
@@ -297,6 +297,8 @@ func touch_buttons() -> Array:
 	for k: Array in [["Door", "🚪 E", "inputInteract", 0], ["Jump", "↑ C", "inputJump", 0], ["Roll", "🤸", "inputRoll", 0],
 			["Nade", "💣", "inputGrenade", 1], ["Melee", "🔪", "inputMelee", 1], ["Reload", "↻ R", "inputReload", 1], ["Swap", "⇄ Q", "inputSwap", 1]]:
 		out.append({id = k[0], text = k[1], side = k[3], press = _press_move.bind(k[2])})
+	var ab := MissionHud.ability(m, now_ms())
+	out.append({id = "Ability", side = 0, text = ab["icon"], sub = ab["text"], on = ab["on"], press = _press_move.bind("inputAbility")})
 	out.append({id = "Pause", text = I18n.t("▶ RESUME") if paused else I18n.t("⏸ PAUSE"), side = 1, on = paused, press = toggle_pause})
 	return out
 
@@ -712,7 +714,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			finalize()
 		return
 	if down and not k.echo and m.get("dialog") == null and not paused and not k.ctrl_pressed and not k.meta_pressed and not k.alt_pressed:
-		var act: String = {KEY_SHIFT: "inputRoll", KEY_G: "inputGrenade", KEY_R: "inputReload", KEY_Q: "inputSwap", KEY_F: "inputMelee", KEY_C: "inputJump", KEY_E: "inputInteract"}.get(code, "")
+		var act: String = {KEY_SHIFT: "inputRoll", KEY_G: "inputGrenade", KEY_R: "inputReload", KEY_Q: "inputSwap", KEY_F: "inputMelee", KEY_C: "inputJump", KEY_E: "inputInteract", KEY_V: "inputAbility"}.get(code, "")
 		if act != "":
 			m[act] = true
 	get_viewport().set_input_as_handled()
@@ -766,6 +768,7 @@ class _Hud:
 			MissionHud.d_move_keys(self)
 		if not screen.hud_out:
 			MissionHud.d_moves_hud(self, m, now)
+			MissionHud.d_ability(self, m, now)
 		MissionHud.draw(self, m, now, screen.key_hints(), not screen.hud_out)
 		MissionHud.d_checkpoint_banner(self, m, 2.0 if screen.hud_out else 1.0)
 		if Time.get_ticks_msec() < screen._warm_until and Prewarm.pending() > 0:

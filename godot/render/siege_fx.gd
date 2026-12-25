@@ -351,6 +351,12 @@ static func d_fx(ci: CanvasItem, view: Transform2D, e: Dictionary, now: float, g
 			var al := minf(1.0, a * 1.8)
 			_text_c(ci, p + Vector2(0.8, 1.0), str(e["v"]), size, Color(0, 0, 0, al * 0.75))
 			_text_c(ci, p, str(e["v"]), size, Color(Color(e.get("col", "#fff")), al))
+		"ring":
+			# An ability going off: a circle on the ground, widening.
+			var rr := float(e["r"]) * (0.25 + 0.75 * sqrt(life))
+			var rc := Color(e["col"])
+			SiegeView._ellipse_line(ci, Vector2.ZERO, rr, rr * 0.24, Color(rc, a * 0.9), 2.4 * a + 0.6)
+			SiegeView._ellipse_line(ci, Vector2.ZERO, rr * 0.8, rr * 0.19, Color(rc, a * 0.35), 1.2)
 		"slash":
 			# The arc of the blade, thinning as it passes.
 			var t0 := -1.9 + life * 1.5
