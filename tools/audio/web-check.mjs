@@ -131,7 +131,9 @@ try {
     'siren', 'scream', 'crackle', 'titleSting', 'explosion', 'grenade',
     'bite', 'door', 'fall', 'ricochet', 'stone', 'step'].map(t => ({ t }));
   kinds.push({ t: 'reload', w: 'rifle', dur: 1900 }, { t: 'zdie', zt: 'runner' }, { t: 'groan', zt: 'walker' }, { t: 'hdie', deep: 0.3 },
-    { t: 'melee', m: 'axe' }, { t: 'swish', m: 'knife' }, { t: 'mbreak', m: 'bat' }, { t: 'heliStart', intensity: 0.7 }, { t: 'heliStop' },
+    { t: 'melee', m: 'axe' }, { t: 'melee', m: 'knife' }, { t: 'melee', m: 'bat' }, { t: 'melee', m: 'machete' }, { t: 'melee', m: 'axe', zt: 'tank', kill: true },
+    ...['runner', 'spitter', 'tank', 'brute'].flatMap(zt => ['groan', 'zatk', 'zdie', 'hit'].map(t => ({ t, zt }))),
+    { t: 'roar', boss: true }, { t: 'clink', m: 'wood' }, { t: 'bhit', m: 'wood' }, { t: 'acid' }, { t: 'stone' }, { t: 'swish', m: 'knife' }, { t: 'mbreak', m: 'bat' }, { t: 'heliStart', intensity: 0.7 }, { t: 'heliStop' },
     { t: 'windStart' }, { t: 'windStop' }, { t: 'staticStart', level: 0.8 }, { t: 'staticStop' }, { t: 'chatter', pitch: 'high', syllables: 4 },
     { t: 'ui', n: 'click' }, { t: 'ui', n: 'confirm' }, { t: 'ui', n: 'build' });
   for (const k of kinds) { await page.evaluate(j => window.dpAudio.play(j), JSON.stringify(k)); await sleep(60); }

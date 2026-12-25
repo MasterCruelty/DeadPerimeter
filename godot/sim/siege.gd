@@ -209,7 +209,7 @@ static func _spawn(gs: Dictionary, now: float) -> void:
 			if z.get("boss", false):
 				gs["boss"] = z
 				gs["shakeTimer"] = 500.0
-				_sound(gs, {t = "roar", x = z["x"]})
+				_sound(gs, {t = "roar", boss = true, x = z["x"]})
 				Radio.push_radio(gs, "baseHit", {line = "{boss} incoming, middle lane! Focus fire!", params = {boss = I18n.t(z["bossName"])}, urgent = true, cooldown = 0.0, from = "hale"})
 				_txt(gs, float(z["x"]) - 200, World.lane_y(1) - 110.0, "☠ %s ☠" % I18n.t(z["bossName"]), "#ff5533", now, 2600.0)
 			elif z["type"] == "brute":
@@ -267,7 +267,7 @@ static func _melee_hit(gs: Dictionary, a: Dictionary, now: float, dmg: float, kn
 		var bar := _barricade(gs, a["targetBarId"])
 		if not bar.is_empty() and absf(float(bar["x"]) - float(a["x"])) < 30:
 			bar["hp"] = float(bar["hp"]) - dmg
-			_sound(gs, {t = "bhit", x = bar["x"]})
+			_sound(gs, {t = "bhit", m = "wood", x = bar["x"]})
 			_txt(gs, float(bar["x"]), World.lane_y(0) - 50.0, "-%d" % roundi(dmg), "#c8a020", now, 700.0)
 			var refl := float(DDifficulty.BALANCE["barricadeReflectDmg"])
 			a["hp"] = float(a["hp"]) - refl
@@ -294,7 +294,7 @@ static func _melee_hit(gs: Dictionary, a: Dictionary, now: float, dmg: float, kn
 				hurt_callout(gs, sol)
 			_fx(gs, {type = "slash", x = float(sol["x"]) - float(a["facing"]) * 10, y = World.lane_y(sol["lane"]) - 28.0, at = now, dur = 230.0})
 		else:
-			_sound(gs, {t = "zatk", x = a["x"]})
+			_sound(gs, {t = "zatk", zt = a["type"], x = a["x"]})
 		if float(sol["hp"]) <= 0:
 			sol["hp"] = 0.0
 			sol["state"] = "dead"
@@ -608,7 +608,7 @@ static func _knife(gs: Dictionary, s: Dictionary, now: float, dt: float, pool: A
 		s["shootAt"] = now
 		mt["hp"] = float(mt["hp"]) - float(ms["dmg"])
 		mt["hurtTimer"] = 220.0
-		_sound(gs, {t = "melee", m = ms["type"], x = s["x"]})
+		_sound(gs, {t = "melee", m = ms["type"], zt = mt["type"], kill = float(mt["hp"]) <= 0, x = s["x"]})
 		_fx(gs, {type = "slash", x = float(mt["x"]) + float(s["facing"]) * 10, y = World.lane_y(mt["lane"]) - 28.0, at = now, dur = 230.0})
 		_txt(gs, float(mt["x"]), World.lane_y(mt["lane"]) - 58.0, "-%d" % int(ms["dmg"]), "#ffcc44", now, 600.0)
 		var broke := Ent.wear_melee(s)
@@ -710,14 +710,14 @@ static func _bullet_hits(gs: Dictionary, b: Dictionary, now: float) -> bool:
 		if b.get("wallHit", false) and float(b["x"]) <= World.WX + 40:
 			gs["baseHp"] = float(gs["baseHp"]) - dmg
 			gs["shakeTimer"] = maxf(float(gs["shakeTimer"]), 160.0)
-			_sound(gs, {t = "bhit"})
+			_sound(gs, {t = "acid"} if b.get("spit", false) else {t = "clink", m = "metal"})
 			_txt(gs, World.WX / 2.0, World.GY - 120.0, "-%d" % roundi(dmg), "#8ad858", now, 800.0)
 			return true
 		for s: Dictionary in gs["soldiers"]:
 			if _alive(s) and not s.get("onRoof", false) and s["lane"] == b["targetLane"] and absf(float(s["x"]) - float(b["x"])) < 18:
 				s["hp"] = float(s["hp"]) - dmg
 				s["hurtTimer"] = 320.0
-				_sound(gs, {t = "hit", now = now, x = b["x"]})
+				_sound(gs, {t = "acid", x = b["x"]} if b.get("spit", false) else {t = "hit", now = now, dmg = dmg, x = b["x"]})
 				_fx(gs, {type = "hit", x = b["x"], y = b["y"], at = now, dur = 200.0})
 				_txt(gs, float(s["x"]), World.lane_y(s["lane"]) - 60.0, "-%d" % roundi(dmg), "#cc3333", now, 720.0)
 				if float(s["hp"]) <= 0:
@@ -735,7 +735,7 @@ static func _bullet_hits(gs: Dictionary, b: Dictionary, now: float) -> bool:
 				dmg *= research_mul(gs, "rifleVsTankMul")
 			z["hp"] = float(z["hp"]) - dmg
 			z["hurtTimer"] = 210.0
-			_sound(gs, {t = "hit", now = now, x = b["x"]})
+			_sound(gs, {t = "hit", now = now, zt = z["type"], dmg = dmg, live = float(z["hp"]) > 0, x = b["x"]})
 			if gs.get("isHumanWave", false) and float(z["hp"]) > 0:
 				_sound(gs, {t = "hhurt", x = b["x"]})
 			var drops := []

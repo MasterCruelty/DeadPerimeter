@@ -165,11 +165,13 @@ accept the outcome. Retries count against the finale's grade.
   has its own front, rooms and furniture, laid out differently each day.
   Raiders and Compact troopers have human voices, not the zombies'.
 - Opening, transmission, evacuation and game-over **cinematics**.
-- **Our own sounds**, synthesized by code with no recordings. Each gun has
-  its own report, action and echo, in the street and indoors; the dead
-  moan, gurgle and shriek through a synthesized throat; reloads follow
-  the real steps (mag out, mag in, charging handle, bolt, pump).
-  Footsteps, ricochets, doors, fires, wind and the dead in the distance.
+- **Sounds from real recordings**: each gun has its own report and echo,
+  in the street and indoors, and a reload that follows the real steps
+  (mag out, mag in, charging handle, bolt, pump). Bullets sound different
+  in flesh, bile, steel, wood and stone; knife, machete, bat and axe each
+  cut or break in their own way. Every kind of zombie has its own voice
+  to moan, attack, take a hit and die. Footsteps, doors, fires and wind
+  are synthesized by our code.
 - **Radio**: every line shows up in a radio panel with the speaker's
   portrait — Reyes, Hale, Jun, Voss, Command or the soldier who's
   talking. Reyes, Hale, Jun, Voss and Command each have their own voice;
@@ -177,7 +179,7 @@ accept the outcome. Retries count against the finale's grade.
   recorded with Piper, acted to fit the moment (a shout, a wound, a
   loss), and play offline. The
   last messages stay in the radio log (command center and pause).
-- **Music**, synthesized like the rest: strings, brass, choir, piano and
+- **Music**, synthesized by our code: strings, brass, choir, piano and
   drums around one theme. It follows the fight (a surge, a boss on the
   field, the wall about to fall, a chase on a sortie), and every
   cinematic has a score written to its timeline.
@@ -285,7 +287,7 @@ godot/
 ├── i18n/      Italian dictionary
 ├── scenes/    main scene and the flow between screens
 └── tests/     tests and the scripted player
-tools/         web export, browser checks, sound synthesis
+tools/         web export, browser checks, sound rendering
 ```
 
 The rules run in fixed steps on plain dictionaries, apart from drawing, so
@@ -323,6 +325,29 @@ The voices, from the [Piper catalogue](https://huggingface.co/rhasspy/piper-voic
 | English: Cori | LibriVox, public domain |
 
 Paola and Kathleen were trained starting from the Hi-Fi Multi-Speaker English TTS Dataset (NVIDIA, CC BY 4.0). The lines were changed: tone, pace, melody and a radio's sound.
+
+The sounds of guns, impacts, melee and zombies are cut and layered from recordings released under CC0 on OpenGameArt:
+
+| Author | Recordings |
+| --- | --- |
+| Ben Jaszczak et al. | [the-free-firearm-sound-library](https://opengameart.org/content/the-free-firearm-sound-library) |
+| artisticdude | [zombies-sound-pack](https://opengameart.org/content/zombies-sound-pack), [swishes-sound-pack](https://opengameart.org/content/swishes-sound-pack) |
+| Darsycho | [zombie-moans](https://opengameart.org/content/zombie-moans), [hungry-ghoul](https://opengameart.org/content/hungry-ghoul), [big-scary-troll-sounds](https://opengameart.org/content/big-scary-troll-sounds) |
+| EmoPreben | [zombie-moans-01-by-emopreben](https://opengameart.org/content/zombie-moans-01-by-emopreben) |
+| ianzazz | [zombie-noises-and-moans](https://opengameart.org/content/zombie-noises-and-moans) |
+| ArcadeParty | [zombie-skeleton-monster-voice-effects](https://opengameart.org/content/zombie-skeleton-monster-voice-effects) |
+| saturn91 | [zomby-sfx-pack](https://opengameart.org/content/zomby-sfx-pack) |
+| AntumDeluge | [undead-moans](https://opengameart.org/content/undead-moans), [bear-growls](https://opengameart.org/content/bear-growls), [thwack-sounds](https://opengameart.org/content/thwack-sounds) |
+| rubberduck | [80-cc0-creature-sfx](https://opengameart.org/content/80-cc0-creature-sfx), [80-cc0-creture-sfx-2](https://opengameart.org/content/80-cc0-creture-sfx-2), [75-cc0-breaking-falling-hit-sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) |
+| StarNinjas | [16-monster-growls](https://opengameart.org/content/16-monster-growls), [20-sword-sound-effects-attacks-and-clashes](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) |
+| BMacZero | [gun-reload-sound-effects](https://opengameart.org/content/gun-reload-sound-effects), [metal-impact-sounds](https://opengameart.org/content/metal-impact-sounds) |
+| SpringySpringo | [gun-reload-sounds](https://opengameart.org/content/gun-reload-sounds) |
+| zer0_sol | [handgun-reload-sound-effect](https://opengameart.org/content/handgun-reload-sound-effect), [shotgun-reload-sound-effects](https://opengameart.org/content/shotgun-reload-sound-effects) |
+| qubodup | [37-hitspunches](https://opengameart.org/content/37-hitspunches), [impact](https://opengameart.org/content/impact), [12-wet-towel-hittingfallingpunching-floor-sounds](https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds), [swish-bamboo-stick-weapon-swhoshes](https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes), [35-wooden-crackshitsdestructions](https://opengameart.org/content/35-wooden-crackshitsdestructions), [8-wet-squish-slurp-impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts), [punch](https://opengameart.org/content/punch) |
+| Eldritch Grim | [ripping-into-meat](https://opengameart.org/content/ripping-into-meat) |
+| EZduzziteh | [squish-sounds-effects](https://opengameart.org/content/squish-sounds-effects) |
+| Zane Little Music | [fleshy-bone-breaksnap-sfx](https://opengameart.org/content/fleshy-bone-breaksnap-sfx), [deep-bone-crackbreak-sfx](https://opengameart.org/content/deep-bone-crackbreak-sfx) |
+| LFA | [equipment-clicks-ii](https://opengameart.org/content/equipment-clicks-ii), [equipment-clicks-iii](https://opengameart.org/content/equipment-clicks-iii) |
 
 Everything else is made for this game.
 
